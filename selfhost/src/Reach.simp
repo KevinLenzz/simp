@@ -1,0 +1,405 @@
+// Reachability analysis used by --stub-unused.
+// Collects function declarations and follows name references from public
+// functions and top-level statements. Unreachable functions are returned in a
+// map keyed by their AST node so the code generator can replace them with stubs.
+
+fun reach_add_name(items, name)=
+    if name == "":
+        return None
+    for item in items:
+        if item == name:
+            return None
+    push_back(items, name)
+    return None
+
+fun reach_collect_node(node, in_func, state)=
+    if len(node) == 0:
+        return None
+    tag := node[0]
+    if tag == "fun" or tag == "op":
+        push_back(state[0], node)
+        name := node[1]
+        if not has_key(state[1], name):
+            state[1][name] = []
+        push_back(state[1][name], node)
+        if in_func:
+            state[2][node] = true
+        if len(node) > 3:
+            for d in node[3]:
+                reach_collect_node(d, in_func, state)
+        for cl in node[2]:
+            for d in cl[1]:
+                if len(d) > 0:
+                    reach_collect_node(d[0], true, state)
+            if len(cl[2]) > 0:
+                reach_collect_node(cl[2][0], true, state)
+            reach_collect_stmts(cl[3], true, state)
+        return None
+    if tag == "list" or tag == "tuple":
+        for item in node[1]:
+            reach_collect_node(item, in_func, state)
+        return None
+    if tag == "maplit":
+        for k in node[2]:
+            reach_collect_node(k, in_func, state)
+        for v in node[3]:
+            reach_collect_node(v, in_func, state)
+        return None
+    if tag == "unary":
+        reach_collect_node(node[2], in_func, state)
+        return None
+    if tag == "binary":
+        reach_collect_node(node[2], in_func, state)
+        reach_collect_node(node[3], in_func, state)
+        return None
+    if tag == "call":
+        reach_collect_node(node[1], in_func, state)
+        for a in node[2]:
+            if len(a) > 0 and (a[0] == "spread" or a[0] == "kwspread"):
+                reach_collect_node(a[1], in_func, state)
+            elif len(a) > 0 and a[0] == "named":
+                reach_collect_node(a[2], in_func, state)
+            else:
+                reach_collect_node(a, in_func, state)
+        return None
+    if tag == "field" or tag == "propagate" or tag == "spawn":
+        reach_collect_node(node[1], in_func, state)
+        return None
+    if tag == "index":
+        reach_collect_node(node[1], in_func, state)
+        reach_collect_node(node[2], in_func, state)
+        return None
+    if tag == "tag":
+        for a in node[2]:
+            if len(a) > 0 and (a[0] == "spread" or a[0] == "kwspread"):
+                reach_collect_node(a[1], in_func, state)
+            elif len(a) > 0 and a[0] == "named":
+                reach_collect_node(a[2], in_func, state)
+            else:
+                reach_collect_node(a, in_func, state)
+        return None
+    if tag == "decorate":
+        for d in node[1]:
+            reach_collect_node(d, in_func, state)
+        reach_collect_node(node[2], in_func, state)
+        return None
+    if tag == "closure":
+        reach_collect_stmts(node[2], true, state)
+        return None
+    if tag == "ifexpr":
+        for br in node[1]:
+            reach_collect_node(br[0], in_func, state)
+            reach_collect_stmts(br[1], in_func, state)
+        reach_collect_stmts(node[2], in_func, state)
+        return None
+    if tag == "matchexpr":
+        for sub in node[1]:
+            reach_collect_node(sub, in_func, state)
+        for arm in node[2]:
+            if len(arm[1]) > 0:
+                reach_collect_node(arm[1][0], in_func, state)
+            reach_collect_stmts(arm[2], in_func, state)
+        return None
+    if tag == "loopexpr":
+        if len(node[2]) > 0:
+            reach_collect_node(node[2], in_func, state)
+        if len(node[4]) > 0:
+            reach_collect_node(node[4], in_func, state)
+        reach_collect_stmts(node[5], in_func, state)
+        return None
+    if tag == "handle" or tag == "handle_multi":
+        for cl in node[2]:
+            if len(cl[2]) > 0:
+                reach_collect_node(cl[2][0], in_func, state)
+            reach_collect_stmts(cl[3], in_func, state)
+        reach_collect_stmts(node[3], in_func, state)
+        return None
+    return None
+
+fun reach_collect_stmt(st, in_func, state)=
+    if len(st) == 0:
+        return None
+    tag := st[0]
+    if tag == "fun" or tag == "op":
+        reach_collect_node(st, in_func, state)
+        return None
+    if tag == "decl":
+        reach_collect_node(st[2], in_func, state)
+        return None
+    if tag == "decl_typed":
+        reach_collect_node(st[3], in_func, state)
+        return None
+    if tag == "destructure":
+        reach_collect_node(st[2], in_func, state)
+        return None
+    if tag == "assign":
+        reach_collect_node(st[1], in_func, state)
+        reach_collect_node(st[2], in_func, state)
+        return None
+    if tag == "expr" or tag == "return" or tag == "yield" or tag == "break_value":
+        reach_collect_node(st[1], in_func, state)
+        return None
+    if tag == "send":
+        reach_collect_node(st[1], in_func, state)
+        reach_collect_node(st[2], in_func, state)
+        return None
+    if tag == "if":
+        for br in st[1]:
+            reach_collect_node(br[0], in_func, state)
+            reach_collect_stmts(br[1], in_func, state)
+        reach_collect_stmts(st[2], in_func, state)
+        return None
+    if tag == "while":
+        reach_collect_node(st[1], in_func, state)
+        reach_collect_stmts(st[2], in_func, state)
+        return None
+    if tag == "loop":
+        reach_collect_stmts(st[1], in_func, state)
+        return None
+    if tag == "for":
+        reach_collect_node(st[2], in_func, state)
+        reach_collect_stmts(st[3], in_func, state)
+        return None
+    if tag == "labeled" or tag == "mod":
+        reach_collect_stmts(st[2], in_func, state)
+        return None
+    if tag == "actor":
+        for h in st[4]:
+            if len(h[1]) > 0:
+                reach_collect_node(h[1][0], in_func, state)
+            reach_collect_stmts(h[2], in_func, state)
+        return None
+    if tag == "effect":
+        return None
+    return None
+
+fun reach_collect_stmts(stmts, in_func, state)=
+    for st in stmts:
+        reach_collect_stmt(st, in_func, state)
+    return None
+
+// ---- reference collection ----
+
+fun reach_refs_node(node, out)=
+    if len(node) == 0:
+        return None
+    tag := node[0]
+    if tag == "var":
+        reach_add_name(out, node[1])
+        return None
+    if tag == "field":
+        reach_refs_node(node[1], out)
+        reach_add_name(out, node[2])
+        return None
+    if tag == "fun" or tag == "op":
+        if len(node) > 3:
+            for d in node[3]:
+                reach_refs_node(d, out)
+        return None
+    if tag == "list" or tag == "tuple":
+        for item in node[1]:
+            reach_refs_node(item, out)
+        return None
+    if tag == "maplit":
+        for k in node[2]:
+            reach_refs_node(k, out)
+        for v in node[3]:
+            reach_refs_node(v, out)
+        return None
+    if tag == "unary":
+        reach_refs_node(node[2], out)
+        return None
+    if tag == "binary":
+        reach_refs_node(node[2], out)
+        reach_refs_node(node[3], out)
+        return None
+    if tag == "call":
+        reach_refs_node(node[1], out)
+        for a in node[2]:
+            if len(a) > 0 and (a[0] == "spread" or a[0] == "kwspread"):
+                reach_refs_node(a[1], out)
+            elif len(a) > 0 and a[0] == "named":
+                reach_refs_node(a[2], out)
+            else:
+                reach_refs_node(a, out)
+        return None
+    if tag == "index":
+        reach_refs_node(node[1], out)
+        reach_refs_node(node[2], out)
+        return None
+    if tag == "propagate" or tag == "spawn":
+        reach_refs_node(node[1], out)
+        return None
+    if tag == "tag":
+        for a in node[2]:
+            if len(a) > 0 and (a[0] == "spread" or a[0] == "kwspread"):
+                reach_refs_node(a[1], out)
+            elif len(a) > 0 and a[0] == "named":
+                reach_refs_node(a[2], out)
+            else:
+                reach_refs_node(a, out)
+        return None
+    if tag == "decorate":
+        for d in node[1]:
+            reach_refs_node(d, out)
+        reach_refs_node(node[2], out)
+        return None
+    if tag == "closure":
+        reach_refs_stmts(node[2], out)
+        return None
+    if tag == "ifexpr":
+        for br in node[1]:
+            reach_refs_node(br[0], out)
+            reach_refs_stmts(br[1], out)
+        reach_refs_stmts(node[2], out)
+        return None
+    if tag == "matchexpr":
+        for sub in node[1]:
+            reach_refs_node(sub, out)
+        for arm in node[2]:
+            if len(arm[1]) > 0:
+                reach_refs_node(arm[1][0], out)
+            reach_refs_stmts(arm[2], out)
+        return None
+    if tag == "loopexpr":
+        if len(node[2]) > 0:
+            reach_refs_node(node[2], out)
+        if len(node[4]) > 0:
+            reach_refs_node(node[4], out)
+        reach_refs_stmts(node[5], out)
+        return None
+    if tag == "handle" or tag == "handle_multi":
+        for cl in node[2]:
+            if len(cl[2]) > 0:
+                reach_refs_node(cl[2][0], out)
+            reach_refs_stmts(cl[3], out)
+        reach_refs_stmts(node[3], out)
+        return None
+    return None
+
+fun reach_refs_stmt(st, out)=
+    if len(st) == 0:
+        return None
+    tag := st[0]
+    if tag == "fun" or tag == "op":
+        if len(st) > 3:
+            for d in st[3]:
+                reach_refs_node(d, out)
+        return None
+    if tag == "decl":
+        reach_refs_node(st[2], out)
+        return None
+    if tag == "decl_typed":
+        reach_refs_node(st[3], out)
+        return None
+    if tag == "destructure":
+        reach_refs_node(st[2], out)
+        return None
+    if tag == "assign":
+        reach_refs_node(st[1], out)
+        reach_refs_node(st[2], out)
+        return None
+    if tag == "expr" or tag == "return" or tag == "yield" or tag == "break_value":
+        reach_refs_node(st[1], out)
+        return None
+    if tag == "send":
+        reach_refs_node(st[1], out)
+        reach_refs_node(st[2], out)
+        return None
+    if tag == "if":
+        for br in st[1]:
+            reach_refs_node(br[0], out)
+            reach_refs_stmts(br[1], out)
+        reach_refs_stmts(st[2], out)
+        return None
+    if tag == "while":
+        reach_refs_node(st[1], out)
+        reach_refs_stmts(st[2], out)
+        return None
+    if tag == "loop":
+        reach_refs_stmts(st[1], out)
+        return None
+    if tag == "for":
+        reach_refs_node(st[2], out)
+        reach_refs_stmts(st[3], out)
+        return None
+    if tag == "labeled" or tag == "mod":
+        reach_refs_stmts(st[2], out)
+        return None
+    if tag == "actor":
+        for h in st[4]:
+            if len(h[1]) > 0:
+                reach_refs_node(h[1][0], out)
+            reach_refs_stmts(h[2], out)
+        return None
+    if tag == "use" or tag == "typedef" or tag == "effect":
+        return None
+    return None
+
+fun reach_refs_stmts(stmts, out)=
+    for st in stmts:
+        reach_refs_stmt(st, out)
+    return None
+
+// ---- analysis ----
+
+fun reach_private(name)=
+    return len(name) > 0 and Lua.string.sub(name, 1, 1) == "$"
+
+fun reach_walk(nodes, by_name, reach, queue)=
+    i := 0
+    while i < len(nodes):
+        name := nodes[i]
+        if has_key(by_name, name):
+            for f in by_name[name]:
+                if not has_key(reach, f):
+                    reach[f] = true
+                    push_back(queue, f)
+        i = i + 1
+    return None
+
+fun reach_collect_refs(f)=
+    refs := []
+    if len(f) > 3:
+        for d in f[3]:
+            reach_refs_node(d, refs)
+    for cl in f[2]:
+        for d in cl[1]:
+            if len(d) > 0:
+                reach_refs_node(d[0], refs)
+        if len(cl[2]) > 0:
+            reach_refs_node(cl[2][0], refs)
+        reach_refs_stmts(cl[3], refs)
+    return refs
+
+fun unreachable_functions(stmts, modules)=
+    state := [[], {}, {}]
+    reach_collect_stmts(stmts, false, state)
+    for unit in modules:
+        reach_collect_stmts(unit[1], false, state)
+    all := state[0]
+    by_name := state[1]
+    nested := state[2]
+    reach := {}
+    queue := []
+    for f in all:
+        if f[0] == "op" or (not has_key(nested, f) and not reach_private(f[1])):
+            if not has_key(reach, f):
+                reach[f] = true
+                push_back(queue, f)
+    top_refs := []
+    reach_refs_stmts(stmts, top_refs)
+    for unit in modules:
+        reach_refs_stmts(unit[1], top_refs)
+    reach_walk(top_refs, by_name, reach, queue)
+    i := 0
+    while i < len(queue):
+        f := queue[i]
+        refs := reach_collect_refs(f)
+        reach_walk(refs, by_name, reach, queue)
+        i = i + 1
+    unused := {}
+    for f in all:
+        if not has_key(reach, f):
+            unused[f] = true
+    return unused

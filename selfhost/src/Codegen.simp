@@ -1,10 +1,22 @@
 // Lua code generator and pattern matcher for the bootstrap Simp compiler.
 use Lexer.lex
-use Parser.{fail, parse_expr}
+use Parser.{fail, parse_expr, node_error}
 use Types.{normalize_type_tokens, type_encode, type_display}
 
+$stub_nodes := {}
+$defer_errors := false
+$write_stdout_builtin := false
+
+fun set_codegen_options(stubs, defer_errors)=
+    $stub_nodes = stubs
+    $defer_errors = defer_errors
+    return None
+
+fun cg_error_lua(code, msg)=
+    return "error(" + lua_quote("simp: " + code + ": " + msg) + ")"
+
 fun builtin_list()=
-    return ["Lua", "print", "str", "Some", "Ok", "Err", "join", "ask", "is_pid", "whereis", "monitor", "demonitor", "upgrade", "stop", "crash", "abort", "fail", "Fail", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "sha256", "shell_quote", "run_command", "script_path", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext"]
+    return ["Lua", "print", "str", "Some", "Ok", "Err", "join", "ask", "is_pid", "whereis", "monitor", "demonitor", "upgrade", "stop", "crash", "abort", "fail", "Fail", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "sha256", "shell_quote", "run_command", "script_path", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext", "write_stdout"]
 
 fun in_list(items, want)=
     for item in items:
@@ -16,7 +28,7 @@ fun is_builtin(name)=
     return in_list(builtin_list(), name)
 
 fun builtin_ref(name)=
-    if name == "Lua" or name == "print" or name == "str" or name == "Some" or name == "Ok" or name == "Err" or name == "ask" or name == "is_pid" or name == "whereis" or name == "monitor" or name == "demonitor" or name == "upgrade" or name == "stop" or name == "crash" or name == "abort" or name == "fail" or name == "Fail" or name == "C" or name == "cdef" or name == "loadlib" or name == "cstr" or name == "cwd" or name == "path_exists" or name == "make_dir" or name == "remove_tree" or name == "list_dir" or name == "copy_file" or name == "sha256" or name == "shell_quote" or name == "run_command" or name == "script_path":
+    if name == "Lua" or name == "print" or name == "str" or name == "Some" or name == "Ok" or name == "Err" or name == "ask" or name == "is_pid" or name == "whereis" or name == "monitor" or name == "demonitor" or name == "upgrade" or name == "stop" or name == "crash" or name == "abort" or name == "fail" or name == "Fail" or name == "C" or name == "cdef" or name == "loadlib" or name == "cstr" or name == "cwd" or name == "path_exists" or name == "make_dir" or name == "remove_tree" or name == "list_dir" or name == "copy_file" or name == "sha256" or name == "shell_quote" or name == "run_command" or name == "script_path" or name == "write_stdout":
         return "R[" + lua_quote(name) + "]"
     return "P[" + lua_quote(name) + "]"
 
@@ -575,6 +587,9 @@ fun cg_args(args, ctx)=
     return ", " + join(parts, ", ")
 
 fun cg_expr(node, ctx)=
+    info := node_error(node)
+    if len(info) > 0:
+        return cg_error_lua(info[0], info[1])
     tag := node[0]
     if tag == "num":
         return "R.num(" + lua_quote(node[1]) + ")"
@@ -625,6 +640,8 @@ fun cg_expr(node, ctx)=
         return "R.tag(" + lua_quote(node[1]) + cg_args(node[2], ctx) + ")"
     if tag == "handle":
         return cg_handle_expr(node, ctx)
+    if tag == "handle_multi":
+        return cg_handle_multi_expr(node, ctx)
     if tag == "spawn":
         target := node[1]
         reg := node[2]
@@ -899,6 +916,39 @@ fun cg_handle_expr(node, ctx)=
     fn := "function()\n" + join(lines, "\n") + "\nend"
     return "R.handle(" + lua_quote(effect) + ", " + table_code + ", " + fn + ")"
 
+fun cg_handle_table(effect, clauses, ctx)=
+    parts := []
+    for cl in clauses:
+        cl_eff := effect
+        if len(cl) > 4 and cl[4] != "":
+            cl_eff = cl[4]
+        if cl_eff == effect:
+            push_back(parts, "[" + lua_quote(cl[0]) + "]=" + cg_handler_clause(effect, cl, ctx))
+    return `{` + join(parts, ",") + `}`
+
+fun cg_handle_multi_expr(node, ctx)=
+    effects := node[1]
+    clauses := node[2]
+    body := node[3]
+    states := ctx_extra(ctx, 16)
+    extra := []
+    collect_actor_stmt_locals(body, states, extra)
+    bctx := child_ctx(ctx, extra)
+    lines := []
+    cg_branch_body(lines, body, 1, bctx)
+    body_fn := "function()\n" + join(lines, "\n") + "\nend"
+    expr := ""
+    i := len(effects) - 1
+    while i >= 0:
+        eff := effects[i]
+        table_code := cg_handle_table(eff, clauses, ctx)
+        if expr == "":
+            expr = "R.handle(" + lua_quote(eff) + ", " + table_code + ", " + body_fn + ")"
+        else:
+            expr = "R.handle(" + lua_quote(eff) + ", " + table_code + ", function() return " + expr + " end)"
+        i = i - 1
+    return expr
+
 fun cg_effect_decl(lines, node, level, ctx)=
     name := node[1]
     ops := node[2]
@@ -914,6 +964,10 @@ fun cg_effect_decl(lines, node, level, ctx)=
 
 fun cg_stmt(lines, node, level, ctx)=
     pad := spaces(level)
+    info := node_error(node)
+    if len(info) > 0:
+        push_back(lines, pad + cg_error_lua(info[0], info[1]))
+        return None
     tag := node[0]
     if tag == "decl":
         if level == 0:
@@ -950,6 +1004,10 @@ fun cg_stmt(lines, node, level, ctx)=
             fail("unknown break label " + node[1])
     elif tag == "assign":
         target := node[1]
+        tinfo := node_error(target)
+        if len(tinfo) > 0:
+            push_back(lines, pad + cg_error_lua(tinfo[0], tinfo[1]))
+            return None
         if target[0] == "var":
             name := target[1]
             if not (len(ctx) > 5 and in_list(ctx[5], name)) and actor_state_present(ctx, name):
@@ -999,6 +1057,10 @@ fun cg_stmt(lines, node, level, ctx)=
     elif tag == "while":
         push_back(lines, pad + "while " + cg_expr(node[1], ctx) + " do")
         cg_body(lines, node[2], level + 1, ctx)
+        push_back(lines, pad + "end")
+    elif tag == "loop":
+        push_back(lines, pad + "while true do")
+        cg_body(lines, node[1], level + 1, ctx)
         push_back(lines, pad + "end")
     elif tag == "for":
         iter_code := cg_expr(node[2], ctx)
@@ -1050,7 +1112,10 @@ fun cg_stmt(lines, node, level, ctx)=
     elif tag == "typedef":
         return None
     elif tag == "error_stmt":
-        push_back(lines, pad + "error(" + lua_quote("simp: " + node[1]) + ")")
+        code := "syntax"
+        if len(node) > 2:
+            code = node[2]
+        push_back(lines, pad + cg_error_lua(code, node[1]))
     else:
         fail("unsupported statement " + tag)
     return None
@@ -1613,6 +1678,9 @@ fun cg_module_body(lines, table_var, body, level, ctx)=
 
 fun cg_fun_target(lines, node, target, ctx)=
     name := node[1]
+    if has_key($stub_nodes, node):
+        push_back(lines, target + " = R.fn(" + lua_quote(name) + ", function(...) error(" + lua_quote("simp: unreachable function " + name) + ") end)")
+        return None
     clauses := node[2]
     full := target
     push_back(lines, full + " = R.fn(" + lua_quote(name) + ", function(...) local A,K=R.args(...)")

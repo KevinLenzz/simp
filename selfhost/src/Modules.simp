@@ -1,6 +1,6 @@
 // Module loader for the bootstrap Simp compiler.
 use Lexer.{lex, set_lex_file}
-use Parser.{parse_program, fail, set_source_file, add_diagnostic, node_line, node_col, node_file}
+use Parser.{parse_program, fail, set_source_file, add_error, node_line, node_col, node_file}
 
 fun module_loaded(root, ctx)=
     for unit in ctx[3]:
@@ -40,7 +40,7 @@ fun name_in_list(items, want)=
 
 fun use_diag(node, msg)=
     file := node_file(node, "")
-    add_diagnostic(file, node_line(node), node_col(node), msg)
+    add_error(file, node_line(node), node_col(node), msg, "unknown-module")
     return None
 
 fun load_module(root, dir, ctx, use_node)=

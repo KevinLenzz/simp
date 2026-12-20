@@ -1,7 +1,7 @@
 // Semantic checker for the bootstrap Simp compiler.
 // Walks the parser tree, resolves names through lexical scopes, validates
 // modules, actors/effects and records diagnostics with source positions.
-use Parser.{add_diagnostic, node_line, node_col, node_file}
+use Parser.{add_error, add_warning, record_node_error, node_line, node_col, node_file}
 use Codegen.builtin_list
 
 $ck_scopes := []
@@ -139,11 +139,23 @@ fun ck_declare_local(name, sym)=
     scope[name] = sym
     return sym
 
-fun ck_error(node, msg)=
+fun ck_error_code(node, code, msg)=
     file := node_file(node, $ck_file)
     line := node_line(node)
     col := node_col(node)
-    add_diagnostic(file, line, col, msg)
+    add_error(file, line, col, msg, code)
+    record_node_error(node, code, msg)
+    return None
+
+fun ck_error(node, msg)=
+    ck_error_code(node, "syntax", msg)
+    return None
+
+fun ck_warn(node, code, msg)=
+    file := node_file(node, $ck_file)
+    line := node_line(node)
+    col := node_col(node)
+    add_warning(file, line, col, msg, code)
     return None
 
 fun ck_error_msg(node, msg)=
@@ -151,12 +163,11 @@ fun ck_error_msg(node, msg)=
     return None
 
 fun ck_enter_function()=
-    saved := [$ck_module, $ck_loops, $ck_labels, $ck_depth, $ck_handler]
+    saved := [$ck_module, $ck_loops, $ck_labels, $ck_depth]
     $ck_module = []
     $ck_loops = 0
     $ck_labels = []
     $ck_depth = $ck_depth + 1
-    $ck_handler = false
     return saved
 
 fun ck_leave_function(saved)=
@@ -164,7 +175,6 @@ fun ck_leave_function(saved)=
     $ck_loops = saved[1]
     $ck_labels = saved[2]
     $ck_depth = saved[3]
-    $ck_handler = saved[4]
     return None
 
 fun ck_enter_control()=
@@ -189,14 +199,14 @@ fun ck_check_type_vars(tokens, node)=
                     if b >= 97 and b <= 122:
                         gen_name := "'" + nxt
                         if not ck_item_in_list($ck_generics, gen_name):
-                            ck_error(node, "undeclared type parameter \"" + gen_name + "\"")
+                            ck_error_code(node, "undeclared-type-parameter", "undeclared type parameter \"" + gen_name + "\"")
                     i = i + 1
         elif len(tok) > 1 and Lua.string.byte(tok, 1) == 39:
             b := Lua.string.byte(tok, 2)
             if b >= 97 and b <= 122:
                 gen_name := tok
                 if not ck_item_in_list($ck_generics, gen_name):
-                    ck_error(node, "undeclared type parameter \"" + gen_name + "\"")
+                    ck_error_code(node, "undeclared-type-parameter", "undeclared type parameter \"" + gen_name + "\"")
         i = i + 1
     return None
 
@@ -352,6 +362,15 @@ fun ck_literal_string(node)=
             i = i + 1
     return true
 
+fun ck_blocking_arg(a)=
+    if len(a) == 0:
+        return []
+    if a[0] == "spread" or a[0] == "kwspread":
+        return ck_blocking_scan(a[1])
+    if a[0] == "named":
+        return ck_blocking_scan(a[2])
+    return ck_blocking_scan(a)
+
 fun ck_blocking_scan(node)=
     if len(node) == 0:
         return []
@@ -366,12 +385,19 @@ fun ck_blocking_scan(node)=
         if len(found) > 0:
             return found
         for a in node[2]:
-            found = ck_blocking_scan(a)
+            found = ck_blocking_arg(a)
             if len(found) > 0:
                 return found
         return []
-    if tag == "field" or tag == "index" or tag == "propagate" or tag == "unary":
-        return ck_blocking_scan(node[1])
+    if tag == "field" or tag == "index" or tag == "propagate":
+        found := ck_blocking_scan(node[1])
+        if len(found) > 0:
+            return found
+        if tag == "index":
+            return ck_blocking_scan(node[2])
+        return []
+    if tag == "unary":
+        return ck_blocking_scan(node[2])
     if tag == "binary":
         found := ck_blocking_scan(node[2])
         if len(found) > 0:
@@ -393,65 +419,133 @@ fun ck_blocking_scan(node)=
             if len(found) > 0:
                 return found
         return []
+    if tag == "tag":
+        for a in node[2]:
+            found := ck_blocking_arg(a)
+            if len(found) > 0:
+                return found
+        return []
+    if tag == "spawn":
+        return ck_blocking_scan(node[1])
+    if tag == "decorate":
+        for d in node[1]:
+            found := ck_blocking_scan(d)
+            if len(found) > 0:
+                return found
+        return ck_blocking_scan(node[2])
     if tag == "closure":
         for st in node[2]:
             found := ck_blocking_stmt(st)
             if len(found) > 0:
                 return found
         return []
-    if tag == "handle":
-        for cl in node[2]:
-            for st in cl[3]:
-                found := ck_blocking_stmt(st)
-                if len(found) > 0:
-                    return found
-        for st in node[3]:
-            found := ck_blocking_stmt(st)
+    if tag == "ifexpr":
+        for br in node[1]:
+            found := ck_blocking_scan(br[0])
             if len(found) > 0:
                 return found
+            found = ck_blocking_stmts(br[1])
+            if len(found) > 0:
+                return found
+        return ck_blocking_stmts(node[2])
+    if tag == "matchexpr":
+        for sub in node[1]:
+            found := ck_blocking_scan(sub)
+            if len(found) > 0:
+                return found
+        for arm in node[2]:
+            if len(arm[1]) > 0:
+                found := ck_blocking_scan(arm[1][0])
+                if len(found) > 0:
+                    return found
+            found := ck_blocking_stmts(arm[2])
+            if len(found) > 0:
+                return found
+        return []
+    if tag == "loopexpr":
+        if node[1] == "while":
+            found := ck_blocking_scan(node[2])
+            if len(found) > 0:
+                return found
+        elif node[1] == "for" or node[1] == "efor":
+            found := ck_blocking_scan(node[4])
+            if len(found) > 0:
+                return found
+        return ck_blocking_stmts(node[5])
+    if tag == "handle" or tag == "handle_multi":
+        for cl in node[2]:
+            if len(cl[2]) > 0:
+                found := ck_blocking_scan(cl[2][0])
+                if len(found) > 0:
+                    return found
+            found := ck_blocking_stmts(cl[3])
+            if len(found) > 0:
+                return found
+        return ck_blocking_stmts(node[3])
+    return []
+
+fun ck_blocking_stmts(stmts)=
+    for st in stmts:
+        found := ck_blocking_stmt(st)
+        if len(found) > 0:
+            return found
     return []
 
 fun ck_blocking_stmt(st)=
     if len(st) == 0:
         return []
     tag := st[0]
-    if tag == "expr" or tag == "return" or tag == "yield" or tag == "break_value" or tag == "decl" or tag == "decl_typed":
-        if tag == "decl" or tag == "decl_typed":
-            if tag == "decl":
-                return ck_blocking_scan(st[2])
-            return ck_blocking_scan(st[3])
+    if tag == "decl":
+        return ck_blocking_scan(st[2])
+    if tag == "decl_typed":
+        return ck_blocking_scan(st[3])
+    if tag == "destructure" or tag == "assign":
+        return ck_blocking_scan(st[2])
+    if tag == "expr" or tag == "return" or tag == "yield" or tag == "break_value":
         return ck_blocking_scan(st[1])
-    if tag == "destructure" or tag == "assign" or tag == "send":
+    if tag == "send":
+        found := ck_blocking_scan(st[1])
+        if len(found) > 0:
+            return found
         return ck_blocking_scan(st[2])
     if tag == "if":
         for br in st[1]:
             found := ck_blocking_scan(br[0])
             if len(found) > 0:
                 return found
-            for body_st in br[1]:
-                found = ck_blocking_stmt(body_st)
-                if len(found) > 0:
-                    return found
-        for body_st in st[2]:
-            found := ck_blocking_stmt(body_st)
+            found = ck_blocking_stmts(br[1])
             if len(found) > 0:
                 return found
-    elif tag == "while":
+        return ck_blocking_stmts(st[2])
+    if tag == "while":
         found := ck_blocking_scan(st[1])
         if len(found) > 0:
             return found
-        for body_st in st[2]:
-            found = ck_blocking_stmt(body_st)
-            if len(found) > 0:
-                return found
-    elif tag == "for":
+        return ck_blocking_stmts(st[2])
+    if tag == "loop":
+        return ck_blocking_stmts(st[1])
+    if tag == "for":
         found := ck_blocking_scan(st[2])
         if len(found) > 0:
             return found
-        for body_st in st[3]:
-            found = ck_blocking_stmt(body_st)
+        return ck_blocking_stmts(st[3])
+    if tag == "labeled" or tag == "mod":
+        return ck_blocking_stmts(st[2])
+    if tag == "fun" or tag == "op":
+        for cl in st[2]:
+            for d in cl[1]:
+                if len(d) > 0:
+                    found := ck_blocking_scan(d[0])
+                    if len(found) > 0:
+                        return found
+            if len(cl[2]) > 0:
+                found := ck_blocking_scan(cl[2][0])
+                if len(found) > 0:
+                    return found
+            found := ck_blocking_stmts(cl[3])
             if len(found) > 0:
                 return found
+        return []
     return []
 
 fun ck_sort_call(node, name)=
@@ -462,7 +556,7 @@ fun ck_sort_call(node, name)=
         if len(val) > 0 and val[0] == "closure":
             found := ck_blocking_scan(val)
             if len(found) > 0:
-                ck_error(found, "blocking operation in sort callback")
+                ck_error_code(found, "blocking-callback", "blocking operation in sort callback")
     return None
 
 fun ck_call(expr)=
@@ -481,6 +575,18 @@ fun ck_call(expr)=
                 ck_error(expr[2][0], "C expects a literal function name")
     return []
 
+fun ck_path_name(node)=
+    if len(node) == 0:
+        return ""
+    if node[0] == "var":
+        return node[1]
+    if node[0] == "field":
+        base := ck_path_name(node[1])
+        if base != "":
+            return base + "." + node[2]
+        return node[2]
+    return ""
+
 fun ck_member(mod_sym, mod_name, member_name, node)=
     if len(mod_sym) == 0 or mod_sym[0] != "module":
         return []
@@ -488,11 +594,11 @@ fun ck_member(mod_sym, mod_name, member_name, node)=
         return ck_value_symbol(member_name)
     members := mod_sym[2]
     if not ck_map_has(members, member_name):
-        ck_error(node, "module \"" + mod_name + "\" has no public member \"" + member_name + "\"")
+        ck_error_code(node, "unknown-member", "module \"" + mod_name + "\" has no public member \"" + member_name + "\"")
         return []
     sym := members[member_name]
     if sym[1]:
-        ck_error(node, "module \"" + mod_name + "\" member \"" + member_name + "\" is private")
+        ck_error_code(node, "private-access", "module \"" + mod_name + "\" member \"" + member_name + "\" is private")
         return []
     return sym
 
@@ -504,7 +610,7 @@ fun ck_check_expr(expr)=
         name := expr[1]
         sym := ck_lookup(name)
         if len(sym) == 0:
-            ck_error(expr, "undefined variable \"" + name + "\"")
+            ck_error_code(expr, "undefined-variable", "undefined variable \"" + name + "\"")
         return sym
     if tag == "atom" or tag == "num" or tag == "str" or tag == "bool" or tag == "none":
         return []
@@ -531,7 +637,9 @@ fun ck_check_expr(expr)=
         base := expr[1]
         recv := ck_check_expr(base)
         if len(recv) > 0 and recv[0] == "module":
-            mod_name := base[1]
+            mod_name := ck_path_name(base)
+            if mod_name == "":
+                mod_name = "?"
             return ck_member(recv, mod_name, expr[2], expr)
         return []
     if tag == "index":
@@ -540,7 +648,7 @@ fun ck_check_expr(expr)=
         return []
     if tag == "propagate":
         if $ck_depth == 0:
-            ck_error(expr, "? outside function")
+            ck_error_code(expr, "outside-function", "? outside function")
         ck_check_expr(expr[1])
         return []
     if tag == "tag":
@@ -578,6 +686,7 @@ fun ck_check_expr(expr)=
             ck_check_stmts(arm[2])
             ck_pop()
         ck_leave_control(saved)
+        ck_check_match_warnings(expr[2], expr)
         return []
     if tag == "loopexpr":
         saved := ck_enter_control()
@@ -614,22 +723,39 @@ fun ck_check_expr(expr)=
         ck_pop()
         ck_leave_function(saved)
         return []
-    if tag == "handle":
-        effect_name := expr[1]
-        effect_sym := []
-        if effect_name == "Fail":
-            effect_sym = $ck_builtin_modules["Fail"]
+    if tag == "handle" or tag == "handle_multi":
+        effects := []
+        if tag == "handle_multi":
+            effects = expr[1]
         else:
-            effect_sym = ck_lookup(effect_name)
-            if len(effect_sym) == 0 or effect_sym[0] != "module":
-                ck_error(expr, "unknown effect \"" + effect_name + "\"")
-                effect_sym = []
+            effects = [expr[1]]
+        effect_syms := {}
+        for eff_name in effects:
+            sym := []
+            if eff_name == "Fail":
+                sym = $ck_builtin_modules["Fail"]
+            else:
+                sym = ck_lookup(eff_name)
+            if len(sym) == 0 or sym[0] != "module":
+                ck_error_code(expr, "undefined-variable", "unknown effect \"" + eff_name + "\"")
+                sym = []
+            effect_syms[eff_name] = sym
         for cl in expr[2]:
             op_name := cl[0]
-            if len(effect_sym) > 0 and not effect_sym[3]:
-                if not ck_map_has(effect_sym[2], op_name):
-                    ck_error(cl, "effect \"" + effect_name + "\" has no operation \"" + op_name + "\"")
+            cl_eff := ""
+            if len(cl) > 4:
+                cl_eff = cl[4]
+            if cl_eff == "":
+                cl_eff = effects[0]
+            if not ck_item_in_list(effects, cl_eff):
+                ck_error_code(cl, "unknown-member", "effect \"" + cl_eff + "\" is not handled here")
+            else:
+                sym := effect_syms[cl_eff]
+                if len(sym) > 0 and not sym[3]:
+                    if not ck_map_has(sym[2], op_name):
+                        ck_error_code(cl, "unknown-member", "effect \"" + cl_eff + "\" has no operation \"" + op_name + "\"")
             saved := ck_enter_function()
+            old_handler := $ck_handler
             $ck_handler = true
             ck_push()
             seen := {}
@@ -638,6 +764,7 @@ fun ck_check_expr(expr)=
             ck_check_optional_expr(cl[2])
             ck_check_stmts(cl[3])
             ck_pop()
+            $ck_handler = old_handler
             ck_leave_function(saved)
         saved := ck_enter_function()
         ck_push()
@@ -654,7 +781,7 @@ fun ck_check_target(target)=
     if tag == "var":
         name := target[1]
         if len(ck_lookup(name)) == 0:
-            ck_error(target, "undeclared variable \"" + name + "\"; declare with :=")
+            ck_error_code(target, "undeclared-assignment", "undeclared variable \"" + name + "\"; declare with :=")
         return None
     if tag == "field":
         ck_check_target(target[1])
@@ -673,10 +800,10 @@ fun ck_check_use(use_node)=
     root := segs[0][1]
     sym := ck_lookup(root)
     if len(sym) == 0:
-        ck_error(use_node, "unknown module \"" + root + "\"")
+        ck_error_code(use_node, "unknown-module", "unknown module \"" + root + "\"")
         return None
     if sym[0] != "module":
-        ck_error(use_node, "unknown module \"" + root + "\"")
+        ck_error_code(use_node, "unknown-module", "unknown module \"" + root + "\"")
         return None
     if len(segs) == 1:
         return None
@@ -694,7 +821,7 @@ fun ck_check_use(use_node)=
                     ck_declare_local(member_name, member)
                 return None
             if len(member) == 0 or member[0] != "module":
-                ck_error(use_node, "unknown module \"" + member_name + "\"")
+                ck_error_code(use_node, "unknown-module", "\"" + member_name + "\" is not a module")
                 return None
             mod_sym = member
             mod_name = member_name
@@ -706,7 +833,7 @@ fun ck_check_use(use_node)=
             return None
         elif kind == "all":
             if mod_sym[3]:
-                ck_error(use_node, "foreign module \"" + mod_name + "\" needs explicit import names")
+                ck_error_code(use_node, "unknown-member", "foreign module \"" + mod_name + "\" needs explicit import names")
                 return None
             for name in keys(mod_sym[2]):
                 member := mod_sym[2][name]
@@ -752,13 +879,14 @@ fun ck_check_fun(node)=
     name := node[1]
     if kind == "fun":
         if not ck_lower_first(name):
-            ck_error(node, "expected lowercase function name, got \"" + name + "\"")
+            ck_error_code(node, "name-case", "expected lowercase function name, got \"" + name + "\"")
         ck_declare(name, ck_func_symbol(name))
     if len(node) > 3:
         for d in node[3]:
             ck_check_expr(d)
     for clause in node[2]:
         ck_check_clause(clause)
+    ck_check_fun_warnings(node)
     return None
 
 fun ck_check_actor(node)=
@@ -767,7 +895,7 @@ fun ck_check_actor(node)=
     states := node[3]
     handlers := node[4]
     if not ck_upper_first(name):
-        ck_error(node, "expected uppercase actor name, got \"" + name + "\"")
+        ck_error_code(node, "name-case", "expected uppercase actor name, got \"" + name + "\"")
     if name[0] != 36:
         ck_declare(name, ck_value_symbol(name))
     else:
@@ -784,15 +912,19 @@ fun ck_check_actor(node)=
         param_names[pn] = true
     for st in states:
         sname := st[0]
+        duplicate_state := false
         if ck_map_has(seen_states, sname):
-            ck_error(st, "duplicate actor state \"" + sname + "\"")
+            ck_error_code(st, "syntax", "duplicate actor state \"" + sname + "\"")
+            duplicate_state = true
         elif ck_map_has(param_names, sname):
-            ck_error(st, "actor state \"" + sname + "\" conflicts with a parameter")
+            ck_error_code(st, "syntax", "actor state \"" + sname + "\" conflicts with a parameter")
+            seen_states[sname] = true
         else:
             seen_states[sname] = true
-        ck_check_annotation(st[1], st)
-        ck_check_expr(st[2])
-        ck_declare_local(sname, ck_value_symbol(sname))
+        if not duplicate_state:
+            ck_check_annotation(st[1], st)
+            ck_check_expr(st[2])
+            ck_declare_local(sname, ck_value_symbol(sname))
     ck_pop()
     ck_pop()
     ck_push()
@@ -800,6 +932,7 @@ fun ck_check_actor(node)=
         ck_declare_local(sname, ck_value_symbol(sname))
     for h in handlers:
         saved_fn := ck_enter_function()
+        old_handler := $ck_handler
         $ck_handler = true
         ck_push()
         seen := {}
@@ -807,6 +940,7 @@ fun ck_check_actor(node)=
         ck_check_optional_expr(h[1])
         ck_check_stmts(h[2])
         ck_pop()
+        $ck_handler = old_handler
         ck_leave_function(saved_fn)
     ck_pop()
     ck_leave_control(saved)
@@ -815,14 +949,14 @@ fun ck_check_actor(node)=
 fun ck_check_effect(node)=
     name := node[1]
     if not ck_upper_first(name):
-        ck_error(node, "expected uppercase effect name, got \"" + name + "\"")
+        ck_error_code(node, "name-case", "expected uppercase effect name, got \"" + name + "\"")
     sym := ck_module_symbol(name, false)
     ck_declare(name, sym)
     declared := {}
     for op_item in node[2]:
         op_name := op_item[0]
         if ck_map_has(declared, op_name):
-            ck_error(op_item, "duplicate operation \"" + op_name + "\" in effect " + name)
+            ck_error_code(op_item, "duplicate-definition", "duplicate operation \"" + op_name + "\" in effect " + name)
         else:
             declared[op_name] = true
         op_sym := ck_func_symbol(op_name)
@@ -840,7 +974,7 @@ fun ck_check_effect(node)=
 fun ck_check_mod(node)=
     name := node[1]
     if not ck_upper_first(name):
-        ck_error(node, "expected uppercase or private module name, got \"" + name + "\"")
+        ck_error_code(node, "name-case", "expected uppercase or private module name, got \"" + name + "\"")
     sym := ck_module_symbol(name, false)
     ck_declare(name, sym)
     outer_module := $ck_module
@@ -881,14 +1015,14 @@ fun ck_check_stmt(st)=
         return None
     if tag == "return":
         if $ck_depth == 0:
-            ck_error(st, "return outside function")
+            ck_error_code(st, "outside-function", "return outside function")
         ck_check_expr(st[1])
         return None
     if tag == "yield":
         if $ck_depth == 0:
-            ck_error(st, "yield outside function")
+            ck_error_code(st, "outside-function", "yield outside function")
         if $ck_handler:
-            ck_error(st, "yield is not allowed inside an actor or effect handler")
+            ck_error_code(st, "syntax", "yield is not allowed inside an actor or effect handler")
         ck_check_expr(st[1])
         return None
     if tag == "send":
@@ -938,13 +1072,22 @@ fun ck_check_stmt(st)=
         ck_pop()
         ck_leave_control(saved)
         return None
+    if tag == "loop":
+        saved := ck_enter_control()
+        ck_push()
+        $ck_loops = $ck_loops + 1
+        ck_check_stmts(st[1])
+        $ck_loops = $ck_loops - 1
+        ck_pop()
+        ck_leave_control(saved)
+        return None
     if tag == "break":
         if $ck_loops == 0:
-            ck_error(st, "break outside loop")
+            ck_error_code(st, "break-outside-loop", "break outside loop")
         return None
     if tag == "break_label":
         if not ck_item_in_list($ck_labels, st[1]):
-            ck_error(st, "unknown break label \"" + st[1] + "\"")
+            ck_error_code(st, "unknown-label", "unknown break label \"" + st[1] + "\"")
         return None
     if tag == "break_value":
         ck_check_expr(st[1])
@@ -977,6 +1120,316 @@ fun ck_check_stmts(stmts)=
         ck_check_stmt(st)
     return None
 
+// ---- exhaustiveness and unreachable pattern warnings ----
+
+fun ck_hp_wild()=
+    return [true, "", "", 0, []]
+
+fun ck_hp_ctor(ctor, family, args)=
+    return [false, ctor, family, len(args), args]
+
+fun ck_hp_add_arg(args, item)=
+    out := []
+    for a in args:
+        push_back(out, a)
+    push_back(out, item)
+    return out
+
+fun ck_pat_convert(pat, seen)=
+    if len(pat) == 0:
+        return ck_hp_wild()
+    tag := pat[0]
+    if tag == "pwild":
+        return ck_hp_wild()
+    if tag == "pann":
+        return ck_pat_convert(pat[1], seen)
+    if tag == "pvar":
+        name := pat[1]
+        if name == "_" or name == "":
+            return ck_hp_wild()
+        if ck_map_has(seen, name):
+            return ck_hp_ctor("eq:" + name, "open", [])
+        seen[name] = true
+        return ck_hp_wild()
+    if tag == "plit":
+        v := pat[1]
+        if v[0] == "var":
+            if v[1] == "None":
+                return ck_hp_ctor("option:None", "option", [])
+            return ck_hp_ctor("pin:" + v[1], "open", [])
+        if v[0] == "none":
+            return ck_hp_ctor("option:None", "option", [])
+        if v[0] == "bool":
+            return ck_hp_ctor("bool:" + v[1], "bool", [])
+        return ck_hp_ctor("lit:" + v[0] + ":" + v[1], "open", [])
+    if tag == "plist":
+        tail := ck_hp_ctor("list:Nil", "list", [])
+        if len(pat) > 2 and len(pat[2]) > 0:
+            tail = ck_pat_convert(pat[2][0], seen)
+        i := len(pat[1]) - 1
+        while i >= 0:
+            args := [ck_pat_convert(pat[1][i], seen), tail]
+            tail = ck_hp_ctor("list:Cons", "list", args)
+            i = i - 1
+        return tail
+    if tag == "ptuple":
+        args := []
+        for item in pat[1]:
+            push_back(args, ck_pat_convert(item, seen))
+        fam := "tuple:" + str(len(args))
+        return ck_hp_ctor(fam, fam, args)
+    if tag == "ptag":
+        args := []
+        for item in pat[2]:
+            push_back(args, ck_pat_convert(item, seen))
+        name := pat[1]
+        if name == "Some":
+            return ck_hp_ctor("option:Some", "option", args)
+        if name == "Ok":
+            return ck_hp_ctor("result:Ok", "result", args)
+        if name == "Err":
+            return ck_hp_ctor("result:Err", "result", args)
+        return ck_hp_ctor("tag:" + name, "tag:" + name, args)
+    if tag == "pprefix":
+        return ck_hp_ctor("prefix", "open", [ck_pat_convert(pat[2], seen)])
+    if tag == "pmap":
+        args := []
+        for item in pat[3]:
+            push_back(args, ck_pat_convert(item, seen))
+        return ck_hp_ctor("map", "open", args)
+    return ck_hp_ctor("unknown", "open", [])
+
+fun ck_row_of_patterns(pats)=
+    seen := {}
+    row := []
+    for p in pats:
+        push_back(row, ck_pat_convert(p, seen))
+    return row
+
+fun ck_wild_row(n)=
+    row := []
+    i := 0
+    while i < n:
+        push_back(row, ck_hp_wild())
+        i = i + 1
+    return row
+
+fun ck_row_concat(a, b)=
+    out := []
+    for x in a:
+        push_back(out, x)
+    for x in b:
+        push_back(out, x)
+    return out
+
+fun ck_specialize(rows, c)=
+    out := []
+    for r in rows:
+        r0 := r[0]
+        if r0[0]:
+            nr := []
+            i := 0
+            while i < c[3]:
+                push_back(nr, ck_hp_wild())
+                i = i + 1
+            for i in range(1, len(r)):
+                push_back(nr, r[i])
+            push_back(out, nr)
+        elif r0[1] == c[1]:
+            nr := []
+            for x in r0[4]:
+                push_back(nr, x)
+            for i in range(1, len(r)):
+                push_back(nr, r[i])
+            push_back(out, nr)
+    return out
+
+fun ck_default_rows(rows)=
+    out := []
+    for r in rows:
+        if r[0][0]:
+            nr := []
+            for i in range(1, len(r)):
+                push_back(nr, r[i])
+            push_back(out, nr)
+    return out
+
+fun ck_column_universe(rows)=
+    family := ""
+    arity := -1
+    seen := {}
+    explicit := false
+    for r in rows:
+        c := r[0]
+        if c[0]:
+            None
+        else:
+            explicit = true
+            if not ck_map_has(seen, c[1]):
+                seen[c[1]] = true
+                if family == "":
+                    family = c[2]
+                elif family != c[2]:
+                    return [false, []]
+                if ck_starts_with(family, "tuple:"):
+                    if arity < 0:
+                        arity = c[3]
+                    elif arity != c[3]:
+                        return [false, []]
+    if not explicit:
+        return [false, []]
+    if family == "bool":
+        return [true, [ck_hp_ctor("bool:false", "bool", []), ck_hp_ctor("bool:true", "bool", [])]]
+    if family == "option":
+        return [true, [ck_hp_ctor("option:None", "option", []), ck_hp_ctor("option:Some", "option", [ck_hp_wild()])]]
+    if family == "result":
+        return [true, [ck_hp_ctor("result:Ok", "result", [ck_hp_wild()]), ck_hp_ctor("result:Err", "result", [ck_hp_wild()])]]
+    if family == "list":
+        return [true, [ck_hp_ctor("list:Nil", "list", []), ck_hp_ctor("list:Cons", "list", [ck_hp_wild(), ck_hp_wild()])]]
+    if ck_starts_with(family, "tuple:") and arity >= 0:
+        return [true, [ck_hp_ctor(family, family, [])]]
+    return [false, []]
+
+fun ck_useful(rows, q, depth)=
+    if depth > 48:
+        return true
+    if len(q) == 0:
+        return len(rows) == 0
+    if not q[0][0]:
+        args := []
+        for x in q[0][4]:
+            push_back(args, x)
+        for i in range(1, len(q)):
+            push_back(args, q[i])
+        return ck_useful(ck_specialize(rows, q[0]), args, depth + 1)
+    univ := ck_column_universe(rows)
+    if univ[0]:
+        for c in univ[1]:
+            sub := []
+            i := 0
+            while i < c[3]:
+                push_back(sub, ck_hp_wild())
+                i = i + 1
+            for i in range(1, len(q)):
+                push_back(sub, q[i])
+            if ck_useful(ck_specialize(rows, c), sub, depth + 1):
+                return true
+        return false
+    return ck_useful(ck_default_rows(rows), ck_row_tail(q), depth + 1)
+
+fun ck_row_tail(q)=
+    out := []
+    for i in range(1, len(q)):
+        push_back(out, q[i])
+    return out
+
+fun ck_sort_strings_small(items)=
+    rest := ck_copy_list(items)
+    out := []
+    while len(rest) > 0:
+        min_i := 0
+        i := 1
+        while i < len(rest):
+            if rest[i] < rest[min_i]:
+                min_i = i
+            i = i + 1
+        push_back(out, rest[min_i])
+        remove(rest, min_i)
+    return out
+
+fun ck_copy_list(items)=
+    out := []
+    for item in items:
+        push_back(out, item)
+    return out
+
+fun ck_missing_hint(rows)=
+    if len(rows) == 0:
+        return ""
+    univ := ck_column_universe(rows)
+    if not univ[0]:
+        return ""
+    present := {}
+    for r in rows:
+        if r[0][0]:
+            return ""
+        present[r[0][1]] = true
+    missing := []
+    for c in univ[1]:
+        if ck_map_has(present, c[1]):
+            None
+        else:
+            ctor := c[1]
+            name := "_"
+            if ctor == "bool:false":
+                name = "false"
+            elif ctor == "bool:true":
+                name = "true"
+            elif ctor == "option:None":
+                name = "None"
+            elif ctor == "option:Some":
+                name = "Some(_)"
+            elif ctor == "result:Ok":
+                name = "Ok(_)"
+            elif ctor == "result:Err":
+                name = "Err(_)"
+            elif ctor == "list:Nil":
+                name = "[]"
+            elif ctor == "list:Cons":
+                name = "[_ | _]"
+            push_back(missing, name)
+    missing = ck_sort_strings_small(missing)
+    return join(missing, ", ")
+
+fun ck_check_match_warnings(arms, node)=
+    rows := []
+    for arm in arms:
+        q := ck_row_of_patterns([arm[0]])
+        if not ck_useful(rows, q, 0):
+            ck_warn(arm, "unreachable-pattern", "unreachable match arm: an earlier arm always matches")
+        if len(arm[1]) == 0:
+            push_back(rows, q)
+    if ck_useful(rows, ck_wild_row(1), 0):
+        hint := ck_missing_hint(rows)
+        if hint != "":
+            ck_warn(node, "non-exhaustive-match", "non-exhaustive match: missing " + hint + "; add a wildcard arm (_)")
+        else:
+            ck_warn(node, "non-exhaustive-match", "non-exhaustive match: add a wildcard arm (_)")
+    return None
+
+fun ck_check_fun_warnings(node)=
+    clauses := node[2]
+    if len(clauses) == 0:
+        return None
+    arity := len(clauses[0][0])
+    i := 0
+    while i < len(clauses):
+        cl := clauses[i]
+        if len(cl[0]) != arity:
+            return None
+        for d in cl[1]:
+            if len(d) > 0:
+                return None
+        if len(cl) > 6 and len(cl[6]) > 0:
+            return None
+        if len(cl) > 7 and len(cl[7]) > 0:
+            return None
+        i = i + 1
+    rows := []
+    for cl in clauses:
+        q := ck_row_of_patterns(cl[0])
+        if not ck_useful(rows, q, 0):
+            ck_warn(cl, "unreachable-pattern", "unreachable function clause: an earlier clause always matches")
+        if len(cl[2]) == 0:
+            push_back(rows, q)
+    if ck_useful(rows, ck_wild_row(arity), 0):
+        hint := ck_missing_hint(rows)
+        if hint != "":
+            ck_warn(node, "non-exhaustive-match", "non-exhaustive function clauses: missing " + hint + "; add a catch-all clause")
+        else:
+            ck_warn(node, "non-exhaustive-match", "non-exhaustive function clauses: add a catch-all clause")
+    return None
+
 fun check_unit(stmts, file, modules, opaque_aliases)=
     ck_reset(file)
     ck_predeclare_body(stmts, false)
@@ -990,6 +1443,29 @@ fun check_unit(stmts, file, modules, opaque_aliases)=
     ck_check_stmts(stmts)
     return None
 
+fun ck_collect_pat_names(pat, out)=
+    if len(pat) == 0:
+        return None
+    tag := pat[0]
+    if tag == "pann":
+        ck_collect_pat_names(pat[1], out)
+    elif tag == "pvar":
+        if pat[1] != "_" and not ck_item_in_list(out, pat[1]):
+            push_back(out, pat[1])
+    elif tag == "plist" or tag == "ptuple":
+        for item in pat[1]:
+            ck_collect_pat_names(item, out)
+        if tag == "plist" and len(pat) > 2:
+            for rest in pat[2]:
+                ck_collect_pat_names(rest, out)
+    elif tag == "ptag":
+        for item in pat[2]:
+            ck_collect_pat_names(item, out)
+    elif tag == "pmap":
+        for child in pat[3]:
+            ck_collect_pat_names(child, out)
+    return None
+
 fun ck_collect_module_members(stmts, msym)=
     for st in stmts:
         if len(st) == 0:
@@ -999,6 +1475,11 @@ fun ck_collect_module_members(stmts, msym)=
                 msym[2][st[1]] = ck_func_symbol(st[1])
         elif st[0] == "actor":
             msym[2][st[1]] = ck_value_symbol(st[1])
+        elif st[0] == "destructure":
+            names := []
+            ck_collect_pat_names(st[1], names)
+            for name in names:
+                msym[2][name] = ck_value_symbol(name)
         elif st[0] == "effect":
             esym := ck_module_symbol(st[1], false)
             for op_item in st[2]:

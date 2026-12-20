@@ -1,0 +1,20 @@
+// 一次 handle 多个效应：子句用 Effect.op(...) 指明所属效应。
+effect Ask:
+    ask(): Int
+
+effect Log:
+    log(message: Str): None
+
+fun greet(): <Ask, Log> Int =
+    log("asking")
+    value := ask()
+    log("got {value}")
+    return value + 1
+
+result := handle Ask, Log:
+    Ask.ask() => 41
+    Log.log(message) =>
+        print(message)
+do:
+    greet()
+print(result)

@@ -2,8 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-GOPROXY=off go build -o simp ./cmd/simp
-./simp build --bundle -o bootstrap/simpc_stage1.lua selfhost
+luajit bootstrap/simpc_seed.lua selfhost/src/main.simp bootstrap/simpc_stage1.lua
 luajit bootstrap/simpc_stage1.lua selfhost/src/main.simp bootstrap/simpc_stage2.lua
 luajit bootstrap/simpc_stage2.lua selfhost/src/main.simp bootstrap/simpc_stage3.lua
 cmp bootstrap/simpc_stage2.lua bootstrap/simpc_stage3.lua
@@ -100,7 +99,7 @@ for actor_example in actor_counter actor_isolation actor_supervisor actor_upgrad
   diff -u "examples/concurrency/$actor_example.stdout" <(luajit "$tmp/$actor_example.lua")
 done
 
-for effect_example in algebraic_effects fail_as_effect actor_extensions; do
+for effect_example in algebraic_effects fail_as_effect actor_extensions multi_effect_handler; do
   luajit bootstrap/simpc_stage2.lua "examples/effects/$effect_example.simp" "$tmp/$effect_example.lua"
   diff -u "examples/effects/$effect_example.stdout" <(luajit "$tmp/$effect_example.lua")
 done
@@ -123,7 +122,8 @@ cp -r examples/projects/trail_report "$tmp/trailproj"
   luajit "$root/bootstrap/simpc_stage2.lua" sync
   grep -q 'github.com/example/units' simp.lock
   luajit "$root/bootstrap/simpc_stage2.lua" sync --locked
-  luajit "$root/bootstrap/simpc_stage2.lua" add --kind c Extra github.com/example/extra@v1.0.0
+  luajit "$root/bootstrap/simpc_stage2.lua" add --kind c --entry extra.c --cdef 'int extra(void);' Extra github.com/example/extra@v1.0.0
+  grep -q 'cdef' simp.toml
   grep -q 'Extra' simp.toml
   luajit "$root/bootstrap/simpc_stage2.lua" tidy
   ! grep -q 'Extra' simp.toml
@@ -199,6 +199,100 @@ printf 'use Units.meters\nprint(meters(4))\n' > "$tmp/remoteapp/src/main.simp"
   mv simp.lock.tmp simp.lock
   if SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" sync --locked > "$tmp/badlock.err" 2>&1; then
     echo "expected lock validation failure" >&2
+    exit 1
+  fi
+)
+
+
+# All standalone examples compile and match their expected stdout.
+for example in $(find examples -name '*.simp' -not -path '*/.*' | sort); do
+  case "$example" in
+    examples/projects/*) continue ;;
+  esac
+  out="$tmp/example_$(echo "$example" | tr '/' '_').lua"
+  luajit bootstrap/simpc_stage2.lua "$example" "$out"
+  diff -u "${example%.simp}.stdout" <(cd "$tmp" && timeout 10 luajit "$out")
+done
+
+# Multi-effect handlers, loop statement, CLI options, defer-errors and stubs.
+printf 'i := 0\nloop:\n    i = i + 1\n    if i >= 3:\n        break\nprint(i)\n' > "$tmp/loop.simp"
+luajit bootstrap/simpc_stage2.lua "$tmp/loop.simp" "$tmp/loop.lua"
+test "$(luajit "$tmp/loop.lua")" = "3"
+
+mkdir -p "$tmp/cli"
+cp examples/basics/hello_world.simp "$tmp/cli/hello_world.simp"
+(
+  cd "$tmp/cli"
+  luajit "$root/bootstrap/simpc_stage2.lua" hello_world.simp
+  test "$(luajit target/luajit/debug/single/hello_world.lua)" = "Hello, world!"
+  luajit "$root/bootstrap/simpc_stage2.lua" -o - hello_world.simp > stdout.lua
+  test "$(luajit stdout.lua)" = "Hello, world!"
+  luajit "$root/bootstrap/simpc_stage2.lua" build --release --target lua5.5 --bundle -o release.lua hello_world.simp
+  test "$(luajit release.lua)" = "Hello, world!"
+)
+mkdir -p "$tmp/defaultproj"
+cp -r examples/projects/trail_report/. "$tmp/defaultproj"
+luajit bootstrap/simpc_stage2.lua build --bundle "$tmp/defaultproj"
+test "$(luajit "$tmp/defaultproj/target/luajit/debug/bundle/main.lua")" = "$(printf 'Lake: 6000 m\nRidge: 10000 m')"
+
+printf 'fun broken()=\n    return missing\nfun ok()=\n    return 42\nprint(ok())\n' > "$tmp/deferred.simp"
+luajit bootstrap/simpc_stage2.lua --defer-errors -o "$tmp/deferred.lua" "$tmp/deferred.simp"
+grep -q 'simp: undefined-variable' "$tmp/deferred.lua"
+test "$(luajit "$tmp/deferred.lua")" = "42"
+
+printf 'fun public_fn()=\n    fun nested_unused()=\n        return 2\n    return 1\nprint(public_fn())\n' > "$tmp/dead.simp"
+luajit bootstrap/simpc_stage2.lua --stub-unused -o "$tmp/dead.lua" "$tmp/dead.simp"
+grep -q 'unreachable function nested_unused' "$tmp/dead.lua"
+test "$(luajit "$tmp/dead.lua")" = "1"
+
+printf 'fun f(x)=\n    return match x:\n        Some(v) => v\n' > "$tmp/warn.simp"
+luajit bootstrap/simpc_stage2.lua check "$tmp/warn.simp" > "$tmp/warn.out"
+grep -q 'warning: non-exhaustive match: missing None' "$tmp/warn.out"
+luajit bootstrap/simpc_stage2.lua check --json "$tmp/warn.simp" > "$tmp/warn.json"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d[0]["diagnostics"][0]["code"]=="non-exhaustive-match"' "$tmp/warn.json"
+
+mkdir -p "$tmp/unref/src"
+printf 'module = "github.com/example/unref"\n' > "$tmp/unref/simp.toml"
+printf 'print(1)\n' > "$tmp/unref/src/main.simp"
+printf 'fun broken()=\n    return nope\n' > "$tmp/unref/src/Other.simp"
+if luajit bootstrap/simpc_stage2.lua check "$tmp/unref" > "$tmp/unref.err" 2>&1; then
+  echo "expected unreferenced module diagnostic" >&2
+  exit 1
+fi
+grep -q 'Other.simp:2:' "$tmp/unref.err"
+
+# Lua dependency with a static require is bundled into the generated program.
+mkdir -p "$tmp/luarepo" "$tmp/luaapp/src"
+printf 'local helper = require("helper")\nreturn {fn = function(x) return helper(x) end}\n' > "$tmp/luarepo/lib.lua"
+printf 'return function(x) return x * 2 end\n' > "$tmp/luarepo/helper.lua"
+(
+  cd "$tmp/luarepo"
+  git init -q
+  git config user.email test@example.org
+  git config user.name Test
+  git add .
+  git commit -qm initial
+  git tag v1.0.0
+)
+printf 'module = "github.com/example/luaapp"\ntarget = "luajit"\n\n[dependencies]\nLuaKit = { git = "file://%s/luarepo", version = "v1.0.0", kind = "lua", entry = "lib.lua" }\n' "$tmp" > "$tmp/luaapp/simp.toml"
+printf 'use LuaKit.fn\nprint(fn(21))\n' > "$tmp/luaapp/src/main.simp"
+(
+  cd "$tmp/luaapp"
+  SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" sync
+  SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" build --bundle -o "$tmp/luaapp.lua" .
+)
+test "$(luajit "$tmp/luaapp.lua")" = "42"
+
+# --locked build rejects a tampered lock file.
+cp -r examples/projects/trail_report "$tmp/lockedproj"
+(
+  cd "$tmp/lockedproj"
+  luajit "$root/bootstrap/simpc_stage2.lua" build --locked -b -o "$tmp/locked_ok.lua" .
+  test "$(luajit "$tmp/locked_ok.lua")" = "$(printf 'Lake: 6000 m\nRidge: 10000 m')"
+  sed 's/"v1.0.0": "/"v1.0.0": "0000/' simp.lock > simp.lock.tmp
+  mv simp.lock.tmp simp.lock
+  if luajit "$root/bootstrap/simpc_stage2.lua" build --locked -b -o "$tmp/locked_bad.lua" . > "$tmp/locked_bad.err" 2>&1; then
+    echo "expected build --locked failure" >&2
     exit 1
   fi
 )

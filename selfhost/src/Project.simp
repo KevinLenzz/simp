@@ -121,6 +121,173 @@ fun proj_repo_normalize(s)=
         return proj_lower(r)
     return r
 
+fun proj_has_byte(s, target)=
+    return proj_find_byte(s, target, 1) >= 0
+
+fun proj_is_alpha(c)=
+    return (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+
+fun proj_is_digit(c)=
+    return c >= 48 and c <= 57
+
+fun proj_chars_ok(s, allow_dash, allow_dot, allow_uscore)=
+    if len(s) == 0:
+        return false
+    i := 1
+    while i <= len(s):
+        c := Lua.string.byte(s, i)
+        ok := proj_is_alpha(c) or proj_is_digit(c)
+        if allow_dash and c == 45:
+            ok = true
+        if allow_dot and c == 46:
+            ok = true
+        if allow_uscore and c == 95:
+            ok = true
+        if not ok:
+            return false
+        i = i + 1
+    return true
+
+fun proj_repo_valid(repo)=
+    if proj_starts_with(repo, "file:///"):
+        rest := Lua.string.sub(repo, 9, len(repo))
+        if len(rest) < 1:
+            return false
+        if proj_has_byte(rest, 0) or proj_has_byte(rest, 10) or proj_has_byte(rest, 13):
+            return false
+        return true
+    if proj_starts_with(repo, "https://"):
+        tail := Lua.string.sub(repo, 9, len(repo))
+        if len(tail) < 3 or proj_has_byte(tail, 63) or proj_has_byte(tail, 35) or proj_has_byte(tail, 92) or proj_has_byte(tail, 37) or proj_has_byte(tail, 32):
+            return false
+        slash1 := proj_find_byte(tail, 47, 1)
+        if slash1 <= 1:
+            return false
+        host := Lua.string.sub(tail, 1, slash1 - 1)
+        if proj_find_byte(host, 64, 1) >= 0:
+            return false
+        path := Lua.string.sub(tail, slash1 + 1, len(tail))
+        if proj_find_byte(path, 47, 1) <= 0:
+            return false
+        if proj_starts_with(path, "/") or proj_find_sub(path, "//") >= 0:
+            return false
+        return proj_chars_ok(host, true, true, false)
+    if proj_starts_with(repo, "github.com/"):
+        tail := Lua.string.sub(repo, 12, len(repo))
+        slash := proj_find_byte(tail, 47, 1)
+        if slash <= 1 or slash == len(tail):
+            return false
+        owner := Lua.string.sub(tail, 1, slash - 1)
+        name := Lua.string.sub(tail, slash + 1, len(tail))
+        if proj_find_byte(name, 47, 1) >= 0:
+            return false
+        return proj_chars_ok(owner, true, false, false) and proj_chars_ok(name, true, true, true)
+    return false
+
+fun proj_valid_alias(alias)=
+    if len(alias) == 0:
+        return false
+    c := Lua.string.byte(alias, 1)
+    if c < 65 or c > 90:
+        return false
+    return proj_chars_ok(Lua.string.sub(alias, 2, len(alias)), false, false, true) or len(alias) == 1
+
+fun proj_valid_target(t)=
+    return t == "luajit" or t == "lua5.4" or t == "lua5.5"
+
+fun proj_valid_entry(entry)=
+    if entry == "" or proj_starts_with(entry, "/") or proj_has_byte(entry, 92) or proj_has_byte(entry, 58) or proj_has_byte(entry, 0) or proj_has_byte(entry, 10) or proj_has_byte(entry, 13):
+        return false
+    if proj_find_sub(entry, "..") >= 0:
+        return false
+    start := 1
+    i := 1
+    while i <= len(entry) + 1:
+        at_end := i > len(entry)
+        if at_end or Lua.string.byte(entry, i) == 47:
+            seg := Lua.string.sub(entry, start, i - 1)
+            if seg == "" or seg == "." or seg == ".." or seg == ".git" or seg == "simp.lock" or seg == "vendor" or seg == "dist" or seg == "target":
+                return false
+            start = i + 1
+        i = i + 1
+    return true
+
+fun proj_validate_dependency(alias, dep, where)=
+    if not proj_valid_alias(alias):
+        fail(where + ": expected uppercase dependency alias, got \"" + alias + "\"")
+    repo := dep[1]
+    version := dep[2]
+    kind := dep[3]
+    entry := dep[4]
+    cdecl := ""
+    if len(dep) > 5:
+        cdecl = dep[5]
+    if not proj_repo_valid(repo):
+        fail(where + ": " + alias + ": invalid module repository \"" + repo + "\"")
+    if not proj_valid_version(version):
+        fail(where + ": " + alias + ": invalid version \"" + version + "\"")
+    if kind == "" or kind == "simp":
+        if entry != "" or cdecl != "":
+            fail(where + ": " + alias + ": simp dependencies cannot specify entry or cdef")
+        return None
+    if kind == "lua":
+        if cdecl != "":
+            fail(where + ": " + alias + ": lua dependencies cannot specify cdef")
+        if not cli_ends_with_p(entry, ".lua") or not proj_valid_entry(entry):
+            fail(where + ": " + alias + ": expected safe relative .lua entry, got \"" + entry + "\"")
+        return None
+    if kind == "c":
+        if not cli_ends_with_p(entry, ".c") or not proj_valid_entry(entry):
+            fail(where + ": " + alias + ": expected safe relative .c entry, got \"" + entry + "\"")
+        if cdecl != "":
+            if not cli_ends_with_p(cdecl, ";"):
+                fail(where + ": " + alias + ": c dependency cdef must end with a semicolon")
+        return None
+    fail(where + ": " + alias + ": unknown dependency kind \"" + kind + "\"")
+    return None
+
+fun cli_ends_with_p(s, suffix)=
+    return len(s) >= len(suffix) and Lua.string.sub(s, len(s) - len(suffix) + 1, len(s)) == suffix
+
+fun proj_validate_relative_dir(p, where)=
+    if p == "" or proj_starts_with(p, "/") or proj_find_sub(p, "..") >= 0:
+        fail(where + ": expected relative directory, got \"" + p + "\"")
+    return None
+
+fun proj_validate_manifest(m, where)=
+    if len(m) == 0 or m[0] == "":
+        fail(where + ": missing module")
+    if not proj_repo_valid(m[0]):
+        fail(where + ": invalid module repository \"" + m[0] + "\"")
+    target := m[4]
+    if target != "" and not proj_valid_target(target):
+        fail(where + ": invalid Lua target \"" + target + "\"")
+    for t in m[5]:
+        if not proj_valid_target(t):
+            fail(where + ": invalid Lua target \"" + t + "\"")
+    seen_aliases := []
+    for dep in m[1]:
+        if proj_name_in_list(seen_aliases, dep[0]):
+            fail(where + ": duplicate dependency alias \"" + dep[0] + "\"")
+        push_back(seen_aliases, dep[0])
+        proj_validate_dependency(dep[0], dep, where)
+    seen_repos := []
+    for pair in m[2]:
+        if not proj_repo_valid(pair[0]):
+            fail(where + ": invalid replacement repository \"" + pair[0] + "\"")
+        proj_validate_relative_dir(pair[1], where)
+        if proj_name_in_list(seen_repos, pair[0]):
+            fail(where + ": duplicate replacement for " + pair[0])
+        push_back(seen_repos, pair[0])
+    for member in m[3]:
+        proj_validate_relative_dir(member, where)
+    for ext in m[6]:
+        if not proj_valid_alias(ext[0]):
+            fail(where + ": invalid external alias \"" + ext[0] + "\"")
+        if ext[1] == "":
+            fail(where + ": invalid external \"" + ext[0] + "\"")
+    return None
+
 fun parse_manifest(src)=
     module_name := ""
     deps := []
@@ -183,7 +350,9 @@ fun project_manifest(root)=
     res := read_file(root + "/simp.toml")
     if is_err(res):
         return []
-    return parse_manifest(unwrap(res))
+    m := parse_manifest(unwrap(res))
+    proj_validate_manifest(m, root + "/simp.toml")
+    return m
 
 fun proj_toml_array(items)=
     if len(items) == 0:
@@ -200,10 +369,9 @@ fun proj_find_pair(items, key)=
     return []
 
 fun project_normalized_manifest(root)=
-    res := read_file(root + "/simp.toml")
-    if is_err(res):
+    m := project_manifest(root)
+    if len(m) == 0:
         fail("not a Simp project: " + root)
-    m := parse_manifest(unwrap(res))
     module_name := m[0]
     deps := m[1]
     replaces := m[2]
@@ -337,25 +505,149 @@ fun proj_lua_quote(s)=
     push_back(parts, `"`)
     return join(parts, "")
 
+fun proj_lua_word(c)=
+    return proj_is_alpha(c) or proj_is_digit(c) or c == 95
+
+fun proj_lua_requires(src)=
+    out := []
+    i := 1
+    n := len(src)
+    while i <= n:
+        c := Lua.string.byte(src, i)
+        if c == 45 and i + 1 <= n and Lua.string.byte(src, i + 1) == 45:
+            if i + 3 <= n and Lua.string.byte(src, i + 2) == 91 and Lua.string.byte(src, i + 3) == 91:
+                j := i + 4
+                while j + 1 <= n and not (Lua.string.byte(src, j) == 93 and Lua.string.byte(src, j + 1) == 93):
+                    j = j + 1
+                i = j + 2
+            else:
+                while i <= n and Lua.string.byte(src, i) != 10:
+                    i = i + 1
+        elif c == 34 or c == 39 or c == 96:
+            q := c
+            i = i + 1
+            while i <= n and Lua.string.byte(src, i) != q:
+                if Lua.string.byte(src, i) == 92 and i + 1 <= n:
+                    i = i + 2
+                else:
+                    i = i + 1
+            i = i + 1
+        elif proj_lua_word(c) and i + 6 <= n and Lua.string.sub(src, i, i + 6) == "require":
+            after := i + 7
+            if after <= n and proj_lua_word(Lua.string.byte(src, after)):
+                i = after
+            elif i > 1 and proj_lua_word(Lua.string.byte(src, i - 1)):
+                i = i + 1
+            else:
+                j := after
+                while j <= n and (Lua.string.byte(src, j) == 32 or Lua.string.byte(src, j) == 9 or Lua.string.byte(src, j) == 10 or Lua.string.byte(src, j) == 13):
+                    j = j + 1
+                if j <= n and Lua.string.byte(src, j) == 40:
+                    j = j + 1
+                    while j <= n and (Lua.string.byte(src, j) == 32 or Lua.string.byte(src, j) == 9 or Lua.string.byte(src, j) == 10 or Lua.string.byte(src, j) == 13):
+                        j = j + 1
+                q := 0
+                if j <= n:
+                    q = Lua.string.byte(src, j)
+                if q == 34 or q == 39:
+                    j = j + 1
+                    a := j
+                    while j <= n and Lua.string.byte(src, j) != q:
+                        if Lua.string.byte(src, j) == 92 and j + 1 <= n:
+                            j = j + 2
+                        else:
+                            j = j + 1
+                    name := Lua.string.sub(src, a, j - 1)
+                    if name != "" and not proj_name_in_list(out, name):
+                        push_back(out, name)
+                    i = j + 1
+                else:
+                    i = after
+        else:
+            i = i + 1
+    return out
+
+fun proj_lua_module_file(dir, name)=
+    base := ""
+    i := 1
+    while i <= len(name):
+        c := Lua.string.byte(name, i)
+        if c == 46:
+            base = base + "/"
+        else:
+            base = base + Lua.string.sub(name, i, i)
+        i = i + 1
+    for cand in [base + ".lua", base + "/init.lua"]:
+        if proj_valid_entry(cand) and path_exists(dir + "/" + cand) and not is_err(read_file(dir + "/" + cand)):
+            return cand
+    return ""
+
 fun proj_install_lua_dep(alias, dir, entry, ctx)=
-    if entry == "" or len(entry) < 4 or Lua.string.sub(entry, len(entry) - 3, len(entry)) != ".lua" or proj_find_sub(entry, "..") >= 0 or proj_starts_with(entry, "/"):
+    if not proj_valid_entry(entry) or not cli_ends_with_p(entry, ".lua"):
         fail("invalid Lua entry " + entry)
-    path := dir + "/" + entry
-    res := read_file(path)
-    if is_err(res):
-        fail("missing Lua dependency entry " + path)
-    src := unwrap(res)
-    if proj_starts_with(src, "#!"):
-        src = "--" + src
+    if is_err(read_file(dir + "/" + entry)):
+        fail("missing Lua dependency entry " + dir + "/" + entry)
+    queue := [entry]
+    seen := [entry]
+    sources := {}
+    names := {}
+    i := 0
+    while i < len(queue):
+        file := queue[i]
+        res := read_file(dir + "/" + file)
+        if is_err(res):
+            fail("missing Lua dependency file " + dir + "/" + file)
+        src := unwrap(res)
+        if proj_starts_with(src, "#!"):
+            src = "--" + src
+        sources[file] = src
+        for req in proj_lua_requires(src):
+            if not has_key(names, req):
+                target := proj_lua_module_file(dir, req)
+                if target == "":
+                    fail(dir + "/" + file + ": require \"" + req + "\": module not found")
+                names[req] = target
+                if not proj_name_in_list(seen, target):
+                    push_back(seen, target)
+                    push_back(queue, target)
+        i = i + 1
     var := proj_alloc_var(ctx, "dep")
     proj_add_external_binding(ctx, alias, var)
     proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
     proj_add_prelude_line(ctx, "do")
-    proj_add_prelude_line(ctx, "    local loader = loadstring or load")
-    proj_add_prelude_line(ctx, "    local chunk = assert(loader(" + proj_lua_quote(src) + ", " + proj_lua_quote("@" + alias + "/" + entry) + "))")
-    proj_add_prelude_line(ctx, "    local value = chunk()")
+    proj_add_prelude_line(ctx, `    local sources = {}`)
+    for file in seen:
+        proj_add_prelude_line(ctx, "    sources[" + proj_lua_quote(file) + "] = " + proj_lua_quote(sources[file]))
+    proj_add_prelude_line(ctx, `    local names = {}`)
+    for name in keys(names):
+        proj_add_prelude_line(ctx, "    names[" + proj_lua_quote(name) + "] = " + proj_lua_quote(names[name]))
+    proj_add_prelude_line(ctx, `    local cache, loaded = {}, {}`)
+    proj_add_prelude_line(ctx, "    local function compile(source, name, env)")
+    proj_add_prelude_line(ctx, "        local loader = loadstring or load")
+    proj_add_prelude_line(ctx, "        if setfenv then")
+    proj_add_prelude_line(ctx, "            local fn = assert(loader(source, '@" + alias + "/' .. name))")
+    proj_add_prelude_line(ctx, "            setfenv(fn, env)")
+    proj_add_prelude_line(ctx, "            return fn")
+    proj_add_prelude_line(ctx, "        end")
+    proj_add_prelude_line(ctx, "        return assert(loader(source, '@" + alias + "/' .. name, 't', env))")
+    proj_add_prelude_line(ctx, "    end")
+    proj_add_prelude_line(ctx, `    local env = setmetatable({}, {__index = _G})`)
+    proj_add_prelude_line(ctx, "    local function load_file(file)")
+    proj_add_prelude_line(ctx, "        if loaded[file] then return cache[file] end")
+    proj_add_prelude_line(ctx, "        local fn = compile(sources[file], file, env)")
+    proj_add_prelude_line(ctx, "        local value = fn()")
+    proj_add_prelude_line(ctx, "        loaded[file] = true")
+    proj_add_prelude_line(ctx, "        cache[file] = value")
+    proj_add_prelude_line(ctx, "        return value")
+    proj_add_prelude_line(ctx, "    end")
+    proj_add_prelude_line(ctx, "    env.require = function(name)")
+    proj_add_prelude_line(ctx, "        local resolved = names[tostring(name)]")
+    proj_add_prelude_line(ctx, "        assert(resolved, \"module '\" .. tostring(name) .. \"' not found\")")
+    proj_add_prelude_line(ctx, "        return load_file(resolved)")
+    proj_add_prelude_line(ctx, "    end")
+    proj_add_prelude_line(ctx, "    local value = load_file(" + proj_lua_quote(entry) + ")")
     proj_add_prelude_line(ctx, "    assert(type(value) == 'table' or type(value) == 'function', 'Lua entry must return a table or function')")
-    proj_add_prelude_line(ctx, "    if type(value) == 'function' then value = \{default = value\} end")
+    proj_add_prelude_line(ctx, `    if type(value) == 'function' then value = {default = value} end`)
     proj_add_prelude_line(ctx, "    for k, v in pairs(value) do " + var + "[tostring(k)] = v end")
     proj_add_prelude_line(ctx, "end")
     return None
@@ -1026,25 +1318,38 @@ fun project_init(root, module)=
         fail("simp.toml already exists in " + root)
     if module == "":
         fail("module path must not be empty")
+    normalized := proj_repo_normalize(module)
+    if not proj_repo_valid(normalized):
+        fail("invalid module repository \"" + module + "\"")
     make_dir(root)
-    unwrap(write_file(root + "/simp.toml", "module = \"" + module + "\"\ntarget = \"luajit\"\n"))
+    unwrap(write_file(root + "/simp.toml", "module = \"" + normalized + "\"\ntarget = \"luajit\"\n"))
     return None
 
-fun proj_dep_line(alias, repo, version, kind, entry)=
+fun proj_dep_line(alias, repo, version, kind, entry, cdecl)=
     line := alias + " = \{ git = \"" + repo + "\", version = \"" + version + "\""
     if kind != "":
         line = line + ", kind = \"" + kind + "\""
     if entry != "":
         line = line + ", entry = \"" + entry + "\""
+    if cdecl != "":
+        line = line + ", cdef = \"" + cdecl + "\""
     return line + " \}"
 
-fun project_add_dependency(root, alias, repo, version, kind, entry)=
+fun project_add_dependency(root, alias, repo, version, kind, entry, cdecl)=
     path := root + "/simp.toml"
     res := read_file(path)
     if is_err(res):
         fail("not a Simp project: " + root)
+    repo_n := proj_repo_normalize(repo)
+    dep := [alias, repo_n, version, kind, entry, cdecl]
+    proj_validate_dependency(alias, dep, path)
+    existing := project_manifest(root)
+    if len(existing) > 0:
+        old_dep := proj_find_pair(existing[1], alias)
+        if len(old_dep) > 0 and old_dep[1] != repo_n:
+            fail("alias " + alias + " already refers to " + old_dep[1])
     lines := proj_split_lines(unwrap(res))
-    new_line := proj_dep_line(alias, repo, version, kind, entry)
+    new_line := proj_dep_line(alias, repo_n, version, kind, entry, cdecl)
     dep_start := -1
     dep_end := len(lines)
     i := 0
@@ -1097,20 +1402,24 @@ fun project_add_dependency(root, alias, repo, version, kind, entry)=
 fun proj_collect_use_roots(dir, used)=
     for name in list_dir(dir):
         path := dir + "/" + name
-        res := read_file(path)
-        if is_err(res):
-            proj_collect_use_roots(path, used)
-        elif proj_starts_with(name, "") and len(name) >= 5 and Lua.string.sub(name, len(name) - 4, len(name)) == ".simp":
-            for raw in proj_split_lines(unwrap(res)):
-                line := proj_trim(raw)
-                if proj_starts_with(line, "use "):
-                    rest := proj_trim(Lua.string.sub(line, 5, len(line)))
-                    j := 1
-                    while j <= len(rest) and (Lua.string.byte(rest, j) >= 48 and Lua.string.byte(rest, j) <= 57 or Lua.string.byte(rest, j) >= 65 and Lua.string.byte(rest, j) <= 90 or Lua.string.byte(rest, j) >= 97 and Lua.string.byte(rest, j) <= 122 or Lua.string.byte(rest, j) == 95):
-                        j = j + 1
-                    root := Lua.string.sub(rest, 1, j - 1)
-                    if root != "" and not proj_name_in_list(used, root):
-                        push_back(used, root)
+        if proj_is_ignored(name) or name == "node_modules":
+            None
+        else:
+            res := read_file(path)
+            if is_err(res):
+                if not path_exists(path + "/simp.toml"):
+                    proj_collect_use_roots(path, used)
+            elif len(name) >= 5 and Lua.string.sub(name, len(name) - 4, len(name)) == ".simp":
+                for raw in proj_split_lines(unwrap(res)):
+                    line := proj_trim(raw)
+                    if proj_starts_with(line, "use "):
+                        rest := proj_trim(Lua.string.sub(line, 5, len(line)))
+                        j := 1
+                        while j <= len(rest) and (Lua.string.byte(rest, j) >= 48 and Lua.string.byte(rest, j) <= 57 or Lua.string.byte(rest, j) >= 65 and Lua.string.byte(rest, j) <= 90 or Lua.string.byte(rest, j) >= 97 and Lua.string.byte(rest, j) <= 122 or Lua.string.byte(rest, j) == 95):
+                            j = j + 1
+                        root := Lua.string.sub(rest, 1, j - 1)
+                        if root != "" and not proj_name_in_list(used, root):
+                            push_back(used, root)
     return None
 
 fun project_tidy(root)=
@@ -1118,7 +1427,7 @@ fun project_tidy(root)=
     if len(manifest) == 0:
         fail("not a Simp project: " + root)
     used := []
-    proj_collect_use_roots(root + "/src", used)
+    proj_collect_use_roots(root, used)
     manifest_path := root + "/simp.toml"
     res := read_file(manifest_path)
     if is_err(res):

@@ -1,17 +1,18 @@
 // Entry point for the bootstrap Simp compiler project.
 use Lexer.{lex, set_lex_file}
-use Parser.{parse_program, fail, set_source_file, parser_clear, parser_error_count, print_parser_diagnostics}
+use Parser.{parse_program, fail, set_source_file, parser_clear, parser_error_count, parser_errors, parser_diagnostics_snapshot, print_parser_diagnostics, print_parser_diagnostic_list, diagnostics_have_errors}
 use Modules.resolve_uses
-use Codegen.gen_program
+use Codegen.{gen_program, set_codegen_options}
 use Check.{check_loaded_program}
+use Reach.{unreachable_functions}
 use Runtime.runtime_bundle
 use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages, project_sync, project_tidy, project_init, project_add_dependency, project_vendor, proj_hash_text}
 
 fun new_ctx()=
     return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], [], [], {}]
 
-fun ctx_digest(src, ctx)=
-    parts := [src]
+fun ctx_digest(src, ctx, opts)=
+    parts := [src, str(opts[0]), str(opts[1]), str(opts[3]), str(opts[4])]
     for unit in ctx[3]:
         if len(unit) > 2:
             push_back(parts, unit[2])
@@ -62,6 +63,13 @@ fun abort_parse_errors()=
         exit(1)
     return None
 
+fun print_diag_if_errors()=
+    list := parser_diagnostics_snapshot()
+    if diagnostics_have_errors(list):
+        print_parser_diagnostic_list(list)
+        exit(1)
+    return None
+
 fun opaque_aliases(ctx)=
     out := []
     if len(ctx) > 14:
@@ -76,15 +84,325 @@ fun opaque_aliases(ctx)=
 
 fun check_program(stmts, ctx, file)=
     check_loaded_program(stmts, ctx[3], opaque_aliases(ctx), file)
-    abort_parse_errors()
     return None
+
+fun write_output(output, text)=
+    if output == "-":
+        write_stdout(text)
+        return None
+    dir := path_dirname(output)
+    if dir != "" and dir != ".":
+        make_dir(dir)
+    res := write_file(output, text)
+    if is_err(res):
+        fail("cannot write " + output + ": " + str(unwrap_err(res)))
+    return None
+
+fun codegen_for(stmts, ctx, opts)=
+    stubs := {}
+    if opts[4]:
+        stubs = unreachable_functions(stmts, ctx[3])
+    set_codegen_options(stubs, opts[3])
+    return gen_program(stmts, ctx)
+
+fun ok_despite_errors(opts)=
+    return opts[3]
+
+fun compile_file(input, output, opts)=
+    parser_clear()
+    res := read_file(input)
+    if is_err(res):
+        fail("cannot read " + input + ": " + str(unwrap_err(res)))
+    src := unwrap(res)
+    set_lex_file(input)
+    set_source_file(input)
+    toks := lex(src)
+    ps := [toks, 0, false, []]
+    stmts := parse_program(ps)
+    if not ok_despite_errors(opts):
+        abort_parse_errors()
+    ctx := new_ctx()
+    resolve_uses(stmts, path_dirname(input), ctx)
+    if not ok_despite_errors(opts):
+        abort_parse_errors()
+    check_program(stmts, ctx, input)
+    if not ok_despite_errors(opts):
+        print_diag_if_errors()
+    runtime_src := runtime_bundle(path_dirname(input))
+    code := codegen_for(stmts, ctx, opts)
+    write_output(output, runtime_src + "\n" + code + "\n")
+    return None
+
+fun compile_project(root, output, opts)=
+    parser_clear()
+    manifest := project_manifest(root)
+    if len(manifest) == 0:
+        fail("not a Simp project: " + root)
+    src := project_entry_source(root)
+    entry_file := root + "/src/main.simp"
+    if not path_exists(entry_file):
+        entry_file = root + "/src/lib.simp"
+    set_lex_file(entry_file)
+    set_source_file(entry_file)
+    toks := lex(src)
+    ps := [toks, 0, false, []]
+    stmts := parse_program(ps)
+    if not ok_despite_errors(opts):
+        abort_parse_errors()
+    ctx := new_ctx()
+    project_load_packages(root, manifest, ctx)
+    resolve_uses(stmts, root + "/src", ctx)
+    if not ok_despite_errors(opts):
+        abort_parse_errors()
+    check_program(stmts, ctx, entry_file)
+    if not ok_despite_errors(opts):
+        print_diag_if_errors()
+    runtime_src := runtime_bundle(root)
+    digest := proj_hash_text(join([ctx_digest(src, ctx, opts), runtime_src], "\n"))
+    if output != "-" and build_cache_read(root, output, digest):
+        return None
+    code := codegen_for(stmts, ctx, opts)
+    text := runtime_src + "\n" + code + "\n"
+    write_output(output, text)
+    if output != "-":
+        build_cache_write(root, output, digest)
+    return None
+
+fun compile_input(input, output, opts)=
+    if project_is_dir(input):
+        compile_project(input, output, opts)
+    else:
+        compile_file(input, output, opts)
+    return None
+
+// ---- path and option helpers ----
+
+fun cli_starts_with(s, prefix)=
+    return len(s) >= len(prefix) and Lua.string.sub(s, 1, len(prefix)) == prefix
+
+fun cli_ends_with(s, suffix)=
+    return len(s) >= len(suffix) and Lua.string.sub(s, len(s) - len(suffix) + 1, len(s)) == suffix
+
+fun cli_is_abs(p)=
+    return len(p) > 0 and Lua.string.byte(p, 1) == 47
+
+fun cli_normalize_path(p)=
+    abs := cli_is_abs(p)
+    parts := []
+    start := 1
+    i := 1
+    n := len(p)
+    while i <= n + 1:
+        at_end := i > n
+        is_sep := at_end or Lua.string.byte(p, i) == 47
+        if is_sep:
+            seg := Lua.string.sub(p, start, i - 1)
+            if seg == "" or seg == ".":
+                None
+            elif seg == "..":
+                if len(parts) > 0 and parts[len(parts) - 1] != "..":
+                    remove(parts, len(parts) - 1)
+                elif not abs:
+                    push_back(parts, seg)
+            else:
+                push_back(parts, seg)
+            start = i + 1
+        i = i + 1
+    if abs:
+        if len(parts) == 0:
+            return "/"
+        return "/" + join(parts, "/")
+    if len(parts) == 0:
+        return "."
+    return join(parts, "/")
+
+fun cli_abs_path(p)=
+    if cli_is_abs(p):
+        return cli_normalize_path(p)
+    return cli_normalize_path(cwd() + "/" + p)
+
+fun cli_find_project_root(start_dir)=
+    dir := cli_normalize_path(start_dir)
+    i := 0
+    while i < 64:
+        if path_exists(dir + "/simp.toml"):
+            return dir
+        parent := path_dirname(dir)
+        if parent == dir:
+            break
+        dir = parent
+        i = i + 1
+    return ""
+
+fun cli_valid_profile(p)=
+    return p == "debug" or p == "release"
+
+fun cli_valid_target(t)=
+    return t == "luajit" or t == "lua5.4" or t == "lua5.5"
+
+fun single_output_path(input, opts)=
+    absfile := cli_abs_path(input)
+    file_dir := path_dirname(absfile)
+    found := cli_find_project_root(file_dir)
+    root := ""
+    if found != "":
+        root = found
+    else:
+        cwd_abs := cli_abs_path(cwd())
+        if cli_starts_with(absfile, cwd_abs + "/"):
+            root = cwd_abs
+        else:
+            root = file_dir
+    rel := path_basename(absfile)
+    if cli_starts_with(absfile, root + "/"):
+        rel = Lua.string.sub(absfile, len(root) + 2, len(absfile))
+    stem := rel
+    if cli_ends_with(rel, ".simp"):
+        stem = Lua.string.sub(rel, 1, len(rel) - 5) + ".lua"
+    target := opts[1]
+    if target == "" and found != "":
+        m := project_manifest(found)
+        if len(m) > 0 and m[4] != "":
+            target = m[4]
+    if target == "":
+        target = "luajit"
+    return root + "/target/" + target + "/" + opts[0] + "/single/" + stem
+
+fun project_output_path(root, opts)=
+    manifest := project_manifest(root)
+    target := opts[1]
+    if target == "" and len(manifest) > 0 and manifest[4] != "":
+        target = manifest[4]
+    if target == "":
+        target = "luajit"
+    kind := "split"
+    if opts[2]:
+        kind = "bundle"
+    return root + "/target/" + target + "/" + opts[0] + "/" + kind + "/main.lua"
+
+fun output_name(input, opts)=
+    if project_is_dir(input):
+        return project_output_path(input, opts)
+    return single_output_path(input, opts)
+
+fun parse_compile_args(args, allow_project)=
+    profile := ""
+    release := false
+    target := ""
+    output := ""
+    bundle := false
+    strict := false
+    defer_errors := false
+    stub_unused := false
+    locked := false
+    positional := []
+    i := 0
+    stop := false
+    while i < len(args):
+        arg := args[i]
+        if stop:
+            push_back(positional, arg)
+            i = i + 1
+        elif arg == "--":
+            stop = true
+            i = i + 1
+        elif arg == "-h" or arg == "--help":
+            print("usage: simpc [options] INPUT [OUTPUT] | simpc build [options] [INPUT]")
+            exit(0)
+        elif arg == "-o" or arg == "--output":
+            if i + 1 >= len(args):
+                fail("missing value after " + arg)
+            output = args[i + 1]
+            i = i + 2
+        elif cli_starts_with(arg, "--output="):
+            output = Lua.string.sub(arg, 10, len(arg))
+            i = i + 1
+        elif arg == "-b" or arg == "--bundle":
+            if not allow_project:
+                fail("unknown option \"" + arg + "\"")
+            bundle = true
+            i = i + 1
+        elif arg == "-r" or arg == "--release":
+            release = true
+            i = i + 1
+        elif arg == "-p" or arg == "--profile":
+            if i + 1 >= len(args):
+                fail("missing value after " + arg)
+            profile = args[i + 1]
+            i = i + 2
+        elif cli_starts_with(arg, "--profile="):
+            profile = Lua.string.sub(arg, 11, len(arg))
+            i = i + 1
+        elif arg == "-t" or arg == "--target":
+            if i + 1 >= len(args):
+                fail("missing value after " + arg)
+            target = args[i + 1]
+            i = i + 2
+        elif cli_starts_with(arg, "--target="):
+            target = Lua.string.sub(arg, 10, len(arg))
+            i = i + 1
+        elif arg == "-s" or arg == "--strict":
+            strict = true
+            i = i + 1
+        elif arg == "-d" or arg == "--defer-errors":
+            defer_errors = true
+            i = i + 1
+        elif arg == "-u" or arg == "--stub-unused":
+            stub_unused = true
+            i = i + 1
+        elif arg == "-n" or arg == "--native":
+            fail("native builds are no longer supported; Simp compiles to pure Lua")
+        elif arg == "-l" or arg == "--locked":
+            if not allow_project:
+                fail("unknown option \"" + arg + "\"")
+            locked = true
+            i = i + 1
+        elif len(arg) > 1 and Lua.string.byte(arg, 1) == 45:
+            fail("unknown option \"" + arg + "\"")
+        else:
+            push_back(positional, arg)
+            i = i + 1
+    if release:
+        if profile != "" and profile != "release":
+            fail("--release conflicts with --profile " + profile)
+        profile = "release"
+    if profile == "":
+        profile = "debug"
+    if not cli_valid_profile(profile):
+        fail("invalid profile \"" + profile + "\": use debug or release")
+    if target != "" and not cli_valid_target(target):
+        fail("invalid Lua target \"" + target + "\"")
+    if strict and defer_errors:
+        fail("--strict conflicts with --defer-errors")
+    return [[profile, target, bundle, defer_errors, stub_unused, locked], positional, output]
+
+fun run_build_cli(args)=
+    parsed := parse_compile_args(args, true)
+    opts := parsed[0]
+    positional := parsed[1]
+    output := parsed[2]
+    if len(positional) > 1:
+        fail("usage: simpc build [options] [INPUT]")
+    input := "."
+    if len(positional) == 1:
+        input = positional[0]
+    if opts[5] and project_is_dir(input):
+        project_sync(input, true)
+    if output == "":
+        output = output_name(input, opts)
+    elif project_is_dir(input) and not opts[2] and output != "-":
+        output = output + "/main.lua"
+    compile_input(input, output, opts)
+    return None
+
+// ---- check command ----
 
 fun is_simp_file(name)=
     return len(name) >= 5 and Lua.string.sub(name, len(name) - 4, len(name)) == ".simp"
 
 fun collect_simp_files(dir, out)=
     for name in list_dir(dir):
-        if name != "packages" and name != "vendor" and name != "target" and name != "node_modules" and name != ".git" and name != ".simp":
+        if name != "packages" and name != "vendor" and name != "target" and name != "node_modules" and name != ".git" and name != ".simp" and not cli_starts_with(name, ".simp-"):
             path := dir + "/" + name
             res := read_file(path)
             if is_err(res):
@@ -100,183 +418,151 @@ fun proj_name_in_list_main(items, want)=
             return true
     return false
 
-fun parse_all_sources(files)=
-    for path in files:
-        res := read_file(path)
-        if is_err(res):
-            fail("cannot read " + path + ": " + str(unwrap_err(res)))
-        set_lex_file(path)
-        set_source_file(path)
-        toks := lex(unwrap(res))
-        ps := [toks, 0, false, []]
-        parse_program(ps)
-    return None
-
-fun compile_file(input, output)=
-    parser_clear()
-    res := read_file(input)
-    if is_err(res):
-        fail("cannot read " + input + ": " + str(unwrap_err(res)))
-    src := unwrap(res)
-    set_lex_file(input)
-    set_source_file(input)
-    toks := lex(src)
-    ps := [toks, 0, false, []]
-    stmts := parse_program(ps)
-    abort_parse_errors()
-    ctx := new_ctx()
-    resolve_uses(stmts, path_dirname(input), ctx)
-    abort_parse_errors()
-    check_program(stmts, ctx, input)
-    runtime_src := runtime_bundle(path_dirname(input))
-    code := gen_program(stmts, ctx)
-    unwrap(write_file(output, runtime_src + "\n" + code + "\n"))
-    return None
-
-fun compile_project(root, output)=
-    parser_clear()
-    manifest := project_manifest(root)
-    if len(manifest) == 0:
-        fail("not a Simp project: " + root)
-    src := project_entry_source(root)
-    entry_file := root + "/src/main.simp"
-    if not path_exists(entry_file):
-        entry_file = root + "/src/lib.simp"
-    set_lex_file(entry_file)
-    set_source_file(entry_file)
-    toks := lex(src)
-    ps := [toks, 0, false, []]
-    stmts := parse_program(ps)
-    ctx := new_ctx()
-    project_load_packages(root, manifest, ctx)
-    resolve_uses(stmts, root + "/src", ctx)
-    abort_parse_errors()
-    check_program(stmts, ctx, entry_file)
-    runtime_src := runtime_bundle(root)
-    digest := proj_hash_text(join([ctx_digest(src, ctx), runtime_src], "\n"))
-    if build_cache_read(root, output, digest):
-        return None
-    code := gen_program(stmts, ctx)
-    unwrap(write_file(output, runtime_src + "\n" + code + "\n"))
-    build_cache_write(root, output, digest)
-    return None
-
-fun compile_input(input, output)=
-    if project_is_dir(input):
-        compile_project(input, output)
-    else:
-        compile_file(input, output)
-    return None
-
-fun output_name(input)=
-    if len(input) >= 5 and Lua.string.sub(input, len(input) - 4, len(input)) == ".simp":
-        return Lua.string.sub(input, 1, len(input) - 5) + ".lua"
-    if project_is_dir(input):
-        return input + "/main.lua"
-    return input + ".lua"
-
-fun check_project_syntax(root, manifest)=
+fun project_check_files(root, manifest)=
     files := []
     if path_exists(root + "/src"):
         collect_simp_files(root + "/src", files)
     if path_exists(root + "/lib.simp"):
         if not proj_name_in_list_main(files, root + "/lib.simp"):
             push_back(files, root + "/lib.simp")
-    for member in manifest[3]:
-        mdir := root + "/" + member
-        if path_exists(mdir + "/src"):
-            collect_simp_files(mdir + "/src", files)
-    for pair in manifest[2]:
-        pdir := root + "/" + pair[1]
-        if path_exists(pdir + "/src"):
-            collect_simp_files(pdir + "/src", files)
-    parse_all_sources(files)
-    abort_parse_errors()
+    if len(manifest) > 3:
+        for member in manifest[3]:
+            mdir := root + "/" + member
+            if path_exists(mdir + "/src"):
+                collect_simp_files(mdir + "/src", files)
+    if len(manifest) > 2:
+        for pair in manifest[2]:
+            pdir := root + "/" + pair[1]
+            if path_exists(pdir + "/src"):
+                collect_simp_files(pdir + "/src", files)
+    return files
+
+fun diag_same(a, b)=
+    if len(a) < 4 or len(b) < 4:
+        return false
+    if a[0] != b[0] or a[1] != b[1] or a[2] != b[2] or a[3] != b[3]:
+        return false
+    if len(a) > 4 and len(b) > 4 and a[4] != b[4]:
+        return false
+    if len(a) > 5 and len(b) > 5 and a[5] != b[5]:
+        return false
+    return true
+
+fun diag_append_unique(all, more)=
+    for d in more:
+        seen := false
+        for prev in all:
+            if diag_same(prev, d):
+                seen = true
+        if not seen:
+            push_back(all, d)
     return None
 
-fun check_project_semantics(root, manifest)=
+fun check_one_source(file, root, manifest, all_diags)=
     parser_clear()
-    src := project_entry_source(root)
-    entry_file := root + "/src/main.simp"
-    if not path_exists(entry_file):
-        entry_file = root + "/src/lib.simp"
-    set_lex_file(entry_file)
-    set_source_file(entry_file)
-    toks := lex(src)
-    ps := [toks, 0, false, []]
-    stmts := parse_program(ps)
-    ctx := new_ctx()
-    project_load_packages(root, manifest, ctx)
-    resolve_uses(stmts, root + "/src", ctx)
-    check_program(stmts, ctx, entry_file)
-    gen_program(stmts, ctx)
-    return None
-
-fun check_single_file(input)=
-    parser_clear()
-    parse_all_sources([input])
-    abort_parse_errors()
-    parser_clear()
-    res := read_file(input)
+    res := read_file(file)
     if is_err(res):
-        fail("cannot read " + input + ": " + str(unwrap_err(res)))
-    set_lex_file(input)
-    set_source_file(input)
+        fail("cannot read " + file + ": " + str(unwrap_err(res)))
+    set_lex_file(file)
+    set_source_file(file)
     toks := lex(unwrap(res))
     ps := [toks, 0, false, []]
     stmts := parse_program(ps)
     ctx := new_ctx()
-    resolve_uses(stmts, path_dirname(input), ctx)
-    check_program(stmts, ctx, input)
-    gen_program(stmts, ctx)
+    if root != "" and len(manifest) > 0:
+        project_load_packages(root, manifest, ctx)
+    resolve_uses(stmts, path_dirname(file), ctx)
+    check_program(stmts, ctx, file)
+    snap := parser_diagnostics_snapshot()
+    diag_append_unique(all_diags, snap)
+    if not diagnostics_have_errors(snap):
+        gen_program(stmts, ctx)
     return None
 
-fun check_input(input)=
-    if project_is_dir(input):
-        manifest := project_manifest(input)
-        parser_clear()
-        check_project_syntax(input, manifest)
-        check_project_semantics(input, manifest)
-    else:
-        dir := path_dirname(input)
-        if path_basename(dir) == "src":
-            root := path_dirname(dir)
-            if project_is_dir(root):
-                manifest := project_manifest(root)
-                parser_clear()
-                check_project_syntax(root, manifest)
-                check_project_semantics(root, manifest)
-                return None
-        check_single_file(input)
-    return None
+fun diag_file_collect(files, all_diags)=
+    out := []
+    for f in files:
+        if not proj_name_in_list_main(out, f):
+            push_back(out, f)
+    for d in all_diags:
+        if d[0] != "" and not proj_name_in_list_main(out, d[0]):
+            push_back(out, d[0])
+    return out
 
-fun run_build_cli(args)=
-    output := ""
+fun check_json_report(files, all_diags)=
+    display := diag_file_collect(files, all_diags)
+    entries := []
+    for f in display:
+        dparts := []
+        for d in all_diags:
+            if d[0] == f:
+                sev := 1
+                if len(d) > 4 and d[4] == "warning":
+                    sev = 2
+                code := "syntax"
+                if len(d) > 5:
+                    code = d[5]
+                line := str(d[1] - 1)
+                col := str(d[2] - 1)
+                obj := `{"range":{"start":{"line":` + line + `,"character":` + col + `},"end":{"line":` + line + `,"character":` + col + `}},"severity":` + str(sev) + `,"code":"` + json_escape(code) + `","source":"simp","message":"` + json_escape(d[3]) + `"}`
+                push_back(dparts, obj)
+        entry := `{"file":"` + json_escape(f) + `","diagnostics":[` + join(dparts, ",") + `]}`
+        push_back(entries, entry)
+    return "[" + join(entries, ",") + "]"
+
+fun run_check_cli(args)=
+    json_mode := false
     positional := []
     i := 0
     while i < len(args):
-        a := args[i]
-        if a == "-o" or a == "--output":
-            if i + 1 >= len(args):
-                fail("missing output path after " + a)
-            output = args[i + 1]
-            i = i + 2
-        elif a == "--bundle" or a == "--locked":
+        arg := args[i]
+        if arg == "--json" or arg == "-j":
+            json_mode = true
             i = i + 1
-        elif len(a) > 1 and Lua.string.sub(a, 1, 2) == "--":
-            i = i + 1
+        elif arg == "-h" or arg == "--help":
+            print("usage: simpc check [--json] [file|project]")
+            exit(0)
+        elif len(arg) > 1 and Lua.string.byte(arg, 1) == 45:
+            fail("unknown option \"" + arg + "\"")
         else:
-            push_back(positional, a)
+            push_back(positional, arg)
             i = i + 1
-    input := "."
     if len(positional) > 1:
-        fail("usage: simpc build [--bundle] [-o OUTPUT] [INPUT]")
+        fail("usage: simpc check [--json] [file|project]")
+    input := "."
     if len(positional) == 1:
         input = positional[0]
-    if output == "":
-        output = output_name(input)
-    compile_input(input, output)
+    files := []
+    root := ""
+    manifest := []
+    if project_is_dir(input):
+        root = input
+        manifest = project_manifest(root)
+        files = project_check_files(root, manifest)
+    elif path_basename(path_dirname(input)) == "src":
+        cand := path_dirname(path_dirname(input))
+        if project_is_dir(cand):
+            root = cand
+            manifest = project_manifest(root)
+            files = [input]
+        else:
+            files = [input]
+    else:
+        files = [input]
+    if len(files) == 0:
+        fail("no .simp sources found in " + input)
+    all_diags := []
+    for f in files:
+        check_one_source(f, root, manifest, all_diags)
+    if json_mode:
+        print(check_json_report(files, all_diags))
+    elif len(all_diags) > 0:
+        print_parser_diagnostic_list(all_diags)
+    if diagnostics_have_errors(all_diags):
+        exit(1)
     return None
+
+// ---- package commands ----
 
 fun split_at_version(spec)=
     i := len(spec)
@@ -295,88 +581,146 @@ fun repo_alias(repo)=
         name = Lua.string.sub(name, 1, len(name) - 4)
     if len(name) == 0:
         fail("cannot derive dependency alias")
-    first := Lua.string.byte(name, 1)
-    if first >= 97 and first <= 122:
-        name = Lua.string.char(first - 32) + Lua.string.sub(name, 2, len(name))
-    return name
+    out := []
+    cur := []
+    j := 1
+    while j <= len(name) + 1:
+        at_end := j > len(name)
+        c := 0
+        if not at_end:
+            c = Lua.string.byte(name, j)
+        if at_end or c == 45 or c == 46 or c == 95:
+            if len(cur) > 0:
+                first := cur[0]
+                if first >= 97 and first <= 122:
+                    first = first - 32
+                push_back(cur, 0)
+                remove(cur, len(cur) - 1)
+                push_back(out, Lua.string.char(first) + join(cur, ""))
+                cur = []
+        else:
+            push_back(cur, Lua.string.sub(name, j, j))
+        j = j + 1
+    return join(out, "")
+    return None
 
 fun run_add_cli(args)=
     alias := ""
     kind := ""
     entry := ""
+    cdecl := ""
     positional := []
     i := 0
     while i < len(args):
         a := args[i]
-        if a == "--kind" or a == "--entry":
+        if a == "--kind" or a == "-k" or a == "--entry" or a == "-e" or a == "--cdef" or a == "-c":
             if i + 1 >= len(args):
                 fail("missing value after " + a)
-            if a == "--kind":
-                kind = args[i + 1]
+            val := args[i + 1]
+            if a == "--kind" or a == "-k":
+                kind = val
+            elif a == "--entry" or a == "-e":
+                entry = val
             else:
-                entry = args[i + 1]
+                cdecl = val
             i = i + 2
-        elif len(a) > 1 and Lua.string.sub(a, 1, 2) == "--":
-            i = i + 1
+        elif a == "-h" or a == "--help":
+            print("usage: simpc add [--kind KIND] [--entry FILE] [--cdef DECL] [Alias] REPO@v1.2.3")
+            exit(0)
+        elif len(a) > 1 and Lua.string.byte(a, 1) == 45:
+            fail("unknown option \"" + a + "\"")
         else:
             push_back(positional, a)
             i = i + 1
     if len(positional) == 1:
         spec := split_at_version(positional[0])
         alias = repo_alias(spec[0])
-        project_add_dependency(".", alias, spec[0], spec[1], kind, entry)
+        project_add_dependency(".", alias, spec[0], spec[1], kind, entry, cdecl)
     elif len(positional) == 2:
         spec := split_at_version(positional[1])
-        project_add_dependency(".", positional[0], spec[0], spec[1], kind, entry)
+        project_add_dependency(".", positional[0], spec[0], spec[1], kind, entry, cdecl)
     else:
-        fail("usage: simpc add [--kind KIND] [--entry FILE] [Alias] REPO@v1.2.3")
+        fail("usage: simpc add [--kind KIND] [--entry FILE] [--cdef DECL] [Alias] REPO@v1.2.3")
+    return None
+
+fun print_help()=
+    print("usage: simpc <command> [options]")
+    print("  simpc [options] INPUT [OUTPUT]   compile a file or project to Lua")
+    print("  simpc build [options] [INPUT]    build a project or file")
+    print("  simpc check [--json] [INPUT]     check sources without generating Lua")
+    print("  simpc init MODULE                create simp.toml")
+    print("  simpc add [options] [Alias] REPO@v1.2.3")
+    print("  simpc sync [--locked]            resolve dependencies and write simp.lock")
+    print("  simpc tidy                       remove unused dependencies")
+    print("  simpc vendor                     copy locked dependencies into vendor/")
+    print("  options: -o/--output PATH|-  -b/--bundle  -r/--release  -p/--profile NAME")
+    print("           -t/--target luajit|lua5.4|lua5.5  -s/--strict  -d/--defer-errors")
+    print("           -u/--stub-unused  -l/--locked")
     return None
 
 fun main()=
     args := cli_args()
     if len(args) == 0:
-        print("usage: simpc INPUT.simp OUTPUT.lua | simpc build [-o OUTPUT] [INPUT] | simpc check [INPUT] | simpc init/sync/tidy/add/vendor")
-        exit(1)
+        print_help()
         return None
-    if args[0] == "build":
+    cmd := args[0]
+    if cmd == "help" or cmd == "--help" or cmd == "-h":
+        print_help()
+        return None
+    if cmd == "build":
         run_build_cli(args.slice(1, len(args)))
         return None
-    if args[0] == "check":
-        input := "."
-        if len(args) > 1:
-            input = args[1]
-        check_input(input)
+    if cmd == "check":
+        run_check_cli(args.slice(1, len(args)))
         return None
-    if args[0] == "init":
+    if cmd == "serve":
+        fail("serve is not provided by the self-hosted pure Lua compiler")
+        return None
+    if cmd == "init":
         if len(args) != 2:
             fail("usage: simpc init MODULE")
         project_init(".", args[1])
         return None
-    if args[0] == "sync":
+    if cmd == "sync":
         locked := false
-        if len(args) > 1 and args[1] == "--locked":
+        if len(args) > 2:
+            fail("usage: simpc sync [--locked]")
+        if len(args) == 2:
+            if args[1] != "--locked" and args[1] != "-l":
+                fail("usage: simpc sync [--locked]")
             locked = true
         project_sync(".", locked)
         return None
-    if args[0] == "tidy":
+    if cmd == "tidy":
+        if len(args) != 1:
+            fail("usage: simpc tidy")
         project_tidy(".")
         return None
-    if args[0] == "add":
+    if cmd == "add":
         run_add_cli(args.slice(1, len(args)))
         return None
-    if args[0] == "vendor":
+    if cmd == "vendor":
+        if len(args) != 1:
+            fail("usage: simpc vendor")
         project_vendor(".")
         return None
-    if args[0] == "-o":
-        if len(args) < 3:
-            fail("usage: simpc -o OUTPUT INPUT")
-        compile_input(args[2], args[1])
+    parsed := parse_compile_args(args, false)
+    opts := parsed[0]
+    positional := parsed[1]
+    output := parsed[2]
+    if len(positional) == 2 and output == "":
+        compile_input(positional[0], positional[1], opts)
         return None
-    if len(args) < 2:
-        print("usage: simpc INPUT.simp OUTPUT.lua")
-        exit(1)
+    if len(positional) != 1:
+        print_help()
+        exit(2)
         return None
-    compile_input(args[0], args[1])
+    input := positional[0]
+    if output == "":
+        output = output_name(input, opts)
+    elif project_is_dir(input) and not opts[2] and output != "-":
+        output = output + "/main.lua"
+    compile_input(input, output, opts)
     return None
 
 main()

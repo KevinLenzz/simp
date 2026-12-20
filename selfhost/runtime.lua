@@ -126,6 +126,11 @@ local function render(v,active)
     return left..table.concat(parts,', ')..right
 end
 function R.str(v) return render(v,{}) end
+function R.write_stdout(s)
+    assert(type(s)=='string','write_stdout expects a string')
+    io.write(s)
+    return R.None
+end
 function R.print(...)
     local out = {}
     for i=1,select('#',...) do out[i]=R.str(select(i,...)) end
@@ -763,21 +768,45 @@ local function ensure_common_cdefs()
     if common_cdefs_ready then return end
     native().cdef[[
 int abs(int);
-long labs(long);
+int labs(long);
+long long llabs(long long);
 double fabs(double);
 double sqrt(double);
 double pow(double, double);
 double floor(double);
 double ceil(double);
+double round(double);
 double exp(double);
 double log(double);
+double log2(double);
+double log10(double);
 double sin(double);
 double cos(double);
 double tan(double);
+double asin(double);
+double acos(double);
+double atan(double);
+double atan2(double, double);
+double fmod(double, double);
+double fmin(double, double);
+double fmax(double, double);
 size_t strlen(const char *);
 int strcmp(const char *, const char *);
+int strncmp(const char *, const char *, size_t);
+int strcpy(char *, const char *);
+int strcat(char *, const char *);
+char *strchr(const char *, int);
+char *strstr(const char *, const char *);
+int atoi(const char *);
+long atol(const char *);
 int toupper(int);
 int tolower(int);
+int isalpha(int);
+int isdigit(int);
+int isspace(int);
+int isalnum(int);
+int isupper(int);
+int islower(int);
 ]]
     common_cdefs_ready=true
 end

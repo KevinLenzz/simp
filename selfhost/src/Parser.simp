@@ -4,10 +4,14 @@ $diag_file := ""
 $diags := []
 $failed := false
 $node_pos := {}
+$node_errors := {}
 $last_error_msg := ""
+$last_error_code := "syntax"
+$typedefs := []
 
 fun set_source_file(name)=
     $diag_file = name
+    $typedefs = []
     return None
 
 fun parser_clear()=
@@ -16,7 +20,10 @@ fun parser_clear()=
     $diags = []
     $failed = false
     $node_pos = {}
+    $node_errors = {}
     $last_error_msg = ""
+    $last_error_code = "syntax"
+    $typedefs = []
     return None
 
 fun record_node(node, tok)=
@@ -48,38 +55,118 @@ fun node_file(node, fallback)=
         return fallback
     return $node_pos[node][2]
 
-fun add_diagnostic(file, line, col, msg)=
-    entry := [file, line, col, msg]
+fun diag_entry_same(a, b)=
+    if len(a) < 4 or len(b) < 4:
+        return false
+    if a[0] != b[0] or a[1] != b[1] or a[2] != b[2] or a[3] != b[3]:
+        return false
+    if len(a) > 4 and len(b) > 4 and a[4] != b[4]:
+        return false
+    if len(a) > 5 and len(b) > 5 and a[5] != b[5]:
+        return false
+    return true
+
+fun add_error(file, line, col, msg, code)=
+    entry := [file, line, col, msg, "error", code]
     for prev in $diags:
-        if prev[0] == file and prev[1] == line and prev[2] == col and prev[3] == msg:
+        if diag_entry_same(prev, entry):
             return None
     push_back($diags, entry)
     return None
 
+fun add_warning(file, line, col, msg, code)=
+    entry := [file, line, col, msg, "warning", code]
+    for prev in $diags:
+        if diag_entry_same(prev, entry):
+            return None
+    push_back($diags, entry)
+    return None
+
+fun add_diagnostic(file, line, col, msg)=
+    add_error(file, line, col, msg, "syntax")
+    return None
+
 fun parser_error_count()=
-    return len($diags)
+    count := 0
+    for d in $diags:
+        if len(d) < 5 or d[4] != "warning":
+            count = count + 1
+    return count
+
+fun parser_warning_count()=
+    count := 0
+    for d in $diags:
+        if len(d) > 4 and d[4] == "warning":
+            count = count + 1
+    return count
 
 fun parser_errors()=
     return $diags
 
-fun print_parser_diagnostics()=
+fun parser_diagnostics_snapshot()=
+    out := []
     for d in $diags:
-        if d[0] != "":
-            print("simpc: " + d[0] + ":" + str(d[1]) + ":" + str(d[2]) + ": " + d[3])
-        else:
-            print("simpc: " + str(d[1]) + ":" + str(d[2]) + ": " + d[3])
+        push_back(out, copy_list_p(d))
+    return out
+
+fun copy_list_p(items)=
+    out := []
+    for item in items:
+        push_back(out, item)
+    return out
+
+fun parser_clear_diagnostics()=
+    $diags = []
     return None
 
-fun pfail(msg)=
+fun diagnostics_have_errors(list)=
+    for d in list:
+        if len(d) < 5 or d[4] != "warning":
+            return true
+    return false
+
+fun print_parser_diagnostic_list(list)=
+    for d in list:
+        sev := ""
+        if len(d) > 4 and d[4] == "warning":
+            sev = "warning: "
+        if d[0] != "":
+            print("simpc: " + d[0] + ":" + str(d[1]) + ":" + str(d[2]) + ": " + sev + d[3])
+        else:
+            print("simpc: " + str(d[1]) + ":" + str(d[2]) + ": " + sev + d[3])
+    return None
+
+fun print_parser_diagnostics()=
+    print_parser_diagnostic_list($diags)
+    return None
+
+fun record_node_error(node, code, msg)=
+    if len(node) == 0:
+        return None
+    if not has_key($node_errors, node):
+        $node_errors[node] = [code, msg]
+    return None
+
+fun node_error(node)=
+    if not has_key($node_errors, node):
+        return []
+    return $node_errors[node]
+
+fun pfail_code(msg, code)=
     $last_error_msg = msg
+    $last_error_code = code
     tok := $diag_tok
     line := 1
     col := 1
     if len(tok) > 3 and tok[2] > 0:
         line = tok[2]
         col = tok[3]
-    add_diagnostic($diag_file, line, col, msg)
+    add_error($diag_file, line, col, msg, code)
     $failed = true
+    return None
+
+fun pfail(msg)=
+    pfail_code(msg, "syntax")
     return None
 
 fun fail(msg)=
@@ -256,8 +343,9 @@ fun parse_program(ps)=
             start_tok := tk(ps)
             stmt := parse_statement(ps)
             if $failed:
-                err_node := ["error_stmt", $last_error_msg]
+                err_node := ["error_stmt", $last_error_msg, $last_error_code]
                 record_node(err_node, start_tok)
+                record_node_error(err_node, $last_error_code, $last_error_msg)
                 push_back(stmts, err_node)
                 clear_pending_doc(ps)
                 recover_statement(ps, start)
@@ -281,8 +369,9 @@ fun parse_block(ps)=
             start_tok := tk(ps)
             stmt := parse_statement(ps)
             if $failed:
-                err_node := ["error_stmt", $last_error_msg]
+                err_node := ["error_stmt", $last_error_msg, $last_error_code]
                 record_node(err_node, start_tok)
+                record_node_error(err_node, $last_error_code, $last_error_msg)
                 push_back(stmts, err_node)
                 clear_pending_doc(ps)
                 recover_statement(ps, start)
@@ -322,6 +411,14 @@ fun parse_while(ps)=
     need(ps, ":")
     body := parse_block(ps)
     return ["while", cond, body]
+
+fun parse_loop_stmt(ps)=
+    if $failed:
+        return ["error"]
+    adv(ps)
+    need(ps, ":")
+    body := parse_block(ps)
+    return ["loop", body]
 
 fun parse_pattern_multi(ps)=
     if $failed:
@@ -396,6 +493,29 @@ fun parse_map_pattern(ps, typ)=
                 break
     return ["pmap", typ, map_keys, pats]
 
+fun in_list_p(items, want)=
+    for item in items:
+        if item == want:
+            return true
+    return false
+
+fun pat_plain_string(raw)=
+    if len(raw) < 2:
+        return false
+    if Lua.string.byte(raw, 1) == 96:
+        return true
+    i := 2
+    last := len(raw) - 1
+    while i <= last:
+        c := Lua.string.byte(raw, i)
+        if c == 92:
+            i = i + 2
+        elif c == 123:
+            return false
+        else:
+            i = i + 1
+    return true
+
 fun parse_pattern_inner(ps)=
     if $failed:
         return ["pwild"]
@@ -415,6 +535,9 @@ fun parse_pattern_inner(ps)=
         return ["pwild"]
     if kind == "num":
         adv(ps)
+        if tt(ps) == "<>" or tt(ps) == "+" or tt(ps) == "..":
+            pfail("string prefix pattern requires a string literal before " + tt(ps))
+            return ["plit", ["num", text]]
         return ["plit", ["num", text]]
     if text == "^":
         adv(ps)
@@ -432,6 +555,10 @@ fun parse_pattern_inner(ps)=
     if kind == "str":
         adv(ps)
         if tt(ps) == "<>" or tt(ps) == "+" or tt(ps) == "..":
+            opname := tt(ps)
+            if not pat_plain_string(text):
+                pfail("string prefix pattern requires a string literal without interpolation before " + opname)
+                return ["plit", ["str", text]]
             adv(ps)
             return ["pprefix", ["str", text], parse_pattern(ps)]
         return ["plit", ["str", text]]
@@ -465,8 +592,12 @@ fun parse_pattern_inner(ps)=
             while true:
                 if $failed:
                     break
+                if tt(ps) == "|":
+                    pfail("list tail needs an element before |")
+                    break
                 push_back(items, parse_pattern(ps))
-                if eat(ps, "|"):
+                if tt(ps) == "|":
+                    adv(ps)
                     rest = [parse_pattern(ps)]
                     need(ps, "]")
                     break
@@ -481,7 +612,13 @@ fun parse_pattern_inner(ps)=
             while true:
                 if $failed:
                     break
+                if tt(ps) == "|":
+                    pfail("list tail needs an element before |")
+                    break
                 push_back(items, parse_pattern(ps))
+                if tt(ps) == "|":
+                    pfail("tuple pattern cannot have a | tail")
+                    break
                 if not eat(ps, ","):
                     need(ps, ")")
                     break
@@ -541,11 +678,18 @@ fun parse_params(ps, closing)=
     rest := []
     kw := []
     shared := 0
+    default_seen := false
     if not eat(ps, ")"):
         while true:
             if $failed:
                 break
+            if len(kw) > 0:
+                pfail("** parameter must be last")
+                break
             if tt(ps) == "*" or tt(ps) == "**":
+                if default_seen:
+                    pfail("default parameters cannot be followed by * or **")
+                    break
                 star := tt(ps)
                 adv(ps)
                 pat := parse_pattern(ps)
@@ -553,10 +697,17 @@ fun parse_params(ps, closing)=
                     pat = ["pann", pat, read_annotation(ps, "param")]
                 if star == "**":
                     kw = pat
+                elif len(rest) > 0:
+                    pfail("duplicate * parameter")
+                    break
                 else:
                     rest = pat
             else:
-                push_back(params, parse_pattern(ps))
+                if len(rest) > 0:
+                    pfail("expected ** parameter after * parameter")
+                    break
+                pat := parse_pattern(ps)
+                push_back(params, pat)
                 push_back(defaults, [])
                 if eat(ps, ":"):
                     toks := read_annotation(ps, "param")
@@ -566,7 +717,17 @@ fun parse_params(ps, closing)=
                         j = j + 1
                     shared = len(params)
                 if eat(ps, `\\`):
+                    if closing == "|":
+                        pfail("default parameters are only supported on named functions")
+                        break
+                    if pat[0] != "pvar":
+                        pfail("default parameter must be a simple name")
+                        break
                     defaults[len(defaults) - 1] = [parse_expr(ps)]
+                    default_seen = true
+                elif default_seen:
+                    pfail("required parameter cannot follow a default parameter")
+                    break
             if not eat(ps, ","):
                 need(ps, closing)
                 break
@@ -582,16 +743,28 @@ fun parse_closure_params(ps)=
     while true:
         if $failed:
             break
+        if len(kw) > 0:
+            pfail("** parameter must be last")
+            break
         if tt(ps) == "*" or tt(ps) == "**":
             star := tt(ps)
             adv(ps)
             pat := parse_pattern(ps)
             if star == "**":
                 kw = pat
+            elif len(rest) > 0:
+                pfail("duplicate * parameter")
+                break
             else:
                 rest = pat
         else:
+            if len(rest) > 0:
+                pfail("expected ** parameter after * parameter")
+                break
             pat := parse_pattern(ps)
+            if tt(ps) == `\\`:
+                pfail("default parameters are only supported on named functions")
+                break
             if eat(ps, ":"):
                 pat = ["pann", pat, read_annotation(ps, "closure_param")]
             push_back(params, pat)
@@ -657,6 +830,12 @@ fun parse_typedef(ps)=
         return ["error"]
     adv(ps)
     name := tt(ps)
+    if len(name) == 0 or Lua.string.byte(name, 1) < 65 or Lua.string.byte(name, 1) > 90:
+        pfail("expected uppercase type alias name, got \"" + name + "\"")
+    if in_list_p($typedefs, name):
+        pfail("duplicate type alias \"" + name + "\"")
+    else:
+        push_back($typedefs, name)
     adv(ps)
     params := []
     while tt(ps) == "'":
@@ -843,6 +1022,7 @@ fun parse_effect(ps)=
     need_kind(ps, "nl")
     need_kind(ps, "indent")
     ops := []
+    seen_ops := []
     while not $failed and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
         if tk_kind(ps) == "nl" or tk_kind(ps) == "doc":
             adv(ps)
@@ -852,6 +1032,10 @@ fun parse_effect(ps)=
                 break
             op_tok := tk(ps)
             op_name := tt(ps)
+            if in_list_p(seen_ops, op_name):
+                pfail("duplicate operation \"" + op_name + "\" in effect " + name)
+            else:
+                push_back(seen_ops, op_name)
             adv(ps)
             if tt(ps) != "(":
                 pfail("expected ( after operation name")
@@ -879,8 +1063,19 @@ fun parse_handle(ps)=
     if tk_kind(ps) != "name":
         pfail("expected effect name after handle")
         return ["error"]
-    effect := tt(ps)
-    adv(ps)
+    effects := []
+    while true:
+        if tk_kind(ps) != "name":
+            pfail("expected effect name after handle")
+            break
+        eff := tt(ps)
+        if in_list_p(effects, eff):
+            pfail("duplicate effect \"" + eff + "\" in handle")
+        else:
+            push_back(effects, eff)
+        adv(ps)
+        if not eat(ps, ","):
+            break
     need(ps, ":")
     need_kind(ps, "nl")
     need_kind(ps, "indent")
@@ -893,8 +1088,23 @@ fun parse_handle(ps)=
                 pfail("expected operation name in handler")
                 break
             op_tok := tk(ps)
-            op_name := tt(ps)
+            first_name := tt(ps)
             adv(ps)
+            op_effect := ""
+            op_name := first_name
+            if eat(ps, "."):
+                op_effect = first_name
+                if tk_kind(ps) != "name":
+                    pfail("expected operation name after effect prefix")
+                    break
+                op_name = tt(ps)
+                adv(ps)
+            if len(effects) > 1 and op_effect == "":
+                pfail("multi-effect handler clauses must name their effect, e.g. Effect.op(...)")
+                break
+            if len(effects) == 1 and op_effect != "" and op_effect != effects[0]:
+                pfail("handler clause effect \"" + op_effect + "\" does not match handled effect \"" + effects[0] + "\"")
+                break
             if tt(ps) != "(":
                 pfail("expected ( after handler operation")
                 break
@@ -916,7 +1126,7 @@ fun parse_handle(ps)=
                 e := parse_expr(ps)
                 end_statement(ps)
                 body = [["expr", e]]
-            clause_node := [op_name, params, guard, body]
+            clause_node := [op_name, params, guard, body, op_effect]
             record_node(clause_node, op_tok)
             push_back(clauses, clause_node)
     need_kind(ps, "dedent")
@@ -931,7 +1141,9 @@ fun parse_handle(ps)=
     else:
         e := parse_expr(ps)
         body = [["expr", e]]
-    return ["handle", effect, clauses, body]
+    if len(effects) > 1:
+        return ["handle_multi", effects, clauses, body]
+    return ["handle", effects[0], clauses, body]
 
 fun parse_actor(ps)=
     if $failed:
@@ -959,6 +1171,7 @@ fun parse_actor(ps)=
     states := []
     handlers := []
     seen_handler := false
+    seen_states := []
     while not $failed and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
         if tk_kind(ps) == "nl" or tk_kind(ps) == "doc":
             adv(ps)
@@ -972,6 +1185,10 @@ fun parse_actor(ps)=
                 pfail("expected state name")
                 break
             sname := tt(ps)
+            if in_list_p(seen_states, sname):
+                pfail("duplicate actor state \"" + sname + "\"")
+            else:
+                push_back(seen_states, sname)
             adv(ps)
             typ := []
             if eat(ps, ":"):
@@ -1050,6 +1267,9 @@ fun parse_statement_inner(ps)=
             end_statement(ps)
             return ["decl", name, ["decorate", decorators, val]]
         pfail("expected function or declaration after decorator")
+    if text == "end" or text == "try" or text == "catch":
+        pfail_code("unsupported keyword \"" + text + "\"", "unsupported-keyword")
+        return ["error"]
     if text == "use":
         return parse_use(ps)
     if text == "typedef":
@@ -1076,7 +1296,20 @@ fun parse_statement_inner(ps)=
     if text == "go" and next_tt(ps) != ":=" and next_tt(ps) != "=" and next_tt(ps) != ":":
         pfail("`go` goroutine syntax was removed; use actors and spawn")
         return ["error"]
-    if (t[0] == "name" or text == "block") and next_tt(ps) == ":" and tok_at(ps, 2)[0] == "nl":
+    if text == "loop" and next_tt(ps) == ":" and tok_at(ps, 2)[0] == "nl":
+        return parse_loop_stmt(ps)
+    if text == "block" and tok_at(ps, 1)[0] == "name" and tok_at(ps, 2)[1] == ":" and tok_at(ps, 3)[0] == "nl":
+        label := tok_at(ps, 1)[1]
+        adv(ps)
+        adv(ps)
+        adv(ps)
+        if len(ps) < 4:
+            push_back(ps, [])
+        push_back(ps[3], label)
+        body := parse_block(ps)
+        remove(ps[3], len(ps[3]) - 1)
+        return ["labeled", label, body]
+    if t[0] == "name" and next_tt(ps) == ":" and tok_at(ps, 2)[0] == "nl":
         label := text
         adv(ps)
         adv(ps)
@@ -1291,6 +1524,7 @@ fun parse_match_expr(ps)=
         if tk_kind(ps) == "nl":
             adv(ps)
         else:
+            arm_tok := tk(ps)
             pat := parse_pattern_multi(ps)
             guard := []
             if eat(ps, "when"):
@@ -1306,7 +1540,9 @@ fun parse_match_expr(ps)=
                 e := parse_expr(ps)
                 body = [["expr", e]]
                 end_statement(ps)
-            push_back(arms, [pat, guard, body])
+            arm := [pat, guard, body]
+            record_node(arm, arm_tok)
+            push_back(arms, arm)
     need_kind(ps, "dedent")
     ps[2] = true
     return ["matchexpr", subjects, arms]
@@ -1390,6 +1626,9 @@ fun parse_closure_body(ps)=
         if eat(ps, `}`):
             break
         need(ps, ";")
+        if tt(ps) == `}`:
+            pfail("trailing semicolon in closure")
+            break
         if eat(ps, `}`):
             break
     return body
@@ -1505,6 +1744,9 @@ fun parse_primary_inner(ps)=
             return ["tag", name, args]
         return ["atom", name]
     if kind == "name":
+        if text == "nil":
+            pfail("use None instead of nil")
+            return ["none"]
         return ["var", text]
     pfail("unexpected token " + token_label(ps))
     return ["none"]
