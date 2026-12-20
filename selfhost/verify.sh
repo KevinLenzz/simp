@@ -37,4 +37,21 @@ luajit "$tmp/stdlib.lua" > "$tmp/stdlib.out"
 grep -q '^3 3 3.5 10$' "$tmp/stdlib.out"
 grep -q '^6 (3, 2)$' "$tmp/stdlib.out"
 
+luajit bootstrap/simpc_stage2.lua examples/patterns/pin_and_rebind.simp "$tmp/pin.lua"
+test "$(luajit "$tmp/pin.lua")" = "$(printf 'true false\nmatched pin\nmissed pin\ntrue false\n5 100\ntrue false')"
+
+luajit bootstrap/simpc_stage2.lua examples/patterns/destructuring.simp "$tmp/destructure.lua"
+test "$(luajit "$tmp/destructure.lua")" = "2 5"
+
+luajit bootstrap/simpc_stage2.lua examples/patterns/function_heads.simp "$tmp/heads.lua"
+luajit "$tmp/heads.lua" > "$tmp/heads.out"
+grep -q '^10$' "$tmp/heads.out"
+grep -q '^many:1,2,\[3, 4\]$' "$tmp/heads.out"
+
+luajit bootstrap/simpc_stage2.lua examples/basics/labeled_break.simp "$tmp/labeled.lua"
+test "$(luajit "$tmp/labeled.lua")" = "$(printf '0\ndone')"
+
+luajit bootstrap/simpc_stage2.lua examples/effects/expression_propagation.simp "$tmp/propagate.lua"
+test "$(luajit "$tmp/propagate.lua")" = "$(printf 'None\n(false, ok+yes, right)\n5\nNone')"
+
 printf 'bootstrap fixed point and sample checks OK\n'

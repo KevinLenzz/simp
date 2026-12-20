@@ -1882,7 +1882,7 @@ P["path_ext"] = R.fn("path_ext",assert(R["path_ext"]),"Return the final extensio
 
 
 
-function simp_Lexer__is_letter(...) local A,K=R.args(...)
+simp_Lexer__is_letter = R.fn("is_letter", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -1892,8 +1892,8 @@ function simp_Lexer__is_letter(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for is_letter")
-end
-function simp_Lexer__is_digit(...) local A,K=R.args(...)
+end)
+simp_Lexer__is_digit = R.fn("is_digit", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -1903,8 +1903,8 @@ function simp_Lexer__is_digit(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for is_digit")
-end
-function simp_Lexer__is_space(...) local A,K=R.args(...)
+end)
+simp_Lexer__is_space = R.fn("is_space", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -1914,8 +1914,8 @@ function simp_Lexer__is_space(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for is_space")
-end
-function simp_Lexer__is_newline(...) local A,K=R.args(...)
+end)
+simp_Lexer__is_newline = R.fn("is_newline", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -1925,8 +1925,8 @@ function simp_Lexer__is_newline(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for is_newline")
-end
-function simp_Lexer__newline_len(...) local A,K=R.args(...)
+end)
+simp_Lexer__newline_len = R.fn("newline_len", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src", "i", "n"},false,false) then
@@ -1941,8 +1941,8 @@ function simp_Lexer__newline_len(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for newline_len")
-end
-function simp_Lexer__lex_at_line_start(...) local A,K=R.args(...)
+end)
+simp_Lexer__lex_at_line_start = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"st"},false,false) then
@@ -1997,8 +1997,8 @@ function simp_Lexer__lex_at_line_start(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for lex_at_line_start")
-end
-function simp_Lexer__scan_one(...) local A,K=R.args(...)
+end)
+simp_Lexer__scan_one = R.fn("scan_one", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"st"},false,false) then
@@ -2138,8 +2138,8 @@ function simp_Lexer__scan_one(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for scan_one")
-end
-function simp_Lexer__lex(...) local A,K=R.args(...)
+end)
+simp_Lexer__lex = R.fn("lex", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src"},false,false) then
@@ -2166,8 +2166,8 @@ function simp_Lexer__lex(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for lex")
-end
-function simp_Parser__fail(...) local A,K=R.args(...)
+end)
+simp_Parser__fail = R.fn("fail", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"msg"},false,false) then
@@ -2179,8 +2179,8 @@ function simp_Parser__fail(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for fail")
-end
-function simp_Parser__tk(...) local A,K=R.args(...)
+end)
+simp_Parser__tk = R.fn("tk", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2195,8 +2195,8 @@ function simp_Parser__tk(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for tk")
-end
-function simp_Parser__tt(...) local A,K=R.args(...)
+end)
+simp_Parser__tt = R.fn("tt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2206,8 +2206,8 @@ function simp_Parser__tt(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for tt")
-end
-function simp_Parser__tk_kind(...) local A,K=R.args(...)
+end)
+simp_Parser__tk_kind = R.fn("tk_kind", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2217,8 +2217,8 @@ function simp_Parser__tk_kind(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for tk_kind")
-end
-function simp_Parser__next_tt(...) local A,K=R.args(...)
+end)
+simp_Parser__next_tt = R.fn("next_tt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2233,8 +2233,8 @@ function simp_Parser__next_tt(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for next_tt")
-end
-function simp_Parser__tok_at(...) local A,K=R.args(...)
+end)
+simp_Parser__tok_at = R.fn("tok_at", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "offset"},false,false) then
@@ -2250,8 +2250,8 @@ function simp_Parser__tok_at(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for tok_at")
-end
-function simp_Parser__adv(...) local A,K=R.args(...)
+end)
+simp_Parser__adv = R.fn("adv", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2262,8 +2262,8 @@ function simp_Parser__adv(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for adv")
-end
-function simp_Parser__eat(...) local A,K=R.args(...)
+end)
+simp_Parser__eat = R.fn("eat", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "text"},false,false) then
@@ -2278,8 +2278,8 @@ function simp_Parser__eat(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for eat")
-end
-function simp_Parser__need(...) local A,K=R.args(...)
+end)
+simp_Parser__need = R.fn("need", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "text"},false,false) then
@@ -2293,8 +2293,8 @@ function simp_Parser__need(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for need")
-end
-function simp_Parser__need_kind(...) local A,K=R.args(...)
+end)
+simp_Parser__need_kind = R.fn("need_kind", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
@@ -2309,8 +2309,8 @@ function simp_Parser__need_kind(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for need_kind")
-end
-function simp_Parser__end_statement(...) local A,K=R.args(...)
+end)
+simp_Parser__end_statement = R.fn("end_statement", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2327,8 +2327,8 @@ function simp_Parser__end_statement(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for end_statement")
-end
-function simp_Parser__prec(...) local A,K=R.args(...)
+end)
+simp_Parser__prec = R.fn("prec", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"oper"},false,false) then
@@ -2353,8 +2353,8 @@ function simp_Parser__prec(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for prec")
-end
-function simp_Parser__parse_program(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_program = R.fn("parse_program", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2372,8 +2372,8 @@ function simp_Parser__parse_program(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_program")
-end
-function simp_Parser__parse_block(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_block = R.fn("parse_block", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2394,8 +2394,8 @@ function simp_Parser__parse_block(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_block")
-end
-function simp_Parser__parse_if(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_if = R.fn("parse_if", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2424,8 +2424,8 @@ function simp_Parser__parse_if(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_if")
-end
-function simp_Parser__parse_while(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_while = R.fn("parse_while", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2439,8 +2439,8 @@ function simp_Parser__parse_while(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_while")
-end
-function simp_Parser__parse_pattern_multi(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_pattern_multi = R.fn("parse_pattern_multi", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2461,8 +2461,8 @@ function simp_Parser__parse_pattern_multi(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_pattern_multi")
-end
-function simp_Parser__parse_for(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_for = R.fn("parse_for", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
@@ -2482,8 +2482,8 @@ function simp_Parser__parse_for(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_for")
-end
-function simp_Parser__parse_map_pattern(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_map_pattern = R.fn("parse_map_pattern", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "typ"},false,false) then
@@ -2540,8 +2540,8 @@ function simp_Parser__parse_map_pattern(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_map_pattern")
-end
-function simp_Parser__parse_pattern(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_pattern = R.fn("parse_pattern", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2567,8 +2567,18 @@ function simp_Parser__parse_pattern(...) local A,K=R.args(...)
                 do local unused = R.call(simp_Parser__adv, v_ps) end
                 do return R.list("plit", R.list("num", v_text)) end
             end
+            if (R.bin("==", v_text, "^") or R.bin("==", v_text, "$")) then
+                do local unused = R.call(simp_Parser__adv, v_ps) end
+                local v_name = R.call(simp_Parser__tt, v_ps)
+                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do return R.list("plit", R.list("var", v_name)) end
+            end
             if R.bin("==", v_kind, "str") then
                 do local unused = R.call(simp_Parser__adv, v_ps) end
+                if ((R.bin("==", R.call(simp_Parser__tt, v_ps), "<>") or R.bin("==", R.call(simp_Parser__tt, v_ps), "+")) or R.bin("==", R.call(simp_Parser__tt, v_ps), "..")) then
+                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                    do return R.list("pprefix", R.list("str", v_text), R.call(simp_Parser__parse_pattern, v_ps)) end
+                end
                 do return R.list("plit", R.list("str", v_text)) end
             end
             if R.bin("==", v_kind, "atom") then
@@ -2642,8 +2652,8 @@ function simp_Parser__parse_pattern(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_pattern")
-end
-function simp_Parser__parse_params(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_params = R.fn("parse_params", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2675,8 +2685,8 @@ function simp_Parser__parse_params(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_params")
-end
-function simp_Parser__parse_function(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_function = R.fn("parse_function", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2718,8 +2728,8 @@ function simp_Parser__parse_function(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_function")
-end
-function simp_Parser__parse_use(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_use = R.fn("parse_use", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2760,8 +2770,61 @@ function simp_Parser__parse_use(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_use")
-end
-function simp_Parser__parse_statement(...) local A,K=R.args(...)
+end)
+simp_Parser__label_active = R.fn("label_active", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ps", "name"},false,false) then
+            local v_ps = R.patternArg(A,K,0, "ps")
+            local v_name = R.patternArg(A,K,1, "name")
+            if R.bin("<", R.call(P["len"], v_ps), R.num("4")) then
+                do return false end
+            end
+            for _item in R.iter(R.get(v_ps, R.num("3"))) do
+                local v_label = _item
+                if R.bin("==", v_label, v_name) then
+                    do return true end
+                end
+            end
+            do return false end
+            do return R.None end
+        end
+    end
+    error("no matching clause for label_active")
+end)
+simp_Parser__scan_top_assign = R.fn("scan_top_assign", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ps", "want"},false,false) then
+            local v_ps = R.patternArg(A,K,0, "ps")
+            local v_want = R.patternArg(A,K,1, "want")
+            local v_toks = R.get(v_ps, R.num("0"))
+            local v_i = R.get(v_ps, R.num("1"))
+            local v_depth = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_toks)) do
+                local v_t = R.get(v_toks, v_i)
+                local v_kind = R.get(v_t, R.num("0"))
+                local v_text = R.get(v_t, R.num("1"))
+                if (((R.bin("==", v_kind, "nl") or R.bin("==", v_kind, "eof")) or R.bin("==", v_kind, "indent")) or R.bin("==", v_kind, "dedent")) then
+                    do return false end
+                end
+                if (R.bin("==", v_depth, R.num("0")) and R.bin("==", v_text, v_want)) then
+                    do return true end
+                end
+                if ((R.bin("==", v_text, "(") or R.bin("==", v_text, "[")) or R.bin("==", v_text, "{")) then
+                    v_depth = R.bin("+", v_depth, R.num("1"))
+                elseif ((R.bin("==", v_text, ")") or R.bin("==", v_text, "]")) or R.bin("==", v_text, "}")) then
+                    v_depth = R.bin("-", v_depth, R.num("1"))
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return false end
+            do return R.None end
+        end
+    end
+    error("no matching clause for scan_top_assign")
+end)
+simp_Parser__parse_statement = R.fn("parse_statement", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2773,6 +2836,18 @@ function simp_Parser__parse_statement(...) local A,K=R.args(...)
             end
             if R.bin("==", v_text, "fun") then
                 do return R.call(simp_Parser__parse_function, v_ps) end
+            end
+            if (((R.bin("==", R.get(v_t, R.num("0")), "name") or R.bin("==", v_text, "block")) and R.bin("==", R.call(simp_Parser__next_tt, v_ps), ":")) and R.bin("==", R.get(R.call(simp_Parser__tok_at, v_ps, R.num("2")), R.num("0")), "nl")) then
+                local v_label = v_text
+                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(simp_Parser__adv, v_ps) end
+                if R.bin("<", R.call(P["len"], v_ps), R.num("4")) then
+                    do local unused = R.call(P["push_back"], v_ps, R.list()) end
+                end
+                do local unused = R.call(P["push_back"], R.get(v_ps, R.num("3")), v_label) end
+                local v_body = R.call(simp_Parser__parse_block, v_ps)
+                do local unused = R.call(P["remove"], R.get(v_ps, R.num("3")), R.bin("-", R.call(P["len"], R.get(v_ps, R.num("3"))), R.num("1"))) end
+                do return R.list("labeled", v_label, v_body) end
             end
             if R.bin("==", v_text, "if") then
                 do return R.call(simp_Parser__parse_if, v_ps) end
@@ -2799,6 +2874,12 @@ function simp_Parser__parse_statement(...) local A,K=R.args(...)
                     do local unused = R.call(simp_Parser__need_kind, v_ps, "nl") end
                     do return R.list("break") end
                 end
+                local v_nxt = R.call(simp_Parser__tk, v_ps)
+                if ((R.bin("==", R.get(v_nxt, R.num("0")), "name") and R.bin("==", R.get(R.call(simp_Parser__tok_at, v_ps, R.num("1")), R.num("0")), "nl")) and R.call(simp_Parser__label_active, v_ps, R.get(v_nxt, R.num("1")))) then
+                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                    do local unused = R.call(simp_Parser__end_statement, v_ps) end
+                    do return R.list("break_label", R.get(v_nxt, R.num("1"))) end
+                end
                 local v_e = R.call(simp_Parser__parse_expr, v_ps)
                 do local unused = R.call(simp_Parser__end_statement, v_ps) end
                 do return R.list("break_value", v_e) end
@@ -2809,6 +2890,13 @@ function simp_Parser__parse_statement(...) local A,K=R.args(...)
                 local v_e = R.call(simp_Parser__parse_expr, v_ps)
                 do local unused = R.call(simp_Parser__end_statement, v_ps) end
                 do return R.list("decl", v_text, v_e) end
+            end
+            if R.call(simp_Parser__scan_top_assign, v_ps, ":=") then
+                local v_pat = R.call(simp_Parser__parse_pattern_multi, v_ps)
+                do local unused = R.call(simp_Parser__need, v_ps, ":=") end
+                local v_e = R.call(simp_Parser__parse_expr, v_ps)
+                do local unused = R.call(simp_Parser__end_statement, v_ps) end
+                do return R.list("destructure", v_pat, v_e) end
             end
             local v_e = R.call(simp_Parser__parse_expr, v_ps)
             if R.bin("==", R.call(simp_Parser__tt, v_ps), "=") then
@@ -2823,8 +2911,8 @@ function simp_Parser__parse_statement(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_statement")
-end
-function simp_Parser__parse_expr(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_expr = R.fn("parse_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2834,8 +2922,8 @@ function simp_Parser__parse_expr(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_expr")
-end
-function simp_Parser__parse_binary(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_binary = R.fn("parse_binary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "minp"},false,false) then
@@ -2857,8 +2945,8 @@ function simp_Parser__parse_binary(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_binary")
-end
-function simp_Parser__parse_unary(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_unary = R.fn("parse_unary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2873,8 +2961,8 @@ function simp_Parser__parse_unary(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_unary")
-end
-function simp_Parser__parse_postfix(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_postfix = R.fn("parse_postfix", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2904,6 +2992,9 @@ function simp_Parser__parse_postfix(...) local A,K=R.args(...)
                     local v_key = R.call(simp_Parser__parse_expr, v_ps)
                     do local unused = R.call(simp_Parser__need, v_ps, "]") end
                     v_e = R.list("index", v_e, v_key)
+                elseif R.bin("==", R.call(simp_Parser__tt, v_ps), "?") then
+                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                    v_e = R.list("propagate", v_e)
                 else
                     do break end
                 end
@@ -2913,8 +3004,8 @@ function simp_Parser__parse_postfix(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_postfix")
-end
-function simp_Parser__parse_map_entries(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_map_entries = R.fn("parse_map_entries", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "map_keys", "vals"},false,false) then
@@ -2965,8 +3056,8 @@ function simp_Parser__parse_map_entries(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_map_entries")
-end
-function simp_Parser__parse_branch_body(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_branch_body = R.fn("parse_branch_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2980,8 +3071,8 @@ function simp_Parser__parse_branch_body(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_branch_body")
-end
-function simp_Parser__parse_if_expr(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_if_expr = R.fn("parse_if_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3017,8 +3108,8 @@ function simp_Parser__parse_if_expr(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_if_expr")
-end
-function simp_Parser__parse_match_expr(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_match_expr = R.fn("parse_match_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3063,8 +3154,8 @@ function simp_Parser__parse_match_expr(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_match_expr")
-end
-function simp_Parser__parse_loop_expr(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_loop_expr = R.fn("parse_loop_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
@@ -3095,8 +3186,8 @@ function simp_Parser__parse_loop_expr(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_loop_expr")
-end
-function simp_Parser__parse_closure_body(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_closure_body = R.fn("parse_closure_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3148,8 +3239,8 @@ function simp_Parser__parse_closure_body(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_closure_body")
-end
-function simp_Parser__parse_primary(...) local A,K=R.args(...)
+end)
+simp_Parser__parse_primary = R.fn("parse_primary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3265,8 +3356,8 @@ function simp_Parser__parse_primary(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for parse_primary")
-end
-function simp_Modules__module_loaded(...) local A,K=R.args(...)
+end)
+simp_Modules__module_loaded = R.fn("module_loaded", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "ctx"},false,false) then
@@ -3283,8 +3374,8 @@ function simp_Modules__module_loaded(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for module_loaded")
-end
-function simp_Modules__module_function_names(...) local A,K=R.args(...)
+end)
+simp_Modules__module_function_names = R.fn("module_function_names", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "ctx"},false,false) then
@@ -3301,8 +3392,8 @@ function simp_Modules__module_function_names(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for module_function_names")
-end
-function simp_Modules__add_import(...) local A,K=R.args(...)
+end)
+simp_Modules__add_import = R.fn("add_import", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "member", "ctx"},false,false) then
@@ -3319,8 +3410,8 @@ function simp_Modules__add_import(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for add_import")
-end
-function simp_Modules__load_module(...) local A,K=R.args(...)
+end)
+simp_Modules__load_module = R.fn("load_module", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "dir", "ctx"},false,false) then
@@ -3333,7 +3424,7 @@ function simp_Modules__load_module(...) local A,K=R.args(...)
             local v_path = R.bin("+", R.bin("+", R.bin("+", v_dir, "/"), v_root), ".simp")
             local v_src = R.call(P["unwrap"], R.call(P["read_file"], v_path))
             local v_toks = R.call(simp_Lexer__lex, v_src)
-            local v_ps = R.list(v_toks, R.num("0"), false)
+            local v_ps = R.list(v_toks, R.num("0"), false, R.list())
             local v_mstmts = R.call(simp_Parser__parse_program, v_ps)
             local v_fnames = R.list()
             for _item in R.iter(v_mstmts) do
@@ -3350,8 +3441,8 @@ function simp_Modules__load_module(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for load_module")
-end
-function simp_Modules__resolve_uses(...) local A,K=R.args(...)
+end)
+simp_Modules__resolve_uses = R.fn("resolve_uses", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "dir", "ctx"},false,false) then
@@ -3384,8 +3475,8 @@ function simp_Modules__resolve_uses(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for resolve_uses")
-end
-function simp_Codegen__builtin_list(...) local A,K=R.args(...)
+end)
+simp_Codegen__builtin_list = R.fn("builtin_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
@@ -3394,8 +3485,8 @@ function simp_Codegen__builtin_list(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for builtin_list")
-end
-function simp_Codegen__in_list(...) local A,K=R.args(...)
+end)
+simp_Codegen__in_list = R.fn("in_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"items", "want"},false,false) then
@@ -3412,8 +3503,8 @@ function simp_Codegen__in_list(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for in_list")
-end
-function simp_Codegen__is_builtin(...) local A,K=R.args(...)
+end)
+simp_Codegen__is_builtin = R.fn("is_builtin", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name"},false,false) then
@@ -3423,8 +3514,8 @@ function simp_Codegen__is_builtin(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for is_builtin")
-end
-function simp_Codegen__builtin_ref(...) local A,K=R.args(...)
+end)
+simp_Codegen__builtin_ref = R.fn("builtin_ref", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name"},false,false) then
@@ -3437,8 +3528,8 @@ function simp_Codegen__builtin_ref(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for builtin_ref")
-end
-function simp_Codegen__is_user_fn(...) local A,K=R.args(...)
+end)
+simp_Codegen__is_user_fn = R.fn("is_user_fn", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name", "ctx"},false,false) then
@@ -3449,8 +3540,8 @@ function simp_Codegen__is_user_fn(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for is_user_fn")
-end
-function simp_Codegen__add_local_name(...) local A,K=R.args(...)
+end)
+simp_Codegen__add_local_name = R.fn("add_local_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"out", "name"},false,false) then
@@ -3464,8 +3555,8 @@ function simp_Codegen__add_local_name(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for add_local_name")
-end
-function simp_Codegen__collect_pat_locals(...) local A,K=R.args(...)
+end)
+simp_Codegen__collect_pat_locals = R.fn("collect_pat_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat", "out"},false,false) then
@@ -3508,8 +3599,8 @@ function simp_Codegen__collect_pat_locals(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for collect_pat_locals")
-end
-function simp_Codegen__collect_expr_locals(...) local A,K=R.args(...)
+end)
+simp_Codegen__collect_expr_locals = R.fn("collect_expr_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "out"},false,false) then
@@ -3582,14 +3673,16 @@ function simp_Codegen__collect_expr_locals(...) local A,K=R.args(...)
             elseif R.bin("==", v_tag, "binary") then
                 do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("2")), v_out) end
                 do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("3")), v_out) end
+            elseif R.bin("==", v_tag, "propagate") then
+                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("1")), v_out) end
             end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for collect_expr_locals")
-end
-function simp_Codegen__collect_stmt_locals(...) local A,K=R.args(...)
+end)
+simp_Codegen__collect_stmt_locals = R.fn("collect_stmt_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "out"},false,false) then
@@ -3601,6 +3694,11 @@ function simp_Codegen__collect_stmt_locals(...) local A,K=R.args(...)
                 if R.bin("==", v_tag, "decl") then
                     do local unused = R.call(simp_Codegen__add_local_name, v_out, R.get(v_st, R.num("1"))) end
                     do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("2")), v_out) end
+                elseif R.bin("==", v_tag, "destructure") then
+                    do local unused = R.call(simp_Codegen__collect_pat_locals, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("2")), v_out) end
+                elseif R.bin("==", v_tag, "labeled") then
+                    do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "assign") then
                     if R.bin("==", R.get(R.get(v_st, R.num("1")), R.num("0")), "var") then
                         do local unused = R.call(simp_Codegen__add_local_name, v_out, R.get(R.get(v_st, R.num("1")), R.num("1"))) end
@@ -3633,8 +3731,8 @@ function simp_Codegen__collect_stmt_locals(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for collect_stmt_locals")
-end
-function simp_Codegen__child_ctx(...) local A,K=R.args(...)
+end)
+simp_Codegen__child_ctx = R.fn("child_ctx", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "extra"},false,false) then
@@ -3651,13 +3749,68 @@ function simp_Codegen__child_ctx(...) local A,K=R.args(...)
                 local v_n = _item
                 do local unused = R.call(simp_Codegen__add_local_name, v_names, v_n) end
             end
-            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names) end
+            local v_labels = R.list()
+            if R.bin(">", R.call(P["len"], v_ctx), R.num("6")) then
+                for _item in R.iter(R.get(v_ctx, R.num("6"))) do
+                    local v_label = _item
+                    do local unused = R.call(P["push_back"], v_labels, v_label) end
+                end
+            end
+            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels) end
             do return R.None end
         end
     end
     error("no matching clause for child_ctx")
-end
-function simp_Codegen__alias_target(...) local A,K=R.args(...)
+end)
+simp_Codegen__child_label_ctx = R.fn("child_label_ctx", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ctx", "label"},false,false) then
+            local v_ctx = R.patternArg(A,K,0, "ctx")
+            local v_label = R.patternArg(A,K,1, "label")
+            local v_labels = R.list()
+            if R.bin(">", R.call(P["len"], v_ctx), R.num("6")) then
+                for _item in R.iter(R.get(v_ctx, R.num("6"))) do
+                    local v_item = _item
+                    do local unused = R.call(P["push_back"], v_labels, v_item) end
+                end
+            end
+            do local unused = R.call(P["push_back"], v_labels, v_label) end
+            local v_names = R.list()
+            if R.bin(">", R.call(P["len"], v_ctx), R.num("5")) then
+                for _item in R.iter(R.get(v_ctx, R.num("5"))) do
+                    local v_n = _item
+                    do local unused = R.call(P["push_back"], v_names, v_n) end
+                end
+            end
+            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for child_label_ctx")
+end)
+simp_Codegen__label_present = R.fn("label_present", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ctx", "label"},false,false) then
+            local v_ctx = R.patternArg(A,K,0, "ctx")
+            local v_label = R.patternArg(A,K,1, "label")
+            if R.bin("<=", R.call(P["len"], v_ctx), R.num("6")) then
+                do return false end
+            end
+            for _item in R.iter(R.get(v_ctx, R.num("6"))) do
+                local v_item = _item
+                if R.bin("==", v_item, v_label) then
+                    do return true end
+                end
+            end
+            do return false end
+            do return R.None end
+        end
+    end
+    error("no matching clause for label_present")
+end)
+simp_Codegen__alias_target = R.fn("alias_target", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name", "ctx"},false,false) then
@@ -3680,8 +3833,8 @@ function simp_Codegen__alias_target(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for alias_target")
-end
-function simp_Codegen__module_field_target(...) local A,K=R.args(...)
+end)
+simp_Codegen__module_field_target = R.fn("module_field_target", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "field", "ctx"},false,false) then
@@ -3701,8 +3854,8 @@ function simp_Codegen__module_field_target(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for module_field_target")
-end
-function simp_Codegen__lua_quote(...) local A,K=R.args(...)
+end)
+simp_Codegen__lua_quote = R.fn("lua_quote", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -3734,8 +3887,8 @@ function simp_Codegen__lua_quote(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for lua_quote")
-end
-function simp_Codegen__trim_text(...) local A,K=R.args(...)
+end)
+simp_Codegen__trim_text = R.fn("trim_text", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -3756,8 +3909,8 @@ function simp_Codegen__trim_text(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for trim_text")
-end
-function simp_Codegen__interpolation_end(...) local A,K=R.args(...)
+end)
+simp_Codegen__interpolation_end = R.fn("interpolation_end", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"raw", "open_at", "last"},false,false) then
@@ -3800,8 +3953,8 @@ function simp_Codegen__interpolation_end(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for interpolation_end")
-end
-function simp_Codegen__cg_string(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_string = R.fn("cg_string", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"raw", "ctx"},false,false) then
@@ -3845,7 +3998,7 @@ function simp_Codegen__cg_string(...) local A,K=R.args(...)
                         do local unused = R.call(simp_Parser__fail, "empty string interpolation") end
                     end
                     local v_toks = R.call(simp_Lexer__lex, v_frag)
-                    local v_frag_ps = R.list(v_toks, R.num("0"), false)
+                    local v_frag_ps = R.list(v_toks, R.num("0"), false, R.list())
                     local v_expr_node = R.call(simp_Parser__parse_expr, v_frag_ps)
                     do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.str(", R.call(simp_Codegen__cg_expr, v_expr_node, v_ctx)), ")")) end
                     v_i = R.bin("+", v_close_at, R.num("1"))
@@ -3868,8 +4021,8 @@ function simp_Codegen__cg_string(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_string")
-end
-function simp_Codegen__spaces(...) local A,K=R.args(...)
+end)
+simp_Codegen__spaces = R.fn("spaces", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"level"},false,false) then
@@ -3885,8 +4038,8 @@ function simp_Codegen__spaces(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for spaces")
-end
-function simp_Codegen__cg_closure_body(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_closure_body = R.fn("cg_closure_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "body", "level", "ctx"},false,false) then
@@ -3910,8 +4063,8 @@ function simp_Codegen__cg_closure_body(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_closure_body")
-end
-function simp_Codegen__cg_closure(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_closure = R.fn("cg_closure", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -3969,8 +4122,8 @@ function simp_Codegen__cg_closure(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_closure")
-end
-function simp_Codegen__cg_args(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_args = R.fn("cg_args", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"args", "ctx"},false,false) then
@@ -3989,8 +4142,8 @@ function simp_Codegen__cg_args(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_args")
-end
-function simp_Codegen__cg_expr(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_expr = R.fn("cg_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4051,6 +4204,9 @@ function simp_Codegen__cg_expr(...) local A,K=R.args(...)
                     do local unused = R.call(P["push_back"], v_parts, R.call(simp_Codegen__cg_expr, v_x, v_ctx)) end
                 end
                 do return R.bin("+", R.bin("+", "R.tuple(", R.call(P["join"], v_parts, ", ")), ")") end
+            end
+            if R.bin("==", v_tag, "propagate") then
+                do return R.bin("+", R.bin("+", "R.propagate(", R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("1")), v_ctx)), ")") end
             end
             if R.bin("==", v_tag, "field") then
                 local v_base = R.get(v_node, R.num("1"))
@@ -4146,8 +4302,8 @@ function simp_Codegen__cg_expr(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_expr")
-end
-function simp_Codegen__cg_body(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_body = R.fn("cg_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "stmts", "level", "ctx"},false,false) then
@@ -4164,8 +4320,8 @@ function simp_Codegen__cg_body(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_body")
-end
-function simp_Codegen__cg_stmt(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_stmt = R.fn("cg_stmt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "level", "ctx"},false,false) then
@@ -4176,7 +4332,35 @@ function simp_Codegen__cg_stmt(...) local A,K=R.args(...)
             local v_pad = R.call(simp_Codegen__spaces, v_level)
             local v_tag = R.get(v_node, R.num("0"))
             if R.bin("==", v_tag, "decl") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.get(v_node, R.num("1"))), " = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx))) end
+                if R.bin("==", v_level, R.num("0")) then
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.get(v_node, R.num("1"))), " = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx))) end
+                else
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.get(v_node, R.num("1"))), " = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx))) end
+                end
+            elseif R.bin("==", v_tag, "destructure") then
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "local _destructure = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx))) end
+                local v_seen = R.list()
+                local v_res = R.call(simp_Codegen__pat_code, R.get(v_node, R.num("1")), "_destructure", v_seen, v_ctx)
+                if R.bin("!=", R.get(v_res, R.num("0")), "true") then
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "if not ("), R.get(v_res, R.num("0"))), ") then error("), R.call(simp_Codegen__lua_quote, "pattern match failed")), ") end")) end
+                end
+                for _item in R.iter(R.get(v_res, R.num("1"))) do
+                    local v_b = _item
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, v_b)) end
+                end
+            elseif R.bin("==", v_tag, "labeled") then
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "    local unused = (function()")) end
+                local v_lctx = R.call(simp_Codegen__child_label_ctx, v_ctx, R.get(v_node, R.num("1")))
+                do local unused = R.call(simp_Codegen__cg_body, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("2")), v_lctx) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "    end)()")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
+            elseif R.bin("==", v_tag, "break_label") then
+                if R.call(simp_Codegen__label_present, v_ctx, R.get(v_node, R.num("1"))) then
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do return end")) end
+                else
+                    do local unused = R.call(simp_Parser__fail, R.bin("+", "unknown break label ", R.get(v_node, R.num("1")))) end
+                end
             elseif R.bin("==", v_tag, "assign") then
                 local v_target = R.get(v_node, R.num("1"))
                 if R.bin("==", R.get(v_target, R.num("0")), "var") then
@@ -4253,8 +4437,8 @@ function simp_Codegen__cg_stmt(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_stmt")
-end
-function simp_Codegen__cg_branch_body(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_branch_body = R.fn("cg_branch_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "stmts", "level", "ctx"},false,false) then
@@ -4277,8 +4461,8 @@ function simp_Codegen__cg_branch_body(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_branch_body")
-end
-function simp_Codegen__cg_if_expr(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_if_expr = R.fn("cg_if_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4310,8 +4494,8 @@ function simp_Codegen__cg_if_expr(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_if_expr")
-end
-function simp_Codegen__cg_match_expr(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_match_expr = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4359,8 +4543,8 @@ function simp_Codegen__cg_match_expr(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_match_expr")
-end
-function simp_Codegen__cg_loop_expr(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_loop_expr = R.fn("cg_loop_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4414,8 +4598,8 @@ function simp_Codegen__cg_loop_expr(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_loop_expr")
-end
-function simp_Codegen__seen_find(...) local A,K=R.args(...)
+end)
+simp_Codegen__seen_find = R.fn("seen_find", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"seen", "name"},false,false) then
@@ -4432,8 +4616,8 @@ function simp_Codegen__seen_find(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for seen_find")
-end
-function simp_Codegen__pat_arg_name(...) local A,K=R.args(...)
+end)
+simp_Codegen__pat_arg_name = R.fn("pat_arg_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat"},false,false) then
@@ -4446,8 +4630,8 @@ function simp_Codegen__pat_arg_name(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for pat_arg_name")
-end
-function simp_Codegen__pat_code(...) local A,K=R.args(...)
+end)
+simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat", "val", "seen", "ctx"},false,false) then
@@ -4470,6 +4654,15 @@ function simp_Codegen__pat_code(...) local A,K=R.args(...)
             end
             if R.bin("==", v_tag, "plit") then
                 do return R.list(R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.eq(", v_val), ", "), R.call(simp_Codegen__cg_expr, R.get(v_pat, R.num("1")), v_ctx)), ")"), R.list()) end
+            end
+            if R.bin("==", v_tag, "pprefix") then
+                local v_prefix = R.call(simp_Codegen__cg_expr, R.get(v_pat, R.num("1")), v_ctx)
+                local v_res = R.call(simp_Codegen__pat_code, R.get(v_pat, R.num("2")), R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternAfter(", v_val), ", "), v_prefix), ")"), v_seen, v_ctx)
+                local v_cond = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternPrefix(", v_val), ", "), v_prefix), ")")
+                if R.bin("!=", R.get(v_res, R.num("0")), "true") then
+                    v_cond = R.bin("+", R.bin("+", v_cond, " and "), R.get(v_res, R.num("0")))
+                end
+                do return R.list(v_cond, R.get(v_res, R.num("1"))) end
             end
             if R.bin("==", v_tag, "plist") then
                 local v_items = R.get(v_pat, R.num("1"))
@@ -4572,8 +4765,8 @@ function simp_Codegen__pat_code(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for pat_code")
-end
-function simp_Codegen__cg_clause(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_clause = R.fn("cg_clause", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "clause", "level", "ctx"},false,false) then
@@ -4635,8 +4828,8 @@ function simp_Codegen__cg_clause(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_clause")
-end
-function simp_Codegen__cg_wrappers(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_wrappers = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "name", "clause", "level", "ctx"},false,false) then
@@ -4730,8 +4923,8 @@ function simp_Codegen__cg_wrappers(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for cg_wrappers")
-end
-function simp_Codegen__clause_ctx(...) local A,K=R.args(...)
+end)
+simp_Codegen__clause_ctx = R.fn("clause_ctx", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "clause"},false,false) then
@@ -4754,8 +4947,8 @@ function simp_Codegen__clause_ctx(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for clause_ctx")
-end
-function simp_Codegen__cg_fun(...) local A,K=R.args(...)
+end)
+simp_Codegen__cg_fun = R.fn("cg_fun", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "prefix", "ctx"},false,false) then
@@ -4766,7 +4959,7 @@ function simp_Codegen__cg_fun(...) local A,K=R.args(...)
             local v_name = R.get(v_node, R.num("1"))
             local v_clauses = R.get(v_node, R.num("2"))
             local v_full = R.bin("+", v_prefix, v_name)
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "function ", v_full), "(...) local A,K=R.args(...)")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_full, " = R.fn("), R.call(simp_Codegen__lua_quote, v_name)), ", function(...) local A,K=R.args(...)")) end
             for _item in R.iter(v_clauses) do
                 local v_cl = _item
                 local v_cctx = R.call(simp_Codegen__clause_ctx, v_ctx, v_cl)
@@ -4778,14 +4971,14 @@ function simp_Codegen__cg_fun(...) local A,K=R.args(...)
                 do local unused = R.call(simp_Codegen__cg_wrappers, v_lines, v_full, v_cl, R.num("1"), v_cctx) end
             end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(simp_Codegen__lua_quote, R.bin("+", "no matching clause for ", v_name))), ")")) end
-            do local unused = R.call(P["push_back"], v_lines, "end") end
+            do local unused = R.call(P["push_back"], v_lines, "end)") end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for cg_fun")
-end
-function simp_Codegen__gen_program(...) local A,K=R.args(...)
+end)
+simp_Codegen__gen_program = R.fn("gen_program", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "ctx"},false,false) then
@@ -4799,6 +4992,19 @@ function simp_Codegen__gen_program(...) local A,K=R.args(...)
                 end
             end
             local v_lines = R.list()
+            local v_predecl = R.list()
+            for _item in R.iter(v_stmts) do
+                local v_st = _item
+                if R.bin("==", R.get(v_st, R.num("0")), "decl") then
+                    do local unused = R.call(simp_Codegen__add_local_name, v_predecl, R.get(v_st, R.num("1"))) end
+                elseif R.bin("==", R.get(v_st, R.num("0")), "destructure") then
+                    do local unused = R.call(simp_Codegen__collect_pat_locals, R.get(v_st, R.num("1")), v_predecl) end
+                end
+            end
+            for _item in R.iter(v_predecl) do
+                local v_name = _item
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local v_", v_name)) end
+            end
             for _item in R.iter(R.get(v_ctx, R.num("3"))) do
                 local v_unit = _item
                 local v_root = R.get(v_unit, R.num("0"))
@@ -4835,8 +5041,8 @@ function simp_Codegen__gen_program(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for gen_program")
-end
-function simp_Runtime__runtime_bundle(...) local A,K=R.args(...)
+end)
+simp_Runtime__runtime_bundle = R.fn("runtime_bundle", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
@@ -4845,8 +5051,8 @@ function simp_Runtime__runtime_bundle(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for runtime_bundle")
-end
-function simp_main(...) local A,K=R.args(...)
+end)
+simp_main = R.fn("main", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
@@ -4858,9 +5064,9 @@ function simp_main(...) local A,K=R.args(...)
             end
             local v_src = R.call(P["unwrap"], R.call(P["read_file"], R.get(v_args, R.num("0"))))
             local v_toks = R.call(simp_Lexer__lex, v_src)
-            local v_ps = R.list(v_toks, R.num("0"), false)
+            local v_ps = R.list(v_toks, R.num("0"), false, R.list())
             local v_stmts = R.call(simp_Parser__parse_program, v_ps)
-            local v_ctx = R.list(R.list(), R.list(), R.list(), R.list(), R.list(), R.list())
+            local v_ctx = R.list(R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list())
             do local unused = R.call(simp_Modules__resolve_uses, v_stmts, R.call(P["path_dirname"], R.get(v_args, R.num("0"))), v_ctx) end
             local v_code = R.call(simp_Codegen__gen_program, v_stmts, v_ctx)
             do local unused = R.call(P["unwrap"], R.call(P["write_file"], R.get(v_args, R.num("1")), R.bin("+", R.bin("+", R.bin("+", R.call(simp_Runtime__runtime_bundle), "\n"), v_code), "\n"))) end
@@ -4869,5 +5075,5 @@ function simp_main(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for main")
-end
+end)
 do local unused = R.call(simp_main) end

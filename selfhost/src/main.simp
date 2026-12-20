@@ -13,9 +13,9 @@ fun main()=
         return None
     src := unwrap(read_file(args[0]))
     toks := lex(src)
-    ps := [toks, 0, false]
+    ps := [toks, 0, false, []]
     stmts := parse_program(ps)
-    ctx := [[], [], [], [], [], []]
+    ctx := [[], [], [], [], [], [], []]
     resolve_uses(stmts, path_dirname(args[0]), ctx)
     code := gen_program(stmts, ctx)
     unwrap(write_file(args[1], runtime_bundle() + "\n" + code + "\n"))

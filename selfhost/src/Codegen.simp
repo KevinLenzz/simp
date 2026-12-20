@@ -97,6 +97,8 @@ fun collect_expr_locals(node, out)=
     elif tag == "binary":
         collect_expr_locals(node[2], out)
         collect_expr_locals(node[3], out)
+    elif tag == "propagate":
+        collect_expr_locals(node[1], out)
     return None
 
 fun collect_stmt_locals(stmts, out)=
@@ -105,6 +107,11 @@ fun collect_stmt_locals(stmts, out)=
         if tag == "decl":
             add_local_name(out, st[1])
             collect_expr_locals(st[2], out)
+        elif tag == "destructure":
+            collect_pat_locals(st[1], out)
+            collect_expr_locals(st[2], out)
+        elif tag == "labeled":
+            collect_stmt_locals(st[2], out)
         elif tag == "assign":
             if st[1][0] == "var":
                 add_local_name(out, st[1][1])
@@ -136,7 +143,31 @@ fun child_ctx(ctx, extra)=
             push_back(names, n)
     for n in extra:
         add_local_name(names, n)
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names]
+    labels := []
+    if len(ctx) > 6:
+        for label in ctx[6]:
+            push_back(labels, label)
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels]
+
+fun child_label_ctx(ctx, label)=
+    labels := []
+    if len(ctx) > 6:
+        for item in ctx[6]:
+            push_back(labels, item)
+    push_back(labels, label)
+    names := []
+    if len(ctx) > 5:
+        for n in ctx[5]:
+            push_back(names, n)
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels]
+
+fun label_present(ctx, label)=
+    if len(ctx) <= 6:
+        return false
+    for item in ctx[6]:
+        if item == label:
+            return true
+    return false
 
 fun alias_target(name, ctx)=
     for pair in ctx[4]:
@@ -252,7 +283,7 @@ fun cg_string(raw, ctx)=
             if frag == "":
                 fail("empty string interpolation")
             toks := lex(frag)
-            frag_ps := [toks, 0, false]
+            frag_ps := [toks, 0, false, []]
             expr_node := parse_expr(frag_ps)
             push_back(parts, "R.str(" + cg_expr(expr_node, ctx) + ")")
             i = close_at + 1
@@ -374,6 +405,8 @@ fun cg_expr(node, ctx)=
         for x in items:
             push_back(parts, cg_expr(x, ctx))
         return "R.tuple(" + join(parts, ", ") + ")"
+    if tag == "propagate":
+        return "R.propagate(" + cg_expr(node[1], ctx) + ")"
     if tag == "field":
         base := node[1]
         if base[0] == "var" and not (len(ctx) > 5 and in_list(ctx[5], base[1])):
@@ -452,7 +485,30 @@ fun cg_stmt(lines, node, level, ctx)=
     pad := spaces(level)
     tag := node[0]
     if tag == "decl":
-        push_back(lines, pad + "local v_" + node[1] + " = " + cg_expr(node[2], ctx))
+        if level == 0:
+            push_back(lines, pad + "v_" + node[1] + " = " + cg_expr(node[2], ctx))
+        else:
+            push_back(lines, pad + "local v_" + node[1] + " = " + cg_expr(node[2], ctx))
+    elif tag == "destructure":
+        push_back(lines, pad + "local _destructure = " + cg_expr(node[2], ctx))
+        seen := []
+        res := pat_code(node[1], "_destructure", seen, ctx)
+        if res[0] != "true":
+            push_back(lines, pad + "if not (" + res[0] + ") then error(" + lua_quote("pattern match failed") + ") end")
+        for b in res[1]:
+            push_back(lines, pad + b)
+    elif tag == "labeled":
+        push_back(lines, pad + "do")
+        push_back(lines, pad + "    local unused = (function()")
+        lctx := child_label_ctx(ctx, node[1])
+        cg_body(lines, node[2], level + 2, lctx)
+        push_back(lines, pad + "    end)()")
+        push_back(lines, pad + "end")
+    elif tag == "break_label":
+        if label_present(ctx, node[1]):
+            push_back(lines, pad + "do return end")
+        else:
+            fail("unknown break label " + node[1])
     elif tag == "assign":
         target := node[1]
         if target[0] == "var":
@@ -640,6 +696,13 @@ fun pat_code(pat, val, seen, ctx)=
         return ["true", ["local v_" + name + " = " + val]]
     if tag == "plit":
         return ["R.eq(" + val + ", " + cg_expr(pat[1], ctx) + ")", []]
+    if tag == "pprefix":
+        prefix := cg_expr(pat[1], ctx)
+        res := pat_code(pat[2], "R.patternAfter(" + val + ", " + prefix + ")", seen, ctx)
+        cond := "R.patternPrefix(" + val + ", " + prefix + ")"
+        if res[0] != "true":
+            cond = cond + " and " + res[0]
+        return [cond, res[1]]
     if tag == "plist":
         items := pat[1]
         rest := pat[2]
@@ -837,7 +900,7 @@ fun cg_fun(lines, node, prefix, ctx)=
     name := node[1]
     clauses := node[2]
     full := prefix + name
-    push_back(lines, "function " + full + "(...) local A,K=R.args(...)")
+    push_back(lines, full + " = R.fn(" + lua_quote(name) + ", function(...) local A,K=R.args(...)")
     for cl in clauses:
         cctx := clause_ctx(ctx, cl)
         cg_clause(lines, cl, 1, cctx)
@@ -845,7 +908,7 @@ fun cg_fun(lines, node, prefix, ctx)=
         cctx := clause_ctx(ctx, cl)
         cg_wrappers(lines, full, cl, 1, cctx)
     push_back(lines, "    error(" + lua_quote("no matching clause for " + name) + ")")
-    push_back(lines, "end")
+    push_back(lines, "end)")
     return None
 
 fun gen_program(stmts, ctx)=
@@ -854,6 +917,14 @@ fun gen_program(stmts, ctx)=
         if st[0] == "fun":
             push_back(ctx[0], st[1])
     lines := []
+    predecl := []
+    for st in stmts:
+        if st[0] == "decl":
+            add_local_name(predecl, st[1])
+        elif st[0] == "destructure":
+            collect_pat_locals(st[1], predecl)
+    for name in predecl:
+        push_back(lines, "local v_" + name)
     for unit in ctx[3]:
         root := unit[0]
         mstmts := unit[1]

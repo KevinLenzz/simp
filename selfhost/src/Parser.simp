@@ -206,8 +206,16 @@ fun parse_pattern(ps)=
     if kind == "num":
         adv(ps)
         return ["plit", ["num", text]]
+    if text == "^" or text == "$":
+        adv(ps)
+        name := tt(ps)
+        adv(ps)
+        return ["plit", ["var", name]]
     if kind == "str":
         adv(ps)
+        if tt(ps) == "<>" or tt(ps) == "+" or tt(ps) == "..":
+            adv(ps)
+            return ["pprefix", ["str", text], parse_pattern(ps)]
         return ["plit", ["str", text]]
     if kind == "atom":
         adv(ps)
@@ -337,6 +345,33 @@ fun parse_use(ps)=
     end_statement(ps)
     return ["use", root, mode, parts]
 
+fun label_active(ps, name)=
+    if len(ps) < 4:
+        return false
+    for label in ps[3]:
+        if label == name:
+            return true
+    return false
+
+fun scan_top_assign(ps, want)=
+    toks := ps[0]
+    i := ps[1]
+    depth := 0
+    while i < len(toks):
+        t := toks[i]
+        kind := t[0]
+        text := t[1]
+        if kind == "nl" or kind == "eof" or kind == "indent" or kind == "dedent":
+            return false
+        if depth == 0 and text == want:
+            return true
+        if text == "(" or text == "[" or text == `{`:
+            depth = depth + 1
+        elif text == ")" or text == "]" or text == `}`:
+            depth = depth - 1
+        i = i + 1
+    return false
+
 fun parse_statement(ps)=
     t := tk(ps)
     text := t[1]
@@ -344,6 +379,16 @@ fun parse_statement(ps)=
         return parse_use(ps)
     if text == "fun":
         return parse_function(ps)
+    if (t[0] == "name" or text == "block") and next_tt(ps) == ":" and tok_at(ps, 2)[0] == "nl":
+        label := text
+        adv(ps)
+        adv(ps)
+        if len(ps) < 4:
+            push_back(ps, [])
+        push_back(ps[3], label)
+        body := parse_block(ps)
+        remove(ps[3], len(ps[3]) - 1)
+        return ["labeled", label, body]
     if text == "if":
         return parse_if(ps)
     if text == "while":
@@ -363,6 +408,11 @@ fun parse_statement(ps)=
         if tk_kind(ps) == "nl":
             need_kind(ps, "nl")
             return ["break"]
+        nxt := tk(ps)
+        if nxt[0] == "name" and tok_at(ps, 1)[0] == "nl" and label_active(ps, nxt[1]):
+            adv(ps)
+            end_statement(ps)
+            return ["break_label", nxt[1]]
         e := parse_expr(ps)
         end_statement(ps)
         return ["break_value", e]
@@ -372,6 +422,12 @@ fun parse_statement(ps)=
         e := parse_expr(ps)
         end_statement(ps)
         return ["decl", text, e]
+    if scan_top_assign(ps, ":="):
+        pat := parse_pattern_multi(ps)
+        need(ps, ":=")
+        e := parse_expr(ps)
+        end_statement(ps)
+        return ["destructure", pat, e]
     e := parse_expr(ps)
     if tt(ps) == "=":
         adv(ps)
@@ -426,6 +482,9 @@ fun parse_postfix(ps)=
             key := parse_expr(ps)
             need(ps, "]")
             e = ["index", e, key]
+        elif tt(ps) == "?":
+            adv(ps)
+            e = ["propagate", e]
         else:
             break
     return e
