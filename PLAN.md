@@ -4,7 +4,8 @@
 
 ## 现状
 
-- 宿主编译器目前用 Go 编写，负责词法、解析、检查、Lua 降级和构建。
+- 自举编译器现已成为唯一实现：`selfhost/src/` 用 Simp 编写词法、解析、语义检查、可达性分析、Lua 生成与构建工具链，运行时为纯 Lua `selfhost/runtime.lua`。
+- Go 编译器、原生 clx 与 LSP/VS Code 扩展已删除。
 - Simp 已具备编写编译器所需的核心能力：函数、递归、多子句模式匹配、闭包、List、Map、Tuple、记录类型、字符串处理、文件读写、命令行参数、Result/Option、`?`、`match` 表达式、循环表达式、`typedef` 和默认参数。
 - 运行时和 Prelude 以纯 Lua 实现，自举编译器生成的 Lua 程序不依赖外部二进制执行库。
 
@@ -18,8 +19,10 @@ selfhost/
   src/
     main.simp             命令行入口、项目编译、包命令与构建缓存
     Lexer.simp            词法分析（含行列定位、字符串/注释检查）
-    Parser.simp           递归下降 / Pratt 解析与诊断定位
-    Codegen.simp          Lua 代码生成、模式匹配、装饰器与默认参数包装
+    Parser.simp           递归下降 / Pratt 解析、诊断定位与错误恢复
+    Check.simp            语义检查、穷尽性/不可达警告与错误节点映射
+    Reach.simp            函数可达性分析（--stub-unused）
+    Codegen.simp          Lua 代码生成、模式匹配、装饰器、Actor 与代数效应
     Types.simp            类型标注规范化、别名展开与运行期类型描述
     Macros.simp           模板宏预处理
     Modules.simp          use 模块依赖解析与加载
@@ -28,7 +31,7 @@ selfhost/
   runtime.lua             Lua 引导运行时与 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 6）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 8）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -79,7 +82,7 @@ selfhost/
 - [x] 带类型变量声明与记录字面量简写 `u:User = {...}`
 - [x] 嵌套 `mod` 模块、私有模块/变量 `$name`、`use` 多级路径、`use Module.{...}`、多文件模块表与模块间依赖
 - [x] 项目目录构建（`simp.toml`、`src/main.simp`/`src/lib.simp`、`[workspace]`、`[replace]`、本地工作表包）、`build`/`check` 自举 CLI
-- [x] 诊断信息：词法/解析错误携带 `文件:行:列`，检查未终止字符串/注释；完整错误恢复与 LSP 仍由宿主 Go 工具链负责
+- [x] 诊断信息：词法/解析错误携带 `文件:行:列`，检查未终止字符串/注释；完整错误恢复现已由自举编译器承载
 
 ## 阶段 2：完整表达式与模式
 
@@ -89,7 +92,7 @@ selfhost/
 - 泛型、类型标注与运行期检查
 - 类型别名 `typedef`
 - [x] 宏展开（逐步替换 Go 的宏解析逻辑）
-- [x] 更完整的诊断与错误恢复（自举定位与词法检查；完整恢复保留在宿主）
+- [x] 更完整的诊断与错误恢复（自举定位、词法检查、语句级错误恢复）
 
 ### 阶段 2 进展
 
@@ -110,7 +113,7 @@ selfhost/
 - 包管理与锁定文件
 - `simp check`
 - 增量/缓存
-- 可选：LSP 继续由宿主工具负责，不强制自举
+- 不再保留 LSP 工具链，专注简洁的纯 Lua 自举编译器
 
 ### 阶段 3 进展
 
@@ -130,18 +133,23 @@ selfhost/
 
 ## 阶段 4：固定点维护
 
-- 保留旧版 Go 编译器或已冻结的 bootstrap seed 作为兜底
+- 保留冻结的 bootstrap seed 作为兜底（Go 编译器已删除）
 - 每次语法升级记录最低 bootstrap 版本
 - CI 执行 stage2/stage3 固定点与示例回归
-- 评估是否将自举编译器作为默认发行入口；原生 clx 构建、LSP 等工具链可继续保留在 Go 实现中
+- 自举编译器作为唯一默认入口；Go 实现、原生 clx 与 LSP 已删除
 
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 6）；升级语法时需同步更新 seed、哈希与版本
-- [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
-- [x] 默认发行入口评估：保留 Go 版 `simp` 作为默认发行/构建入口（`simp check`、LSP、原生 clx、C/外部依赖与完整错误恢复）；自举编译器通过冻结 seed 或自举构建产物作为可独立运行的纯 Lua 辅助入口
-- [x] 能力边界记录：自举项目支持本地 `[workspace]`/`[replace]`、远端 git 依赖缓存同步（`file:///`/`https://`）、`kind = "lua"`/`"c"` 依赖、锁文件校验与 vendor 快照；原生 clx、LSP 与完整语义检查/错误恢复仍由 Go 宿主处理
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 8）；升级语法时需同步更新 seed、哈希与版本
+- [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
+- [x] 默认发行入口切换为纯 Lua 自举 seed 与根目录 `simp` 启动脚本
+- [x] 自举编译器成为唯一编译器入口；Go 宿主编译器、原生 clx 与 LSP 工具链已删除
+
+- [x] 语义检查、穷尽性/不可达模式警告、错误节点映射、可达性 `--stub-unused`、`--defer-errors` 迁移到自举编译器；解析器补齐 `loop:`、`typedef`/参数/模式校验、未知关键字与类型标注诊断
+- [x] CLI 补齐默认 `target/<lua>/<profile>/{single,split,bundle}` 输出、`-o -`、`--profile`/`--release`/`--target`、`--strict`、`--defer-errors`、`--stub-unused`、`--locked`、`check --json`、`help` 与 `add --cdef`
+- [x] 项目清单严格校验、Lua 依赖静态 `require` 打包、C 依赖与锁文件校验对齐；`selfhost/runtime.lua` 内置常用 C 声明
+- [x] 高扩展代数效应语法：一次 `handle A, B:`（`Effect.op(...)` 限定子句）与具名可复用 `handler Name:` / `handle Name do:`
 
 ## 工程约束
 

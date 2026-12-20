@@ -1063,8 +1063,21 @@ fun parse_handle(ps)=
     if tk_kind(ps) != "name":
         pfail("expected effect name after handle")
         return ["error"]
-    effects := []
-    while true:
+    first_name := tt(ps)
+    adv(ps)
+    if tt(ps) == "do":
+        need(ps, "do")
+        need(ps, ":")
+        body := []
+        if tk_kind(ps) == "nl":
+            body = parse_block(ps)
+            ps[2] = true
+        else:
+            e := parse_expr(ps)
+            body = [["expr", e]]
+        return ["handle_named", first_name, body]
+    effects := [first_name]
+    while eat(ps, ","):
         if tk_kind(ps) != "name":
             pfail("expected effect name after handle")
             break
@@ -1074,8 +1087,6 @@ fun parse_handle(ps)=
         else:
             push_back(effects, eff)
         adv(ps)
-        if not eat(ps, ","):
-            break
     need(ps, ":")
     need_kind(ps, "nl")
     need_kind(ps, "indent")
@@ -1144,6 +1155,69 @@ fun parse_handle(ps)=
     if len(effects) > 1:
         return ["handle_multi", effects, clauses, body]
     return ["handle", effects[0], clauses, body]
+
+fun parse_handler_decl(ps)=
+    if $failed:
+        return ["error"]
+    adv(ps)
+    if tk_kind(ps) != "name":
+        pfail("expected handler name")
+        return ["error"]
+    name := tt(ps)
+    if len(name) == 0 or Lua.string.byte(name, 1) < 65 or Lua.string.byte(name, 1) > 90:
+        if not (len(name) > 1 and Lua.string.byte(name, 1) == 36):
+            pfail("expected uppercase handler name, got \"" + name + "\"")
+    adv(ps)
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    clauses := []
+    while not $failed and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl" or tk_kind(ps) == "doc":
+            adv(ps)
+        else:
+            if tk_kind(ps) != "name":
+                pfail("expected operation name in handler")
+                break
+            op_tok := tk(ps)
+            eff_name := tt(ps)
+            adv(ps)
+            if not eat(ps, "."):
+                pfail("handler clauses must name their effect, e.g. Effect.op(...)")
+                break
+            if tk_kind(ps) != "name":
+                pfail("expected operation name after effect prefix")
+                break
+            op_name := tt(ps)
+            adv(ps)
+            if tt(ps) != "(":
+                pfail("expected ( after handler operation")
+                break
+            parsed := parse_params(ps, ")")
+            for d in parsed[1]:
+                if len(d) > 0:
+                    pfail("handler clauses do not support default arguments")
+            if len(parsed[2]) > 0 or len(parsed[3]) > 0:
+                pfail("handler clauses do not support *args or **kwargs")
+            params := parsed[0]
+            guard := []
+            if eat(ps, "when"):
+                guard = [parse_expr(ps)]
+            need(ps, "=>")
+            body := []
+            if tk_kind(ps) == "nl":
+                body = parse_block(ps)
+            else:
+                e := parse_expr(ps)
+                end_statement(ps)
+                body = [["expr", e]]
+            clause_node := [op_name, params, guard, body, eff_name]
+            record_node(clause_node, op_tok)
+            push_back(clauses, clause_node)
+    need_kind(ps, "dedent")
+    if len(clauses) == 0:
+        pfail("handler needs at least one operation clause")
+    return ["handler", name, clauses]
 
 fun parse_actor(ps)=
     if $failed:
@@ -1278,6 +1352,9 @@ fun parse_statement_inner(ps)=
         return parse_actor(ps)
     if text == "effect" and tok_at(ps, 1)[0] == "name":
         return parse_effect(ps)
+    if text == "handler" and tok_at(ps, 1)[0] == "name":
+        // handler declarations are identified by the handler keyword followed by a name
+        return parse_handler_decl(ps)
     if text == "select" and next_tt(ps) == ":":
         pfail("`select` channel syntax was removed; use actors and message patterns")
         return ["error"]

@@ -4,32 +4,25 @@
 
 ## 运行与验证
 
-以下命令都从仓库根目录执行。单文件示例旁的同名 `.stdout` 是预期标准输出，项目的预期输出在项目根目录的 `expected.stdout`。
+以下命令都从仓库根目录执行。单文件示例旁的同名 `.stdout` 是预期标准输出，项目的预期输出在项目根目录的 `expected.stdout`。仓库根目录的 `./simp` 直接通过 LuaJIT 运行冻结的自举 seed。
 
 ```sh
 # 不带 -o 时产物写到当前目录的 target/<Lua 版本>/<配置>/single/ 下
-go run ./cmd/simp examples/basics/hello_world.simp
+./simp examples/basics/hello_world.simp
 luajit target/luajit/debug/single/examples/basics/hello_world.lua
 
-go run ./cmd/simp -o /tmp/simp_hello.lua examples/basics/hello_world.simp
+./simp -o /tmp/simp_hello.lua examples/basics/hello_world.simp
 luajit /tmp/simp_hello.lua
 
-# 使用本地依赖和已有锁文件，不需要访问 Git 服务
-go run ./cmd/simp build --locked -o /tmp/simp_meter examples/projects/signal_meter
+# 使用本地依赖和已有锁文件
+./simp build --locked -o /tmp/simp_meter examples/projects/signal_meter
 luajit /tmp/simp_meter/main.lua
 
-# 所有示例：编译为 Lua、运行、逐字节比较输出
-go test -run '^TestExamples$' -count=1 -v
-
-# 只看某个分类或示例
-go test -run '^TestExamples$/^patterns$' -count=1 -v
-go test -run '^TestExamples$/^collections$/^dynamic_maps$' -count=1 -v
-
-# 额外逐个构建并运行原生程序。clx 安装方式见上级 README
-CLX=/tmp/simp-clx/build/clx go test -run '^TestExamples$' -count=1 -parallel 4 -timeout 15m
+# 全部示例、项目和工具链回归
+./selfhost/verify.sh
 ```
 
-完整测试需要 LuaJIT、`cc` 和 `clang`（读取 C 函数签名）；原生构建还需要 clx、C++ 编译器和 `ar`。测试只在临时目录写构建产物。新增单文件案例时请提交 `.simp` 与 `.stdout`；完整项目放在 `projects/<项目名>/`，包含 `simp.toml`、`simp.lock`、`src/main.simp` 和 `expected.stdout`。`TestExamples` 会自动发现它们。
+新增单文件案例时请提交 `.simp` 与 `.stdout`；完整项目放在 `projects/<项目名>/`，包含 `simp.toml`、`simp.lock`、`src/main.simp` 和 `expected.stdout`。
 
 ## 基础与数据
 
@@ -47,7 +40,7 @@ CLX=/tmp/simp-clx/build/clx go test -run '^TestExamples$' -count=1 -parallel 4 -
 | `functions` | [调用日志](functions/log_calls.simp) · [默认参数](functions/default_arguments.simp) · [闭包装饰器与元信息](functions/wrapper_metadata.simp) · [装饰器叠加](functions/stacked_decorators.simp) · [运算符重载](functions/operator_overload.simp)                       |
 | `patterns`  | [嵌套解构](patterns/destructuring.simp) · [重复绑定与守卫](patterns/check_transfer.simp) · [Pin 与重新绑定](patterns/pin_and_rebind.simp) · [具名 Map 事件](patterns/route_inventory_events.simp) · [多子句运费计算](patterns/shipping_fee.simp)                       |
 | `generics`  | [恒等函数](generics/identity.simp) · [同型分派](generics/type_dispatch.simp) · [子句绑定](generics/clause_bindings.simp) · [嵌套容器](generics/nested_containers.simp) · [联合类型回退](generics/union_fallback.simp) · [类型别名与 Map 键](generics/type_alias_and_map_keys.simp) |
-| `effects`   | [代数效应与 handler](effects/algebraic_effects.simp) · [Fail 兼容 Result/Option](effects/fail_as_effect.simp) · [局部扩展 Actor 行为](effects/actor_extensions.simp) · [可选地址](effects/optional_address.simp) · [订单错误传播](effects/order_total.simp) · [表达式传播](effects/expression_propagation.simp) · [惰性分页生成器](effects/lazy_page_preview.simp) |
+| `effects`   | [代数效应与 handler](effects/algebraic_effects.simp) · [Fail 兼容 Result/Option](effects/fail_as_effect.simp) · [局部扩展 Actor 行为](effects/actor_extensions.simp) · [多效应 handler](effects/multi_effect_handler.simp) · [具名可复用 handler](effects/named_handler.simp) · [可选地址](effects/optional_address.simp) · [订单错误传播](effects/order_total.simp) · [表达式传播](effects/expression_propagation.simp) · [惰性分页生成器](effects/lazy_page_preview.simp) |
 | `macros`    | [编译期条件与遍历](macros/debug_fields.simp)                                                                                                                                                                          |
 
 ## 协作、模块与项目
@@ -58,4 +51,4 @@ CLX=/tmp/simp-clx/build/clx go test -run '^TestExamples$' -count=1 -parallel 4 -
 | `modules`     | [模块私有计数器与具名导入](modules/private_counter.simp)                                                                                                                                                                                      |
 | `interop`     | [调用 abs](interop/libc_abs.simp) · [数学库](interop/libc_math.simp) · [字符串与字符函数](interop/libc_strings.simp)，签名自动读取                                                                                                            |
 | `showcase`    | [阶乘、成绩与嵌套匹配](showcase/factorial_and_scores.simp) · [装饰器、宏、生成器与并发](showcase/decorated_pipeline.simp)                                                                                                                     |
-| `projects`    | [步道里程报告：多文件、嵌套模块与本地工作区](projects/trail_report/src/main.simp) · [信号表：Simp 调用本地 Lua 和 C 包](projects/signal_meter/src/main.simp) · [图书馆前台：VS Code 扩展与 LSP 测试项目](projects/library_desk/src/main.simp) |
+| `projects`    | [步道里程报告：多文件、嵌套模块与本地工作区](projects/trail_report/src/main.simp) · [信号表：Simp 调用本地 Lua 和 C 包](projects/signal_meter/src/main.simp) · [图书馆前台：多文件项目与诊断 sandbox](projects/library_desk/src/main.simp) |

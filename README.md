@@ -1,19 +1,21 @@
 # Simp
 
-过程式动态语言编译器原型。前端是自研的 Go 词法器和递归下降/Pratt 解析器（`internal/syntax`、`internal/parse`），生成带完整行列位置的 AST；语义检查、按需查询引擎、错误恢复桩和 Lua 生成都共享这一棵语法树。编译器输出包含运行时的单个 Lua 文件，无需单独复制 `.lua` 库。
+过程式动态语言。编译器完全自举：源码位于 `selfhost/`，使用 Simp 编写；运行时与 Prelude 位于 `selfhost/runtime.lua`，使用纯 Lua 实现；生成的程序是包含运行时的单个 Lua 文件，不依赖 Go 编译器或外部分发二进制库。
 
-编译器链路不依赖 tree-sitter。依赖 `github.com/odvcencio/gotreesitter` 的实验性缩进语法单独隔离在 `internal/gotreesitter/grammar`，只作为可选的语法定义/导出参考，不被 `cmd/simp`、解析器、检查器或构建流程导入。
+自举编译器通过冻结的纯 Lua seed 引导，仓库根目录的 `./simp` 包装脚本直接使用 LuaJIT 运行该 seed。旧的 Go 编译器、原生 clx 后端与 VS Code/LSP 工具链已移除。
 
 ## 运行
 
 ```sh
-go build -o simp ./cmd/simp
 ./simp examples/basics/hello_world.simp
 luajit target/luajit/debug/single/examples/basics/hello_world.lua
 
 # -o 指定输出位置，-o - 输出到标准输出
 ./simp -o pipeline.lua examples/showcase/decorated_pipeline.simp
 luajit pipeline.lua
+
+# 直接用冻结 seed 运行
+luajit bootstrap/simpc_seed.lua -o pipeline.lua examples/showcase/decorated_pipeline.simp
 ```
 
 [示例索引与测试方法](examples/README.md) 包含从基础语法到跨语言项目的完整示例。
@@ -21,98 +23,77 @@ luajit pipeline.lua
 传入项目目录时入口为 `src/main.simp`，可选的 `src/lib.simp` 在入口前加载；`simp build` 是同一个入口。`use Foo.bar` 从入口目录的 `Foo.simp` 或 `Foo/mod.simp` 加载 `Foo`，文件内不必再包同名 `mod`，也可以在同一文件中定义嵌套模块。需要 Git 依赖的项目参见 [包管理与跨语言构建](PACKAGES.md)。
 
 ```sh
-# 静态检查：普通输出用 lipgloss 渲染源码行、波浪线和关联位置；--json 输出协议诊断
+# 静态检查：
 ./simp check examples/basics/hello_world.simp
 ./simp check --json examples/projects/trail_report
 
-# 常驻语言服务器（stdio JSON-RPC，LSP）
-./simp serve
+# 构建与检查自举编译器自身
+./simp build --bundle -o /tmp/selfhost.lua selfhost
+./simp check selfhost
 ```
 
 ## 代码结构
 
-| 目录                            | 内容                                                                  |
-| ------------------------------- | --------------------------------------------------------------------- |
-| `cmd/simp`                      | 命令行入口，分发 build/check/serve 和包管理命令                       |
-| `internal/syntax`               | 纯 Go 词法器：字面量/注释屏蔽、位置 Token、缩进、文档注释、宏展开     |
-| `internal/ast`                  | 带源码 span 的语法树节点                                              |
-| `internal/parse`                | 递归下降 + Pratt 解析器，单文件多错误恢复，产出 `ast.File`            |
-| `internal/check`                | 链式作用域、变量/函数/模块符号、语义诊断、接口与可达性分析            |
-| `internal/diag`                 | 与 `go.lsp.dev/protocol` 兼容的 Diagnostic、源码索引、lipgloss 渲染器 |
-| `internal/db`                   | Salsa 风格红绿增量查询引擎（按需计算、依赖追踪、early cutoff）        |
-| `internal/analyze`              | 常驻查询会话：parse / interface / diagnostics / lower 查询            |
-| `internal/lower`                | AST 降级为 Lua，生成器、装饰器、多子句匹配和错误桩                    |
-| `internal/pipeline`             | 单单元编译流水线：严格模式、带错误运行、未调用函数打桩                |
-| `internal/serve`                | 常驻 LSP：增量编辑、诊断、语义高亮、导航/hover/补全/签名帮助/重命名   |
-| `internal/luaruntime`           | 嵌入每个产物的 Lua 运行时源文件                                       |
-| `internal/compiler`             | 旧版解析+生成参考实现与运行时装配 `WithRuntime`                       |
-| `internal/cinter`               | C 签名扫描、Lua C API 桥接、C 源码包编译                              |
-| `internal/packages`             | 清单、版本解析、缓存、vendor、Lua 包加载                              |
-| `internal/build`                | 源文件加载、多包链接、输出布局、build/check 命令                      |
-| `internal/gotreesitter/grammar` | 可选的 gotreesitter 缩进语法实验，不进入编译器链路                    |
-| `internal/testutil`             | 测试共用的临时目录和工具检查                                          |
-| `examples`                      | 可运行案例与预期输出                                                  |
-| `vscode-extension`              | VS Code 扩展（pnpm + TypeScript + vscode-languageclient）             |
-
-依赖方向是单向的：syntax → parse → check/lower → pipeline → build；parse/check/lower 也被 analyze → serve 复用。tree-sitter 依赖只存在于可选的 `internal/gotreesitter/grammar`。
+| 目录 / 文件 | 内容 |
+| ----------- | ---- |
+| `selfhost/src/main.simp` | 命令行入口，分发 build/check 和包管理命令，输出布局与构建缓存 |
+| `selfhost/src/Lexer.simp` | 词法器：字面量/注释、缩进、文档注释、位置 Token 与宏展开 |
+| `selfhost/src/Parser.simp` | 递归下降 + Pratt 解析器，单文件多错误恢复与源码位置 side-table |
+| `selfhost/src/Check.simp` | 语义检查：作用域、模块/私有、控制流、Actor/效应、穷尽性警告、错误节点收集 |
+| `selfhost/src/Reach.simp` | 函数可达性分析，用于 `--stub-unused` |
+| `selfhost/src/Codegen.simp` | Lua 代码生成、模式匹配、装饰器、Actor、代数效应与错误桩 |
+| `selfhost/src/Types.simp` | 类型标注解析、别名展开与运行期类型描述编码 |
+| `selfhost/src/Macros.simp` | 模板宏预处理 |
+| `selfhost/src/Modules.simp` | `use` 模块加载与诊断 |
+| `selfhost/src/Project.simp` | 清单校验、工作区/替换依赖、锁文件、Lua/C 依赖与 vendor |
+| `selfhost/src/Runtime.simp` | 通过 Simp 文件 IO 在编译期读取 `runtime.lua` |
+| `selfhost/runtime.lua` | 纯 Lua 运行时与 Prelude（Actor、代数效应、集合库、C FFI 辅助） |
+| `selfhost/verify.sh` | 固定点与完整示例/项目/CLI/包管理回归 |
+| `selfhost/verify_seed.sh` | 冻结 bootstrap seed 校验 |
+| `bootstrap/simpc_seed.lua` | 冻结的纯 Lua 自举编译器 seed |
+| `simp` | 仓库根目录的 LuaJIT 启动包装脚本 |
+| `examples` | 可运行案例与预期输出 |
 
 ## 构建输出
 
-构建产物统一放在项目的 `target/` 下，两条轴线分别对应两类产物：
+构建产物放在项目的 `target/` 下：
 
 ```text
 target/
-├── luajit/                    # Lua 产物按 Lua 版本分：--target > simp.toml 的 target > luajit
-│   ├── debug/
-│   │   ├── single/examples/basics/hello_world.lua   # 单文件：保留相对路径
-│   │   ├── split/main.lua     # 项目：同目录还有 simpdep*.lua、Lua 库目录、C 库的 .so
-│   │   └── bundle/main.lua    # --bundle：单个 Lua 文件
-│   └── release/
-└── linux-amd64/               # clx 原生产物按操作系统-架构分
-    ├── debug/<项目名>
-    └── release/<项目名>
+└── luajit/                    # --target > simp.toml 的 target > luajit
+    ├── debug/
+    │   ├── single/examples/basics/hello_world.lua   # 单文件：保留相对路径
+    │   ├── split/main.lua     # 项目默认输出
+    │   └── bundle/main.lua    # --bundle
+    └── release/
 ```
 
-| 选项                                      | 含义                                                                              |
-| ----------------------------------------- | --------------------------------------------------------------------------------- |
-| `--profile debug\|release` 或 `--release` | 构建配置，默认 `debug`                                                            |
-| `--target luajit\|lua5.4\|lua5.5`         | Lua 产物的目标版本，同时用于依赖兼容性检查                                        |
-| `--target <os>-<arch>`                    | 仅用于 `--native`，必须等于宿主平台                                               |
-| `-o <路径>` 或 `-o -`                     | 覆盖默认位置；`-o -` 只用于 Lua 产物                                              |
-| `--strict`                                | 默认模式：出现任何 error 级诊断就拒绝生成产物                                     |
-| `--defer-errors`                          | 带错误运行：把出错子句/语句替换为运行时 `error("simp: ...")` 桩，其余代码照常生成 |
-| `--stub-unused`                           | 用运行时 panic 桩替换 `check.Reachable` 判定的不可达函数子句                      |
+| 选项 | 含义 |
+| ---- | ---- |
+| `--profile debug\|release` 或 `--release` | 构建配置，默认 `debug` |
+| `--target luajit\|lua5.4\|lua5.5` | Lua 目标版本（用于输出目录和依赖检查） |
+| `-o <路径>` 或 `-o -` | 覆盖默认位置；`-o -` 输出到标准输出 |
+| `--bundle` / `-b` | 选择项目 `bundle/` 输出路径 |
+| `--strict` | 默认模式：出现任何 error 级诊断就拒绝生成产物 |
+| `--defer-errors` | 带错误运行：把出错子句/语句替换为运行时 `error("simp: 代码: 消息")` 桩 |
+| `--stub-unused` | 用运行时错误桩替换可达性分析判定的不可达函数 |
+| `--locked` | 仅 `build`：先以冻结模式校验 `simp.lock` |
 
-配置对产物的影响：原生 `debug` 向 clx 传 `--debug`、C 代码用 `-O0 -g`，`release` 传 `--fast`、C 代码用 `-O2`。Lua 产物在两种配置下内容相同，配置只用于隔离目录。
+自举编译器统一生成包含运行时的单文件 Lua；`split/` 与 `bundle/` 目前只是默认输出布局的差别。没有 `simp.toml` 的单文件默认写到当前目录的 `target/`（保留相对路径）；文件不在当前目录之下时写在源文件旁边的 `target/`。项目非 `--bundle` 且显式 `-o 目录` 时写入 `目录/main.lua`。
 
-没有 `simp.toml` 的单文件从当前目录写 `target/`（保留相对路径）；文件不在当前目录之下时写在源文件旁边。clx 只能为宿主平台生成程序，请求其他平台的原生目标会报错，不会把宿主二进制放进别的平台目录。
+## 检查、诊断
 
-## 检查、诊断与 LSP
+`simp check [--json] [file|project]` 解析并检查单文件或项目 `src/` 下的全部 `.simp` 文件（包含工作区成员与本地替换包）；有 error 时退出码为 1，只有 warning 时仍返回 0。
 
-诊断对象就是 `protocol.Diagnostic`（`go.lsp.dev/protocol`），包含 UTF-16 `Range`、`Severity`、`Code`、`Message`、`Source` 和可选的 `RelatedInformation`。命令行 `simp check`、`simp build` 的报错渲染和 `simp serve` 的 `textDocument/publishDiagnostics` 使用同一套诊断值。
-
-- `simp check [--json] [file|project]`：解析并检查单文件、项目 `src/` 下所有 `.simp` 文件；普通输出显示源码行、波浪线和关联声明位置；`--json` 输出按文件组织的协议诊断数组；有 error 时退出码为 1。
-- 解析器、词法器和检查器都不在第一个错误处停下：一次运行收集尽可能多的诊断，并用 `ast.ErrorStmt` / `ast.ErrorExpr` 占位继续遍历。
-- `simp serve` 实现 `initialize`、`textDocument/didOpen`、`textDocument/didChange`（支持 UTF-16 增量和全文修改）、`textDocument/didClose`、`shutdown`/`exit`，以及：
-  - **持久化诊断存储**：项目的诊断缓存在 `.simp/cache/diagnostics.json`（按源文件相对路径记录 `protocol.Diagnostic` 列表，干净文件也有空诊断条目）。收到 `initialized` 后扫描项目 `src/` 下全部 `.simp`：有缓存的文件立即发布上次诊断，不重新分析，等文件被重新打开时再刷新；没有缓存的文件在后台用独立查询会话诊断并写回磁盘缓存，不会阻塞编辑器初始化。打开、修改、保存上下文更新、关闭项目文件时同步更新缓存并发布诊断；即使只打开单个文件，也会加载同项目其他模块用于解析与后台诊断。
-  - `textDocument/definition`、`textDocument/declaration`、`textDocument/references`、`textDocument/documentHighlight`、`textDocument/rename` + `prepareRename`（含跨打开文件符号解析和 `use` 导入）；
-  - `textDocument/hover`（函数头、泛型、多子句、`(* ... *)` 文档注释、变量/参数类型）；
-  - `textDocument/completion`（作用域符号、内置、关键字、`模块.` 成员补全和 `b.f()` 首参函数回退）；
-  - `textDocument/signatureHelp`（函数子句签名、参数标签、文档和当前参数）；
-  - `textDocument/documentSymbol`、`workspace/symbol`；
-  - `textDocument/semanticTokens/full`。
-- VS Code 扩展位于 `vscode-extension/`，使用 **pnpm**：先 `go build -o simp ./cmd/simp`，再在 `vscode-extension/` 下 `pnpm install && pnpm run compile`，通过 F5 启动 Extension Development Host；设置 `simp.executablePath` 可指定服务器路径。详见 [vscode-extension/README.md](vscode-extension/README.md)。
-- 语义高亮由自家 AST、类型标注和词法扫描直接产生，不依赖 tree-sitter highlight query。细粒度 token 类型包括：`keywordDeclaration` / `keywordControl` / `keywordOperator`、`boolean`、`builtinConstant`、`namespace`、`type`、`typeParameter`、`function` / `method` / `builtinFunction`、`parameter` / `namedArgument`、`variable`、`property` / `mapKey`、`atom` / `tag`、`decorator`、`label`、`wildcard`、`operator`、`punctuationBracket` / `punctuationDelimiter`、`integer` / `decimal`、`string` / `stringRaw` / `stringMultiline` / `stringDelimiter` / `stringEscape`、`formatStringBrace` / `formatStringPrefix`、`commentLine` / `commentBlock` / `commentDoc` / `commentDelimiter`；声明带 `declaration` 修饰符，`$` 私有名字带 `private` 修饰符。格式化字符串 `"...{expr}..."` 中的 `{}` 及可选 `$`/`#` 前缀有独立 token 类型，`{}` 内的表达式按字符串外相同的规则递归分类。VS Code 扩展在 `package.json` 中声明了这些自定义 token type/modifier 及 `semanticTokenScopes` 映射，可在 Inspect Editor Tokens and Scopes 中逐词检查。
-- 查询层以文件为输入，`parse`、`interface`、`diagnostics`、`lua` 为按需查询；只改函数体且不改变导出接口时，导入方不会重新检查（红绿算法的 early cutoff）。
-- 语义错误示例：未定义变量/未声明赋值（`undefined-variable`、`undeclared-assignment`）、模块与函数大小写（`name-case`）、未知模块/成员与私有访问（`unknown-module`、`unknown-member`、`private-access`）、循环/标签错误、函数外 `return/yield/?`、未声明类型参数、排序回调里的阻塞操作、C 调用字面量函数名检查。
-
-`simp build` 和 `simp check` 的诊断使用原始 `.simp` 文件路径、行号和列号。导入模块时自动添加的模块头和缩进不计入位置。宏生成的代码报错时定位到调用处。括号未闭合时标记左括号并提示缺少的符号；括号错配时标记右括号并附上对应左括号的位置。
+- 诊断包含 `文件:行:列`、严重级别、稳定的错误码和消息。错误码包括 `undefined-variable`、`undeclared-assignment`、`unknown-module`、`unknown-member`、`private-access`、`name-case`、`break-outside-loop`、`unknown-label`、`outside-function`、`undeclared-type-parameter`、`blocking-callback`、`duplicate-definition`、`unreachable-pattern`、`non-exhaustive-match`、`unsupported-keyword`、`syntax` 等。
+- 词法器、解析器和检查器都不在第一个错误处停止：一次运行收集尽可能多的诊断，并在恢复后继续遍历；`--defer-errors` 生成可运行的错误桩。
+- 语义检查涵盖链式作用域、模块导出/私有成员、`use` 通配与具名导入、函数/模块大小写、循环与标签、函数外 `return/yield/?`、类型参数、排序回调里的阻塞操作、`C(...)` 字面量函数名、Actor state/handler、effect/handler 子句和重复定义。
+- `check` 对 `match` 分支和多子句函数给出穷尽性警告；`--stub-unused` 使用函数可达性分析为不可达函数生成运行时错误桩。
+- `--json` 输出按文件组织的数组，每项包含 `file` 与 `diagnostics`；诊断字段包括零基 `range`（`start`/`end` 的 `line`/`character`）、`severity`（1 error / 2 warning）、`code`、`source: "simp"` 和 `message`。
 
 ### Prelude 集合库
 
-`filter`、`map`、`size`、`sort` 等集合函数由 [collections.simp](internal/prelude/collections.simp) 自动引入。可以用 `filter(books, predicate)` 或 `books.filter(predicate)`，局部同名函数优先。悬停、补全详情、签名帮助和运行时的 `filter[@doc]` 共用函数上方的英文 `(* ... *)` 注释。
-
-Prelude 中的 `Lua.filter` 等名称是内部转发约定，指向 [runtime.lua](internal/luaruntime/runtime.lua) 中的纯 Lua 函数。用户代码直接调用 `filter` 或 `items.filter(...)`。编译器把 Lua 实现和带文档的函数一起写入生成的 `.lua`，集合库无需额外的二进制库或 FFI。`Iterable'T` 描述可遍历的输入，`Fn` 表示回调；这些库签名供编辑器推导和展示，不对运行时集合做额外遍历。
+`filter`、`map`、`size`、`sort` 等集合函数由纯 Lua 运行时自动提供，可用 `filter(books, predicate)` 或 `books.filter(predicate)` 调用，局部同名函数优先。`selfhost/runtime.lua` 内嵌了完整的 Prelude，无需额外的二进制库或 FFI。
 
 ## 字符串和 Lua 标准库
 
@@ -124,9 +105,7 @@ print(Lua.math.sqrt(2.25))
 print(Lua.table.concat(["a", "b"], "-"))
 ```
 
-`+` 可以拼接两个字符串。混合类型可用 `str` 或字符串插值。`Lua.` 提供 `math`、`string`、`table`、`os` 的常用函数，完整列表见 [stdlib.go](internal/luaruntime/stdlib.go)。`Lua.string.sub` 使用 Lua 从 1 开始的字节下标；传给 Lua 的高精度数值会转为机器数值，可能损失精度。
-
-Simp 语言服务器内置 Lua 和常用 C 函数的补全、悬停和参数提示，无需配置 LuaLS 或 clangd。C 的补全列表仅供参考，实际可调用的函数由目标平台、头文件和桥接支持的签名决定。
+`+` 可以拼接两个字符串。混合类型可用 `str` 或字符串插值。`Lua.` 提供 `math`、`string`、`table`、`os` 的常用函数，完整列表见 `selfhost/runtime.lua` 中的 `R.Lua` 定义。`Lua.string.sub` 使用 Lua 从 1 开始的字节下标；传给 Lua 的高精度数值会转为机器数值，可能损失精度。
 
 ### 标准库与链式调用
 
@@ -146,42 +125,9 @@ parsed := parse_int("42").unwrap_or(0)
 
 `Lua.` 内置接口也扩展到 `Lua.string.find/match/gmatch/gsub/byte`、`Lua.math.fmod/modf/random/randomseed`、`Lua.table.insert/remove/sort/pack` 和 `Lua.os.date`。
 
-### 语言服务器类型推导
-
-`simp serve` 在悬停、补全详情和签名帮助中显示推导结果。显式标注优先。例如：
-
-```simp
-fun identity'T(x:'T):'T=
-    return x
-numbers := identity([1,2,3])
-doubled := numbers.map(|x|{x * 2})
-first, count := (doubled[0], doubled.size())
-```
-
-`numbers` 和 `doubled` 显示 `List'Int`，`first` 和 `count` 显示 `Int`。单子句函数的未标注参数可从工作区内的位置实参推导；每次调用独立绑定泛型。推导仅用于编辑器提示，不增加编译错误。变量主要按初始化表达式推导，后续赋值、容器原地修改和复杂守卫可能改变实际类型。无法判断时省略提示，容器中的未知类型显示为 `Any`。
-
-同一分析版本复用符号索引、类型和显示文本。源码变化后，下次请求重建工作区索引，未改动文件复用解析结果。用 `go test ./internal/serve -run '^$' -bench BenchmarkInference -benchmem` 分别测量缓存查询、悬停文本生成和复用语法树时的索引重建；这些基准不包含 JSON-RPC 通信。
-
-## clx 原生构建
-
-本次验证使用 Linux amd64、LuaJIT、Go 1.27.5 和 [clx](https://github.com/samyeyo/clx) 的 `f2c0c8b19c860bcad14d2cf364777f26730a0e6a`。从源码构建 clx 时，本机需要预包含 `climits`：
-
-```sh
-git clone https://github.com/samyeyo/clx /tmp/simp-clx
-git -C /tmp/simp-clx checkout f2c0c8b19c860bcad14d2cf364777f26730a0e6a
-cmake -S /tmp/simp-clx -B /tmp/simp-clx/build -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS=-include climits'
-cmake --build /tmp/simp-clx/build -j6
-export CLX=/tmp/simp-clx/build/clx
-./simp --native examples/showcase/factorial_and_scores.simp
-./target/linux-amd64/debug/factorial_and_scores
-go test ./... -count=1
-```
-
-CLI 默认从 PATH 找 `clx`。测试需要 `luajit`，未设置 `CLX` 时跳过原生测试。`internal/build/examples_test.go` 自动发现 `examples/` 下的独立程序和项目，比较 LuaJIT 和原生程序的 stdout 与预期值。
-
 ## 调用 C 函数
 
-直接写 `C.函数名(参数)`，不需要先声明签名：
+直接写 `C.函数名(参数)` 或 `C("函数名", 参数)`，函数名必须是字面量：
 
 ```simp
 print(C.abs(-12))
@@ -189,15 +135,11 @@ print(C.sqrt(16), C.pow(2, 10))
 print(C.strlen("hello, simp"))
 ```
 
-编译器用 clang 读取系统头文件中被调用函数的签名，生成调用所需的声明；`CLANG` 环境变量可以指定 clang 路径。LuaJIT 产物通过 FFI 调用，原生产物通过 Lua C API 桥接并静态链接。其他 Lua 版本没有 FFI，使用 C 调用的程序在构建时报错。
+当前 Lua 运行时预声明了常用 C 标准库函数（`abs`/`labs`/`fabs`、`sqrt`/`pow`/`floor`/`ceil`/`round`、`exp`/`log`、三角函数、`strlen`/`strcmp`/`strncmp`/`strcpy`/`strcat`、`atoi`/`atol`、`toupper`/`tolower`、`is*` 等），通过 LuaJIT FFI 调用。其他函数可用 `cdef("int foo(int);")` 手工声明后通过 `C.foo(...)` 调用；不再使用 clang 自动扫描任意系统头文件，也不提供 clx 原生构建。
 
-- 两种写法：`C.abs(x)` 和 `C("abs", x)`，函数名必须是字面量。
-- 仍可使用 `cdef("int abs(int);")` 手工声明，用于头文件里没有定义或需要覆盖签名的函数；已声明的函数不再扫描。
-- 支持数值标量、`void` 返回和 `const char *` 入参。参数中的 Simp 数值在边界转换为机器数值，超出 double 精度的整数会丢失精度；返回的 64 位整数转换回 Simp 数值。
-- 不支持可变参数（如 `printf`）、指针返回、结构体和函数指针。未知函数名或不支持的签名在编译时报错，不会猜测 ABI。
-- C 函数直接写 C 标准输出时，原生程序中的输出顺序可能与 Lua 的 `print` 不同，因为两者缓冲刷新时机不同。
-
-C 源码包不需要在 `simp.toml` 里写 `cdef`，签名从 `.c` 文件读取，见 [包管理文档](PACKAGES.md)。
+- 支持数值标量、`void` 返回和 `const char *` 入参；Simp 数值在边界转换为机器数值，64 位整数返回值转换回 Simp 数值。
+- 不支持可变参数（如 `printf`）、指针返回、结构体和函数指针。
+- C 源码依赖包（`kind = "c"`）由 `cc` 编译为共享库，通过 LuaJIT FFI 封装，详情见 [包管理文档](PACKAGES.md)。
 
 ## 函数元信息
 
@@ -269,7 +211,7 @@ fun parse_result(value)=
         Err(_) => -1
 ```
 
-编译器会对 `match` 分支和多子句函数给出 `unreachable-pattern`（被前面的无守卫分支完全覆盖）和 `non-exhaustive-match`（缺少 `None`、`Some(_)`、`Ok(_)`、`Err(_)`、`true`/`false`、`[]`、`[ _ | _ ]` 等分支）警告。警告不会阻止生成代码，但会在 CLI 和编辑器中显示。
+编译器会对 `match` 分支和多子句函数给出 `unreachable-pattern`（被前面的无守卫分支完全覆盖）和 `non-exhaustive-match`（缺少 `None`、`Some(_)`、`Ok(_)`、`Err(_)`、`true`/`false`、`[]`、`[ _ | _ ]` 等分支）警告。警告不会阻止生成代码，但会在 `simp check` 输出中显示。
 
 `?` 现在是完整的表达式操作符：可用于 `&&`/`||` 的短路操作数、函数参数、`if`/`match` 分支和闭包中。遇到 `Err` 或 `None` 时直接让所在函数返回该值；`Ok`/`Some` 解包出内部值。完整示例见 [examples/effects/expression_propagation.simp](examples/effects/expression_propagation.simp)。
 
@@ -330,7 +272,7 @@ b.push_back(4)
 print(a, b.map(|x|{x*x}).sum())
 ```
 
-`User%{name:"Ada"}` 是带类型名的 Map，`{[expr]:value}` 支持计算键。List 从零开始，`slice` 和范围 `erase` 的右边界不包含在内。常用操作见 `internal/luaruntime/runtime.lua`。模块首字母大写，函数首字母小写；模块内 `$` 开头的变量和 `mod $internal:` 不导出。`use A...` 和 `use A.{B,C...,f}` 可批量引入。
+`User%{name:"Ada"}` 是带类型名的 Map，`{[expr]:value}` 支持计算键。List 从零开始，`slice` 和范围 `erase` 的右边界不包含在内。常用操作见 `selfhost/runtime.lua`。模块首字母大写，函数首字母小写；模块内 `$` 开头的变量和 `mod $internal:` 不导出。`use A...` 和 `use A.{B,C...,f}` 可批量引入。
 
 ## 泛型、Actor 与代数效应
 
@@ -442,6 +384,34 @@ do:
 print(result, count) // 11 10
 ```
 
+一次 `handle` 可以处理多个效应；多效应子句使用 `Effect.op(...)` 限定所属效应，书写顺序即嵌套顺序（靠前的效应在外层）：
+
+```simp
+effect Ask:
+    ask(): Int
+effect Log:
+    log(message: Str): None
+
+result := handle Ask, Log:
+    Ask.ask() => 41
+    Log.log(message) => print(message)
+do:
+    log("asking")
+    ask() + 1
+```
+
+具名 `handler` 将一组 `Effect.op(...)` 子句保存为可复用的 handler，通过 `handle Name do: ...` 应用：
+
+```simp
+handler Standard:
+    Ask.ask() => 40
+    Log.log(message) => print(message)
+
+print(handle Standard do: ask() + 2) // 42
+```
+
+具名 handler 可以声明在模块中并通过 `use Mod.Handler` 导入；`handle Named do:` 的 body 是一个函数作用域，允许 `return` 与 `?`。
+
 ### Result、Option 与 `?` 就是 Fail 效应
 
 `?` 不再是一套独立的错误机制：它等价于调用内置的 `Fail.fail(失败值)`，其中失败值是 `Err(e)` 或 `None`。每个函数自身隐式处理 `Fail` 为提前返回，所以原有 Result/Option 写法保持完全兼容：
@@ -474,13 +444,13 @@ do:
     checked(false)?   // Err(@missing)
 ```
 
-完整示例：[algebraic_effects.simp](examples/effects/algebraic_effects.simp)、[fail_as_effect.simp](examples/effects/fail_as_effect.simp)、[actor_extensions.simp](examples/effects/actor_extensions.simp)。
+完整示例：[algebraic_effects.simp](examples/effects/algebraic_effects.simp)、[fail_as_effect.simp](examples/effects/fail_as_effect.simp)、[actor_extensions.simp](examples/effects/actor_extensions.simp)、[multi_effect_handler.simp](examples/effects/multi_effect_handler.simp)、[named_handler.simp](examples/effects/named_handler.simp)。
 
 旧的 `go`、`select`、`chan`/`channel`、`<-ch` 接收、`send`/`recv`/`close`、`spawn(fn, ...)`/`join(task)` 等 goroutine/通道语法已删除；`yield` 生成器保留。
 
 ## 自举编译器与固定点
 
-`selfhost/` 是一个标准 Simp 项目，使用 `simp.toml` 和 `src/` 模块管理自举编译器（Lexer、Parser、Codegen、Types、Macros、Modules、Project、Runtime、main）。Lua 引导运行时保存在独立的 `selfhost/runtime.lua` 中以便高亮，自举编译器通过 Simp 文件 IO 在编译期读取它。构建与固定点验证：
+`selfhost/` 是一个标准 Simp 项目，使用 `simp.toml` 和 `src/` 模块管理自举编译器（Lexer、Parser、Check、Reach、Codegen、Types、Macros、Modules、Project、Runtime、main）。Lua 运行时保存在独立的 `selfhost/runtime.lua` 中以便高亮，自举编译器通过 Simp 文件 IO 在编译期读取它。构建与固定点验证：
 
 ```bash
 ./selfhost/verify.sh
@@ -495,12 +465,12 @@ luajit bootstrap/simpc_seed.lua build --bundle -o /tmp/selfhost.lua selfhost
 luajit bootstrap/simpc_seed.lua check selfhost
 ```
 
-自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖、远端 git 依赖缓存同步、SHA-256 锁文件校验、`kind = "lua"`/`"c"` 外部依赖、vendor 快照与 `.simp/cache/build.json` 增量缓存。解析器支持语句级错误恢复与多诊断收集，`simpc check` 会汇总项目所有源码文件的诊断。LSP、原生 clx 与完整语义检查仍由 Go 版 `simp` 提供。
+自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖、远端 git 依赖缓存同步、SHA-256 锁文件校验、`kind = "lua"`/`"c"` 外部依赖（Lua 静态 `require` 会打包进产物）、vendor 快照与 `.simp/cache/build.json` 增量缓存。语义检查、错误恢复、可达性打桩和固定点验证都在纯 Lua 自举工具链内完成。
 
 ## 能力边界
 
 - 类型标注用于运行时匹配与检查；命名 Map 按类型名区分，允许动态扩展。Char 使用单个 UTF-8 字符的字符串表示，字符串下标仍按字节。复合 Map 键按对象身份检索。
 - Int 和 Decimal 以十进制字符串进行大数计算。循环小数除法截取 34 位有效数字，幂仅支持整数指数。`?` 通过函数边界捕获实现提前返回；`yield` 与 `?` 混用时依赖目标 Lua 的跨 `pcall` 让出能力。
-- `macro` 是受限的源码模板，支持 `{{x}}` 和缩进式 `{% if ... %}`、`{% for ... %}`，不是完整的编译期 Simp 执行器。示例见 `internal/syntax/macro_test.go`。
+- `macro` 是受限的源码模板，支持 `{{x}}` 和缩进式 `{% if ... %}`、`{% for ... %}`，不是完整的编译期 Simp 执行器。示例见 [examples/macros/debug_fields.simp](examples/macros/debug_fields.simp)。
 - Actor 与代数效应都运行在单线程协作式调度器上，不提供多核并行；Actor 消息按值复制并禁止发送函数/通道。`handle` 的续体是一次性的，不支持多次恢复；`abort` 退出最近一层 handler。生成器由 `yield` 构造，单次消费。
-- C 调用依赖 clang 读取签名、`cc` 和 `ar` 生成桥接代码，clx 模式下还需要 clx 相邻的 `../include`。只运行可信源码，手工 `cdef` 必须与实际 ABI 相符。
+- C 调用使用运行时内置的常用声明或手工 `cdef` 声明，C 源码包用 `cc` 编译共享库；不再自动扫描任意系统头文件。只运行可信源码，手工 `cdef` 必须与实际 ABI 相符。

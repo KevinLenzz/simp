@@ -642,6 +642,8 @@ fun cg_expr(node, ctx)=
         return cg_handle_expr(node, ctx)
     if tag == "handle_multi":
         return cg_handle_multi_expr(node, ctx)
+    if tag == "handle_named":
+        return cg_handle_named_expr(node, ctx)
     if tag == "spawn":
         target := node[1]
         reg := node[2]
@@ -926,6 +928,21 @@ fun cg_handle_table(effect, clauses, ctx)=
             push_back(parts, "[" + lua_quote(cl[0]) + "]=" + cg_handler_clause(effect, cl, ctx))
     return `{` + join(parts, ",") + `}`
 
+fun cg_handler_chain(effects, clauses, ctx, body_var)=
+    if len(effects) == 0:
+        return body_var
+    expr := ""
+    i := len(effects) - 1
+    while i >= 0:
+        eff := effects[i]
+        table_code := cg_handle_table(eff, clauses, ctx)
+        if expr == "":
+            expr = "R.handle(" + lua_quote(eff) + ", " + table_code + ", " + body_var + ")"
+        else:
+            expr = "R.handle(" + lua_quote(eff) + ", " + table_code + ", function() return " + expr + " end)"
+        i = i - 1
+    return expr
+
 fun cg_handle_multi_expr(node, ctx)=
     effects := node[1]
     clauses := node[2]
@@ -937,17 +954,38 @@ fun cg_handle_multi_expr(node, ctx)=
     lines := []
     cg_branch_body(lines, body, 1, bctx)
     body_fn := "function()\n" + join(lines, "\n") + "\nend"
-    expr := ""
-    i := len(effects) - 1
-    while i >= 0:
-        eff := effects[i]
-        table_code := cg_handle_table(eff, clauses, ctx)
-        if expr == "":
-            expr = "R.handle(" + lua_quote(eff) + ", " + table_code + ", " + body_fn + ")"
-        else:
-            expr = "R.handle(" + lua_quote(eff) + ", " + table_code + ", function() return " + expr + " end)"
-        i = i - 1
-    return expr
+    return cg_handler_chain(effects, clauses, ctx, body_fn)
+
+fun cg_handle_named_expr(node, ctx)=
+    name := node[1]
+    body := node[2]
+    target := lookup_binding(ctx, name)
+    if target == "" and is_user_fn(name, ctx):
+        target = "simp_" + var_name(name)
+    if target == "":
+        fail("unknown handler " + name)
+    states := ctx_extra(ctx, 16)
+    extra := []
+    collect_actor_stmt_locals(body, states, extra)
+    bctx := child_ctx(ctx, extra)
+    lines := []
+    cg_branch_body(lines, body, 1, bctx)
+    body_fn := "function()\n" + join(lines, "\n") + "\nend"
+    return "R.call(" + target + ", " + body_fn + ")"
+
+fun cg_handler_decl(lines, node, target, level, ctx)=
+    name := node[1]
+    clauses := node[2]
+    effects := []
+    for cl in clauses:
+        eff := ""
+        if len(cl) > 4:
+            eff = cl[4]
+        if eff != "" and not in_list(effects, eff):
+            push_back(effects, eff)
+    chain := cg_handler_chain(effects, clauses, ctx, "_body")
+    push_back(lines, spaces(level) + target + " = R.fn(" + lua_quote(name) + ", function(_body) return " + chain + " end)")
+    return None
 
 fun cg_effect_decl(lines, node, level, ctx)=
     name := node[1]
@@ -1037,6 +1075,17 @@ fun cg_stmt(lines, node, level, ctx)=
         push_back(lines, pad + "R.actor_send(" + cg_expr(node[1], ctx) + ", " + cg_expr(node[2], ctx) + ")")
     elif tag == "yield":
         push_back(lines, pad + "emitValue(" + cg_expr(node[1], ctx) + ")")
+    elif tag == "handler":
+        name := node[1]
+        target := lookup_binding(ctx, name)
+        if target == "":
+            if level == 0:
+                target = "simp_" + var_name(name)
+            else:
+                target = fresh_name(ctx, "handler")
+                push_back(lines, pad + "local " + target)
+            add_binding(ctx, name, target)
+        cg_handler_decl(lines, node, target, level, ctx)
     elif tag == "effect":
         cg_effect_decl(lines, node, level, ctx)
     elif tag == "if":
@@ -1560,7 +1609,7 @@ fun collect_export_names(stmts)=
     out := []
     for st in stmts:
         tag := st[0]
-        if tag == "fun" or tag == "actor" or tag == "effect" or tag == "mod" or tag == "decl" or tag == "decl_typed":
+        if tag == "fun" or tag == "actor" or tag == "handler" or tag == "effect" or tag == "mod" or tag == "decl" or tag == "decl_typed":
             if not is_private_name(st[1]) and not in_list(out, st[1]):
                 push_back(out, st[1])
         elif tag == "destructure":
@@ -1631,6 +1680,11 @@ fun cg_module_body(lines, table_var, body, level, ctx)=
             add_binding(ctx, st[1], mvar)
             prealloc_add(ctx, st[1], mvar)
             push_back(pre_lines, "local " + mvar)
+        elif st[0] == "handler":
+            hvar := fresh_name(ctx, "handler")
+            add_binding(ctx, st[1], hvar)
+            prealloc_add(ctx, st[1], hvar)
+            push_back(pre_lines, "local " + hvar)
     aliases := copy_list(ctx_extra(ctx, 9))
     for alias in collect_aliases(body):
         push_back(aliases, alias)
@@ -1650,6 +1704,11 @@ fun cg_module_body(lines, table_var, body, level, ctx)=
         elif tag == "actor":
             target := lookup_binding(ctx, st[1])
             cg_actor(lines, st, level, ctx, target)
+            if not is_private_name(st[1]):
+                push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = " + target)
+        elif tag == "handler":
+            target := lookup_binding(ctx, st[1])
+            cg_handler_decl(lines, st, target, level, ctx)
             if not is_private_name(st[1]):
                 push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = " + target)
         elif tag == "effect":
@@ -1709,7 +1768,7 @@ fun cg_fun(lines, node, prefix, ctx)=
 fun gen_program(stmts, ctx)=
     ctx[0] = []
     for st in stmts:
-        if st[0] == "fun" or st[0] == "actor":
+        if st[0] == "fun" or st[0] == "actor" or st[0] == "handler":
             push_back(ctx[0], st[1])
     while len(ctx) <= 17:
         push_back(ctx, {})

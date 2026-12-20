@@ -1,0 +1,18 @@
+// 具名 handler 可重复使用；子句用 Effect.op(...) 声明所处理的效应。
+effect Ask:
+    ask(): Int
+
+effect Log:
+    log(message: Str): None
+
+handler Standard:
+    Ask.ask() => 40
+    Log.log(message) =>
+        print(message)
+
+fun work(): <Ask, Log> Int =
+    log("working")
+    return ask() + 2
+
+print(handle Standard do: work())
+print(handle Standard do: 7)

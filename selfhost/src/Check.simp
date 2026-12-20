@@ -482,6 +482,8 @@ fun ck_blocking_scan(node)=
             if len(found) > 0:
                 return found
         return ck_blocking_stmts(node[3])
+    if tag == "handle_named":
+        return ck_blocking_stmts(node[2])
     return []
 
 fun ck_blocking_stmts(stmts)=
@@ -723,6 +725,19 @@ fun ck_check_expr(expr)=
         ck_pop()
         ck_leave_function(saved)
         return []
+    if tag == "handle_named":
+        name := expr[1]
+        sym := ck_lookup(name)
+        if len(sym) == 0:
+            ck_error_code(expr, "undefined-variable", "unknown handler \"" + name + "\"")
+        elif sym[0] == "module":
+            ck_error_code(expr, "syntax", "\"" + name + "\" is not a handler")
+        saved := ck_enter_function()
+        ck_push()
+        ck_check_stmts(expr[2])
+        ck_pop()
+        ck_leave_function(saved)
+        return []
     if tag == "handle" or tag == "handle_multi":
         effects := []
         if tag == "handle_multi":
@@ -850,7 +865,7 @@ fun ck_predeclare_body(stmts, include_mods)=
         elif st[0] == "fun" and st[1] != "":
             // operator declarations use "op"
             ck_declare(st[1], ck_func_symbol(st[1]))
-        elif st[0] == "actor":
+        elif st[0] == "actor" or st[0] == "handler":
             ck_declare(st[1], ck_value_symbol(st[1]))
         elif st[0] == "mod" and include_mods:
             ck_declare(st[1], ck_module_symbol(st[1], false))
@@ -944,6 +959,42 @@ fun ck_check_actor(node)=
         ck_leave_function(saved_fn)
     ck_pop()
     ck_leave_control(saved)
+    return None
+
+fun ck_check_handler_decl(node)=
+    name := node[1]
+    if not ck_upper_first(name):
+        ck_error_code(node, "name-case", "expected uppercase handler name, got \"" + name + "\"")
+    ck_declare(name, ck_value_symbol(name))
+    for cl in node[2]:
+        op_name := cl[0]
+        cl_eff := ""
+        if len(cl) > 4:
+            cl_eff = cl[4]
+        if cl_eff == "":
+            ck_error_code(cl, "syntax", "handler clauses must name their effect, e.g. Effect.op(...)")
+        else:
+            sym := []
+            if cl_eff == "Fail":
+                sym = $ck_builtin_modules["Fail"]
+            else:
+                sym = ck_lookup(cl_eff)
+            if len(sym) == 0 or sym[0] != "module":
+                ck_error_code(cl, "undefined-variable", "unknown effect \"" + cl_eff + "\"")
+            elif not sym[3] and not ck_map_has(sym[2], op_name):
+                ck_error_code(cl, "unknown-member", "effect \"" + cl_eff + "\" has no operation \"" + op_name + "\"")
+        saved := ck_enter_function()
+        old_handler := $ck_handler
+        $ck_handler = true
+        ck_push()
+        seen := {}
+        for pat in cl[1]:
+            ck_bind_pattern(pat, seen)
+        ck_check_optional_expr(cl[2])
+        ck_check_stmts(cl[3])
+        ck_pop()
+        $ck_handler = old_handler
+        ck_leave_function(saved)
     return None
 
 fun ck_check_effect(node)=
@@ -1103,6 +1154,9 @@ fun ck_check_stmt(st)=
         return None
     if tag == "mod":
         ck_check_mod(st)
+        return None
+    if tag == "handler":
+        ck_check_handler_decl(st)
         return None
     if tag == "use":
         ck_check_use(st)
@@ -1473,7 +1527,7 @@ fun ck_collect_module_members(stmts, msym)=
         elif st[0] == "fun":
             if st[1] != "":
                 msym[2][st[1]] = ck_func_symbol(st[1])
-        elif st[0] == "actor":
+        elif st[0] == "actor" or st[0] == "handler":
             msym[2][st[1]] = ck_value_symbol(st[1])
         elif st[0] == "destructure":
             names := []

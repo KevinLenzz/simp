@@ -1,76 +1,65 @@
 # Simp 自举编译器
 
-自举编译器现在是一个标准 Simp 项目，使用 `simp.toml` 和 `src/` 下的模块管理：
+自举编译器是仓库唯一的 Simp 编译器实现，完全使用 Simp 编写，运行时与 Prelude 是纯 Lua（`selfhost/runtime.lua`）。编译器本身编译为单个纯 Lua 文件，由冻结的 Lua seed（`bootstrap/simpc_seed.lua`）或自举固定点产物运行，不依赖 Go 或外部二进制编译器。
 
 ```text
 selfhost/
   simp.toml
   src/
-    main.simp       入口：命令行和编译流程
-    Lexer.simp      词法分析
-    Parser.simp     递归下降 / Pratt 解析器
-    Codegen.simp    Lua 代码生成、模式匹配和默认参数包装
+    main.simp       入口：命令行、默认输出布局、构建缓存、check/JSON 和包命令
+    Lexer.simp      词法分析（行列定位、字符串/注释检查、宏展开）
+    Parser.simp     递归下降 / Pratt 解析器、错误恢复、节点位置 side-table
+    Check.simp      语义检查、穷举/不可达模式警告、错误节点映射
+    Reach.simp      函数可达性分析（--stub-unused）
+    Codegen.simp    Lua 代码生成、模式匹配、装饰器、Actor、代数效应、错误桩
     Types.simp      类型标注规范化、别名展开与运行期类型描述编码
-    Macros.simp     模板宏预处理（占位符、if/for、可变参数）
+    Macros.simp     模板宏预处理
     Modules.simp    use 模块依赖解析与加载
-    Project.simp    项目清单、工作区与本地依赖解析
+    Project.simp    清单校验、工作区/依赖/锁文件、Lua/C 依赖与 vendor
     Runtime.simp    使用 Simp 文件 IO 加载 runtime.lua
   runtime.lua       Lua 运行时和 Prelude 源（独立 .lua 文件，可高亮）
+  verify.sh         固定点与完整示例/项目/CLI/包管理回归
+  verify_seed.sh    冻结 bootstrap seed 校验
+  bootstrap-version.txt
+  bootstrap_seed.sha256
 ```
 
-支持的核心子集：多子句函数、基础模式匹配（字面量/Atom/变量/通配符/标签/@tag(...)/列表/列表尾 `[head | tail]`/元组/Map 与记录/Pin/字符串前缀/守卫）、解构、默认参数 `\\`、Map 字面量、块体/表达式闭包、`if`/`match`/循环表达式、元组表达式、多变量 `for`/`efor`、带值/带标签 `break`、标签块、`?` 提前返回、字符串插值与转义、标准库链式方法调用、字段与索引访问、函数互相递归、Actor（`actor`/`state`/`on`/`spawn`/`<-`/`ask`/`stop`/`crash`/`monitor`/`upgrade`）、代数效应（`effect`/`handle`/`abort`、`<...>` 效应标注、`Fail` 与 `?` 兼容）、同目录模块加载。旧的 goroutine/通道语法已删除。
+## 语言与工具链支持
+
+- 多子句函数、完整模式匹配（字面量/Atom/变量/通配符/标签/列表与列表尾/元组/Map 与记录/Pin/字符串前缀/守卫）、默认参数、解构、`if`/`match`/循环表达式、标签与带值 `break`、`loop:`、闭包、模块与 `use`（含 `...` 通配和具名导入）。
+- 泛型 `'T`、类型标注、`typedef`、运行期类型检查、宏、装饰器、运算符重载、生成器 `yield`、字符串插值与原始/多行字符串。
+- 无共享 Actor：`actor`/`state`/`on`/`spawn ... as`/`pid <- msg`/`ask`/`whereis`/`monitor`/`@down`/`stop`/`crash`/`upgrade`；消息与回复按值复制并禁止发送函数。
+- 代数效应：`effect`、`handle Effect:`、`handle A, B:`（子句用 `Effect.op(...)` 限定）、具名可复用 `handler Name:` 与 `handle Name do:`、`<...>` 效应标注、`abort(value)`；`?`/Result/Option 统一到内置 `Fail` 效应。
+- 语义检查：作用域、模块私有与成员、大小写、控制流、类型参数、排序回调阻塞检查、C 字面量函数名、Actor/effect/handler 规则、重复定义；`match` 与多子句函数的穷尽性/不可达模式警告。
+- CLI：`simp [options] INPUT [OUTPUT]`、`build`、`check [--json]`、`init`、`add [--cdef]`、`sync [--locked]`、`tidy`、`vendor`；支持默认 `target/<target>/<profile>/...` 输出、`-o -`、`--bundle`、`--profile`/`--release`、`--target`、`--strict`、`--defer-errors`、`--stub-unused`、`--locked`。
+- 项目：清单/锁文件 SHA-256 校验、本地工作表与替换、远端 Git 依赖缓存、`kind = "lua"`（静态 `require` 打包）与 `"c"`（共享库 FFI）依赖、vendor 快照、`.simp/cache/build.json` 增量缓存。
 
 ## 构建与固定点验证
 
-在仓库根目录执行：
-
 ```bash
-# 1. 用现有 Go 工具链构建项目入口，生成 stage1
-go build -o simp ./cmd/simp
-./simp build --bundle -o bootstrap/simpc_stage1.lua selfhost
-
-# 2. 用 stage1 编译自举项目入口，得到 stage2
-luajit bootstrap/simpc_stage1.lua selfhost/src/main.simp bootstrap/simpc_stage2.lua
-
-# 3. 用 stage2 再编译一次，得到 stage3
-luajit bootstrap/simpc_stage2.lua selfhost/src/main.simp bootstrap/simpc_stage3.lua
-
-# 4. 验证固定点
-cmp bootstrap/simpc_stage2.lua bootstrap/simpc_stage3.lua
-
-# 项目模式构建与检查
-luajit bootstrap/simpc_stage2.lua build --bundle -o /tmp/selfhost.lua selfhost
-luajit bootstrap/simpc_stage2.lua check selfhost
-
-# 或一键执行全部验证
+# 一键运行固定点、全部示例、项目和 CLI 回归
 ./selfhost/verify.sh
+
+# 校验冻结 seed 哈希、自编译固定点与基础示例
+./selfhost/verify_seed.sh
+
+# 直接使用仓库根目录的启动脚本
+./simp build --bundle -o /tmp/selfhost.lua selfhost
+./simp check selfhost
+./simp check --json examples/projects/trail_report
 ```
 
-自举 CLI 支持：
-
-- `simpc INPUT.simp OUTPUT.lua`：单文件/同目录模块编译
-- `simpc build [--bundle] [-o OUTPUT] [项目目录|文件]`：项目或文件编译；支持 `simp.toml`、`src/main.simp`、`src/lib.simp`、`[workspace]`、`[replace]`、本地工作表包与远端 git 依赖
-- `simpc check [项目目录|文件]`：递归收集 `src/`、工作区成员和替换包中的全部 `.simp` 文件，汇总报告词法/语法诊断，再执行模块解析与代码生成检查
-- `simpc init MODULE`、`simpc add [--kind KIND] [--entry FILE] [Alias] REPO@v1.2.3`、`simpc sync [--locked]`、`simpc tidy`、`simpc vendor`：清单维护、远端依赖拉取缓存、SHA-256 锁文件校验与 vendor 快照（含逐文件哈希）
-- 远端依赖默认缓存在 `$SIMP_CACHE` 或 `$HOME/.cache/simp/mod`；支持 `file:///` 本地仓库与 `https://`/`github.com` 仓库标签，缓存命中会校验树哈希并检测损坏
-- `kind = "lua"` 依赖会嵌入 Lua 入口并导出模块表；`kind = "c"` 依赖会解析 C 签名、用 `cc` 编译共享库并通过 LuaJIT FFI 封装
-- 项目构建会写入合法 JSON 格式的 `.simp/cache/build.json`，源码、运行时、模块与外部依赖摘要未变化时复用已有输出
-- 错误诊断包含 `文件:行:列`；Parser 支持语句级错误恢复与同一文件多诊断收集；词法器检查未终止字符串、原始字符串、多行字符串和注释
-
-`selfhost/runtime.lua` 是独立的引导运行时与 Prelude 源文件，编辑器可以直接按 Lua 高亮。`selfhost/src/Runtime.simp` 使用 Simp 文件 IO（`read_file`、`path_exists`、`env`、`cwd` 等）在编译期读取它，并把内容写到生成 Lua 文件开头；自举编译器源码中不再嵌入长 Lua 字符串。
-
-运行时查找顺序：
-
-1. 环境变量 `SIMP_RUNTIME` 指定的文件
-2. 从输入文件/项目目录向上查找 `runtime.lua` 与 `selfhost/runtime.lua`
-3. 当前工作目录下的 `runtime.lua` 与 `selfhost/runtime.lua`
-
-生成出的程序仍是自包含纯 Lua 文件；只有编译阶段需要读取 `runtime.lua`。修改运行时源码后直接运行 `verify.sh` 即可。
+`verify.sh` 使用 `bootstrap/simpc_seed.lua` 生成 stage1，再生成 stage2/stage3 并比较 stage2 与 stage3；同时验证全部示例、项目、诊断、错误恢复、Lua 依赖打包和锁文件行为。
 
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `6`）。每次升级自举编译器语法或运行时接口时，需要重新生成 stage2、更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `8`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
-- CI 工作流 `.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`。
-- 默认发行入口仍是 Go 版 `simp`，负责完整检查/LSP/原生 clx/C 外部依赖；自举 `simpc` 是纯 Lua 辅助工具链入口。
+- CI 工作流 `.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `./selfhost/verify.sh` 与 `./selfhost/verify_seed.sh`。
+
+## 能力边界
+
+- 输出纯 Lua，不提供 clx 原生构建，也不包含语言服务器/VS Code 扩展。
+- C 调用使用运行时预声明的常用 C 标准库函数或手工 `cdef`，不做 clang 头文件扫描；C 源码依赖通过 `cc` 编译共享库并用 LuaJIT FFI 调用。
+- 自举编译器默认生成包含运行时的单文件 Lua；`split/` 与 `bundle/` 只影响输出目录布局。

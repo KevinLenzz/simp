@@ -99,7 +99,7 @@ for actor_example in actor_counter actor_isolation actor_supervisor actor_upgrad
   diff -u "examples/concurrency/$actor_example.stdout" <(luajit "$tmp/$actor_example.lua")
 done
 
-for effect_example in algebraic_effects fail_as_effect actor_extensions multi_effect_handler; do
+for effect_example in algebraic_effects fail_as_effect actor_extensions multi_effect_handler named_handler; do
   luajit bootstrap/simpc_stage2.lua "examples/effects/$effect_example.simp" "$tmp/$effect_example.lua"
   diff -u "examples/effects/$effect_example.stdout" <(luajit "$tmp/$effect_example.lua")
 done

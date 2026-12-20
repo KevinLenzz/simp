@@ -1,5 +1,4 @@
-使用 https://github.com/odvcencio/gotreesitter 编写一个编译到lua的动态类型语言编译器。
-同时要测试支持编译出的lua能用 https://github.com/samyeyo/clx 再编译成native。
+编写一个编译到纯 Lua 的动态类型语言自举编译器；编译器源码在 selfhost/ 中用 Simp 编写，运行时为纯 Lua。导出产物为包含运行时的单个 Lua 文件。
 不要面向对象，要面向过程引入好的函数式机制。
 不要有end关键字，代码块以缩进表示，不要有end结尾
 支持元组tuple，支持解构。
@@ -116,3 +115,15 @@ Result / Option / ? 等价于内置 Fail 效应：
     显式子句 fail(value) => fallback 可恢复，fail(value) => abort(value) 可取回失败值。
 
 旧的 go / select / chan / channel / <-ch 接收 / send / recv / close / spawn(fn) / join(task) 语法已删除。
+
+多效应 handler：一次 handle 多个效应，子句用 Effect.op(...) 指明所属效应，书写顺序决定嵌套顺序（靠前在外层）：
+    x := handle Ask, Log:
+        Ask.ask() => 40
+        Log.log(message) => print(message)
+    do:
+        answer()
+具名可复用 handler：子句用 Effect.op(...) 限定效应，通过 handle Name do: ... 应用：
+    handler Standard:
+        Ask.ask() => 40
+        Log.log(message) => print(message)
+    x := handle Standard do: answer()
