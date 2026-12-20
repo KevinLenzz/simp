@@ -244,6 +244,7 @@ func (l *lowerer) modDecl(m *ast.Mod) {
 	outer := l.module
 	l.module = v
 	l.push()
+	l.predeclareFunctions(m.Body)
 	l.block(m.Body)
 	l.pop()
 	l.module = outer

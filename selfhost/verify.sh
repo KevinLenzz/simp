@@ -3,9 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 GOPROXY=off go build -o simp ./cmd/simp
-./simp -o bootstrap/simpc_stage1.lua selfhost/simpc.simp
-luajit bootstrap/simpc_stage1.lua selfhost/simpc.simp bootstrap/simpc_stage2.lua
-luajit bootstrap/simpc_stage2.lua selfhost/simpc.simp bootstrap/simpc_stage3.lua
+./simp build --bundle -o bootstrap/simpc_stage1.lua selfhost
+luajit bootstrap/simpc_stage1.lua selfhost/src/main.simp bootstrap/simpc_stage2.lua
+luajit bootstrap/simpc_stage2.lua selfhost/src/main.simp bootstrap/simpc_stage3.lua
 cmp bootstrap/simpc_stage2.lua bootstrap/simpc_stage3.lua
 
 tmp=$(mktemp -d)
@@ -25,5 +25,8 @@ test "$(luajit "$tmp/defaults_lists.lua")" = "6 Hello, Ada Hi, Ada 15 17 17"
 
 luajit bootstrap/simpc_stage2.lua bootstrap/maps.simp "$tmp/maps.lua"
 test "$(luajit "$tmp/maps.lua")" = "$(printf 'Ada @admin 2 3 one\nadmin:Ada user:Lin other')"
+
+luajit bootstrap/simpc_stage2.lua bootstrap/modules.simp "$tmp/modules.lua"
+test "$(luajit "$tmp/modules.lua")" = "10 12 5"
 
 printf 'bootstrap fixed point and sample checks OK\n'

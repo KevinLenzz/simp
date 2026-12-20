@@ -219,7 +219,14 @@ func (c *Checker) mod(x *ast.Mod) {
 	}
 	outer := c.module
 	c.module = sym
-	c.block(x.Body)
+	c.push()
+	for _, st := range x.Body {
+		if f, ok := st.(*ast.Fun); ok && !f.IsOp {
+			c.Scope.Declare(&Symbol{Name: f.Name, Kind: KindFunc, Span: orSpan(f.NameSpan, f.Span())})
+		}
+	}
+	c.stmts(x.Body)
+	c.pop()
 	c.module = outer
 }
 

@@ -88,13 +88,16 @@ func (l *lowerer) predeclareFunctions(stmts []ast.Stmt) {
 	if !forward {
 		return
 	}
-	l.predeclared = map[*ast.Fun]string{}
+	if l.predeclared == nil {
+		l.predeclared = map[*ast.Fun]string{}
+	}
+	scope := l.scopes[len(l.scopes)-1]
 	for _, s := range stmts {
 		f, ok := s.(*ast.Fun)
 		if !ok || f.IsOp {
 			continue
 		}
-		if _, exists := l.scopes[0][f.Name]; exists {
+		if _, exists := scope[f.Name]; exists {
 			continue
 		}
 		target := l.bind(f.Name)

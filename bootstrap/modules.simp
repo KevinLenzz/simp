@@ -1,0 +1,3 @@
+use Helpers
+use Helpers.{twice, add}
+print(Helpers.twice(5), twice(6), add(2, 3))

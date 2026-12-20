@@ -1,0 +1,511 @@
+// Recursive-descent parser for the bootstrap Simp compiler.
+
+fun fail(msg)=
+    print("simpc: " + msg)
+    exit(1)
+    return None
+
+fun tk(ps)=
+    toks := ps[0]
+    p := ps[1]
+    if p < len(toks):
+        return toks[p]
+    return ["eof", ""]
+
+fun tt(ps)=
+    return tk(ps)[1]
+
+fun tk_kind(ps)=
+    return tk(ps)[0]
+
+fun next_tt(ps)=
+    toks := ps[0]
+    p := ps[1] + 1
+    if p < len(toks):
+        return toks[p][1]
+    return ""
+
+fun tok_at(ps, offset)=
+    toks := ps[0]
+    p := ps[1] + offset
+    if p < len(toks):
+        return toks[p]
+    return ["eof", ""]
+
+fun adv(ps)=
+    ps[1] = ps[1] + 1
+    return None
+
+fun eat(ps, text)=
+    if tt(ps) == text:
+        adv(ps)
+        return true
+    return false
+
+fun need(ps, text)=
+    if not eat(ps, text):
+        fail("expected " + text + " got " + tt(ps))
+    return None
+
+fun need_kind(ps, kind)=
+    if tk_kind(ps) != kind:
+        fail("expected " + kind + " token got " + tk_kind(ps))
+    adv(ps)
+    return None
+
+fun prec(oper)=
+    if oper == "or" or oper == "||":
+        return 1
+    if oper == "and" or oper == "&&":
+        return 2
+    if oper == "==" or oper == "!=" or oper == "<" or oper == "<=" or oper == ">" or oper == ">=":
+        return 3
+    if oper == "+" or oper == "-":
+        return 4
+    if oper == "*" or oper == "/" or oper == "%":
+        return 5
+    return 0
+
+fun parse_program(ps)=
+    stmts := []
+    while tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        else:
+            push_back(stmts, parse_statement(ps))
+    return stmts
+
+fun parse_block(ps)=
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    stmts := []
+    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        else:
+            push_back(stmts, parse_statement(ps))
+    need_kind(ps, "dedent")
+    return stmts
+
+fun parse_if(ps)=
+    adv(ps)
+    branches := []
+    cond := parse_expr(ps)
+    need(ps, ":")
+    body := parse_block(ps)
+    push_back(branches, [cond, body])
+    while tt(ps) == "elif":
+        adv(ps)
+        c := parse_expr(ps)
+        need(ps, ":")
+        b := parse_block(ps)
+        push_back(branches, [c, b])
+    else_body := []
+    if tt(ps) == "else":
+        adv(ps)
+        need(ps, ":")
+        else_body = parse_block(ps)
+    return ["if", branches, else_body]
+
+fun parse_while(ps)=
+    adv(ps)
+    cond := parse_expr(ps)
+    need(ps, ":")
+    body := parse_block(ps)
+    return ["while", cond, body]
+
+fun parse_for(ps)=
+    adv(ps)
+    name := tt(ps)
+    adv(ps)
+    need(ps, "in")
+    iter := parse_expr(ps)
+    need(ps, ":")
+    body := parse_block(ps)
+    return ["for", name, iter, body]
+
+fun parse_map_pattern(ps, typ)=
+    keys := []
+    pats := []
+    if not eat(ps, `}`):
+        while true:
+            t := tk(ps)
+            kind := t[0]
+            text := t[1]
+            if kind == "atom":
+                adv(ps)
+                name := Lua.string.sub(text, 2, len(text))
+                push_back(keys, ["atom", name])
+                if eat(ps, ":"):
+                    push_back(pats, parse_pattern(ps))
+                else:
+                    push_back(pats, ["pvar", name])
+            elif kind == "str":
+                adv(ps)
+                push_back(keys, ["str", text])
+                need(ps, ":")
+                push_back(pats, parse_pattern(ps))
+            elif text == "[":
+                adv(ps)
+                k := parse_expr(ps)
+                need(ps, "]")
+                need(ps, ":")
+                push_back(keys, k)
+                push_back(pats, parse_pattern(ps))
+            elif kind == "name":
+                adv(ps)
+                push_back(keys, ["atom", text])
+                if eat(ps, ":"):
+                    push_back(pats, parse_pattern(ps))
+                else:
+                    push_back(pats, ["pvar", text])
+            else:
+                fail("bad map pattern key " + text)
+                break
+            if not eat(ps, ","):
+                need(ps, `}`)
+                break
+    return ["pmap", typ, keys, pats]
+
+fun parse_pattern(ps)=
+    t := tk(ps)
+    kind := t[0]
+    text := t[1]
+    if text == `{`:
+        adv(ps)
+        return parse_map_pattern(ps, "")
+    if kind == "name" and next_tt(ps) == "%" and tok_at(ps, 2)[1] == `{`:
+        adv(ps)
+        adv(ps)
+        adv(ps)
+        return parse_map_pattern(ps, text)
+    if text == "_":
+        adv(ps)
+        return ["pwild"]
+    if kind == "num":
+        adv(ps)
+        return ["plit", ["num", text]]
+    if kind == "str":
+        adv(ps)
+        return ["plit", ["str", text]]
+    if kind == "atom":
+        adv(ps)
+        name := Lua.string.sub(text, 2, len(text))
+        return ["plit", ["atom", name]]
+    if text == "true" or text == "false":
+        adv(ps)
+        return ["plit", ["bool", text]]
+    if text == "None":
+        adv(ps)
+        return ["plit", ["none"]]
+    if text == "[":
+        adv(ps)
+        items := []
+        rest := []
+        if not eat(ps, "]"):
+            while true:
+                push_back(items, parse_pattern(ps))
+                if eat(ps, "|"):
+                    rest = [parse_pattern(ps)]
+                    need(ps, "]")
+                    break
+                if not eat(ps, ","):
+                    need(ps, "]")
+                    break
+        return ["plist", items, rest]
+    if text == "(":
+        adv(ps)
+        items := []
+        if not eat(ps, ")"):
+            while true:
+                push_back(items, parse_pattern(ps))
+                if not eat(ps, ","):
+                    need(ps, ")")
+                    break
+        return ["ptuple", items]
+    if kind == "name":
+        adv(ps)
+        if tt(ps) == "(":
+            adv(ps)
+            items := []
+            if not eat(ps, ")"):
+                while true:
+                    push_back(items, parse_pattern(ps))
+                    if not eat(ps, ","):
+                        need(ps, ")")
+                        break
+            return ["ptag", text, items]
+        return ["pvar", text]
+    fail("bad pattern token " + text)
+    return ["pwild"]
+
+fun parse_params(ps)=
+    need(ps, "(")
+    params := []
+    defaults := []
+    if not eat(ps, ")"):
+        while true:
+            push_back(params, parse_pattern(ps))
+            if eat(ps, ":"):
+                while tt(ps) != "," and tt(ps) != ")" and tt(ps) != "" and tt(ps) != `\\`:
+                    adv(ps)
+            if eat(ps, `\\`):
+                push_back(defaults, [parse_expr(ps)])
+            else:
+                push_back(defaults, [])
+            if not eat(ps, ","):
+                need(ps, ")")
+                break
+    return [params, defaults]
+
+fun parse_function(ps)=
+    adv(ps)
+    name := tt(ps)
+    adv(ps)
+    clauses := []
+    while true:
+        if tt(ps) == "(":
+            parsed := parse_params(ps)
+            params := parsed[0]
+            defaults := parsed[1]
+            guard := []
+            if eat(ps, "when"):
+                guard = [parse_expr(ps)]
+            if eat(ps, ":"):
+                while tt(ps) != "=" and tt(ps) != "":
+                    adv(ps)
+            need(ps, "=")
+            body := parse_block(ps)
+            push_back(clauses, [params, defaults, guard, body])
+        else:
+            fail("expected function parameters")
+            break
+        if tt(ps) == "fun" and next_tt(ps) == name:
+            adv(ps)
+            adv(ps)
+        else:
+            break
+    return ["fun", name, clauses]
+
+fun parse_use(ps)=
+    adv(ps)
+    root := tt(ps)
+    adv(ps)
+    mode := "module"
+    parts := []
+    if tt(ps) == "...":
+        adv(ps)
+        mode = "all"
+    elif eat(ps, "."):
+        if tt(ps) == "...":
+            adv(ps)
+            mode = "all"
+        elif eat(ps, `{`):
+            mode = "group"
+            if not eat(ps, `}`):
+                while true:
+                    push_back(parts, tt(ps))
+                    adv(ps)
+                    if not eat(ps, ","):
+                        need(ps, `}`)
+                        break
+        else:
+            mode = "member"
+            push_back(parts, tt(ps))
+            adv(ps)
+    need_kind(ps, "nl")
+    return ["use", root, mode, parts]
+
+fun parse_statement(ps)=
+    t := tk(ps)
+    text := t[1]
+    if text == "use":
+        return parse_use(ps)
+    if text == "fun":
+        return parse_function(ps)
+    if text == "if":
+        return parse_if(ps)
+    if text == "while":
+        return parse_while(ps)
+    if text == "for":
+        return parse_for(ps)
+    if text == "return":
+        adv(ps)
+        if tk_kind(ps) == "nl":
+            need_kind(ps, "nl")
+            return ["return", ["none"]]
+        e := parse_expr(ps)
+        need_kind(ps, "nl")
+        return ["return", e]
+    if text == "break":
+        adv(ps)
+        need_kind(ps, "nl")
+        return ["break"]
+    if t[0] == "name" and next_tt(ps) == ":=":
+        adv(ps)
+        adv(ps)
+        e := parse_expr(ps)
+        need_kind(ps, "nl")
+        return ["decl", text, e]
+    e := parse_expr(ps)
+    if tt(ps) == "=":
+        adv(ps)
+        val := parse_expr(ps)
+        need_kind(ps, "nl")
+        return ["assign", e, val]
+    need_kind(ps, "nl")
+    return ["expr", e]
+
+fun parse_expr(ps)=
+    return parse_binary(ps, 1)
+
+fun parse_binary(ps, minp)=
+    left := parse_unary(ps)
+    while true:
+        oper := tt(ps)
+        p := prec(oper)
+        if p == 0 or p < minp:
+            break
+        adv(ps)
+        right := parse_binary(ps, p + 1)
+        left = ["binary", oper, left, right]
+    return left
+
+fun parse_unary(ps)=
+    t := tt(ps)
+    if t == "-" or t == "not" or t == "!":
+        adv(ps)
+        return ["unary", t, parse_unary(ps)]
+    return parse_postfix(ps)
+
+fun parse_postfix(ps)=
+    e := parse_primary(ps)
+    while true:
+        if tt(ps) == "(":
+            adv(ps)
+            args := []
+            if not eat(ps, ")"):
+                while true:
+                    push_back(args, parse_expr(ps))
+                    if not eat(ps, ","):
+                        need(ps, ")")
+                        break
+            e = ["call", e, args]
+        elif tt(ps) == ".":
+            adv(ps)
+            name := tt(ps)
+            adv(ps)
+            e = ["field", e, name]
+        elif tt(ps) == "[":
+            adv(ps)
+            key := parse_expr(ps)
+            need(ps, "]")
+            e = ["index", e, key]
+        else:
+            break
+    return e
+
+fun parse_map_entries(ps, keys, vals)=
+    while not eat(ps, `}`):
+        t := tk(ps)
+        kind := t[0]
+        text := t[1]
+        if kind == "atom":
+            adv(ps)
+            name := Lua.string.sub(text, 2, len(text))
+            push_back(keys, ["atom", name])
+            if eat(ps, ":"):
+                push_back(vals, parse_expr(ps))
+            else:
+                push_back(vals, ["var", name])
+        elif kind == "str":
+            adv(ps)
+            push_back(keys, ["str", text])
+            need(ps, ":")
+            push_back(vals, parse_expr(ps))
+        elif text == "[":
+            adv(ps)
+            k := parse_expr(ps)
+            need(ps, "]")
+            need(ps, ":")
+            push_back(keys, k)
+            push_back(vals, parse_expr(ps))
+        elif kind == "name":
+            adv(ps)
+            push_back(keys, ["atom", text])
+            need(ps, ":")
+            push_back(vals, parse_expr(ps))
+        else:
+            fail("bad map key " + text)
+            break
+        if not eat(ps, ","):
+            need(ps, `}`)
+            break
+    return None
+
+fun parse_primary(ps)=
+    t := tk(ps)
+    kind := t[0]
+    text := t[1]
+    if text == `{`:
+        adv(ps)
+        keys := []
+        vals := []
+        parse_map_entries(ps, keys, vals)
+        return ["maplit", "", keys, vals]
+    if kind == "name" and next_tt(ps) == "%" and tok_at(ps, 2)[1] == `{`:
+        adv(ps)
+        adv(ps)
+        adv(ps)
+        keys := []
+        vals := []
+        parse_map_entries(ps, keys, vals)
+        return ["maplit", text, keys, vals]
+    if text == "(":
+        adv(ps)
+        e := parse_expr(ps)
+        need(ps, ")")
+        return e
+    if text == "[":
+        adv(ps)
+        items := []
+        if not eat(ps, "]"):
+            while true:
+                push_back(items, parse_expr(ps))
+                if not eat(ps, ","):
+                    need(ps, "]")
+                    break
+        return ["list", items]
+    if text == "|":
+        adv(ps)
+        params := []
+        if not eat(ps, "|"):
+            while true:
+                push_back(params, tt(ps))
+                adv(ps)
+                if not eat(ps, ","):
+                    need(ps, "|")
+                    break
+        need(ps, `{`)
+        body := parse_expr(ps)
+        need(ps, `}`)
+        return ["closure", params, body]
+    adv(ps)
+    if kind == "num":
+        return ["num", text]
+    if kind == "str":
+        return ["str", text]
+    if text == "true" or text == "false":
+        return ["bool", text]
+    if text == "None":
+        return ["none"]
+    if kind == "atom":
+        name := Lua.string.sub(text, 2, len(text))
+        return ["atom", name]
+    if kind == "name":
+        return ["var", text]
+    fail("unexpected token " + text)
+    return ["none"]
+
+// ---- Lua code generation ----
+

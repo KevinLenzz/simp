@@ -1,0 +1,57 @@
+// Module loader for the bootstrap Simp compiler.
+use Lexer.lex
+use Parser.{parse_program, fail}
+use Codegen.in_list
+
+fun module_loaded(root, ctx)=
+    for unit in ctx[3]:
+        if unit[0] == root:
+            return true
+    return false
+
+fun module_function_names(root, ctx)=
+    for pair in ctx[2]:
+        if pair[0] == root:
+            return pair[1]
+    return []
+
+fun add_import(root, member, ctx)=
+    fnames := module_function_names(root, ctx)
+    if not in_list(fnames, member):
+        fail("unknown module member " + root + "." + member)
+    push_back(ctx[1], [member, "simp_" + root + "__" + member])
+    return None
+
+fun load_module(root, dir, ctx)=
+    if module_loaded(root, ctx):
+        return None
+    path := dir + "/" + root + ".simp"
+    src := unwrap(read_file(path))
+    toks := lex(src)
+    ps := [toks, 0]
+    mstmts := parse_program(ps)
+    fnames := []
+    for st in mstmts:
+        if st[0] == "fun":
+            push_back(fnames, st[1])
+    push_back(ctx[3], [root, mstmts])
+    push_back(ctx[2], [root, fnames])
+    resolve_uses(mstmts, dir, ctx)
+    return None
+
+fun resolve_uses(stmts, dir, ctx)=
+    for st in stmts:
+        if st[0] == "use":
+            root := st[1]
+            mode := st[2]
+            parts := st[3]
+            load_module(root, dir, ctx)
+            if mode == "all":
+                fnames := module_function_names(root, ctx)
+                for fname in fnames:
+                    push_back(ctx[1], [fname, "simp_" + root + "__" + fname])
+            elif mode == "group" or mode == "member":
+                for part in parts:
+                    add_import(root, part, ctx)
+    return None
+

@@ -1,0 +1,452 @@
+// Lua code generator and pattern matcher for the bootstrap Simp compiler.
+use Parser.fail
+
+fun builtin_list()=
+    return ["Lua", "print", "str", "len", "read_file", "write_file", "unwrap", "push_back", "push", "join", "remove", "cli_args", "exit", "env", "slice", "is_some", "contains", "range", "Some", "Ok", "Err", "path_dirname"]
+
+fun in_list(items, want)=
+    for item in items:
+        if item == want:
+            return true
+    return false
+
+fun is_builtin(name)=
+    return in_list(builtin_list(), name)
+
+fun is_user_fn(name, ctx)=
+    return in_list(ctx[0], name)
+
+fun alias_target(name, ctx)=
+    for pair in ctx[4]:
+        if pair[0] == name:
+            return pair[1]
+    for pair in ctx[1]:
+        if pair[0] == name:
+            return pair[1]
+    return ""
+
+fun module_field_target(root, field, ctx)=
+    for pair in ctx[2]:
+        if pair[0] == root:
+            if in_list(pair[1], field):
+                return "simp_" + root + "__" + field
+    return ""
+
+fun lua_quote(s)=
+    parts := []
+    push_back(parts, `"`)
+    i := 1
+    n := len(s)
+    while i <= n:
+        c := Lua.string.byte(s, i)
+        if c == 34:
+            push_back(parts, `\"`)
+        elif c == 92:
+            push_back(parts, `\\`)
+        elif c == 10:
+            push_back(parts, `\n`)
+        elif c == 13:
+            push_back(parts, `\r`)
+        elif c == 9:
+            push_back(parts, `\t`)
+        else:
+            push_back(parts, Lua.string.sub(s, i, i))
+        i = i + 1
+    push_back(parts, `"`)
+    return join(parts, "")
+
+fun spaces(level)=
+    parts := []
+    i := 0
+    while i < level:
+        push_back(parts, "    ")
+        i = i + 1
+    return join(parts, "")
+
+fun cg_args(args, ctx)=
+    if len(args) == 0:
+        return ""
+    parts := []
+    for a in args:
+        push_back(parts, cg_expr(a, ctx))
+    return ", " + join(parts, ", ")
+
+fun cg_expr(node, ctx)=
+    tag := node[0]
+    if tag == "num":
+        return "R.num(" + lua_quote(node[1]) + ")"
+    if tag == "str":
+        raw := node[1]
+        if Lua.string.sub(raw, 1, 1) == "`":
+            inner := Lua.string.sub(raw, 2, len(raw) - 1)
+            return lua_quote(inner)
+        return raw
+    if tag == "bool":
+        return node[1]
+    if tag == "none":
+        return "R.None"
+    if tag == "atom":
+        return "R.atom(" + lua_quote(node[1]) + ")"
+    if tag == "var":
+        name := node[1]
+        alias := alias_target(name, ctx)
+        if alias != "":
+            return alias
+        if is_user_fn(name, ctx):
+            return "simp_" + name
+        if is_builtin(name):
+            return "R[" + lua_quote(name) + "]"
+        return "v_" + name
+    if tag == "list":
+        items := node[1]
+        parts := []
+        for x in items:
+            push_back(parts, cg_expr(x, ctx))
+        return "R.list(" + join(parts, ", ") + ")"
+    if tag == "field":
+        base := node[1]
+        if base[0] == "var":
+            target := module_field_target(base[1], node[2], ctx)
+            if target != "":
+                return target
+        return "R.field(" + cg_expr(node[1], ctx) + ", " + lua_quote(node[2]) + ")"
+    if tag == "index":
+        return "R.get(" + cg_expr(node[1], ctx) + ", " + cg_expr(node[2], ctx) + ")"
+    if tag == "call":
+        return "R.call(" + cg_expr(node[1], ctx) + cg_args(node[2], ctx) + ")"
+    if tag == "closure":
+        params := node[1]
+        pnames := []
+        for p in params:
+            push_back(pnames, "v_" + p)
+        return "(function(" + join(pnames, ", ") + ") do return " + cg_expr(node[2], ctx) + " end end)"
+    if tag == "maplit":
+        typ := node[1]
+        keys := node[2]
+        vals := node[3]
+        flat := []
+        i := 0
+        while i < len(keys):
+            push_back(flat, cg_expr(keys[i], ctx))
+            push_back(flat, cg_expr(vals[i], ctx))
+            i = i + 1
+        return "R.map(" + lua_quote(typ) + `,{` + join(flat, ",") + `})`
+    if tag == "unary":
+        oper := node[1]
+        x := cg_expr(node[2], ctx)
+        if oper == "not" or oper == "!":
+            return "(not " + x + ")"
+        if oper == "-":
+            return "R.neg(" + x + ")"
+        return x
+    if tag == "binary":
+        oper := node[1]
+        l := cg_expr(node[2], ctx)
+        r := cg_expr(node[3], ctx)
+        if oper == "and" or oper == "&&":
+            return "(" + l + " and " + r + ")"
+        if oper == "or" or oper == "||":
+            return "(" + l + " or " + r + ")"
+        return "R.bin(" + lua_quote(oper) + ", " + l + ", " + r + ")"
+    return "R.None"
+
+fun cg_body(lines, stmts, level, ctx)=
+    for st in stmts:
+        cg_stmt(lines, st, level, ctx)
+    return None
+
+fun cg_stmt(lines, node, level, ctx)=
+    pad := spaces(level)
+    tag := node[0]
+    if tag == "decl":
+        push_back(lines, pad + "local v_" + node[1] + " = " + cg_expr(node[2], ctx))
+    elif tag == "assign":
+        target := node[1]
+        if target[0] == "var":
+            push_back(lines, pad + "v_" + target[1] + " = " + cg_expr(node[2], ctx))
+        elif target[0] == "index":
+            push_back(lines, pad + "R.set(" + cg_expr(target[1], ctx) + ", " + cg_expr(target[2], ctx) + ", " + cg_expr(node[2], ctx) + ")")
+        else:
+            fail("unsupported assignment target")
+    elif tag == "expr":
+        push_back(lines, pad + cg_expr(node[1], ctx))
+    elif tag == "return":
+        push_back(lines, pad + "do return " + cg_expr(node[1], ctx) + " end")
+    elif tag == "break":
+        push_back(lines, pad + "do break end")
+    elif tag == "if":
+        branches := node[1]
+        else_body := node[2]
+        first := true
+        for br in branches:
+            if first:
+                push_back(lines, pad + "if " + cg_expr(br[0], ctx) + " then")
+                first = false
+            else:
+                push_back(lines, pad + "elseif " + cg_expr(br[0], ctx) + " then")
+            cg_body(lines, br[1], level + 1, ctx)
+        if len(else_body) > 0:
+            push_back(lines, pad + "else")
+            cg_body(lines, else_body, level + 1, ctx)
+        push_back(lines, pad + "end")
+    elif tag == "while":
+        push_back(lines, pad + "while " + cg_expr(node[1], ctx) + " do")
+        cg_body(lines, node[2], level + 1, ctx)
+        push_back(lines, pad + "end")
+    elif tag == "for":
+        push_back(lines, pad + "for _item in R.iter(" + cg_expr(node[2], ctx) + ") do")
+        push_back(lines, pad + "    local v_" + node[1] + " = _item")
+        cg_body(lines, node[3], level + 1, ctx)
+        push_back(lines, pad + "end")
+    elif tag == "fun":
+        return None
+    elif tag == "use":
+        return None
+    else:
+        fail("unsupported statement " + tag)
+    return None
+
+fun seen_find(seen, name)=
+    for pair in seen:
+        if pair[0] == name:
+            return pair[1]
+    return ""
+
+fun pat_arg_name(pat)=
+    if pat[0] == "pvar":
+        return lua_quote(pat[1])
+    return "false"
+
+fun pat_code(pat, val, seen, ctx)=
+    tag := pat[0]
+    if tag == "pwild":
+        return ["true", []]
+    if tag == "pvar":
+        name := pat[1]
+        prev := seen_find(seen, name)
+        if prev != "":
+            return ["R.eq(" + val + ", " + prev + ")", []]
+        push_back(seen, [name, val])
+        return ["true", ["local v_" + name + " = " + val]]
+    if tag == "plit":
+        return ["R.eq(" + val + ", " + cg_expr(pat[1], ctx) + ")", []]
+    if tag == "plist":
+        items := pat[1]
+        rest := pat[2]
+        conds := []
+        binds := []
+        if len(rest) > 0:
+            push_back(conds, "R.patternList(" + val + ", " + str(len(items)) + ")")
+        else:
+            push_back(conds, "R.is(" + val + ", " + lua_quote("List") + ", " + str(len(items)) + ")")
+        push_back(conds, "R.patternShape(" + val + ", false)")
+        i := 0
+        for item in items:
+            child := "R.get(" + val + ", " + str(i) + ")"
+            res := pat_code(item, child, seen, ctx)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+            i = i + 1
+        if len(rest) > 0:
+            child := "R.patternRest(" + val + ", " + str(len(items)) + ")"
+            res := pat_code(rest[0], child, seen, ctx)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+        return [join(conds, " and "), binds]
+    if tag == "ptag" or tag == "ptuple":
+        kind := "Tuple"
+        is_tag := false
+        if tag == "ptag":
+            kind = pat[1]
+            is_tag = true
+        items := pat[1]
+        if tag == "ptag":
+            items = pat[2]
+        conds := []
+        binds := []
+        push_back(conds, "R.is(" + val + ", " + lua_quote(kind) + ", " + str(len(items)) + ")")
+        if is_tag:
+            push_back(conds, "R.patternShape(" + val + ", true)")
+        else:
+            push_back(conds, "R.patternShape(" + val + ", false)")
+        i := 0
+        for item in items:
+            child := "R.get(" + val + ", " + str(i) + ")"
+            res := pat_code(item, child, seen, ctx)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+            i = i + 1
+        return [join(conds, " and "), binds]
+    if tag == "pmap":
+        typ := pat[1]
+        keys := pat[2]
+        pats := pat[3]
+        conds := []
+        binds := []
+        push_back(conds, "R.patternMap(" + val + ", " + lua_quote(typ) + ")")
+        i := 0
+        while i < len(keys):
+            field := "R.get(" + val + ", " + cg_expr(keys[i], ctx) + ")"
+            push_back(conds, field + " ~= nil")
+            res := pat_code(pats[i], field, seen, ctx)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+            i = i + 1
+        return [join(conds, " and "), binds]
+    return ["true", []]
+
+fun cg_clause(lines, clause, level, ctx)=
+    params := clause[0]
+    guard := clause[2]
+    body := clause[3]
+    names := []
+    for p in params:
+        push_back(names, pat_arg_name(p))
+    spec := `{` + join(names, ", ") + `}`
+    conds := []
+    binds := []
+    seen := []
+    push_back(conds, "R.patternArgs(A,K," + spec + ",false,false)")
+    i := 0
+    for p in params:
+        pname := pat_arg_name(p)
+        val := "R.patternArg(A,K," + str(i) + ", " + pname + ")"
+        res := pat_code(p, val, seen, ctx)
+        if res[0] != "true":
+            push_back(conds, res[0])
+        for b in res[1]:
+            push_back(binds, b)
+        i = i + 1
+    p1 := spaces(level)
+    p2 := spaces(level + 1)
+    p3 := spaces(level + 2)
+    push_back(lines, p1 + "do")
+    push_back(lines, p2 + `local G={}`)
+    push_back(lines, p2 + "if " + join(conds, " and ") + " then")
+    for b in binds:
+        push_back(lines, p3 + b)
+    if len(guard) > 0:
+        push_back(lines, p3 + "if " + cg_expr(guard[0], ctx) + " then")
+        cg_body(lines, body, level + 3, ctx)
+        push_back(lines, spaces(level + 3) + "do return R.None end")
+        push_back(lines, p3 + "end")
+    else:
+        cg_body(lines, body, level + 2, ctx)
+        push_back(lines, p3 + "do return R.None end")
+    push_back(lines, p2 + "end")
+    push_back(lines, p1 + "end")
+    return None
+
+fun cg_wrappers(lines, name, clause, level, ctx)=
+    params := clause[0]
+    defaults := clause[1]
+    n := len(params)
+    first := -1
+    i := 0
+    while i < n:
+        if len(defaults[i]) > 0 and first < 0:
+            first = i
+        i = i + 1
+    if first < 0:
+        return None
+    k := first
+    while k < n:
+        names := []
+        idx := 0
+        while idx < k:
+            push_back(names, pat_arg_name(params[idx]))
+            idx = idx + 1
+        spec := `{` + join(names, ", ") + `}`
+        conds := []
+        binds := []
+        seen := []
+        push_back(conds, "R.patternArgs(A,K," + spec + ",false,false)")
+        idx = 0
+        while idx < k:
+            pname := pat_arg_name(params[idx])
+            val := "R.patternArg(A,K," + str(idx) + ", " + pname + ")"
+            res := pat_code(params[idx], val, seen, ctx)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+            idx = idx + 1
+        p1 := spaces(level)
+        p2 := spaces(level + 1)
+        p3 := spaces(level + 2)
+        push_back(lines, p1 + "do")
+        push_back(lines, p2 + `local G={}`)
+        push_back(lines, p2 + "if " + join(conds, " and ") + " then")
+        for b in binds:
+            push_back(lines, p3 + b)
+        args := []
+        idx = 0
+        while idx < k:
+            pname := pat_arg_name(params[idx])
+            push_back(args, "R.patternArg(A,K," + str(idx) + ", " + pname + ")")
+            idx = idx + 1
+        j := k
+        while j < n:
+            pat := params[j]
+            if pat[0] != "pvar":
+                fail("default parameter must be a simple name")
+            pname2 := pat[1]
+            val2 := cg_expr(defaults[j][0], ctx)
+            push_back(lines, p3 + "local v_" + pname2 + " = " + val2)
+            push_back(args, "v_" + pname2)
+            j = j + 1
+        call := "R.call(" + name
+        if len(args) > 0:
+            call = call + ", " + join(args, ", ")
+        call = call + ")"
+        push_back(lines, p3 + "do return " + call + " end")
+        push_back(lines, p2 + "end")
+        push_back(lines, p1 + "end")
+        k = k + 1
+    return None
+
+fun cg_fun(lines, node, prefix, ctx)=
+    name := node[1]
+    clauses := node[2]
+    full := prefix + name
+    push_back(lines, "function " + full + "(...) local A,K=R.args(...)")
+    for cl in clauses:
+        cg_clause(lines, cl, 1, ctx)
+    for cl in clauses:
+        cg_wrappers(lines, full, cl, 1, ctx)
+    push_back(lines, "    error(" + lua_quote("no matching clause for " + name) + ")")
+    push_back(lines, "end")
+    return None
+
+fun gen_program(stmts, ctx)=
+    ctx[0] = []
+    for st in stmts:
+        if st[0] == "fun":
+            push_back(ctx[0], st[1])
+    lines := []
+    for unit in ctx[3]:
+        root := unit[0]
+        mstmts := unit[1]
+        ctx[4] = []
+        for st in mstmts:
+            if st[0] == "fun":
+                push_back(ctx[4], [st[1], "simp_" + root + "__" + st[1]])
+        for st in mstmts:
+            if st[0] == "fun":
+                cg_fun(lines, st, "simp_" + root + "__", ctx)
+        ctx[4] = []
+    for st in stmts:
+        if st[0] == "fun":
+            cg_fun(lines, st, "simp_", ctx)
+        else:
+            cg_stmt(lines, st, 0, ctx)
+    return join(lines, "\n")
+
