@@ -52,6 +52,25 @@ func (l *lowerer) expr(e ast.Expr) string {
 	case *ast.Receive:
 		ch := l.expr(e.Ch)
 		return received("R.recv(" + ch + ")")
+	case *ast.TagExpr:
+		return "R.tag(" + q(e.Name) + argSuffix(l.args(e.Args)) + ")"
+	case *ast.SpawnExpr:
+		var def, args string
+		switch t := e.Target.(type) {
+		case *ast.Call:
+			def = l.expr(t.Fn)
+			args = l.args(t.Args)
+		case *ast.DotCall:
+			def = "R.field(" + l.expr(t.Recv) + "," + q(t.Name) + ")"
+			args = l.args(t.Args)
+		default:
+			def = l.expr(e.Target)
+		}
+		suffix := argSuffix(args)
+		if e.Name != "" {
+			return "R.actor_spawn_named(" + def + "," + q(e.Name) + suffix + ")"
+		}
+		return "R.actor_spawn(" + def + suffix + ")"
 	case *ast.Propagate:
 		v := l.expr(e.X)
 		return l.propagate(v)

@@ -397,6 +397,18 @@ fun parse_pattern(ps)=
     if kind == "atom":
         adv(ps)
         name := Lua.string.sub(text, 2, len(text))
+        if tt(ps) == "(":
+            adv(ps)
+            items := []
+            if not eat(ps, ")"):
+                while true:
+                    if $failed:
+                        break
+                    push_back(items, parse_pattern(ps))
+                    if not eat(ps, ","):
+                        need(ps, ")")
+                        break
+            return ["ptag", name, items]
         return ["plit", ["atom", name]]
     if text == "true" or text == "false":
         adv(ps)
@@ -791,6 +803,69 @@ fun parse_select(ps)=
     need_kind(ps, "dedent")
     return ["select", cases]
 
+fun parse_actor(ps)=
+    if $failed:
+        return ["error"]
+    adv(ps)
+    if tk_kind(ps) != "name":
+        pfail("expected actor name")
+        return ["error"]
+    name := tt(ps)
+    if len(name) == 0 or Lua.string.byte(name, 1) < 65 or Lua.string.byte(name, 1) > 90:
+        pfail("expected uppercase actor name, got " + name)
+    adv(ps)
+    params := []
+    if tt(ps) == "(":
+        parsed := parse_params(ps, ")")
+        params = parsed[0]
+        for d in parsed[1]:
+            if len(d) > 0:
+                pfail("actor parameters do not support default values")
+        if len(parsed[2]) > 0 or len(parsed[3]) > 0:
+            pfail("actor parameters do not support *args or **kwargs")
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    states := []
+    handlers := []
+    seen_handler := false
+    while not $failed and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl" or tk_kind(ps) == "doc":
+            adv(ps)
+        elif tt(ps) == "state":
+            if seen_handler:
+                pfail("actor state fields must be declared before on handlers")
+                break
+            adv(ps)
+            if tk_kind(ps) != "name":
+                pfail("expected state name")
+                break
+            sname := tt(ps)
+            adv(ps)
+            typ := []
+            if eat(ps, ":"):
+                typ = read_annotation(ps, "decl")
+            if not eat(ps, "=") and not eat(ps, ":="):
+                need(ps, "=")
+            val := parse_expr(ps)
+            end_statement(ps)
+            push_back(states, [sname, typ, val])
+        elif tt(ps) == "on":
+            seen_handler = true
+            adv(ps)
+            pat := parse_pattern_multi(ps)
+            guard := []
+            if eat(ps, "when"):
+                guard = [parse_expr(ps)]
+            need(ps, ":")
+            body := parse_block(ps)
+            push_back(handlers, [pat, guard, body])
+        else:
+            pfail("expected state or on in actor body, got " + token_label(ps))
+            break
+    need_kind(ps, "dedent")
+    return ["actor", name, params, states, handlers]
+
 fun parse_statement(ps)=
     if $failed:
         return ["error"]
@@ -819,6 +894,8 @@ fun parse_statement(ps)=
         return parse_use(ps)
     if text == "typedef":
         return parse_typedef(ps)
+    if text == "actor" and tok_at(ps, 1)[0] == "name":
+        return parse_actor(ps)
     if text == "select":
         return parse_select(ps)
     if text == "mod":
@@ -1165,6 +1242,18 @@ fun parse_primary(ps)=
     if kind == "nl" or kind == "eof" or kind == "indent" or kind == "dedent":
         pfail("unexpected token " + token_label(ps))
         return ["none"]
+    if kind == "name" and text == "spawn" and next_tt(ps) != "(" and tok_at(ps, 1)[0] == "name":
+        adv(ps)
+        target := parse_postfix(ps)
+        reg := ""
+        if eat(ps, "as"):
+            tok := tk(ps)
+            if tok[0] != "atom":
+                pfail("expected @name after actor as")
+            else:
+                reg = Lua.string.sub(tok[1], 2, len(tok[1]))
+                adv(ps)
+        return ["spawn", target, reg]
     if text == "if":
         return parse_if_expr(ps)
     if text == "match":
@@ -1244,6 +1333,10 @@ fun parse_primary(ps)=
         return ["none"]
     if kind == "atom":
         name := Lua.string.sub(text, 2, len(text))
+        if tt(ps) == "(":
+            adv(ps)
+            args := parse_arg_list(ps)
+            return ["tag", name, args]
         return ["atom", name]
     if kind == "name":
         return ["var", text]

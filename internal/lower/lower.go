@@ -129,6 +129,7 @@ func Unit(src *diag.Source, file *ast.File, env Env, opts Options) (code string,
 		l.scopes[0][alias] = expr
 	}
 	if file != nil {
+		l.predeclareActors(file.Stmts)
 		l.predeclareFunctions(file.Stmts)
 		for _, s := range file.Stmts {
 			l.statement(s)
@@ -164,6 +165,8 @@ type lowerer struct {
 	labels      map[string]string
 	cnames      []string
 	predeclared map[*ast.Fun]string
+	actorVars   map[*ast.ActorDecl]string
+	actorStates map[string]bool
 }
 
 func q(s string) string { return strconv.Quote(s) }
@@ -189,12 +192,53 @@ func (l *lowerer) bind(id string) string {
 	return v
 }
 
+// predeclareActors hoists locals for the direct actor declarations of one
+// block, so functions above an actor can still refer to its definition value.
+func (l *lowerer) predeclareActors(stmts []ast.Stmt) {
+	for _, s := range stmts {
+		a, ok := s.(*ast.ActorDecl)
+		if !ok {
+			continue
+		}
+		if _, exists := l.actorVars[a]; exists {
+			continue
+		}
+		if len(l.scopes) == 0 {
+			l.push()
+		}
+		target := l.fresh()
+		l.scopes[len(l.scopes)-1][a.Name] = target
+		l.emit("local %s", target)
+		if l.actorVars == nil {
+			l.actorVars = map[*ast.ActorDecl]string{}
+		}
+		l.actorVars[a] = target
+	}
+}
+
+// isActorState reports whether id names an actor state field that is not
+// shadowed by a local binding in the current scopes.
+func (l *lowerer) isActorState(id string) bool {
+	if l.actorStates == nil || !l.actorStates[id] {
+		return false
+	}
+	for i := len(l.scopes) - 1; i >= 0; i-- {
+		if _, ok := l.scopes[i][id]; ok {
+			return false
+		}
+	}
+	return true
+}
+
 // name resolves a Simp name, falling back to the builtin of the same name.
 func (l *lowerer) name(id string) string {
 	for i := len(l.scopes) - 1; i >= 0; i-- {
 		if v, ok := l.scopes[i][id]; ok {
 			return v
 		}
+	}
+	if l.isActorState(id) {
+		return "R.get(_state,R.atom(" + q(id) + "))"
 	}
 	if prelude.Lookup(id) != nil {
 		return "P[" + q(id) + "]"

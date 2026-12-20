@@ -76,6 +76,12 @@ func children(n ast.Node) []ast.Node {
 		add(x.Key)
 	case *ast.Receive:
 		add(x.Ch)
+	case *ast.TagExpr:
+		for i := range x.Args {
+			add(&x.Args[i])
+		}
+	case *ast.SpawnExpr:
+		add(x.Target)
 	case *ast.Propagate:
 		add(x.X)
 	case *ast.Closure:
@@ -255,6 +261,22 @@ func children(n ast.Node) []ast.Node {
 		add(x.Guard)
 		for _, s := range x.Body {
 			add(s)
+		}
+	case *ast.ActorState:
+		add(x.Value)
+	case *ast.ActorHandler:
+		add(x.Pattern)
+		add(x.Guard)
+		for _, s := range x.Body {
+			add(s)
+		}
+	case *ast.ActorDecl:
+		add(&x.Params)
+		for i := range x.States {
+			add(&x.States[i])
+		}
+		for i := range x.Handlers {
+			add(&x.Handlers[i])
 		}
 	}
 	return out

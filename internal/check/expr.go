@@ -49,6 +49,10 @@ func (c *Checker) expr(e ast.Expr) *Symbol {
 		c.expr(x.Key)
 	case *ast.Receive:
 		c.expr(x.Ch)
+	case *ast.TagExpr:
+		c.args(x.Args)
+	case *ast.SpawnExpr:
+		c.expr(x.Target)
 	case *ast.Propagate:
 		c.outsideFunction("?", x.Span())
 		c.expr(x.X)

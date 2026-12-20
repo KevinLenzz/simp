@@ -117,6 +117,9 @@ type Checker struct {
 	funcDepth int
 	// generics holds the type parameters of the function being walked.
 	generics map[string]bool
+	// actorHandler marks the body of an actor on-clause, where yield is not
+	// allowed because handlers are message callbacks, not generators.
+	actorHandler bool
 }
 
 // Result is what one check produced.
@@ -185,6 +188,7 @@ func (c *Checker) Check(file *ast.File) *Result {
 func (c *Checker) reset() {
 	c.Scope = NewScope(nil)
 	c.module, c.loops, c.labels, c.funcDepth, c.generics = nil, 0, nil, 0, nil
+	c.actorHandler = false
 	c.initBuiltinModules()
 	for name, imp := range c.imports {
 		c.Scope.Declare(c.importSymbol(name, imp))

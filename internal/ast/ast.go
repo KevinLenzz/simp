@@ -211,6 +211,24 @@ type Receive struct {
 	Ch Expr
 }
 
+// TagExpr is @name(args...), a tagged value such as @add(5). A bare @name
+// without arguments stays an Atom.
+type TagExpr struct {
+	ExprBase
+	Name string
+	Args []Arg
+}
+
+// SpawnExpr is spawn Actor(args...) optionally followed by as @name. Target is
+// the call expression naming the actor definition and its constructor
+// arguments, or a plain actor definition expression.
+type SpawnExpr struct {
+	ExprBase
+	Target   Expr
+	Name     string
+	NameSpan diag.Span
+}
+
 // Propagate is x?, which returns early on Err or None.
 type Propagate struct {
 	ExprBase
@@ -570,6 +588,35 @@ type Fun struct {
 	Decorators []Expr
 	Doc        string
 	HasDoc     bool
+}
+
+// ActorState is one state field of an actor: state name [: Type] = value.
+type ActorState struct {
+	Base
+	Name     string
+	NameSpan diag.Span
+	Type     string
+	TypeSpan diag.Span
+	Value    Expr
+}
+
+// ActorHandler is one message clause of an actor: on pattern [when guard]: body.
+type ActorHandler struct {
+	Base
+	Pattern Pattern
+	Guard   Expr
+	Body    []Stmt
+}
+
+// ActorDecl is actor Name(params): with isolated state fields and message
+// handlers. An actor declaration evaluates to an actor definition value.
+type ActorDecl struct {
+	StmtBase
+	Name     string
+	NameSpan diag.Span
+	Params   Params
+	States   []ActorState
+	Handlers []ActorHandler
 }
 
 // ErrorStmt is the placeholder left where a statement could not be parsed.

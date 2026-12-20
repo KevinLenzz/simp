@@ -32,6 +32,8 @@ func collectDecls(members map[string]*Symbol, stmts []ast.Stmt) {
 			if !x.IsOp {
 				putMember(members, x.Name, KindFunc, x.NameSpan)
 			}
+		case *ast.ActorDecl:
+			putMember(members, x.Name, KindValue, x.NameSpan)
 		case *ast.Mod:
 			mod := putMember(members, x.Name, KindModule, x.NameSpan)
 			if mod.Members == nil {

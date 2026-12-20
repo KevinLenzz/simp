@@ -32,6 +32,9 @@ func (c *Checker) stmt(s ast.Stmt) {
 		c.expr(x.Value)
 	case *ast.Yield:
 		c.outsideFunction("yield", x.Span())
+		if c.actorHandler {
+			c.errorf(x.Span(), diag.CodeSyntax, "yield is not allowed inside an actor handler")
+		}
 		c.expr(x.Value)
 	case *ast.Go:
 		c.expr(x.Call)
@@ -115,6 +118,8 @@ func (c *Checker) stmt(s ast.Stmt) {
 		c.use(x)
 	case *ast.Fun:
 		c.fun(x)
+	case *ast.ActorDecl:
+		c.actorDecl(x)
 	}
 }
 

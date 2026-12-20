@@ -26,7 +26,7 @@ func (l *lowerer) stmt(s ast.Stmt, inClosure bool) {
 		return
 	}
 	switch s.(type) {
-	case *ast.Fun, *ast.Mod:
+	case *ast.Fun, *ast.Mod, *ast.ActorDecl:
 		// Declarations are never replaced as a whole: their clauses and inner
 		// statements are.
 	default:
@@ -44,6 +44,9 @@ func (l *lowerer) stmt(s ast.Stmt, inClosure bool) {
 		return
 	case *ast.Fun:
 		l.function(s)
+		return
+	case *ast.ActorDecl:
+		l.actorDecl(s)
 		return
 	case *ast.TypeAlias:
 		return
@@ -187,6 +190,11 @@ func (l *lowerer) destructure(d *ast.Destructure) {
 func (l *lowerer) assign(a *ast.Assign) {
 	switch t := a.Target.(type) {
 	case *ast.TIdent:
+		if l.isActorState(t.Name) {
+			v := l.expr(a.Value)
+			l.emit("R.set(_state,R.atom(%s),%s)", q(t.Name), v)
+			return
+		}
 		target := l.name(t.Name)
 		v := l.expr(a.Value)
 		l.emit("%s = R.assign(%s,%s)", target, target, v)
@@ -245,10 +253,12 @@ func (l *lowerer) modDecl(m *ast.Mod) {
 	l.module = v
 	l.push()
 	if hasNestedMod(m.Body) {
+		l.predeclareActors(m.Body)
 		l.predeclareFunctions(m.Body)
 		l.block(m.Body)
 	} else {
 		l.emit("do")
+		l.predeclareActors(m.Body)
 		l.predeclareFunctions(m.Body)
 		l.block(m.Body)
 		l.emit("end")
@@ -394,6 +404,71 @@ func (l *lowerer) defaultWrappers(cl *ast.Clause, target string) {
 		l.emit("end end")
 		l.pop()
 	}
+}
+
+// actorDecl lowers an actor declaration to an immutable actor definition
+// value. The initializer builds a private state map and each on-clause is a
+// message handler over that map. Generated handlers read and write state
+// fields through R.get/R.set, so upgrading the handler definition keeps state.
+func (l *lowerer) actorDecl(a *ast.ActorDecl) {
+	outerModule := l.module
+	l.module = ""
+	target, ok := l.actorVars[a]
+	if !ok {
+		target = l.bind(a.Name)
+		l.emit("local %s", target)
+	}
+	l.emit("%s = R.actor_def(%s,R.fn(%s,function(...) local A,K=R.args(...)", target, q(a.Name), q(a.Name+".init"))
+	l.push()
+	cond, bindings := l.params(&a.Params)
+	l.emit("do local G={}\nif %s then\n%s", cond, bindings)
+	l.emit(`local _state = R.map("",{})`)
+	oldStates := l.actorStates
+	l.actorStates = map[string]bool{}
+	for i := range a.States {
+		st := &a.States[i]
+		v := l.expr(st.Value)
+		if st.Type != "" {
+			v = "R.typed(" + v + "," + q(typeexpr.Encode(st.Type, l.generics)) + ",nil," + q(st.Type) + ")"
+		}
+		l.emit("R.set(_state,R.atom(%s),%s)", q(st.Name), v)
+		l.actorStates[st.Name] = true
+	}
+	l.emit("return _state")
+	l.emit("end end")
+	l.emit("error(%s)", q("no matching actor constructor for "+a.Name))
+	l.emit("end),R.fn(%s,function(_state,_msg)", q(a.Name+".handler"))
+	l.pop()
+	allStates := map[string]bool{}
+	for _, st := range a.States {
+		allStates[st.Name] = true
+	}
+	l.actorStates = allStates
+	for i := range a.Handlers {
+		h := &a.Handlers[i]
+		l.push()
+		cond, bindings, _ := l.pattern(h.Pattern, "_msg")
+		l.emit("do local G={}\nif %s then\n%s", cond, bindings)
+		if h.Guard != nil {
+			l.emit("if %s then", l.expr(h.Guard))
+		}
+		outerLoops, outerLabels, outerResult, outerVT, outerGen := l.loopTargets, l.labels, l.result, l.valueTarget, l.generator
+		l.loopTargets, l.labels, l.result, l.valueTarget, l.generator = nil, map[string]string{}, "", "", false
+		l.block(h.Body)
+		l.loopTargets, l.labels, l.result, l.valueTarget, l.generator = outerLoops, outerLabels, outerResult, outerVT, outerGen
+		l.emit("do return R.None end")
+		if h.Guard != nil {
+			l.emit("end")
+		}
+		l.emit("end")
+		l.emit("end")
+		l.pop()
+	}
+	l.emit("error(%s..R.str(_msg))", q("unhandled actor message for "+a.Name+": "))
+	l.emit("end))")
+	l.actorStates = oldStates
+	l.module = outerModule
+	l.export(a.Name)
 }
 
 // closure lowers |params|{stmt; stmt} to the function value of a closure.

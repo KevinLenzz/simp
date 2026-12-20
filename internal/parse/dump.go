@@ -109,6 +109,17 @@ func dumpNode(b *strings.Builder, n ast.Node) {
 		b.WriteString("(Receive ")
 		dumpNode(b, x.Ch)
 		b.WriteString(")")
+	case *ast.TagExpr:
+		b.WriteString("(Tag " + x.Name)
+		dumpArgs(b, x.Args)
+		b.WriteString(")")
+	case *ast.SpawnExpr:
+		b.WriteString("(Spawn ")
+		dumpNode(b, x.Target)
+		if x.Name != "" {
+			b.WriteString(" as=" + x.Name)
+		}
+		b.WriteString(")")
 	case *ast.Propagate:
 		b.WriteString("(Propagate ")
 		dumpNode(b, x.X)
@@ -455,6 +466,40 @@ func dumpNode(b *strings.Builder, n ast.Node) {
 			dumpNode(b, &c)
 		}
 		b.WriteString(")")
+	case *ast.ActorState:
+		b.WriteString("(State " + x.Name)
+		if x.Type != "" {
+			b.WriteString(" type=" + strconv.Quote(x.Type))
+		}
+		b.WriteString(" ")
+		dumpNode(b, x.Value)
+		b.WriteString(")")
+	case *ast.ActorHandler:
+		b.WriteString("(On ")
+		dumpNode(b, x.Pattern)
+		if x.Guard != nil {
+			b.WriteString(" (Guard ")
+			dumpNode(b, x.Guard)
+			b.WriteString(")")
+		}
+		b.WriteString(" (Body")
+		dumpList(b, x.Body)
+		b.WriteString("))")
+	case *ast.ActorDecl:
+		b.WriteString("(Actor " + x.Name)
+		if len(x.Params.Items) > 0 || x.Params.Rest != nil || x.Params.Kw != nil {
+			b.WriteString(" ")
+			dumpParams(b, x.Params)
+		}
+		for i := range x.States {
+			b.WriteString(" ")
+			dumpNode(b, &x.States[i])
+		}
+		for i := range x.Handlers {
+			b.WriteString(" ")
+			dumpNode(b, &x.Handlers[i])
+		}
+		b.WriteString(")")
 	case *ast.ErrorStmt:
 		b.WriteString("(ErrorStmt " + strconv.Quote(x.Message) + ")")
 	default:
@@ -587,6 +632,10 @@ func spanPtr(n ast.Node) *diag.Span {
 		return &x.S
 	case *ast.Receive:
 		return &x.S
+	case *ast.TagExpr:
+		return &x.S
+	case *ast.SpawnExpr:
+		return &x.S
 	case *ast.Propagate:
 		return &x.S
 	case *ast.Closure:
@@ -671,6 +720,12 @@ func spanPtr(n ast.Node) *diag.Span {
 		return &x.S
 	case *ast.Fun:
 		return &x.S
+	case *ast.ActorState:
+		return &x.S
+	case *ast.ActorHandler:
+		return &x.S
+	case *ast.ActorDecl:
+		return &x.S
 	case *ast.ErrorStmt:
 		return &x.S
 	}
@@ -735,6 +790,12 @@ func children(n ast.Node) []ast.Node {
 		add(x.Key)
 	case *ast.Receive:
 		add(x.Ch)
+	case *ast.TagExpr:
+		for i := range x.Args {
+			add(&x.Args[i])
+		}
+	case *ast.SpawnExpr:
+		add(x.Target)
 	case *ast.Propagate:
 		add(x.X)
 	case *ast.Closure:
@@ -916,6 +977,22 @@ func children(n ast.Node) []ast.Node {
 		add(x.Guard)
 		for _, s := range x.Body {
 			add(s)
+		}
+	case *ast.ActorState:
+		add(x.Value)
+	case *ast.ActorHandler:
+		add(x.Pattern)
+		add(x.Guard)
+		for _, s := range x.Body {
+			add(s)
+		}
+	case *ast.ActorDecl:
+		add(&x.Params)
+		for i := range x.States {
+			add(&x.States[i])
+		}
+		for i := range x.Handlers {
+			add(&x.Handlers[i])
 		}
 	}
 	return out

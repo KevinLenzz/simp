@@ -309,6 +309,11 @@ func (p *parser) statement() ast.Stmt {
 	start := p.i
 	p.trailingBlockExpr = false
 	switch p.peek() {
+	case "actor":
+		if exprID(p.peekAt(1)) {
+			p.next()
+			return p.actorDecl(start)
+		}
 	case "mod":
 		p.next()
 		return p.modDecl(start)

@@ -1,0 +1,26 @@
+// 无共享 Actor：状态只在 Actor 内部可变，消息在边界按值复制。
+actor Counter(initial):
+    state count: Int = initial
+
+    on @add(n) when n > 0:
+        count = count + n
+        return count
+
+    on @get:
+        return count
+
+    on @stop:
+        stop()
+
+    on _:
+        return None
+
+counter := spawn Counter(10) as @counter
+print(is_pid(counter), is_some(whereis(@counter)))
+print(counter.ask(@get).unwrap())
+counter <- @add(5)
+print(counter.ask(@get).unwrap())
+print(counter.ask(@add(0)))
+print(counter.ask(@add(7)).unwrap())
+counter.ask(@stop)
+print(whereis(@counter))

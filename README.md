@@ -332,7 +332,7 @@ print(a, b.map(|x|{x*x}).sum())
 
 `User%{name:"Ada"}` 是带类型名的 Map，`{[expr]:value}` 支持计算键。List 从零开始，`slice` 和范围 `erase` 的右边界不包含在内。常用操作见 `internal/luaruntime/runtime.lua`。模块首字母大写，函数首字母小写；模块内 `$` 开头的变量和 `mod $internal:` 不导出。`use A...` 和 `use A.{B,C...,f}` 可批量引入。
 
-## 泛型和单线程并发
+## 泛型与 Actor 并发
 
 类型实参使用单引号：`List'Book`、`Map'Str'Int`、`List'List'Book`。多参数中嵌套的复合类型用括号分组，例如 `Tuple'Int'(List'Book)`。函数头声明的 `'T` 在 `List'T` 中表示类型变量；`List'Book` 中未声明为泛型的 `Book` 表示具体类型。旧的方括号类型标注需要迁移；列表字面量和下标仍用方括号。
 
@@ -379,7 +379,68 @@ select:
 
 同一次子句匹配时，同名泛型参数绑定相同的动态类型，显式返回也会检查。`same(1,"abc")` 不匹配该子句；下一次调用重新绑定。`List'a` 检查各元素，`Option'a` 遇到 `None` 时暂不绑定。整数值和带小数部分的值、单字符和多字符按值区分。Map 类型名不固定字段集合。
 
-`go f(x)` 先求值再排队，`chan()` 无缓冲、`chan(n)` 容量为 n，旧 `channel()` 无界。`select` 还可写 `case ch <- value:`、`case <-ch:` 或 `default:`，多个就绪分支按声明顺序选择。`<-ch` 在关闭并排空后得到 `None`。运行时通过 `coroutine.resume` 和 `coroutine.yield` 切换，等待者挂到通道队列，一个分支唤醒后移除其它登记。只在阻塞、主动让出或 `join` 时调度，主程序退出不会自动等待所有任务。`spawn` + `join` 可取回任务结果或错误。编译器检查部分内联排序回调的阻塞操作，未做完整的闭包捕获或跨函数阻塞分析。
+## Actor 并发模型（推荐）
+
+Simp 的并发以无共享（shared-nothing）Actor 模型为默认推荐：每个 Actor 拥有隔离的状态和 FIFO 邮箱，消息在边界按值复制，Actor 之间只通过 Pid 和消息通信。`actor` 定义、`spawn` 与 `@tag(...)` 消息语法在 Go 版和自举编译器中都可用。
+
+### 定义 Actor：`state` + `on` 模式处理
+
+```simp
+actor Counter(initial):
+    state count: Int = initial
+
+    on @add(n) when n > 0:
+        count = count + n
+        return count
+
+    on @get:
+        return count
+
+    on @stop:
+        stop()
+
+    on _:
+        return None
+```
+
+- `actor Name(params):` 声明行为定义；构造参数在 Actor 启动时求值并深拷贝，只用于初始化 `state`（handler 看不到构造参数，需要保留的值请写进 state）。
+- `state name [: Type] = expr` 必须写在所有 `on` 之前；后续 state 初始化可以引用参数和前面的 state，类型标注仍走运行期 `R.typed` 检查。
+- `on pattern [when guard]:` 复用完整的模式匹配（Atom、标签、List、Tuple、Map、Pin、守卫等），按源码顺序选择第一个匹配的处理分支；`_` 是兜底。
+- `@get` 是 Atom 消息，`@add(n)` 是带载荷的标签值（通用语法 `@name(args...)`，也可用于 `match` 和普通数据）。handler 的 `return v` 在 `ask` 时作为回复值返回；异步 `<-` 发送会忽略返回值。
+- 没有处理分支匹配消息时 Actor 以 `unhandled actor message for Name: ...` 崩溃；可以用 `crash(reason)` 显式失败，用 `stop(reason)` 正常停止（默认原因 `@normal`）。
+- 状态只能由 Actor 自己的 handler 读写；其他 Actor 和创建者拿不到内部 state 表。
+
+### 创建、发送、请求与监督
+
+```simp
+counter := spawn Counter(10) as @counter
+counter <- @add(5)          // 异步发送，按值复制
+print(counter.ask(@get))    // Ok(15)
+print(is_pid(counter), is_some(whereis(@counter)))
+counter.ask(@stop)          // 正常停止并注销名字
+print(whereis(@counter))    // None
+```
+
+- `pid := spawn Actor(args...)` 创建 Actor 并返回 Pid；可选 `as @name` 注册名字（重名会报错，停止后释放）。`whereis(@name)` 返回 `Option'Pid`，`is_pid(v)` 检查 Pid 能力。
+- `pid <- msg` 或 `send(pid, msg)` 异步发送；`ask(pid, msg)` 或 `pid.ask(msg)` 同步请求并返回 `Result`：成功为 `Ok(handler 返回值)`，Actor 已停止或 handler 崩溃为 `Err(原因)`。`ask` 会阻塞当前协程并推动协作式调度器，也支持在 handler 中嵌套请求其它 Actor。
+- `stop()` / `stop(reason)` 在 handler 内请求正常停止；`crash(reason)` 让 handler 抛出错误。停止时会为邮箱中尚未处理的请求回复 `Err(reason)`。
+- `monitor(pid)` / `demonitor(pid)` 在 handler 内使用：被监视 Actor 停止或崩溃时，监视者邮箱会收到 `@down(pid, reason)` 消息，可据此实现监督者重启子 Actor，见 [actor_supervisor.simp](examples/concurrency/actor_supervisor.simp)。
+- `upgrade(pid, NewActor)` 热替换行为定义并保留当前 state 表，用于 BEAM 风格的热代码升级；新旧定义应使用兼容的 state 字段，见 [actor_upgrade.simp](examples/concurrency/actor_upgrade.simp)。
+
+### 无共享边界与调度
+
+- **边界复制**：`spawn` 参数、入站消息和 `ask` 的返回值都会深拷贝 `List`、`Map`、`Tuple`、标签值等可变数据；数字、字符串、Atom 不可变，Pid 作为不透明能力按引用传递。把外部列表交给 Actor 或从 Actor 取回列表后，任一方修改都不会影响另一方，见 [actor_isolation.simp](examples/concurrency/actor_isolation.simp)。
+- **禁止共享可执行/同步对象**：闭包/函数、通道、任务、生成器不能作为 Actor 消息发送，运行时会报错；需要协作时发送 Pid 和消息，而不是共享可变内存。
+- **调度**：仍运行在单线程协作式调度器上。每个 Actor 按 FIFO 邮箱一次处理一条消息，处理完主动 `yield` 让出，被唤醒的任务回到队尾；阻塞的 `ask`/通道操作会挂起协程。主线程不阻塞、不 `ask` 时后台 Actor 不会自动获得执行，纯计算 handler 也不会被抢占，不提供多核并行。
+- **扩展准备**：状态隔离、纯数据消息、Pid 能力、监督消息和热升级构成了 BEAM/Unison 风格扩展的基础；后续可以在不改变语言层消息协议的前提下，把 Actor 迁移到独立 Lua Worker/宿主调度器，或为数据消息增加内容寻址/跨节点传递。
+
+更多完整可运行示例：[actor_counter.simp](examples/concurrency/actor_counter.simp)、[actor_isolation.simp](examples/concurrency/actor_isolation.simp)、[actor_supervisor.simp](examples/concurrency/actor_supervisor.simp)、[actor_upgrade.simp](examples/concurrency/actor_upgrade.simp)。
+
+### 兼容的通道与任务语法
+
+旧的 CSP 风格语法继续保留以兼容已有程序：`go f(x)` 先求值再排队，`chan()` 无缓冲、`chan(n)` 容量为 n、`channel()` 无界，`ch <- v` / `send` / `recv` / `<-ch` / `select` 与 `close` 保持原有行为。`select` 支持 `case ch <- value:`、`case <-ch:` 和 `default:`，多个就绪分支按源码顺序选择；`<-ch` 在关闭并排空后得到 `None`。`spawn(fn, ...)` + `join` 是任务内置函数，和 `spawn Actor(...)` 的 Actor 语法按上下文区分。
+
+通道和 `go` 任务共享同一个 Lua 状态，通道传递的是对象引用而不是共享无共享保证；新并发代码应优先使用 Actor。通道的 `go`/`join`/`yield` 都只在阻塞、主动让出时调度，主程序退出不会自动等待所有任务；编译器检查部分内联排序回调的阻塞操作，未做完整的闭包捕获或跨函数阻塞分析。
 
 ## 自举编译器与固定点
 
@@ -405,5 +466,5 @@ luajit bootstrap/simpc_seed.lua check selfhost
 - 类型标注用于运行时匹配与检查；命名 Map 按类型名区分，允许动态扩展。Char 使用单个 UTF-8 字符的字符串表示，字符串下标仍按字节。复合 Map 键按对象身份检索。
 - Int 和 Decimal 以十进制字符串进行大数计算。循环小数除法截取 34 位有效数字，幂仅支持整数指数。`?` 通过函数边界捕获实现提前返回；`yield` 与 `?` 混用时依赖目标 Lua 的跨 `pcall` 让出能力。
 - `macro` 是受限的源码模板，支持 `{{x}}` 和缩进式 `{% if ... %}`、`{% for ... %}`，不是完整的编译期 Simp 执行器。示例见 `internal/syntax/macro_test.go`。
-- `spawn`、`join`、`channel`、`send`、`recv` 为协作式协程，不提供多核并行。生成器由 `yield` 构造，单次消费。
+- 无共享 Actor 模型与旧的 `go`/`spawn`/`join`/`channel`/`send`/`recv` 都运行在单线程协作式调度器上，不提供多核并行；Actor 消息按值复制并禁止发送函数/通道，旧通道仍共享引用。生成器由 `yield` 构造，单次消费。
 - C 调用依赖 clang 读取签名、`cc` 和 `ar` 生成桥接代码，clx 模式下还需要 clx 相邻的 `../include`。只运行可信源码，手工 `cdef` 必须与实际 ABI 相符。

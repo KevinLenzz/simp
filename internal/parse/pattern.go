@@ -76,6 +76,16 @@ func (p *parser) matchNode() ast.Pattern {
 			PatternBase: ast.PatternAt(tok.Span),
 			Value:       &ast.Ident{ExprBase: ast.ExprAt(tok.Span), Name: tok.Text[1:]},
 		}
+	case strings.HasPrefix(s, "@"):
+		tok := p.next()
+		name := tok.Text[1:]
+		if p.peek() == "(" {
+			return p.matchTagNamed(name, start)
+		}
+		return &ast.PLit{
+			PatternBase: ast.PatternAt(tok.Span),
+			Value:       &ast.Atom{ExprBase: ast.ExprAt(tok.Span), Name: name},
+		}
 	case !matchID(s) || s == "true" || s == "false" || s == "True" || s == "False" || s == "nil" || s == "None":
 		value := p.matchLiteral()
 		if p.peek() == "<>" || p.peek() == "+" || p.peek() == ".." {
@@ -159,6 +169,17 @@ func plainString(s *ast.Str) bool {
 }
 
 func (p *parser) matchTag(name syntax.Token, start int) ast.Pattern {
+	return p.matchTagItems(name.Text, start)
+}
+
+// matchTagNamed reads the pattern payload of @tag(...). The opening
+// parenthesis is the current token.
+func (p *parser) matchTagNamed(name string, start int) ast.Pattern {
+	p.need("(")
+	return p.matchTagItems(name, start)
+}
+
+func (p *parser) matchTagItems(name string, start int) ast.Pattern {
 	var items []ast.Pattern
 	for !p.eat(")") {
 		if p.peek() == "" {
@@ -170,7 +191,7 @@ func (p *parser) matchTag(name syntax.Token, start int) ast.Pattern {
 			break
 		}
 	}
-	return &ast.PTag{PatternBase: ast.PatternAt(p.spanFrom(start)), Name: name.Text, Items: items}
+	return &ast.PTag{PatternBase: ast.PatternAt(p.spanFrom(start)), Name: name, Items: items}
 }
 
 func (p *parser) matchMap(typ, closing string, start int) ast.Pattern {

@@ -1,0 +1,20 @@
+// 参数、入站消息和返回值都在 Actor 边界复制，外部无法共享内部状态。
+actor Keeper(seed):
+    state items = seed
+
+    on @add(item):
+        items.push_back(item)
+        return items.len()
+
+    on @snapshot:
+        return items
+
+data := [1, 2]
+keeper := spawn Keeper(data)
+data.push_back(99)
+keeper <- @add(3)
+snapshot := keeper.ask(@snapshot).unwrap()
+snapshot.push_back(100)
+print(keeper.ask(@add(4)).unwrap())
+print(keeper.ask(@snapshot).unwrap())
+print(data)

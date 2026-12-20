@@ -1,0 +1,40 @@
+// 监督者通过 monitor 接收 @down(pid, reason)，并重启失败的子 Actor。
+actor Worker(fail_on):
+    state limit = fail_on
+    state jobs = 0
+
+    on @run(n):
+        if n == limit:
+            crash("worker_failed")
+        jobs = jobs + 1
+        return jobs
+
+actor Supervisor:
+    state child = None
+    state restarts = 0
+
+    on @start(fail_on):
+        child = spawn Worker(fail_on)
+        monitor(child)
+        return child
+
+    on @down(pid, reason):
+        restarts = restarts + 1
+        child = spawn Worker(0)
+        monitor(child)
+        return restarts
+
+    on @stats:
+        return restarts
+
+    on @child:
+        return child
+
+sup := spawn Supervisor()
+worker := sup.ask(@start(7)).unwrap()
+print(worker.ask(@run(1)).unwrap())
+print(worker.ask(@run(7)))
+print(sup.ask(@stats).unwrap())
+replacement := sup.ask(@child).unwrap()
+print(is_pid(replacement), replacement == worker)
+print(replacement.ask(@run(5)).unwrap())

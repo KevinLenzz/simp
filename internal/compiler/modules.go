@@ -30,6 +30,9 @@ func (p *parser) name(id string) string {
 			return v
 		}
 	}
+	if p.isActorState(id) {
+		return "R.get(_state,R.atom(" + q(id) + "))"
+	}
 	if prelude.Lookup(id) != nil {
 		return "P[" + q(id) + "]"
 	}
@@ -71,6 +74,10 @@ func (p *parser) modDecl() {
 	p.push()
 	if !nested {
 		p.emit("do")
+	}
+	for _, actorName := range blockActorNames(p.t, p.i) {
+		actorTarget := p.bind(actorName)
+		p.emit("local %s", actorTarget)
 	}
 	p.block()
 	if !nested {

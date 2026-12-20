@@ -68,6 +68,13 @@ func (p *parser) matchNode() matchNode {
 		return matchNode{kind: "literal", name: p.name(p.matchName())}
 	case strings.HasPrefix(s, "$"):
 		return matchNode{kind: "literal", name: p.name(p.next()[1:])}
+	case strings.HasPrefix(s, "@"):
+		name := p.next()[1:]
+		if p.eat("(") {
+			n.kind, n.name, close = "tag", name, ")"
+		} else {
+			return matchNode{kind: "literal", name: "R.atom(" + q(name) + ")"}
+		}
 	case !matchID(s) || s == "true" || s == "false" || s == "True" || s == "False" || s == "nil" || s == "None":
 		lit := p.matchLiteral()
 		if p.peek() == "<>" || p.peek() == "+" || p.peek() == ".." {

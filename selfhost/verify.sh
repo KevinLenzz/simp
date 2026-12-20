@@ -98,6 +98,11 @@ test "$(luajit "$tmp/strings.lua")" = "$(printf 'Hello, Ada!\nWelcome to Simp.\n
 luajit bootstrap/simpc_stage2.lua examples/concurrency/select_cases.simp "$tmp/select.lua"
 test "$(luajit "$tmp/select.lua")" = "$(printf '2\nfalse\n9\ntrue\n4')"
 
+for actor_example in actor_counter actor_isolation actor_supervisor actor_upgrade; do
+  luajit bootstrap/simpc_stage2.lua "examples/concurrency/$actor_example.simp" "$tmp/$actor_example.lua"
+  diff -u "examples/concurrency/$actor_example.stdout" <(luajit "$tmp/$actor_example.lua")
+done
+
 luajit bootstrap/simpc_stage2.lua examples/effects/lazy_page_preview.simp "$tmp/generator.lua"
 test "$(luajit "$tmp/generator.lua")" = "$(printf 'preview\nload 1\nshow 1\nload 2\nshow 2')"
 

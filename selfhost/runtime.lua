@@ -133,6 +133,7 @@ function R.print(...)
 end
 
 local tasks,current={},nil
+local actor_send
 function R.generator(fn)
     -- Capture a stable frame, not a parameter slot reused by clx on suspension.
     local state={fn=fn}
@@ -455,6 +456,7 @@ local function tryRecv(c)
     return c.closed,nil
 end
 function R.send(c,v)
+    if type(c)=='table' and c.kind=='Pid' then return actor_send(c,v) end
     assert(v~=nil,'cannot send nil')
     if not trySend(c,v) then
         local w={task=current}
@@ -493,6 +495,229 @@ function R.close(c)
     c.closed=true
     while c.recv.first do wake(c.recv.first) end
     while c.send.first do wake(c.send.first,nil,'closed channel') end
+end
+
+-- Shared-nothing actors. Each actor owns an isolated state table and consumes
+-- its FIFO mailbox one message at a time. Messages and spawn arguments are
+-- deep-copied at the boundary; Pid capabilities are passed by reference.
+local next_actor_id, actors, actor_names = 0, {}, {}
+local function actor_name(v)
+    if type(v)=='table' and v.kind=='Atom' then return v.name end
+    return v
+end
+local function actor_copy(v, seen)
+    if type(v)~='table' then
+        local t=type(v)
+        assert(t~='function' and t~='thread' and t~='userdata',
+            'cannot send executable or host value to actor: '..t)
+        return v
+    end
+    if R.numeric and R.numeric(v) then return v end
+    local kind=rawget(v,'kind')
+    if kind=='Atom' or kind=='None' or kind=='Pid' then return v end
+    seen=seen or {}
+    if seen[v] then return seen[v] end
+    if kind=='List' then
+        local out=R.list()
+        seen[v]=out
+        for i=1,#v do out[i]=actor_copy(v[i],seen) end
+        return out
+    end
+    if kind=='Tuple' then
+        local out=R.tuple()
+        seen[v]=out
+        for i=1,#v do out[i]=actor_copy(v[i],seen) end
+        return out
+    end
+    if v.entries then
+        local out={kind=kind or 'Map', entries={}, order={}}
+        seen[v]=out
+        for _,e in ipairs(v.order) do R.set(out,actor_copy(e.key,seen),actor_copy(e.value,seen)) end
+        return out
+    end
+    if kind and v.tag==true then
+        local out={kind=kind, tag=true}
+        seen[v]=out
+        for i=1,#v do out[i]=actor_copy(v[i],seen) end
+        return out
+    end
+    error('cannot send value of kind '..tostring(kind)..' to actor; actors accept data values and Pid references')
+end
+local function resolve_actor(pid)
+    if type(pid)=='table' and pid.kind=='Pid' then
+        local a=actors[pid.id]
+        if a and a.status~='stopped' then return a end
+    end
+    return nil
+end
+local function actor_deliver(a, env)
+    local node=a.waits.first
+    if node then wake(node, env)
+    else
+        a.tail=a.tail+1
+        a.mailbox[a.tail]=env
+    end
+end
+local function actor_receive(a)
+    if a.head<=a.tail then
+        local env=a.mailbox[a.head]
+        a.mailbox[a.head],a.head=nil,a.head+1
+        return env
+    end
+    local w={task=current}
+    register(w,a.waits,1,nil)
+    local _, env=park(w)
+    return env
+end
+local function actor_error_text(err)
+    if type(err)=='string' then return err end
+    return R.str(err)
+end
+local function actor_finish(a, reason)
+    a.status='stopped'
+    if a.name and actor_names[a.name]==a.pid then actor_names[a.name]=nil end
+    while a.head<=a.tail do
+        local env=a.mailbox[a.head]
+        a.mailbox[a.head],a.head=nil,a.head+1
+        if env.reply then R.send(env.reply,R.Err(reason)) end
+    end
+    actors[a.id]=nil
+    local monitors=a.monitors
+    a.monitors={}
+    for _,watcher_pid in ipairs(monitors) do
+        local watcher=resolve_actor(watcher_pid)
+        if watcher then actor_deliver(watcher,{__request=false,msg=R.tag('down',a.pid,reason)}) end
+    end
+end
+local function actor_invoke(fn, ...)
+    if R.call then return R.call(fn, ...) end
+    return fn(...)
+end
+local function actor_loop(a)
+    if current then current.actor=a end
+    while not a.stop_requested do
+        local env=actor_receive(a)
+        local reply=env.reply
+        local ok, value=pcall(actor_invoke,a.def.handler,a.state,env.msg)
+        if ok then
+            if reply then
+                local copied_ok, copied=pcall(actor_copy,value)
+                if copied_ok then R.send(reply,R.Ok(copied))
+                else R.send(reply,R.Err(actor_error_text(copied))) end
+            end
+        else
+            local reason=actor_error_text(value)
+            if reply then R.send(reply,R.Err(reason)) end
+            a.stop_requested=true
+            if not a.stop_reason or a.stop_reason==R.atom('normal') then a.stop_reason=reason end
+        end
+        if not a.stop_requested then R.yield() end
+    end
+    actor_finish(a,a.stop_reason or R.atom('normal'))
+end
+function R.actor_def(name, init, handler)
+    return {kind='ActorDef', name=name, init=init, handler=handler}
+end
+local function spawn_actor(def, name, args)
+    assert(type(def)=='table' and def.kind=='ActorDef','expected an actor definition')
+    assert(type(def.init)=='function' or type(def.init)=='table','invalid actor initializer')
+    assert(type(def.handler)=='function' or type(def.handler)=='table','invalid actor handler')
+    local copied={}
+    for i=1,args.n do copied[i]=actor_copy(args[i]) end
+    local ok, state=pcall(actor_invoke,def.init,unpack(copied,1,args.n))
+    if not ok then error(state,0) end
+    assert(type(state)=='table','actor state must be a table')
+    next_actor_id=next_actor_id+1
+    local pid={kind='Pid',id=next_actor_id}
+    local nm=nil
+    if name~=nil and name~=R.None then
+        nm=actor_name(name)
+        assert(type(nm)=='string' and nm~='','actor name must be an atom or string')
+        assert(actor_names[nm]==nil,'actor name already registered: '..nm)
+    end
+    local a={
+        id=next_actor_id, pid=pid, def=def, state=state, name=nm, status='running',
+        mailbox={}, head=1, tail=0, waits={first=nil,last=nil},
+        monitors={}, stop_requested=false, stop_reason=R.atom('normal')
+    }
+    actors[a.id]=a
+    if nm then actor_names[nm]=pid end
+    R.spawn(actor_loop,a)
+    return pid
+end
+function R.actor_spawn(def, ...)
+    return spawn_actor(def, nil, pack(...))
+end
+function R.actor_spawn_named(def, name, ...)
+    return spawn_actor(def, name, pack(...))
+end
+actor_send=function(pid, v)
+    local a=resolve_actor(pid)
+    assert(a,'actor is not running')
+    actor_deliver(a,{__request=false,msg=actor_copy(v)})
+    return R.None
+end
+function R.ask(pid, msg)
+    assert(type(pid)=='table' and pid.kind=='Pid','ask expects an actor Pid')
+    local a=resolve_actor(pid)
+    if not a then return R.Err(R.atom('stopped')) end
+    local reply=R.channel(1)
+    actor_deliver(a,{__request=true, reply=reply, msg=actor_copy(msg)})
+    local result=R.recv(reply)
+    if result==nil then return R.Err(R.atom('stopped')) end
+    return result
+end
+function R.is_pid(v)
+    return type(v)=='table' and v.kind=='Pid'
+end
+function R.whereis(name)
+    local nm=actor_name(name)
+    local pid=actor_names[nm]
+    if pid and resolve_actor(pid) then return R.Some(pid) end
+    return R.None
+end
+function R.stop(reason)
+    local a=current and current.actor
+    assert(a,'stop() can only be called inside an actor handler')
+    a.stop_requested=true
+    a.stop_reason=reason==nil and R.atom('normal') or reason
+    return R.None
+end
+function R.crash(reason)
+    if reason==nil then error('actor crashed',0) end
+    if type(reason)=='string' then error(reason,0) end
+    error(R.str(reason),0)
+end
+function R.monitor(target)
+    local watcher=current and current.actor
+    assert(watcher,'monitor() can only be called inside an actor handler')
+    local a=resolve_actor(target)
+    if not a then
+        actor_deliver(watcher,{__request=false,msg=R.tag('down',target,R.atom('stopped'))})
+        return R.None
+    end
+    for _,pid in ipairs(a.monitors) do
+        if pid==watcher.pid then return R.None end
+    end
+    a.monitors[#a.monitors+1]=watcher.pid
+    return R.None
+end
+function R.demonitor(target)
+    local watcher=current and current.actor
+    if not watcher then return R.None end
+    local a=resolve_actor(target)
+    if not a then return R.None end
+    for i,pid in ipairs(a.monitors) do
+        if pid==watcher.pid then table.remove(a.monitors,i); break end
+    end
+    return R.None
+end
+function R.upgrade(pid, def)
+    assert(type(def)=='table' and def.kind=='ActorDef','upgrade expects an actor definition')
+    local a=resolve_actor(pid)
+    assert(a,'actor is not running')
+    a.def=def
+    return R.None
 end
 
 local ffi

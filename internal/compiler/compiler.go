@@ -33,6 +33,7 @@ type parser struct {
 	docs                    map[int]string
 	foreign                 map[string]bool
 	cnames                  []string
+	actorStates             map[string]bool
 }
 
 // Compile turns one source unit into Lua with the runtime. Programs that call
@@ -100,6 +101,10 @@ func (p *parser) unit(src string) (code string, err error) {
 		return "", err
 	}
 	p.t, p.docs = syntax.LexWithDocs(src)
+	for _, name := range topLevelActorNames(p.t) {
+		actorTarget := p.bind(name)
+		p.emit("local %s", actorTarget)
+	}
 	for p.peek() != "" {
 		p.statement()
 	}
@@ -193,6 +198,12 @@ func (p *parser) statement() {
 		p.next()
 		p.typeAlias()
 		return
+	case "actor":
+		if p.i+1 < len(p.t) && exprID(p.t[p.i+1]) {
+			p.next()
+			p.actorDecl()
+			return
+		}
 	case "end", "try", "catch":
 		p.fail("unsupported keyword %q", p.peek())
 	}
@@ -314,6 +325,11 @@ func (p *parser) simple(closure bool, ds []string) {
 			p.fail("expected assignment target")
 		}
 		p.next()
+		if p.isActorState(id) && p.peek() != "[" && p.peek() != "." {
+			p.need("=")
+			p.emit("R.set(_state,R.atom(%s),%s)", q(id), p.expr())
+			return
+		}
 		target := p.name(id)
 		if strings.HasPrefix(target, "R[") || strings.HasPrefix(target, "P[") {
 			p.fail("undeclared variable %q; declare with :=", id)

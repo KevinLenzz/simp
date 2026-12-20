@@ -1,0 +1,28 @@
+// 热升级替换行为定义，同时保留 Actor 的隔离状态。
+actor GreeterV1:
+    state prefix = "hello"
+    state count = 0
+
+    on @greet(name):
+        count = count + 1
+        return prefix + " " + name
+
+    on @stats:
+        return count
+
+actor GreeterV2:
+    state prefix = "hello"
+    state count = 0
+
+    on @greet(name):
+        count = count + 1
+        return "hi " + name + "!"
+
+    on @stats:
+        return count
+
+pid := spawn GreeterV1()
+print(pid.ask(@greet("Ada")).unwrap())
+upgrade(pid, GreeterV2)
+print(pid.ask(@greet("Lin")).unwrap())
+print(pid.ask(@stats).unwrap())

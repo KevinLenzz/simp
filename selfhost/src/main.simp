@@ -7,7 +7,7 @@ use Runtime.runtime_bundle
 use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages, project_sync, project_tidy, project_init, project_add_dependency, project_vendor, proj_hash_text}
 
 fun new_ctx()=
-    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], []]
+    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], [], []]
 
 fun ctx_digest(src, ctx)=
     parts := [src]

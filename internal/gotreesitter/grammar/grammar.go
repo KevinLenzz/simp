@@ -77,6 +77,7 @@ func Grammar() *g.Grammar {
 		g.Sym("fun_decl"),
 		g.Sym("op_decl"),
 		g.Sym("mod_decl"),
+		g.Sym("actor_decl"),
 		g.Sym("if_stmt"),
 		g.Sym("while_stmt"),
 		g.Sym("loop_stmt"),
@@ -110,6 +111,23 @@ func Grammar() *g.Grammar {
 	gr.Define("use_group", g.Seq(g.Str("{"), commaList(g.Sym("use_item")), g.Str("}")))
 
 	gr.Define("mod_decl", g.Seq(g.Str("mod"), g.Field("name", name), g.Str(":"), g.Field("body", g.Sym("_block"))))
+
+	gr.Define("actor_decl", g.Seq(
+		g.Str("actor"), g.Field("name", g.Sym("identifier")), g.Optional(g.Sym("parameter_list")),
+		g.Str(":"), g.Sym("_newline"), g.Sym("_indent"),
+		g.Repeat1(g.Sym("actor_member")), g.Sym("_dedent"),
+	))
+	gr.Define("actor_member", g.Choice(g.Sym("actor_state"), g.Sym("actor_handler")))
+	gr.Define("actor_state", g.Seq(
+		g.Str("state"), g.Field("name", g.Sym("identifier")),
+		g.Optional(g.Seq(g.Str(":"), g.Field("type", g.Sym("_type")))),
+		g.Choice(g.Str("="), g.Str(":=")), g.Field("value", g.Sym("value_expression")), g.Sym("_newline"),
+	))
+	gr.Define("actor_handler", g.Seq(
+		g.Str("on"), g.Field("pattern", g.Sym("_pattern_list")),
+		g.Optional(g.Seq(g.Str("when"), g.Field("guard", expr))),
+		g.Str(":"), g.Field("body", g.Sym("_block")),
+	))
 
 	gr.Define("fun_decl", g.Seq(
 		g.Str("fun"), g.Field("name", g.Sym("identifier")), g.Repeat(g.Field("generic", g.Sym("type_var"))),
@@ -306,6 +324,10 @@ func Grammar() *g.Grammar {
 	gr.Define("field_expression", g.PrecLeft(14, g.Seq(g.Field("object", expr), g.Str("."), g.Field("name", g.Sym("identifier")))))
 	gr.Define("propagate_expression", g.PrecLeft(14, g.Seq(g.Field("value", expr), g.Str("?"))))
 	gr.Define("receive_expression", g.Prec(13, g.Seq(g.Str("<-"), g.Field("channel", expr))))
+	gr.Define("spawn_expression", g.Prec(13, g.Seq(
+		g.Str("spawn"), g.Field("actor", expr),
+		g.Optional(g.Seq(g.Str("as"), g.Field("name", g.Sym("atom")))),
+	)))
 
 	gr.Define("_expression", g.Choice(
 		g.Sym("binary_expression"),
@@ -317,6 +339,7 @@ func Grammar() *g.Grammar {
 		g.Sym("field_expression"),
 		g.Sym("propagate_expression"),
 		g.Sym("receive_expression"),
+		g.Sym("spawn_expression"),
 		g.Sym("identifier"),
 		g.Sym("private_identifier"),
 		g.Sym("atom"),

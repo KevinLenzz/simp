@@ -137,6 +137,25 @@ func (p *parser) exprPrefix() ast.Expr {
 	}
 	tok := p.next()
 	s := tok.Text
+	if s == "spawn" && exprID(p.peek()) {
+		target := p.pratt(13)
+		var name string
+		var nameSpan diag.Span
+		if p.eat("as") {
+			at := p.peek()
+			if len(at) < 2 || at[0] != '@' {
+				p.failf(p.cur(), "expected @name after actor as, got %q", at)
+			}
+			nt := p.next()
+			name, nameSpan = nt.Text[1:], nt.Span
+		}
+		return &ast.SpawnExpr{
+			ExprBase: ast.ExprAt(diag.Between(tok.Span, p.prev())),
+			Target:   target,
+			Name:     name,
+			NameSpan: nameSpan,
+		}
+	}
 	switch s {
 	case "if":
 		return p.ifExpr(tok.Span)
@@ -192,6 +211,14 @@ func (p *parser) exprPrefix() ast.Expr {
 	case s[0] >= '0' && s[0] <= '9':
 		return &ast.Number{ExprBase: ast.ExprAt(tok.Span), Text: s}
 	case s[0] == '@':
+		if len(s) > 1 && p.peek() == "(" {
+			args := p.callArgs()
+			return &ast.TagExpr{
+				ExprBase: ast.ExprAt(diag.Between(tok.Span, p.prev())),
+				Name:     s[1:],
+				Args:     args,
+			}
+		}
 		return &ast.Atom{ExprBase: ast.ExprAt(tok.Span), Name: s[1:]}
 	case s[0] == '`':
 		return p.rawString(tok)

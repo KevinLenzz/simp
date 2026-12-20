@@ -61,6 +61,7 @@ var semanticKeywords = map[string]bool{
 	"for": true, "efor": true, "in": true, "match": true, "when": true,
 	"select": true, "case": true, "default": true,
 	"break": true, "return": true, "yield": true, "go": true,
+	"actor": true, "state": true, "on": true, "as": true, "spawn": true,
 	"true": true, "false": true, "True": true, "False": true, "None": true,
 }
 
@@ -244,6 +245,24 @@ func collectExact(src *diag.Source, file *ast.File, builtins map[string]bool, ex
 			}
 		case *ast.Mod:
 			addExact(x.NameSpan, tokNamespace, modDeclaration)
+		case *ast.ActorDecl:
+			addExact(x.NameSpan, tokFunction, modDeclaration)
+			addParams(x.Params)
+		case *ast.ActorState:
+			addExact(x.NameSpan, tokVariable, modDeclaration)
+			if x.Type != "" {
+				addType(x.TypeSpan)
+			}
+		case *ast.TagExpr:
+			sp := x.Span()
+			start := sp.StartByte
+			if x.Name != "" && start >= 0 && start+1+len(x.Name) <= len(src.Text) && src.Text[start] == '@' {
+				addExact(src.Span(start, start+1+len(x.Name)), tokTag, 0)
+			}
+		case *ast.SpawnExpr:
+			if x.Name != "" {
+				addExact(x.NameSpan, tokNamespace, 0)
+			}
 		case *ast.Decl:
 			addExact(x.NameSpan, tokVariable, modDeclaration)
 			if x.Type != "" {

@@ -162,6 +162,16 @@ func (p *parser) exprPrefix() string {
 		return ""
 	}
 	s := p.next()
+	if s == "spawn" && exprID(p.peek()) {
+		return p.spawnExpr()
+	}
+	if strings.HasPrefix(s, "@") && len(s) > 1 {
+		if p.peek() == "(" {
+			args := p.callArgs("")
+			return exprCall("R.tag("+q(s[1:]), args)
+		}
+		return "R.atom(" + q(s[1:]) + ")"
+	}
 	switch s {
 	case "if":
 		return p.ifExpr()
@@ -205,8 +215,6 @@ func (p *parser) exprPrefix() string {
 	switch {
 	case s[0] >= '0' && s[0] <= '9':
 		return "R.num(" + q(s) + ")"
-	case s[0] == '@':
-		return "R.atom(" + q(s[1:]) + ")"
 	case s[0] == '`':
 		return q(s[1 : len(s)-1])
 	case s[0] == '"':
