@@ -2,7 +2,7 @@
 // The source deliberately stays inside the bootstrap subset so stage1/stage2
 // can compile this file with the same rules.
 
-builtin_names := ["Lua", "print", "str", "len", "read_file", "write_file", "unwrap", "push_back", "push", "join", "remove", "cli_args", "exit", "env", "slice", "is_some", "contains", "range"]
+builtin_names := ["Lua", "print", "str", "len", "read_file", "write_file", "unwrap", "push_back", "push", "join", "remove", "cli_args", "exit", "env", "slice", "is_some", "contains", "range", "Some", "Ok", "Err"]
 user_fns := []
 // BEGIN RUNTIME BUNDLE
 runtime_bundle := `local R = {}
@@ -2002,6 +2002,13 @@ fun scan_one(st)=
         push_back(st[5], ["num", Lua.string.sub(src, i, j - 1)])
         st[1] = j
         return None
+    if c == 64 and i + 1 <= n and is_letter(Lua.string.byte(src, i + 1)):
+        j := i + 1
+        while j <= n and (is_letter(Lua.string.byte(src, j)) or is_digit(Lua.string.byte(src, j))):
+            j = j + 1
+        push_back(st[5], ["atom", Lua.string.sub(src, i, j - 1)])
+        st[1] = j
+        return None
     if is_letter(c):
         j := i
         while j <= n and (is_letter(Lua.string.byte(src, j)) or is_digit(Lua.string.byte(src, j))):
@@ -2017,9 +2024,9 @@ fun scan_one(st)=
         st[1] = i + 2
         return None
     one := Lua.string.sub(src, i, i)
-    if one == "(" or one == "[":
+    if one == "(" or one == "[" or one == `{`:
         st[4] = st[4] + 1
-    elif one == ")" or one == "]":
+    elif one == ")" or one == "]" or one == `}`:
         st[4] = st[4] - 1
     push_back(st[5], ["op", one])
     st[1] = i + 1
@@ -2160,29 +2167,105 @@ fun parse_for(ps)=
     body := parse_block(ps)
     return ["for", name, iter, body]
 
-fun parse_function(ps)=
-    adv(ps)
-    name := tt(ps)
-    adv(ps)
+fun parse_pattern(ps)=
+    t := tk(ps)
+    kind := t[0]
+    text := t[1]
+    if text == "_":
+        adv(ps)
+        return ["pwild"]
+    if kind == "num":
+        adv(ps)
+        return ["plit", ["num", text]]
+    if kind == "str":
+        adv(ps)
+        return ["plit", ["str", text]]
+    if kind == "atom":
+        adv(ps)
+        name := Lua.string.sub(text, 2, len(text))
+        return ["plit", ["atom", name]]
+    if text == "true" or text == "false":
+        adv(ps)
+        return ["plit", ["bool", text]]
+    if text == "None":
+        adv(ps)
+        return ["plit", ["none"]]
+    if text == "[":
+        adv(ps)
+        items := []
+        if not eat(ps, "]"):
+            while true:
+                push_back(items, parse_pattern(ps))
+                if not eat(ps, ","):
+                    need(ps, "]")
+                    break
+        return ["plist", items]
+    if text == "(":
+        adv(ps)
+        items := []
+        if not eat(ps, ")"):
+            while true:
+                push_back(items, parse_pattern(ps))
+                if not eat(ps, ","):
+                    need(ps, ")")
+                    break
+        return ["ptuple", items]
+    if kind == "name":
+        adv(ps)
+        if tt(ps) == "(":
+            adv(ps)
+            items := []
+            if not eat(ps, ")"):
+                while true:
+                    push_back(items, parse_pattern(ps))
+                    if not eat(ps, ","):
+                        need(ps, ")")
+                        break
+            return ["ptag", text, items]
+        return ["pvar", text]
+    fail("bad pattern token " + text)
+    return ["pwild"]
+
+fun parse_params(ps)=
     need(ps, "(")
     params := []
     if not eat(ps, ")"):
         while true:
-            p := tt(ps)
-            push_back(params, p)
-            adv(ps)
+            push_back(params, parse_pattern(ps))
             if eat(ps, ":"):
                 while tt(ps) != "," and tt(ps) != ")" and tt(ps) != "":
                     adv(ps)
             if not eat(ps, ","):
                 need(ps, ")")
                 break
-    if eat(ps, ":"):
-        while tt(ps) != "=" and tt(ps) != "":
+    return params
+
+fun parse_function(ps)=
+    adv(ps)
+    name := tt(ps)
+    adv(ps)
+    clauses := []
+    while true:
+        if tt(ps) == "(":
+            params := parse_params(ps)
+            guard := []
+            if eat(ps, "when"):
+                guard = [parse_expr(ps)]
+            if eat(ps, ":"):
+                while tt(ps) != "=" and tt(ps) != "":
+                    adv(ps)
+            need(ps, "=")
+            body := parse_block(ps)
+            push_back(clauses, [params, guard, body])
+        else:
+            fail("expected function parameters")
+            break
+        if tt(ps) == "fun" and next_tt(ps) == name:
             adv(ps)
-    need(ps, "=")
-    body := parse_block(ps)
-    return ["fun", name, params, body]
+            adv(ps)
+        else:
+            break
+    return ["fun", name, clauses]
 
 fun parse_statement(ps)=
     t := tk(ps)
@@ -2290,6 +2373,20 @@ fun parse_primary(ps)=
                     need(ps, "]")
                     break
         return ["list", items]
+    if text == "|":
+        adv(ps)
+        params := []
+        if not eat(ps, "|"):
+            while true:
+                push_back(params, tt(ps))
+                adv(ps)
+                if not eat(ps, ","):
+                    need(ps, "|")
+                    break
+        need(ps, `{`)
+        body := parse_expr(ps)
+        need(ps, `}`)
+        return ["closure", params, body]
     adv(ps)
     if kind == "num":
         return ["num", text]
@@ -2299,6 +2396,9 @@ fun parse_primary(ps)=
         return ["bool", text]
     if text == "None":
         return ["none"]
+    if kind == "atom":
+        name := Lua.string.sub(text, 2, len(text))
+        return ["atom", name]
     if kind == "name":
         return ["var", text]
     fail("unexpected token " + text)
@@ -2371,6 +2471,8 @@ fun cg_expr(node)=
         return node[1]
     if tag == "none":
         return "R.None"
+    if tag == "atom":
+        return "R.atom(" + lua_quote(node[1]) + ")"
     if tag == "var":
         name := node[1]
         if is_user_fn(name):
@@ -2390,6 +2492,12 @@ fun cg_expr(node)=
         return "R.get(" + cg_expr(node[1]) + ", " + cg_expr(node[2]) + ")"
     if tag == "call":
         return "R.call(" + cg_expr(node[1]) + cg_args(node[2]) + ")"
+    if tag == "closure":
+        params := node[1]
+        pnames := []
+        for p in params:
+            push_back(pnames, "v_" + p)
+        return "(function(" + join(pnames, ", ") + ") do return " + cg_expr(node[2]) + " end end)"
     if tag == "unary":
         oper := node[1]
         x := cg_expr(node[2])
@@ -2463,14 +2571,122 @@ fun cg_stmt(lines, node, level)=
         fail("unsupported statement " + tag)
     return None
 
+fun seen_find(seen, name)=
+    for pair in seen:
+        if pair[0] == name:
+            return pair[1]
+    return ""
+
+fun pat_arg_name(pat)=
+    if pat[0] == "pvar":
+        return lua_quote(pat[1])
+    return "false"
+
+fun pat_code(pat, val, seen)=
+    tag := pat[0]
+    if tag == "pwild":
+        return ["true", []]
+    if tag == "pvar":
+        name := pat[1]
+        prev := seen_find(seen, name)
+        if prev != "":
+            return ["R.eq(" + val + ", " + prev + ")", []]
+        push_back(seen, [name, val])
+        return ["true", ["local v_" + name + " = " + val]]
+    if tag == "plit":
+        return ["R.eq(" + val + ", " + cg_expr(pat[1]) + ")", []]
+    if tag == "ptag" or tag == "plist" or tag == "ptuple":
+        name := ""
+        kind := "List"
+        is_tag := false
+        if tag == "ptag":
+            name = pat[1]
+            kind = name
+            is_tag = true
+        elif tag == "ptuple":
+            kind = "Tuple"
+        if tag == "ptag":
+            items := pat[2]
+            conds := []
+            binds := []
+            push_back(conds, "R.is(" + val + ", " + lua_quote(kind) + ", " + str(len(items)) + ")")
+            push_back(conds, "R.patternShape(" + val + ", true)")
+            i := 0
+            for item in items:
+                child := "R.get(" + val + ", " + str(i) + ")"
+                res := pat_code(item, child, seen)
+                if res[0] != "true":
+                    push_back(conds, res[0])
+                for b in res[1]:
+                    push_back(binds, b)
+                i = i + 1
+            return [join(conds, " and "), binds]
+        items := pat[1]
+        conds2 := []
+        binds2 := []
+        push_back(conds2, "R.is(" + val + ", " + lua_quote(kind) + ", " + str(len(items)) + ")")
+        push_back(conds2, "R.patternShape(" + val + ", false)")
+        j := 0
+        for item in items:
+            child := "R.get(" + val + ", " + str(j) + ")"
+            res := pat_code(item, child, seen)
+            if res[0] != "true":
+                push_back(conds2, res[0])
+            for b in res[1]:
+                push_back(binds2, b)
+            j = j + 1
+        return [join(conds2, " and "), binds2]
+    return ["true", []]
+
+fun cg_clause(lines, clause, level)=
+    params := clause[0]
+    guard := clause[1]
+    body := clause[2]
+    names := []
+    for p in params:
+        push_back(names, pat_arg_name(p))
+    spec := `{` + join(names, ", ") + `}`
+    conds := []
+    binds := []
+    seen := []
+    push_back(conds, "R.patternArgs(A,K," + spec + ",false,false)")
+    i := 0
+    for p in params:
+        pname := pat_arg_name(p)
+        val := "R.patternArg(A,K," + str(i) + ", " + pname + ")"
+        res := pat_code(p, val, seen)
+        if res[0] != "true":
+            push_back(conds, res[0])
+        for b in res[1]:
+            push_back(binds, b)
+        i = i + 1
+    p1 := spaces(level)
+    p2 := spaces(level + 1)
+    p3 := spaces(level + 2)
+    push_back(lines, p1 + "do")
+    push_back(lines, p2 + `local G={}`)
+    push_back(lines, p2 + "if " + join(conds, " and ") + " then")
+    for b in binds:
+        push_back(lines, p3 + b)
+    if len(guard) > 0:
+        push_back(lines, p3 + "if " + cg_expr(guard[0]) + " then")
+        cg_body(lines, body, level + 3)
+        push_back(lines, spaces(level + 3) + "do return R.None end")
+        push_back(lines, p3 + "end")
+    else:
+        cg_body(lines, body, level + 2)
+        push_back(lines, p3 + "do return R.None end")
+    push_back(lines, p2 + "end")
+    push_back(lines, p1 + "end")
+    return None
+
 fun cg_fun(lines, node)=
     name := node[1]
-    params := node[2]
-    pnames := []
-    for p in params:
-        push_back(pnames, "v_" + p)
-    push_back(lines, "function simp_" + name + "(" + join(pnames, ", ") + ")")
-    cg_body(lines, node[3], 1)
+    clauses := node[2]
+    push_back(lines, "function simp_" + name + "(...) local A,K=R.args(...)")
+    for cl in clauses:
+        cg_clause(lines, cl, 1)
+    push_back(lines, "    error(" + lua_quote("no matching clause for " + name) + ")")
     push_back(lines, "end")
     return None
 

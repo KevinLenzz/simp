@@ -1,0 +1,8 @@
+double := |x|{x * 2}
+fun apply(f, x)=
+    return f(x)
+n := 3
+add_n := |x|{x + n}
+print(double(5))
+print(apply(|x|{x + 1}, 4))
+print(add_n(10))

@@ -1,0 +1,18 @@
+fun describe(0)=
+    return "zero"
+fun describe(1)=
+    return "one"
+fun describe(None)=
+    return "none"
+fun describe(Some(x))=
+    return "some:" + str(x)
+fun describe(Err(_))=
+    return "err"
+fun describe([a, b])=
+    return "pair:" + str(a + b)
+fun describe(n) when n < 0 =
+    return "negative"
+fun describe(_)=
+    return "other"
+
+print(describe(0), describe(1), describe(None), describe(Some(5)), describe(Err(@bad)), describe([2, 3]), describe(-4), describe(9))
