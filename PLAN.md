@@ -24,12 +24,11 @@ selfhost/
     Macros.simp           模板宏预处理
     Modules.simp          use 模块依赖解析与加载
     Project.simp          项目清单、工作区/替换依赖、锁文件与 vendor
-    Runtime.simp          内嵌 Lua 运行时与 Prelude
-  runtime.lua             Lua 引导运行时源（生成 Runtime.simp）
-  gen_runtime_bundle.py   重新内嵌 runtime.lua
+    Runtime.simp          使用 Simp 文件 IO 加载 runtime.lua
+  runtime.lua             Lua 引导运行时与 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 3）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 4）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -60,7 +59,7 @@ selfhost/
 - [x] Go 编译器支持顶层函数前向引用（用于自举编译器和普通互相递归函数）
 - [x] stage1 -> stage2 -> stage3 固定点验证：stage2 与 stage3 字节一致
 - [x] stage2 编译并运行 `bootstrap/hello.simp`
-- [x] 把 `selfhost/runtime.lua` 内嵌进自举编译器源码，脱离仓库路径独立运行
+- [x] 把 `selfhost/runtime.lua` 内嵌进自举编译器源码，脱离仓库路径独立运行（后续改为通过 Simp 文件 IO 从独立 `.lua` 文件加载，便于编辑器高亮）
 - [x] 自举编译器已验证可编译并运行 `hello_world`、`loops_and_branches` 基础示例
 - [x] 添加 `selfhost/verify.sh` 一键固定点验证脚本
 - [x] 支持多子句函数与基础模式匹配（字面量、Atom、变量、通配符、标签、列表、元组、守卫）
@@ -122,7 +121,8 @@ selfhost/
 - [x] 锁文件与 Go 版兼容：规范化清单 SHA-256 根哈希、每个依赖版本的 SHA-256 树哈希、`--locked` 精确比对，篡改/缺项/缓存损坏均会失败
 - [x] Lua/C 外部依赖：`kind = "lua"` 嵌入 Lua 入口并导出模块表；`kind = "c"` 自动解析简单 C 签名、编译共享库并通过 LuaJIT FFI 封装调用（`signal_meter` 示例可自举构建运行）
 - [x] `vendor` 流程：按仓库 SHA-256 目录复制依赖快照，生成含目录、版本与逐文件 SHA-256 的 `vendor/index.toml`，拒绝覆盖已有 vendor
-- [x] 增量/缓存：项目 `.simp/cache/build.json` 记录源码摘要与输出路径，未变化时跳过重复生成
+- [x] 增量/缓存：项目 `.simp/cache/build.json` 以合法 JSON 记录源码/运行时摘要与输出路径，未变化时跳过重复生成
+- [x] 引导运行时拆回独立 `selfhost/runtime.lua`，自举编译器使用 Simp `read_file`/`path_exists`/`env`/`cwd` 文件 IO 在编译期加载，不再嵌入 Simp 字符串
 
 ## 阶段 4：固定点维护
 
@@ -134,7 +134,7 @@ selfhost/
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 3）；升级语法时需同步更新 seed、哈希与版本
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 4）；升级语法时需同步更新 seed、哈希与版本
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口评估：保留 Go 版 `simp` 作为默认发行/构建入口（`simp check`、LSP、原生 clx、C/外部依赖与完整错误恢复）；自举编译器通过冻结 seed 或自举构建产物作为可独立运行的纯 Lua 辅助入口
 - [x] 能力边界记录：自举项目支持本地 `[workspace]`/`[replace]`、远端 git 依赖缓存同步（`file:///`/`https://`）、`kind = "lua"`/`"c"` 依赖、锁文件校验与 vendor 快照；原生 clx、LSP 与完整语义检查/错误恢复仍由 Go 宿主处理

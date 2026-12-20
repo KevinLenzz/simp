@@ -383,7 +383,7 @@ select:
 
 ## 自举编译器与固定点
 
-`selfhost/` 是一个标准 Simp 项目，使用 `simp.toml` 和 `src/` 模块管理自举编译器（Lexer、Parser、Codegen、Types、Macros、Modules、Project、Runtime、main）。构建与固定点验证：
+`selfhost/` 是一个标准 Simp 项目，使用 `simp.toml` 和 `src/` 模块管理自举编译器（Lexer、Parser、Codegen、Types、Macros、Modules、Project、Runtime、main）。Lua 引导运行时保存在独立的 `selfhost/runtime.lua` 中以便高亮，自举编译器通过 Simp 文件 IO 在编译期读取它。构建与固定点验证：
 
 ```bash
 ./selfhost/verify.sh

@@ -14,7 +14,8 @@ selfhost/
     Macros.simp     模板宏预处理（占位符、if/for、可变参数）
     Modules.simp    use 模块依赖解析与加载
     Project.simp    项目清单、工作区与本地依赖解析
-    Runtime.simp    内嵌 Lua 运行时和 Prelude
+    Runtime.simp    使用 Simp 文件 IO 加载 runtime.lua
+  runtime.lua       Lua 运行时和 Prelude 源（独立 .lua 文件，可高亮）
 ```
 
 支持的核心子集：多子句函数、基础模式匹配（字面量/Atom/变量/通配符/标签/列表/列表尾 `[head | tail]`/元组/Map 与记录/Pin/字符串前缀/守卫）、解构、默认参数 `\\`、Map 字面量、块体/表达式闭包、`if`/`match`/循环表达式、元组表达式、多变量 `for`/`efor`、带值/带标签 `break`、标签块、`?` 提前返回、字符串插值与转义、标准库链式方法调用、字段与索引访问、函数互相递归和同目录模块加载。
@@ -53,21 +54,23 @@ luajit bootstrap/simpc_stage2.lua check selfhost
 - `simpc init MODULE`、`simpc add [--kind KIND] [--entry FILE] [Alias] REPO@v1.2.3`、`simpc sync [--locked]`、`simpc tidy`、`simpc vendor`：清单维护、远端依赖拉取缓存、SHA-256 锁文件校验与 vendor 快照（含逐文件哈希）
 - 远端依赖默认缓存在 `$SIMP_CACHE` 或 `$HOME/.cache/simp/mod`；支持 `file:///` 本地仓库与 `https://`/`github.com` 仓库标签，缓存命中会校验树哈希并检测损坏
 - `kind = "lua"` 依赖会嵌入 Lua 入口并导出模块表；`kind = "c"` 依赖会解析 C 签名、用 `cc` 编译共享库并通过 LuaJIT FFI 封装
-- 项目构建会写入 `.simp/cache/build.json`，源码、模块与外部依赖摘要未变化时复用已有输出
+- 项目构建会写入合法 JSON 格式的 `.simp/cache/build.json`，源码、运行时、模块与外部依赖摘要未变化时复用已有输出
 - 错误诊断包含 `文件:行:列`；Parser 支持语句级错误恢复与同一文件多诊断收集；词法器检查未终止字符串、原始字符串、多行字符串和注释
 
-`selfhost/runtime.lua` 是 Go 版 `compiler.WithRuntime("", "")` 生成的引导运行时包，已通过 `selfhost/gen_runtime_bundle.py` 内嵌到 `selfhost/src/Runtime.simp` 的 `runtime_bundle()` 函数中，因此生成的 `simpc.lua` 可脱离仓库路径独立运行。
+`selfhost/runtime.lua` 是独立的引导运行时与 Prelude 源文件，编辑器可以直接按 Lua 高亮。`selfhost/src/Runtime.simp` 使用 Simp 文件 IO（`read_file`、`path_exists`、`env`、`cwd` 等）在编译期读取它，并把内容写到生成 Lua 文件开头；自举编译器源码中不再嵌入长 Lua 字符串。
 
-修改运行时源码后重新生成内嵌模块：
+运行时查找顺序：
 
-```bash
-python3 selfhost/gen_runtime_bundle.py
-```
+1. 环境变量 `SIMP_RUNTIME` 指定的文件
+2. 从输入文件/项目目录向上查找 `runtime.lua` 与 `selfhost/runtime.lua`
+3. 当前工作目录下的 `runtime.lua` 与 `selfhost/runtime.lua`
+
+生成出的程序仍是自包含纯 Lua 文件；只有编译阶段需要读取 `runtime.lua`。修改运行时源码后直接运行 `verify.sh` 即可。
 
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `3`）。每次升级自举编译器语法或内嵌运行时时，需要重新生成 stage2、更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `4`）。每次升级自举编译器语法或运行时接口时，需要重新生成 stage2、更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`。
 - 默认发行入口仍是 Go 版 `simp`，负责完整检查/LSP/原生 clx/C 外部依赖；自举 `simpc` 是纯 Lua 辅助工具链入口。

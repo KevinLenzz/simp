@@ -109,8 +109,9 @@ fun compile_file(input, output)=
     ctx := new_ctx()
     resolve_uses(stmts, path_dirname(input), ctx)
     abort_parse_errors()
+    runtime_src := runtime_bundle(path_dirname(input))
     code := gen_program(stmts, ctx)
-    unwrap(write_file(output, runtime_bundle() + "\n" + code + "\n"))
+    unwrap(write_file(output, runtime_src + "\n" + code + "\n"))
     return None
 
 fun compile_project(root, output)=
@@ -131,11 +132,12 @@ fun compile_project(root, output)=
     project_load_packages(root, manifest, ctx)
     resolve_uses(stmts, root + "/src", ctx)
     abort_parse_errors()
-    digest := ctx_digest(src, ctx)
+    runtime_src := runtime_bundle(root)
+    digest := proj_hash_text(join([ctx_digest(src, ctx), runtime_src], "\n"))
     if build_cache_read(root, output, digest):
         return None
     code := gen_program(stmts, ctx)
-    unwrap(write_file(output, runtime_bundle() + "\n" + code + "\n"))
+    unwrap(write_file(output, runtime_src + "\n" + code + "\n"))
     build_cache_write(root, output, digest)
     return None
 

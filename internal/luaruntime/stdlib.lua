@@ -528,6 +528,14 @@ function R.copy_file(src,dst)
     input:close()
     return R.write_file(dst, data)
 end
+function R.script_path()
+    if type(debug) ~= 'table' or type(debug.getinfo) ~= 'function' then return '' end
+    local info = debug.getinfo(1, 'S')
+    if type(info) ~= 'table' then return '' end
+    local source = info.source or ''
+    if source:sub(1, 1) == '@' then return source:sub(2) end
+    return ''
+end
 function R.shell_quote(s)
     return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
 end
