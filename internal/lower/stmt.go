@@ -309,6 +309,8 @@ func (l *lowerer) function(f *ast.Fun) {
 	var target string
 	if f.IsOp {
 		target = "R.ops[" + q(f.Name) + "]"
+	} else if pre, ok := l.predeclared[f]; ok {
+		target = pre
 	} else {
 		target = l.bind(f.Name)
 		// Declare before assignment so recursive references see this local.

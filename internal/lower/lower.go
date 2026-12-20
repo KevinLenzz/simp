@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"simp/internal/ast"
+	"simp/internal/check"
 	"simp/internal/diag"
 	"simp/internal/prelude"
 )
@@ -55,6 +56,53 @@ const cExpr = `R["C"]`
 
 var cIdentifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z_0-9]*$`)
 
+// predeclareFunctions hoists locals for top-level functions only when a
+// statement refers to a function declared later, enabling mutual recursion
+// without changing output for existing single-pass programs.
+func (l *lowerer) predeclareFunctions(stmts []ast.Stmt) {
+	index := map[string]int{}
+	for i, s := range stmts {
+		if f, ok := s.(*ast.Fun); ok && !f.IsOp {
+			if _, exists := index[f.Name]; !exists {
+				index[f.Name] = i
+			}
+		}
+	}
+	if len(index) == 0 {
+		return
+	}
+	forward := false
+	for i, s := range stmts {
+		if _, ok := s.(*ast.Fun); !ok {
+			continue
+		}
+		check.Walk(s, func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok {
+				if at, exists := index[id.Name]; exists && at > i {
+					forward = true
+				}
+			}
+			return true
+		})
+	}
+	if !forward {
+		return
+	}
+	l.predeclared = map[*ast.Fun]string{}
+	for _, s := range stmts {
+		f, ok := s.(*ast.Fun)
+		if !ok || f.IsOp {
+			continue
+		}
+		if _, exists := l.scopes[0][f.Name]; exists {
+			continue
+		}
+		target := l.bind(f.Name)
+		l.emit("local %s", target)
+		l.predeclared[f] = target
+	}
+}
+
 // Unit lowers one compilation unit. cnames lists the C functions it calls
 // through the builtin C module, in first-use order, without duplicates.
 func Unit(src *diag.Source, file *ast.File, env Env, opts Options) (code string, cnames []string) {
@@ -78,6 +126,7 @@ func Unit(src *diag.Source, file *ast.File, env Env, opts Options) (code string,
 		l.scopes[0][alias] = expr
 	}
 	if file != nil {
+		l.predeclareFunctions(file.Stmts)
 		for _, s := range file.Stmts {
 			l.statement(s)
 		}
@@ -108,9 +157,10 @@ type lowerer struct {
 	result   string
 	generics []string
 	// generator records that the clause being lowered yields.
-	generator bool
-	labels    map[string]string
-	cnames    []string
+	generator   bool
+	labels      map[string]string
+	cnames      []string
+	predeclared map[*ast.Fun]string
 }
 
 func q(s string) string { return strconv.Quote(s) }

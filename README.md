@@ -203,6 +203,8 @@ C 源码包不需要在 `simp.toml` 里写 `cdef`，签名从 `.c` 文件读取�
 
 `value.name` 是 `value[@name]` 的简写，适用于函数元信息和动态 Map，区别于字符串键 `value["name"]`。Map 支持 `user.profile.name = "Ada"` 并可动态添加字段。调用 `value.f(x)` 时，模块先查导出函数，Map 或函数优先查 `@f` 字段并按 `value[@f](x)` 调用（不插入接收者）；不存在该键才按 `f(value,x)` 调用。字段与同名函数冲突时可显式调用 `f(value,x)`。
 
+顶层 `fun` 名称可以在声明前被其他顶层函数引用，因此支持互相递归；自举编译器也依赖这一行为。
+
 函数使用 Atom 键，不使用 Python 双下划线属性。`[@name]` 是名称，`[@doc]` 是声明前的 `(* 文档 *)`，`[@wrapped]` 是被包装的原函数。缺省文档和原函数为 `None`。
 
 ```simp

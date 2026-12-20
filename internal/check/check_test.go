@@ -412,12 +412,12 @@ func TestUndefined(t *testing.T) {
 			want: nil,
 		},
 		{
-			name: "a function does not see a later one",
+			name: "a function sees a later top-level function",
 			file: fileOf(
 				funAt(1, 0, "f", clauseAt(1, 2, paramsOf(), exprStmt(ident(1, 10, "g")))),
 				funAt(2, 0, "g", clauseAt(2, 2, paramsOf())),
 			),
-			want: []want{{diag.CodeUndefined, `undefined variable "g"`, 1, 10}},
+			want: nil,
 		},
 		{
 			name: "an import alias",

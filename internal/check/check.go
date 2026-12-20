@@ -167,6 +167,11 @@ func (c *Checker) Check(file *ast.File) *Result {
 			c.errorf(spanOf(file), diag.CodeSyntax, "internal checker error: %v", r)
 		}()
 		if file != nil {
+			for _, st := range file.Stmts {
+				if f, ok := st.(*ast.Fun); ok && !f.IsOp {
+					c.Scope.Declare(&Symbol{Name: f.Name, Kind: KindFunc, Span: orSpan(f.NameSpan, f.Span())})
+				}
+			}
 			c.stmts(file.Stmts)
 		}
 	}()

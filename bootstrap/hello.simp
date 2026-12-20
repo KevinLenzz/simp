@@ -1,0 +1,4 @@
+fun add(a, b)=
+    return a + b
+x := 1
+print(add(x, 2))

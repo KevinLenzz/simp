@@ -1,0 +1,81 @@
+# Simp 自举计划
+
+目标：用 Simp 编写一个自举编译器 `simpc`，使其能够编译自身并达到固定点，然后逐步替代/扩展宿主 Go 工具链的一部分功能。
+
+## 现状
+
+- 宿主编译器目前用 Go 编写，负责词法、解析、检查、Lua 降级和构建。
+- Simp 已具备编写编译器所需的核心能力：函数、递归、多子句模式匹配、闭包、List、Map、Tuple、记录类型、字符串处理、文件读写、命令行参数、Result/Option、`?`、`match` 表达式、循环表达式、`typedef` 和默认参数。
+- 运行时和 Prelude 以纯 Lua 实现，自举编译器生成的 Lua 程序不依赖外部二进制执行库。
+
+## 阶段 1：自举编译器最小可用版本
+
+目录：
+
+```text
+selfhost/
+  simpc.simp      自举编译器源码（Simp 编写）
+  runtime.lua     由 Go 运行时与 Prelude 生成的固定 Lua 引导包
+  README.md       构建与固定点验证说明
+```
+
+第一阶段支持的语言子集：
+
+- `fun` 函数（简单参数，单子句）
+- 局部变量 `:=`、赋值 `=`、`return`
+- `if` / `elif` / `else`、`while`、`for in`、`break`
+- 数值、字符串、布尔、`None`、List 字面量
+- 索引、属性、函数/模块调用、常用一元/二元运算符
+- `Lua.string.*` 模块调用
+- 足够编译自举编译器自身
+- 多文件项目、宏、完整诊断、LSP、包管理、C 桥接暂不纳入第一阶段
+
+验证标准：
+
+1. 现有 Go 版 `simp` 编译 `selfhost/simpc.simp` 得到 `bootstrap/simpc_stage1.lua`。
+2. 用 LuaJIT 运行 stage1，编译 `selfhost/simpc.simp` 得到 stage2。
+3. 用 stage2 再编译 `selfhost/simpc.simp` 得到 stage3。
+4. `stage2` 与 `stage3` 内容一致（固定点）。
+5. stage2 能编译并正确运行基础示例。
+
+### 阶段 1 进展
+
+- [x] `selfhost/simpc.simp` 自举编译器源码（词法、Pratt 解析、Lua 代码生成）
+- [x] 生成 `selfhost/runtime.lua` 引导运行时包
+- [x] Go 编译器支持顶层函数前向引用（用于自举编译器和普通互相递归函数）
+- [x] stage1 -> stage2 -> stage3 固定点验证：stage2 与 stage3 字节一致
+- [x] stage2 编译并运行 `bootstrap/hello.simp`
+- [ ] 把 `selfhost/runtime.lua` 内嵌进自举编译器源码，脱离仓库路径独立运行
+- [ ] 扩大阶段 1 支持的语法和诊断范围
+
+## 阶段 2：完整表达式与模式
+
+- 闭包、匿名函数、多子句与模式匹配
+- 默认参数、`*args` / `**kwargs`
+- `if` / `match` / 循环表达式
+- 泛型、类型标注与运行期检查
+- 类型别名 `typedef`
+- 宏展开（逐步替换 Go 的宏解析逻辑）
+- 更完整的诊断与错误恢复
+
+## 阶段 3：构建工具链
+
+- 多文件 `use` / 模块/项目编译
+- 包管理与锁定文件
+- `simp check`
+- 增量/缓存
+- 可选：LSP 继续由宿主工具负责，不强制自举
+
+## 阶段 4：固定点维护
+
+- 保留旧版 Go 编译器或已冻结的 bootstrap seed 作为兜底
+- 每次语法升级记录最低 bootstrap 版本
+- CI 执行 stage2/stage3 固定点与示例回归
+- 评估是否将自举编译器作为默认发行入口；原生 clx 构建、LSP 等工具链可继续保留在 Go 实现中
+
+## 工程约束
+
+- 运行时不引入额外二进制库或 FFI 依赖
+- 保持 `simp` 输出纯 Lua
+- 自举代码不使用 `try` / `catch`
+- 优先保证正确性和可验证固定点，再优化编译速度
