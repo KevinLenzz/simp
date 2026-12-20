@@ -1,0 +1,7 @@
+// 两个参数同类型时返回 1，否则匹配后备子句。
+fun same'a(x,y:'a)=
+    return 1
+fun same(x,y)=
+    return 0
+print(same(1,2),same(1,2.5),same(1.5,2.5))
+print(same("界","🙂"),same("界","ab"),same("ab","cd"))

@@ -1,0 +1,17 @@
+// 组合递归、列表变换、记录解构和高精度算术。
+mod Math:
+    fun fact(0)=
+        return 1
+    fun fact(n:Int)=
+        return n * fact(n - 1)
+
+use Math.fact
+nums := [1,2,3]
+nums.push_back(4)
+squares := nums.map(|x|{x*x})
+user:User = {name:"Ada", scores:squares}
+match (user, Some(fact(30))):
+    User%{name:n, scores:[a,b,c,d]}, Some(total) =>
+        print("{n}: {a+b+c+d}, {total}")
+    _ => _
+print(0.1 + 0.2)

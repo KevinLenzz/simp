@@ -1,0 +1,10 @@
+// 重复绑定同一个账户名，先拦截转给自己的交易，再检查金额。
+fun check(source, target, amount)=
+    match source, target, amount:
+        account, account, _ => print("self transfer: {account}")
+        _, _, n when n <= 0 => print("invalid amount")
+        _, dest, n => print("send {n} to {dest}")
+
+check("Ada", "Ada", 20)
+check("Ada", "Lin", 0)
+check("Ada", "Lin", 20)

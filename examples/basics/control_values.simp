@@ -1,0 +1,33 @@
+// if 表达式返回分支的最后一个表达式；efor 等价于对 enumerate 结果迭代。
+fun classify(n)=
+    value := if n > 0:
+        doubled := n * 2
+        doubled + 1
+    elif n < 0:
+        -1
+    else:
+        0
+    return value
+
+fun label(n)=
+    return if n == 0: "zero" else: "other"
+
+print(classify(3), classify(-2), classify(0))
+print(label(0), label(4))
+print(if false: 10 else: 20)
+
+chosen := if true:
+    "yes"
+else:
+    "no"
+print(chosen)
+
+items := ["a", "b", "c"]
+for i, item in enumerate(items):
+    print(i, item)
+efor j, item in items:
+    print(j, item)
+
+books := [Book%{title:"A"}, Book%{title:"B"}]
+efor index, Book%{title:title} in books:
+    print(index, title)

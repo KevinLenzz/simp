@@ -1,0 +1,22 @@
+fun accepts'T(book:Book%{@aa,"str_key",'T}, key:'T)=
+    return true
+fun accepts(book,key)=
+    return false
+
+fun books(items:List'Book)=
+    return true
+fun books(items)=
+    return false
+
+fun pair(value:Tuple'Int'(List'Book))=
+    return true
+fun pair(value)=
+    return false
+
+book := Book%{aa:false, "str_key":1, note:true, [3]:"extra"}
+print(accepts(book,7), accepts(book,"text"))
+print(accepts(Book%{aa:0, "str_key":false}, 7))
+print(accepts(Book%{"aa":0, "str_key":false, [3]:0}, 7))
+print(accepts(Book%{aa:0, str_key:false, [3]:0}, 7))
+print(books([book]), books([book, 1]))
+print(pair((1,[book])), pair((1,[2])))

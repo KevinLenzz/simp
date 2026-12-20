@@ -1,0 +1,7 @@
+// 用竖线对齐多行文本，对比插值和原始字符串。
+name := "Ada"
+message := """Hello, {name}!
+    |Welcome to Simp.
+    |Score: {6 * 7}"""
+print(message)
+print(`Hello, {name}!\n`)

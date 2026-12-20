@@ -1,0 +1,3 @@
+// 同时解构列表和嵌套的 Some 值。
+[a,Some(b)] := [2,Some(5)]
+print(a,b)

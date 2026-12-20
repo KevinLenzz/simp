@@ -1,0 +1,12 @@
+// 编译时根据开关展开调试输出，关闭时不求值传入的表达式。
+macro debug(enabled, *fields) =
+    {% if enabled %}
+        {% for field in fields %}
+            print({{field}})
+    {% else %}
+        print("debug off")
+
+units := 3
+price := 12
+debug(true, "order total", units * price)
+debug(false, print("not evaluated"))

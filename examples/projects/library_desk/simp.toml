@@ -1,0 +1,2 @@
+module = "github.com/example/library_desk"
+target = "luajit"

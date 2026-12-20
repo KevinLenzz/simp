@@ -1,0 +1,13 @@
+// 遍历气温并判断水的状态。
+for temperature in [-5, 20, 105]:
+    if temperature < 0:
+        print("ice")
+    elif temperature < 100:
+        print("water")
+    else:
+        print("steam")
+
+seconds := 3
+while seconds > 0:
+    print(seconds)
+    seconds = seconds - 1

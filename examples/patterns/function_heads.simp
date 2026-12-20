@@ -1,0 +1,50 @@
+// 函数头模式：记录字段、列表头尾和字符串前缀都可以直接参与多子句分派。
+fun welcome(User%{role:@admin, name:name})=
+    return "管理员 {name}，你好"
+fun welcome(User%{role:@guest, name:name})=
+    return "访客 {name}"
+fun welcome(user)=
+    return "未知用户"
+
+fun sum([])=
+    return 0
+fun sum([head | tail])=
+    return head + sum(tail)
+
+fun handle("/api/v2/" <> rest)=
+    return (@v2, rest)
+fun handle("/api/" <> rest)=
+    return (@v1, rest)
+fun handle(path)=
+    return (@other, path)
+
+fun prefix_plus("tmp/" + rest)=
+    return rest
+fun prefix_dot("log/" .. rest)=
+    return rest
+
+fun show_events(events)=
+    match events:
+        [] => print("empty")
+        [one] => print("one:{one}")
+        [first, second | rest] => print("many:{first},{second},{rest}")
+
+fun nested([User%{role:@admin, name:name} | rest])=
+    return (name, rest)
+fun nested([])=
+    return ("", [])
+
+print(welcome(User%{role:@admin, name:"小明"}))
+print(welcome(User%{role:@guest, name:"小红"}))
+print(welcome(User%{role:@other, name:"小刚"}))
+print(sum([1,2,3,4]))
+print(sum([]))
+print(handle("/api/v2/users"))
+print(handle("/api/v1/books"))
+print(handle("/static/x"))
+print(prefix_plus("tmp/a"), prefix_dot("log/b"))
+show_events([])
+show_events([7])
+show_events([1,2,3,4])
+print(nested([User%{role:@admin, name:"Ada"}, User%{name:"Lin"}]))
+print(nested([]))

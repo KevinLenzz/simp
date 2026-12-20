@@ -1,0 +1,11 @@
+# Compiled Simp binary
+/simp
+
+# Build outputs and local language-server caches
+/target/
+**/target/
+.simp/
+**/.simp/
+
+# VS Code extension build artifacts
+*.vsix

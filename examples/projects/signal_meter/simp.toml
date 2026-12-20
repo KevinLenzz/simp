@@ -1,0 +1,10 @@
+module = "github.com/example/signal_meter"
+target = "luajit"
+
+[dependencies]
+Levels = { git = "github.com/example/levels", version = "v1.0.0", kind = "lua", entry = "levels.lua" }
+Limits = { git = "github.com/example/limits", version = "v1.0.0", kind = "c", entry = "limits.c" }
+
+[replace]
+"github.com/example/levels" = "packages/levels"
+"github.com/example/limits" = "packages/limits"

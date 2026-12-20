@@ -1,0 +1,5 @@
+use Trail.Route.round_trip
+use Units.meters
+
+fun distance(km:Int)=
+    return meters(round_trip(km))

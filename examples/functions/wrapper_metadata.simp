@@ -1,0 +1,13 @@
+// 闭包装饰器透传参数，并保留原函数名称、文档和引用。
+use FunTools.wraps
+log_calls:=|func|
+    {@wraps(func) wrapper:=|*args, **kwargs|
+        {print("calling {func[@name]}");func(*args, **kwargs)}
+    ;wrapper}
+(* 两数相加 *)
+@log_calls
+fun addTwo(x,y)=
+    return x+y
+print(addTwo[@name],addTwo.doc,addTwo.wrapped.name)
+print(addTwo.name == addTwo[@name], addTwo.wrapped(3,4))
+print(addTwo(1,y=2))

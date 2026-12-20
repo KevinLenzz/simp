@@ -1,0 +1,7 @@
+// 检查嵌套列表与 Option 中的元素是否同型。
+fun check'a(xs:List'List'a,y:Option'a)=
+    return 1
+fun check(xs,y)=
+    return 0
+print(check([[1],[2]],Some(3)),check([[1],[2]],Some("no")))
+print(check([[1],[2.5]],None),check([],Some("ok")),check([[1]],None))

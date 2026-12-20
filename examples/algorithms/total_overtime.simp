@@ -1,0 +1,7 @@
+// 筛选超过八小时的工作日，计算本周加班总时长。
+hours := [8, 10, 7, 9, 11]
+long_days := hours.filter(|h|{h > 8})
+overtime := long_days.map(|h|{h - 8})
+
+print(overtime)
+print(overtime.sum())

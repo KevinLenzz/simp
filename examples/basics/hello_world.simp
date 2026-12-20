@@ -1,0 +1,2 @@
+// 打印一句问候。
+print("Hello, world!")

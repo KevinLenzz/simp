@@ -1,0 +1,11 @@
+// 用私有模块变量保存状态，按名称导入公开函数。
+mod Counter:
+    $value := 3
+    fun increment()=
+        $value = $value + 1
+    fun read()=
+        return $value
+use Counter.{increment,read}
+print(read())
+increment()
+print(read())

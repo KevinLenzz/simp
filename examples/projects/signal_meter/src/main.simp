@@ -1,0 +1,7 @@
+// 用本地 C 包把信号强度限制在 0 到 100 之间，再用 Lua 包显示等级。
+use Limits.clamp_percent
+use Levels.describe
+
+print(describe(clamp_percent(-8)))
+print(describe(clamp_percent(52)))
+print(describe(clamp_percent(113)))

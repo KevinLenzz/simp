@@ -1,0 +1,8 @@
+module = "github.com/example/trail_report"
+target = "luajit"
+
+[dependencies]
+Units = { git = "github.com/example/units", version = "v1.0.0" }
+
+[workspace]
+members = ["packages/units"]

@@ -1,0 +1,45 @@
+// 馆藏统计：演示闭包、泛型、Option 多子句和问号错误传播。
+use Library.Loans.checkout
+
+(* 汇总馆藏总数、可借数与标题列表。 *)
+fun summarize(books:List'Book)=
+    available := books.filter(|b|{b[@status] == @available})
+    return (books.size(), available.size(), books.map(|b|{b[@title]}))
+
+(* 用多子句把状态原子翻译成中文标签。 *)
+fun describe_status(@available)=
+    return "可借"
+fun describe_status(@loaned)=
+    return "已借出"
+fun describe_status(@returned)=
+    return "已归还"
+fun describe_status(_)=
+    return "其他"
+
+(* 借阅单的人类可读描述，按成功或错误原子分派。 *)
+fun describe_loan(Ok(loan))=
+    return "借阅《{loan[@title]}》{loan[@days]} 天"
+fun describe_loan(Err(@invalid_days))=
+    return "借阅失败：天数无效"
+fun describe_loan(Err(@already_loaned))=
+    return "借阅失败：已被借出"
+fun describe_loan(Err(@unavailable))=
+    return "借阅失败：暂不可借"
+fun describe_loan(_)=
+    return "借阅失败：未知错误"
+
+(* 用 enumerate 给每个标题加上从 1 开始的序号。 *)
+fun numbered_titles(books)=
+    rows := []
+    for idx, title in enumerate(books.map(|b|{b[@title]})):
+        rows.push_back("{idx + 1}. {title}")
+    return rows
+
+(* 泛型恒等函数，悬停时可以看到 'a 类型参数。 *)
+fun identity'a(value:'a):'a=
+    return value
+
+(* 借出后返回借阅天数，问号会把错误原样向上传递。 *)
+fun loan_days(book, days)=
+    loan := checkout(book, days)?
+    return Ok(loan[@days])

@@ -1,0 +1,6 @@
+// 按用时从短到长排列选手记录，输出比赛成绩。
+runners := [Runner%{name:"Lin", seconds:54}, Runner%{name:"Mei", seconds:48}, Runner%{name:"Kai", seconds:51}]
+runners.sort(|a, b|{a[@seconds] < b[@seconds]})
+
+for runner in runners:
+    print(runner[@name], runner[@seconds])

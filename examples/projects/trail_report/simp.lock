@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "root": "e1bd95988e41789ddc3599c69564e5395790e84b24090837a2804546ae7d5d04",
+  "selected": {
+    "github.com/example/units": "v1.0.0"
+  },
+  "hashes": {
+    "github.com/example/units": {
+      "v1.0.0": "e50f0208f6084f2c748c8f619c1645e957cfd3c820108d90b4dff82f297f15fe"
+    }
+  }
+}

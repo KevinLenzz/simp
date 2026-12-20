@@ -1,0 +1,43 @@
+// 社区图书馆前台：用这个项目测试 VS Code 扩展的补全、跳转、悬停、重命名与诊断。
+use Library.{Catalog, Loans}
+use Library.Catalog.make_book
+use Library.Catalog.{find_book, find_books, list_titles}
+use Library.Loans.checkout
+use Stats.{describe_loan, describe_status, identity, loan_days, numbered_titles, summarize}
+
+books := [
+    Catalog.make_book("结构编程", "A1"),
+    Catalog.make_book("函数式日常", "B2"),
+    make_book("编译器手记", "C3"),
+]
+
+total, available, titles := summarize(books)
+print("馆藏 {total} 本，可借 {available} 本")
+print("标题: {titles}")
+print("编号标题: {numbered_titles(books)}")
+label := "图书馆"
+print("恒等: {identity(label)}")
+
+match find_book(books, books[1][@id]):
+    Some(book) =>
+        print("查找: {book[@slot]} -> {book[@title]} [{describe_status(book[@status])}]")
+    None =>
+        print("查找: 未找到")
+
+match checkout(books[0], 14):
+    Ok(loan) =>
+        print(describe_loan(Ok(loan)))
+    Err(reason) =>
+        print(describe_loan(Err(reason)))
+
+Catalog.mark_loaned(books[0])
+print("再次借出: {describe_loan(checkout(books[0], 7))}")
+print("借阅天数: {loan_days(books[1], 3)}")
+print("坏天数: {describe_loan(checkout(books[1], 0))}")
+
+Loans.checkout(books[2], 5)
+Catalog.mark_returned(books[2])
+print("归还后: {describe_status(books[2][@status])}")
+print("可借数量: {summarize(books)[1]}")
+for title in list_titles(find_books(books, @available)):
+    print("可借: {title}")

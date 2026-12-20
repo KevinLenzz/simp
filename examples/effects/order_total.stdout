@@ -1,0 +1,3 @@
+Ok(36)
+Err(@invalid_quantity)
+Err(@out_of_stock)

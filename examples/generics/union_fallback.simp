@@ -1,0 +1,6 @@
+// 联合类型中未匹配的分支不会污染后续泛型绑定。
+fun choose'a(xs:List'a|List'Any,y:'a)=
+    return 1
+fun choose(xs,y)=
+    return 0
+print(choose([1,"ab"],"cd"),choose([1,2],"cd"))

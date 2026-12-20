@@ -1,0 +1,6 @@
+// 动态扩展 Map，区分 Atom 键和同名字符串键。
+u:User={name:"Ada", ["name"]:"string", rows:[{}]}
+u.rows[0].value = 7
+u.extra = |x|{x+1}
+u[@name] = "Lin"
+print(u.name,u["name"],u.rows[0][@value],u.extra(4),u[@extra](4))

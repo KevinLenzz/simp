@@ -1,0 +1,51 @@
+// 馆藏与借阅规则：文件名 Library.simp 自动成为 Library 模块。
+mod Catalog:
+    $next_id := 1000
+
+    mod $shelf:
+        (* 把书架编号格式化为馆内位置。 *)
+        fun label(slot)=
+            return "S-{slot}"
+
+    (* 创建一本在架新书，编号由私有计数器分配。 *)
+    fun make_book(title, slot)=
+        $next_id = $next_id + 1
+        return Book%{id:$next_id, title:title, slot:$shelf.label(slot), status:@available}
+
+    (* 把书目标记为已借出。 *)
+    fun mark_loaned(book)=
+        book[@status] = @loaned
+        return book
+
+    (* 把书目标记为已归还。 *)
+    fun mark_returned(book)=
+        book[@status] = @returned
+        return book
+
+    (* 按状态筛选书目；@any 表示不过滤。 *)
+    fun find_books(books, status)=
+        if status == @any:
+            return books
+        return books.filter(|b|{b.status == status})
+
+    (* 按编号查找书目，找不到时返回 None。 *)
+    fun find_book(books, id)=
+        for book in books:
+            if book[@id] == id:
+                return Some(book)
+        return None
+
+    (* 提取所有书目的标题，保持原有顺序。 *)
+    fun list_titles(books)=
+        return books.map(|b|{b[@title]})
+
+mod Loans:
+    (* 借出一本书，多子句按书的状态和天数决定结果。 *)
+    fun checkout(Book%{status:@available, id:id, title:title}, days) when days > 0 =
+        return Ok(Loan%{book_id:id, title:title, days:days})
+    fun checkout(Book%{status:@available}, _)=
+        return Err(@invalid_days)
+    fun checkout(Book%{status:@loaned}, _)=
+        return Err(@already_loaned)
+    fun checkout(_, _)=
+        return Err(@unavailable)

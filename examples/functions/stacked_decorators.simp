@@ -1,0 +1,7 @@
+// 从内向外应用两层装饰器。
+add := |n|{|f|{|x|{f(x) + n}}}
+double := |f|{|x|{f(x) * 2}}
+@add(3)
+@double
+inc := |x|{x + 1}
+print(inc(4))

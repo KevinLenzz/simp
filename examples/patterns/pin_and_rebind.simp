@@ -1,0 +1,39 @@
+// ^name 匹配外层已有变量的值；普通变量名则是新的绑定。
+target := "Ada"
+fun is_target(^target)=
+    return true
+fun is_target(_)=
+    return false
+
+print(is_target("Ada"), is_target("Lin"))
+
+id := 7
+match 7:
+    ^id => print("matched pin")
+    _ => print("missed pin")
+match 8:
+    ^id => print("matched pin")
+    _ => print("missed pin")
+
+// 同一模式内重复出现同名变量表示相等约束，不需要再次绑定。
+fun same(x, x)=
+    return true
+fun same(_, _)=
+    return false
+
+print(same(4, 4), same(4, 5))
+
+// 普通参数名即使与外层同名也会建立新的绑定。
+shadow := 99
+fun keep_shadow(shadow)=
+    return shadow
+shadow := 100
+print(keep_shadow(5), shadow)
+
+// 记录字段也可以使用 Pin。
+wanted := 2
+fun check_id(User%{id: ^wanted})=
+    return true
+fun check_id(_)=
+    return false
+print(check_id(User%{id: 2}), check_id(User%{id: 3}))

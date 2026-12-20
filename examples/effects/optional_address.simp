@@ -1,0 +1,9 @@
+// 城市或街道缺失时，问号让函数提前返回 None。
+fun address(city, street)=
+    town := city?
+    road := street?
+    return Some("{road}, {town}")
+
+print(address(Some("Paris"), Some("Rue Bleue")))
+print(address(None, Some("Rue Bleue")))
+print(address(Some("Paris"), None))

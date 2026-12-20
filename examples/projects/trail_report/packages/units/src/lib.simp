@@ -1,0 +1,2 @@
+fun meters(km:Int)=
+    return km * 1000

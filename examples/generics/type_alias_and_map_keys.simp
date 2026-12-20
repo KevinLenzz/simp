@@ -1,0 +1,23 @@
+typedef UserId = Int
+typedef Names = List'Str
+typedef Box'T = List'T
+typedef Number = Int | Decimal
+
+fun make(id:UserId, names:Names):Box'UserId=
+    return [id, names.len()]
+
+fun total(values:List'Number):Int=
+    return values.len()
+
+fun pick'K'V(book:Book%{@id, "name", 'K, 'V}, k:'K, v:'V)=
+    return true
+fun pick(book, k, v)=
+    return false
+
+print(make(7, ["Ada", "Lin"]))
+print(total([1, 2.5, 3]))
+
+book := Book%{id:1, "name":"Simp", [true]:@a, "extra":2}
+print(pick(book, true, "extra"))
+print(pick(Book%{id:1, "name":"Simp", [true]:@a}, true, 5))
+print(pick(Book%{id:1, "name":"Simp", [true]:@a, [2]:3}, true, 5))

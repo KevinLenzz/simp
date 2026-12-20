@@ -1,0 +1,84 @@
+使用 https://github.com/odvcencio/gotreesitter 编写一个编译到lua的动态类型语言编译器。
+同时要测试支持编译出的lua能用 https://github.com/samyeyo/clx 再编译成native。
+不要面向对象，要面向过程引入好的函数式机制。
+不要有end关键字，代码块以缩进表示，不要有end结尾
+支持元组tuple，支持解构。
+要参考Elixir那样基于module和函数基础数据类型为map且要有冒号起头的atom，学习Elixir支持多子句函数进行参数解构与匹配，还有match模式匹配。定义Map用MapType%{xxx:yyy,@zzz}，既定义Map类型的结构又定义变量用map_var:MapType={xxx:yyy,@zzz}，要像elixir那样支持atom（但是用@开头）和任意类型作为键,不存在Struct，那么Map定义的就是用户自己定的类型，如果键为atom用[@xxx]，如果为其他类型则[xxx]这样来使用类型的字段，列表List以a:=[1,2,4,6,7,2]这样定义，支持动态扩展，以某种arraylist的方式实现，也是以[从0开始的下标]进行索引。对列表进行列表操作的函数齐全得像C++，函数名学习C++，参数要简化成像python那个样子不使用迭代器指针和指针，只用索引。但不像C++那样，而像python这样没有queue没有deque。
+非闭包内语句不要以分号分隔。
+单行注释用//，多行用/**/，文档注释用(**)
+学习python用缩进表示代码块不要有end（if xxx:、while xxx:、loop:(无限循环)、match xxx:、for i in [1,2,3]:、for idx,val in enumerate([1,2,3]):、break的多层跳转标签（做成块）也是冒号和缩进），但要以scope为默认变量生命周期。match要学习强大的Elixir的模式匹配。
+match写法如：
+“
+match a:
+  _,b(c)=>//模式匹配解构
+    c.yyy(123)
+  [d,e,f],b(c)=>//模式匹配解构
+    c.yyy(e)
+  _=>_//直接丢弃（由于是动态语言，这行其实可以不写）
+”
+泛型的类型参数学OCaml用单引号加小写字母表示。
+字符串Str用双引号括起，不转译转义符的原始字符串用反引号`括起，没有单引号，单个字母用双引号括起来就是Char
+默认整数Int像python那样支持无限大无限小，Decimal是小数也是无限大无限小。
+定义变量用类似go语言的海象运算符：“:=”，之后再赋值使用“=”，但是改换类型了要同名遮蔽时用“:=”，定义同时要类型标注则“var_a:TypeA=value”。定义函数的关键字要为“fun”，函数头长得像fun name'T1'T2(x,y:共同的类型,**):返回类型=，支持像python那样可变参数*和**、支持类型标注（支持用“|”符号表示变体类型）。由于是动态类型，定义模块（module）的关键字要为“mod”。
+以rust那样的方式组织package-crate-module。
+没有类所以函数里第一个参数很重要，如果有某函数a，变量b可以作为a的第一个参数的话，要支持用点运算符“.”链式调用（而不是“|>”）就像b.a(函数头第二个参数,函数头第三个参数)。
+规定检查模块首字母大写，规定检查函数首字母小写。
+学习ruby（但不学习其面向对象）在模块里顶级用$开头的定义的变量为模块私有变量，mod $xxx来定义私有模块（支持模块嵌套）。默认都是公开的。
+还是以点运算符“.”作为模块路径运算符，用use来表示将模块引入该文件，use A...引入模块的所有子模块和函数，use A.{ModB,ModC...,fun_d}具名引入。
+像python那样支持用/表示文件路径运算符。
+支持运算符重载，“op *(x1,x2)=”这样来定义运算符重载。
+要支持格式化字符串"你好我是{x}"
+支持多行字符串
+"
+|
+|
+|
+"
+学scala以|开头之后再计入空格
+用处理异常
+闭包：|参数|{语句1;语句2}，闭包里必须用分号分隔语句对缩进不敏感也不支持换行分割，闭包里最后一个表达式默认作为该闭包返回值同时禁止其后加分号，也支持中间return返回。普通的fun定义的函数下不支持最后一个表达式作为返回值，而只能return。
+参考rust使用Result处理异常、Option处理可空（不要学java的Optional），空值为Option'a类型的None，支持像Rust那样的问号直传异常。没有try，catch而使用match。
+函数调用只支持fun_a(a,b,c)这样括号调用，不支持fun_a a,b,c这样无括号调用。
+b[@a]可以简写为b.a
+学习python那样的装饰器：
+“
+写装饰器时通常会用 functools.wraps 把原函数的元信息（__name__、__doc__、__wrapped__ 等）拷回包装函数，并用 (*args, **kwargs) 透传参数：
+from functools import wraps
+
+def log_calls(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print(f"calling {func.__name__}")
+        return func(*args, **kwargs)
+    return wrapper
+”
+我们这个simp语言等价这样写：
+“
+use FunTools.wraps
+
+fun log_calls(func)=
+    @wraps(func)
+    fun wrapper(*args, **kwargs)=
+        print("calling {func[@name]}")
+        return func(*args, **kwargs)
+    return wrapper
+”
+或者用闭包写：
+“
+use FunTools.wraps
+
+log_calls:=|func|
+    {@wraps(func) wrapper:=|*args, **kwargs|
+        {print("calling {func.name}")
+        ;func(*args, **kwargs)}
+    ;wrapper}
+”
+以“@wraps(func)”这样风格的语法定义装饰器
+学习crystal语言那样“
+{{ ... }}：计算表达式，并将结果直接替换输出为 Crystal 代码。
+{% ... %}：控制流语句（如 if、for、begin），用于在编译期循环或判断，本身不直接输出代码。
+”
+macro关键字定义宏
+支持通过借助lua的无缝c调用来无缝调用c函数，类型转换、参数传递你看着办。
+支持像python那样的生成器函数。
+并发模仿Goroutine。

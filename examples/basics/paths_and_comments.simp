@@ -1,0 +1,5 @@
+// 路径中的注释符号会原样保留。
+folder := `C:\notes\today`
+url := "https://example.org/docs" /* 文档地址 */
+print(folder)
+print("{url}/*.simp")

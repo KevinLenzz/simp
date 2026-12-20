@@ -1,0 +1,22 @@
+// 这个文件故意保留语义错误，用来测试 VS Code 扩展的诊断、波浪线和错误码。
+// 它位于 sandbox/ 而不是 src/，因此 `simp build` 与 `simp check <项目目录>` 不会检查它。
+// 在编辑器里单独打开本文件，或执行 `simp check sandbox/diagnostics.simp` 查看效果。
+
+mod Demo:
+    $secret := 1
+
+    fun Bad_Name(value)=
+        return value
+
+    (* 读取私有计数，这个函数本身没有错误。 *)
+    fun read()=
+        return $secret
+
+use Demo.not_here
+use Nope.thing
+missing := unknown_name
+bad:List'a = []
+undeclared = 2
+break
+return 1
+yield 1

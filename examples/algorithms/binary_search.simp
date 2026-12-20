@@ -1,0 +1,18 @@
+// 在升序订单号中二分查找，找不到时返回 -1。
+fun binary_search(ids, target)=
+    low := 0
+    high := len(ids)
+    while low < high:
+        span := high - low
+        mid := low + (span - span % 2) / 2
+        if ids[mid] == target:
+            return mid
+        if ids[mid] < target:
+            low = mid + 1
+        else:
+            high = mid
+    return -1
+
+orders := [103, 108, 115, 121, 134]
+for target in [121, 110]:
+    print(target, binary_search(orders, target))

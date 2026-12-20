@@ -1,0 +1,7 @@
+// 通过多文件模块和工作区里的单位换算包，计算步道往返距离。
+use Report.distance
+
+lake := distance(3)
+ridge := distance(5)
+print("Lake: {lake} m")
+print("Ridge: {ridge} m")

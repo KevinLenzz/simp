@@ -1,0 +1,17 @@
+// 用具名装饰器记录调用，保留函数文档。
+use FunTools.wraps
+
+fun log_calls(func)=
+    @wraps(func)
+    fun wrapper(*args, **kwargs)=
+        print("calling {func.name}")
+        return func(*args, **kwargs)
+    return wrapper
+
+(* 两数相加 *)
+@log_calls
+fun addTwo(x,y:Int):Int=
+    return x+y
+
+print(addTwo.doc)
+print(addTwo(1,y=2))

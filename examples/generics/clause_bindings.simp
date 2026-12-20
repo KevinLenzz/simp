@@ -1,0 +1,6 @@
+// 不同函数子句独立绑定泛型参数。
+fun pick'a(x,y:'a)=
+    return x
+fun pick'a(x:Any,y:'a):'a=
+    return y
+print(pick(1,"ok"),pick(2,3))

@@ -1,0 +1,6 @@
+// 用精确小数计算总价和找零。
+price := 0.1 + 0.2
+total := price * 3
+print(price)
+print(total)
+print(1 - total)

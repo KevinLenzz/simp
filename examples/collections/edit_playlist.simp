@@ -1,0 +1,8 @@
+// 原地修改播放列表：替换曲目、追加新歌，再撤销追加。
+playlist := ["Dawn", "Rain", "Moon"]
+playlist[1] = "River"
+playlist.push_back("Stars")
+print(playlist)
+
+playlist.pop_back()
+print(playlist)

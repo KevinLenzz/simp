@@ -1,0 +1,17 @@
+// match 表达式返回首个命中分支的结果。
+fun classify(value)=
+    return match value:
+        0 => "zero"
+        n when n < 0 => "negative"
+        _ =>
+            prefix := "positive:"
+            prefix + str(value)
+
+fun parse_result(value)=
+    return match value:
+        Ok(v) => v
+        Err(@missing) => 0
+        Err(_) => -1
+
+print(classify(0), classify(-3), classify(5))
+print(parse_result(Ok(7)), parse_result(Err(@missing)), parse_result(Err(@bad)))

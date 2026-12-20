@@ -1,0 +1,11 @@
+// 用单词作为动态字符串键，按首次出现的顺序输出词频。
+words := ["pear", "apple", "pear", "lime", "apple", "pear"]
+counts := {}
+for word in words:
+    if counts.contains(word):
+        counts[word] = counts[word] + 1
+    else:
+        counts[word] = 1
+
+for word, count in counts:
+    print(word, count)

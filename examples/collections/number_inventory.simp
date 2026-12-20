@@ -1,0 +1,6 @@
+// 将商品名与库存量配对，再从一开始为清单编号。
+items := ["pens", "folders", "clips"]
+stock := [12, 4, 30]
+
+for number, row in enumerate(zip(items, stock), 1):
+    print(number, row[0], row[1])

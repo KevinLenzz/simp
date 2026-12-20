@@ -1,0 +1,10 @@
+// 入库和出库事件的字段相同，用映射的类型名区分处理方式。
+fun route(event)=
+    match event:
+        Receipt%{sku:item, qty:n} => print("stock {item} +{n}")
+        Shipment%{sku:item, qty:n} => print("stock {item} -{n}")
+        _ => print("unknown event")
+
+route(Receipt%{sku:"pen", qty:12})
+route(Shipment%{sku:"pen", qty:3})
+route({sku:"pen", qty:1})

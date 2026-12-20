@@ -1,0 +1,3 @@
+mod Route:
+    fun round_trip(outbound:Int)=
+        return outbound * 2

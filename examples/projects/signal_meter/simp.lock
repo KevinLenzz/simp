@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "root": "e05ead5c1a6982057eb1298f2d6a8c41a9aed22f2bb4ecec4dc9d816e2edd315",
+  "selected": {
+    "github.com/example/levels": "v1.0.0",
+    "github.com/example/limits": "v1.0.0"
+  },
+  "hashes": {
+    "github.com/example/levels": {
+      "v1.0.0": "b32941aed7ed3a8a114a5a4d1a04fc850344e0a3b34a83857f3d8e4d74f162f0"
+    },
+    "github.com/example/limits": {
+      "v1.0.0": "6c90d249aa4fdb1202cb8b32a51e25e2f451911d024dbe4d38a43237e9f772e9"
+    }
+  }
+}

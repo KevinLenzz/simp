@@ -1,0 +1,6 @@
+// 用 Atom 简写构造记录并汇总平方分数。
+name := "Ada"
+u:User = {@name, scores:[1,2,3]}
+a,b := (u[@name], u[@scores])
+b.push_back(4)
+print(a, b.map(|x|{x*x}).sum())

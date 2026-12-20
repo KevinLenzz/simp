@@ -1,0 +1,7 @@
+// 闭包仍然读取外层绑定，不受内层同名变量影响。
+x := 1
+read := ||{x}
+if true:
+    x := x + 1
+    print(x, read())
+print(x)

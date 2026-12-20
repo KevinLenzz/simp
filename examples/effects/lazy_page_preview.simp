@@ -1,0 +1,13 @@
+// 按需生成页码，预览两页后停止，不再加载后面的页面。
+fun pages(count)=
+    for i in range(count):
+        page := i + 1
+        print("load {page}")
+        yield page
+
+preview := pages(100)
+print("preview")
+for page in preview:
+    print("show {page}")
+    if page == 2:
+        break

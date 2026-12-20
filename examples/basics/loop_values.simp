@@ -1,0 +1,24 @@
+// 循环作为表达式：带值 break 提供结果，正常结束得到 None。
+fun collect(limit)=
+    from_loop := loop:
+        break limit + 1
+    from_while := while limit > 0:
+        limit = limit - 1
+        if limit == 2:
+            break limit * 10
+    from_for := for i in range(6):
+        if i * i > 10:
+            break i
+    normal_for := for i in range(1):
+        i
+    return (from_loop, from_while, from_for, normal_for)
+
+print(collect(5))
+
+fun first_factor(n)=
+    result := for candidate in range(2, n):
+        if n % candidate == 0:
+            break candidate
+    return result
+
+print(first_factor(21), first_factor(13))

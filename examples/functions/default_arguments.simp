@@ -1,0 +1,25 @@
+// 默认参数尾部省略时使用 \\ 右侧表达式求值。
+fun greet(name, greeting: Str \\ "Hello")=
+    return "{greeting}, {name}"
+
+fun rectangle(width, height \\ width)=
+    return width * height
+
+fun ladder(a, b \\ 2, c \\ b + 1)=
+    return a + b + c
+
+fun first_ok(Ok(x), fallback \\ 0)=
+    return x
+fun first_ok(Err(_), fallback \\ 0)=
+    return fallback
+
+print(greet("Ada"))
+print(greet("Ada", "Hi"))
+print(rectangle(3))
+print(rectangle(3, 4))
+print(ladder(10))
+print(ladder(10, 3))
+print(ladder(10, 3, 4))
+print(first_ok(Ok(7))) // 7
+print(first_ok(Err(@bad))) // 0
+print(first_ok(Err(@bad), 9)) // 9

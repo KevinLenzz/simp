@@ -1,0 +1,15 @@
+// 计算订单总价前检查订购数量，问号会原样传递库存错误。
+fun reserve(n, stock)=
+    if n <= 0:
+        return Err(@invalid_quantity)
+    if n > stock:
+        return Err(@out_of_stock)
+    return Ok(n)
+
+fun total(n, stock, price)=
+    units := reserve(n, stock)?
+    return Ok(units * price)
+
+print(total(3, 5, 12))
+print(total(0, 5, 12))
+print(total(6, 5, 12))

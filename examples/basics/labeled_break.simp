@@ -1,0 +1,7 @@
+// 用带标签的代码块跳出循环和外层逻辑。
+outer:
+    for i in range(3):
+        print(i)
+        break outer
+    print("unreachable")
+print("done")

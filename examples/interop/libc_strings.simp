@@ -1,0 +1,3 @@
+// C 字符串可以直接作为参数传入，返回的 64 位整数会转换成 Simp 数值。
+print(C.strlen("hello, simp"))
+print(C.toupper(97), C.tolower(66))

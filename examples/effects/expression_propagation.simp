@@ -1,0 +1,23 @@
+fun maybe(ok, value)=
+    if ok:
+        return Some(value)
+    return None
+
+fun combine(a, b)=
+    return "{a}+{b}"
+
+fun compute(flag)=
+    skipped := flag && maybe(false, "x")?
+    pair := combine(maybe(true, "ok")?, maybe(true, "yes")?)
+    chosen := if flag: maybe(true, "left")? else: maybe(true, "right")?
+    return (skipped, pair, chosen)
+
+print(compute(true))
+print(compute(false))
+
+fun option_chain(flag)=
+    value := maybe(flag, 4)? + 1
+    return value
+
+print(option_chain(true))
+print(option_chain(false))

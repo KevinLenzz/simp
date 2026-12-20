@@ -1,0 +1,11 @@
+// 按顺序匹配参数子句：自提免费，快递满额免运费。
+fun fee(@pickup, _)=
+    return 0
+fun fee(@delivery, total) when total >= 50 =
+    return 0
+fun fee(@delivery, _)=
+    return 6
+
+print(fee(@pickup, 10))
+print(fee(@delivery, 49))
+print(fee(@delivery, 50))

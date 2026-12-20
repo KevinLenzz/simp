@@ -1,0 +1,38 @@
+// 组合装饰器、宏、错误传播、生成器和通道。
+use FunTools.wraps
+
+macro twice(x)=
+    ({{x}} + {{x}})
+
+fun log_calls(func)=
+    @wraps(func)
+    fun wrapper(*args, **kwargs)=
+        print("calling {func.name}")
+        return func(*args, **kwargs)
+    return wrapper
+
+@log_calls
+fun plus(x,y:Int):Int=
+    return x+y
+
+fun lookup(true)=
+    return Ok(5)
+fun lookup(_)=
+    return Err(@missing)
+fun compute(flag)=
+    x := lookup(flag)?
+    return Ok(twice(x))
+
+fun seq(n)=
+    for i in range(n):
+        yield i*i
+
+print(plus(2,y=3))
+print(compute(true), compute(false))
+for idx,val in enumerate(seq(3)):
+    print(idx,val)
+
+ch := channel(0)
+task := spawn(||{send(ch,42); None})
+print(recv(ch))
+join(task)

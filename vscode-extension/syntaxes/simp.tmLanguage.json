@@ -1,0 +1,169 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Simp",
+  "scopeName": "source.simp",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#doc-comments"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#atoms"
+    },
+    {
+      "include": "#type-vars"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.simp",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.simp",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "doc-comments": {
+      "name": "comment.block.documentation.simp",
+      "begin": "\\(\\*",
+      "end": "\\*\\)"
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(fun)\\s+([a-zA-Z_$][A-Za-z0-9_$]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.function.simp"
+            },
+            "2": {
+              "name": "entity.name.function.simp"
+            }
+          }
+        },
+        {
+          "match": "\\b(op)\\s+([-+*/%=!<>:.?&|^~]+)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.operator.simp"
+            },
+            "2": {
+              "name": "entity.name.function.operator.simp"
+            }
+          }
+        },
+        {
+          "match": "\\b(mod)\\s+(\\$?[A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.module.simp"
+            },
+            "2": {
+              "name": "entity.name.namespace.simp"
+            }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "name": "keyword.control.simp",
+      "match": "\\b(?:use|if|elif|else|while|loop|for|in|match|when|select|case|default|break|return|yield|go|and|or|not|is)\\b"
+    },
+    "constants": {
+      "name": "constant.language.simp",
+      "match": "\\b(?:true|false|True|False|None)\\b"
+    },
+    "atoms": {
+      "name": "constant.language.atom.simp",
+      "match": "@[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "type-vars": {
+      "name": "entity.name.type.parameter.simp",
+      "match": "'[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.simp",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.simp",
+              "match": "\\\\(?:[\\\\\"nrtbf]|[{}#$])"
+            },
+            {
+              "name": "meta.interpolation.simp",
+              "begin": "(?:[$#])?\\{",
+              "end": "\\}",
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.simp",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.simp",
+              "match": "\\\\(?:[\\\\\"nrtbf]|[{}#$])"
+            },
+            {
+              "name": "meta.interpolation.simp",
+              "begin": "(?:[$#])?\\{",
+              "end": "\\}",
+              "patterns": [
+                {
+                  "include": "$self"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.raw.simp",
+          "begin": "`",
+          "end": "`"
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.simp",
+      "match": "\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.simp",
+      "match": ":=|=>|\\.\\.\\.|\\.\\.|\\*\\*|==|!=|>=|<=|->|<-|::|&&|\\|\\||[-+*/%=!<>?.&|^~]+"
+    }
+  }
+}
