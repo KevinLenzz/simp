@@ -107,4 +107,34 @@ test "$(luajit "$tmp/pipeline.lua")" = "$(printf 'calling plus\n5\nOk(10) Err(@m
 luajit bootstrap/simpc_stage2.lua check selfhost
 luajit bootstrap/simpc_stage2.lua check examples/projects/trail_report
 
+root=$(pwd)
+cp -r examples/projects/trail_report "$tmp/trailproj"
+(
+  cd "$tmp/trailproj"
+  luajit "$root/bootstrap/simpc_stage2.lua" sync --locked
+  rm simp.lock
+  luajit "$root/bootstrap/simpc_stage2.lua" sync
+  grep -q 'github.com/example/units' simp.lock
+  luajit "$root/bootstrap/simpc_stage2.lua" sync --locked
+  luajit "$root/bootstrap/simpc_stage2.lua" add --kind c Extra github.com/example/extra@v1.0.0
+  grep -q 'Extra' simp.toml
+  luajit "$root/bootstrap/simpc_stage2.lua" tidy
+  ! grep -q 'Extra' simp.toml
+  luajit "$root/bootstrap/simpc_stage2.lua" vendor
+  test -f vendor/index.toml
+)
+luajit bootstrap/simpc_stage2.lua build --bundle -o "$tmp/cached.lua" "$tmp/trailproj"
+grep -q 'Lake:' <(luajit "$tmp/cached.lua")
+test -f "$tmp/trailproj/.simp/cache/build.json"
+echo SENTINEL > "$tmp/cached.lua"
+luajit bootstrap/simpc_stage2.lua build --bundle -o "$tmp/cached.lua" "$tmp/trailproj"
+test "$(cat "$tmp/cached.lua")" = "SENTINEL"
+
+printf 'x := 1\nfun broken(a)\n    return a\n' > "$tmp/bad.simp"
+if luajit bootstrap/simpc_stage2.lua "$tmp/bad.simp" "$tmp/bad.lua" > "$tmp/bad.err" 2>&1; then
+  echo "expected diagnostic failure" >&2
+  exit 1
+fi
+grep -q 'bad.simp:2:14:' "$tmp/bad.err"
+
 printf 'bootstrap fixed point and sample checks OK\n'

@@ -1,19 +1,40 @@
 // Entry point for the bootstrap Simp compiler project.
-use Lexer.lex
-use Parser.{parse_program, fail}
+use Lexer.{lex, set_lex_file}
+use Parser.{parse_program, fail, set_source_file}
 use Modules.resolve_uses
 use Codegen.gen_program
 use Runtime.runtime_bundle
-use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages}
+use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages, project_sync, project_tidy, project_init, project_add_dependency, project_vendor, proj_hash_text}
 
 fun new_ctx()=
     return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], []]
+
+fun ctx_digest(src, ctx)=
+    parts := [src]
+    for unit in ctx[3]:
+        if len(unit) > 2:
+            push_back(parts, unit[2])
+    return proj_hash_text(join(parts, "\n"))
+
+fun build_cache_read(root, output, digest)=
+    res := read_file(root + "/.simp/cache/build.json")
+    if is_err(res):
+        return false
+    expected := digest + "\n" + output + "\n"
+    return unwrap(res) == expected and path_exists(output)
+
+fun build_cache_write(root, output, digest)=
+    make_dir(root + "/.simp/cache")
+    unwrap(write_file(root + "/.simp/cache/build.json", digest + "\n" + output + "\n"))
+    return None
 
 fun compile_file(input, output)=
     res := read_file(input)
     if is_err(res):
         fail("cannot read " + input + ": " + str(unwrap_err(res)))
     src := unwrap(res)
+    set_lex_file(input)
+    set_source_file(input)
     toks := lex(src)
     ps := [toks, 0, false, []]
     stmts := parse_program(ps)
@@ -28,14 +49,23 @@ fun compile_project(root, output)=
     if len(manifest) == 0:
         fail("not a Simp project: " + root)
     src := project_entry_source(root)
+    entry_file := root + "/src/main.simp"
+    if not path_exists(entry_file):
+        entry_file = root + "/src/lib.simp"
+    set_lex_file(entry_file)
+    set_source_file(entry_file)
     toks := lex(src)
     ps := [toks, 0, false, []]
     stmts := parse_program(ps)
     ctx := new_ctx()
     project_load_packages(root, manifest, ctx)
     resolve_uses(stmts, root + "/src", ctx)
+    digest := ctx_digest(src, ctx)
+    if build_cache_read(root, output, digest):
+        return None
     code := gen_program(stmts, ctx)
     unwrap(write_file(output, runtime_bundle() + "\n" + code + "\n"))
+    build_cache_write(root, output, digest)
     return None
 
 fun compile_input(input, output)=
@@ -56,6 +86,11 @@ fun check_input(input)=
     if project_is_dir(input):
         manifest := project_manifest(input)
         src := project_entry_source(input)
+        entry_file := input + "/src/main.simp"
+        if not path_exists(entry_file):
+            entry_file = input + "/src/lib.simp"
+        set_lex_file(entry_file)
+        set_source_file(entry_file)
         toks := lex(src)
         ps := [toks, 0, false, []]
         stmts := parse_program(ps)
@@ -67,6 +102,8 @@ fun check_input(input)=
         res := read_file(input)
         if is_err(res):
             fail("cannot read " + input + ": " + str(unwrap_err(res)))
+        set_lex_file(input)
+        set_source_file(input)
         toks := lex(unwrap(res))
         ps := [toks, 0, false, []]
         stmts := parse_program(ps)
@@ -103,10 +140,64 @@ fun run_build_cli(args)=
     compile_input(input, output)
     return None
 
+fun split_at_version(spec)=
+    i := len(spec)
+    while i >= 1 and Lua.string.byte(spec, i) != 64:
+        i = i - 1
+    if i <= 1 or i == len(spec):
+        fail("expected REPO@v1.2.3")
+    return [Lua.string.sub(spec, 1, i - 1), Lua.string.sub(spec, i + 1, len(spec))]
+
+fun repo_alias(repo)=
+    i := len(repo)
+    while i >= 1 and Lua.string.byte(repo, i) != 47:
+        i = i - 1
+    name := Lua.string.sub(repo, i + 1, len(repo))
+    if len(name) >= 4 and Lua.string.sub(name, len(name) - 3, len(name)) == ".git":
+        name = Lua.string.sub(name, 1, len(name) - 4)
+    if len(name) == 0:
+        fail("cannot derive dependency alias")
+    first := Lua.string.byte(name, 1)
+    if first >= 97 and first <= 122:
+        name = Lua.string.char(first - 32) + Lua.string.sub(name, 2, len(name))
+    return name
+
+fun run_add_cli(args)=
+    alias := ""
+    kind := ""
+    entry := ""
+    positional := []
+    i := 0
+    while i < len(args):
+        a := args[i]
+        if a == "--kind" or a == "--entry":
+            if i + 1 >= len(args):
+                fail("missing value after " + a)
+            if a == "--kind":
+                kind = args[i + 1]
+            else:
+                entry = args[i + 1]
+            i = i + 2
+        elif len(a) > 1 and Lua.string.sub(a, 1, 2) == "--":
+            i = i + 1
+        else:
+            push_back(positional, a)
+            i = i + 1
+    if len(positional) == 1:
+        spec := split_at_version(positional[0])
+        alias = repo_alias(spec[0])
+        project_add_dependency(".", alias, spec[0], spec[1], kind, entry)
+    elif len(positional) == 2:
+        spec := split_at_version(positional[1])
+        project_add_dependency(".", positional[0], spec[0], spec[1], kind, entry)
+    else:
+        fail("usage: simpc add [--kind KIND] [--entry FILE] [Alias] REPO@v1.2.3")
+    return None
+
 fun main()=
     args := cli_args()
     if len(args) == 0:
-        print("usage: simpc INPUT.simp OUTPUT.lua | simpc build [-o OUTPUT] [INPUT] | simpc check [INPUT]")
+        print("usage: simpc INPUT.simp OUTPUT.lua | simpc build [-o OUTPUT] [INPUT] | simpc check [INPUT] | simpc init/sync/tidy/add/vendor")
         exit(1)
         return None
     if args[0] == "build":
@@ -117,6 +208,26 @@ fun main()=
         if len(args) > 1:
             input = args[1]
         check_input(input)
+        return None
+    if args[0] == "init":
+        if len(args) != 2:
+            fail("usage: simpc init MODULE")
+        project_init(".", args[1])
+        return None
+    if args[0] == "sync":
+        locked := false
+        if len(args) > 1 and args[1] == "--locked":
+            locked = true
+        project_sync(".", locked)
+        return None
+    if args[0] == "tidy":
+        project_tidy(".")
+        return None
+    if args[0] == "add":
+        run_add_cli(args.slice(1, len(args)))
+        return None
+    if args[0] == "vendor":
+        project_vendor(".")
         return None
     if args[0] == "-o":
         if len(args) < 3:

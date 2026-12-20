@@ -480,4 +480,52 @@ function R.path_ext(path)
     if not dot or dot == 1 then return '' end
     return base:sub(dot)
 end
+local function shell_quote(s)
+    return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+local function shell_ok(cmd)
+    local ok = os.execute(cmd)
+    return ok == true or ok == 0
+end
+function R.cwd()
+    local ok, value = pcall(function() return os.getenv('PWD') end)
+    if ok and type(value) == 'string' and value ~= '' then return value end
+    return '.'
+end
+function R.path_exists(path)
+    assert(type(path)=='string','path_exists expects a string')
+    local f = io.open(path,'rb')
+    if f then f:close(); return true end
+    return shell_ok('test -e ' .. shell_quote(path))
+end
+function R.make_dir(path)
+    assert(type(path)=='string','make_dir expects a string')
+    if path == '' then return false end
+    return shell_ok('mkdir -p -- ' .. shell_quote(path))
+end
+function R.remove_tree(path)
+    assert(type(path)=='string','remove_tree expects a string')
+    if path == '' or path == '/' then return false end
+    return shell_ok('rm -rf -- ' .. shell_quote(path))
+end
+function R.list_dir(path)
+    assert(type(path)=='string','list_dir expects a string')
+    local out = R.list()
+    local p = io.popen('find ' .. shell_quote(path) .. " -mindepth 1 -maxdepth 1 -printf '%f\\n' 2>/dev/null")
+    if not p then return out end
+    local names = {}
+    for line in p:lines() do names[#names+1] = line end
+    p:close()
+    table.sort(names)
+    for i=1,#names do out[i] = names[i] end
+    return out
+end
+function R.copy_file(src,dst)
+    assert(type(src)=='string' and type(dst)=='string','copy_file expects paths')
+    local input = io.open(src,'rb')
+    if not input then return R.Err('cannot open ' .. src) end
+    local data = input:read('*a')
+    input:close()
+    return R.write_file(dst, data)
+end
 end

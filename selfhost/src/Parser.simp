@@ -1,7 +1,20 @@
 // Recursive-descent parser for the bootstrap Simp compiler.
+$diag_tok := ["", "", 1, 1]
+$diag_file := ""
+
+fun set_source_file(name)=
+    $diag_file = name
+    return None
 
 fun fail(msg)=
-    print("simpc: " + msg)
+    tok := $diag_tok
+    if len(tok) > 3:
+        if $diag_file != "":
+            print("simpc: " + $diag_file + ":" + str(tok[2]) + ":" + str(tok[3]) + ": " + msg)
+        else:
+            print("simpc: " + str(tok[2]) + ":" + str(tok[3]) + ": " + msg)
+    else:
+        print("simpc: " + msg)
     exit(1)
     return None
 
@@ -9,8 +22,11 @@ fun tk(ps)=
     toks := ps[0]
     p := ps[1]
     if p < len(toks):
-        return toks[p]
-    return ["eof", ""]
+        tok := toks[p]
+        $diag_tok = tok
+        return tok
+    $diag_tok = ["eof", "", 0, 0]
+    return ["eof", "", 0, 0]
 
 fun tt(ps)=
     return tk(ps)[1]
@@ -30,7 +46,7 @@ fun tok_at(ps, offset)=
     p := ps[1] + offset
     if p < len(toks):
         return toks[p]
-    return ["eof", ""]
+    return ["eof", "", 0, 0]
 
 fun adv(ps)=
     ps[1] = ps[1] + 1
@@ -42,14 +58,24 @@ fun eat(ps, text)=
         return true
     return false
 
+fun token_label(ps)=
+    t := tk(ps)
+    if t[0] == "nl":
+        return "newline"
+    if t[0] == "eof":
+        return "end of file"
+    if t[1] == "":
+        return t[0]
+    return t[1]
+
 fun need(ps, text)=
     if not eat(ps, text):
-        fail("expected " + text + " got " + tt(ps))
+        fail("expected " + text + " got " + token_label(ps))
     return None
 
 fun need_kind(ps, kind)=
     if tk_kind(ps) != kind:
-        fail("expected " + kind + " token got " + tk_kind(ps))
+        fail("expected " + kind + " token got " + token_label(ps))
     adv(ps)
     return None
 

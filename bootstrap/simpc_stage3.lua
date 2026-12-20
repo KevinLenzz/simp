@@ -1648,6 +1648,54 @@ function R.path_ext(path)
     if not dot or dot == 1 then return '' end
     return base:sub(dot)
 end
+local function shell_quote(s)
+    return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+local function shell_ok(cmd)
+    local ok = os.execute(cmd)
+    return ok == true or ok == 0
+end
+function R.cwd()
+    local ok, value = pcall(function() return os.getenv('PWD') end)
+    if ok and type(value) == 'string' and value ~= '' then return value end
+    return '.'
+end
+function R.path_exists(path)
+    assert(type(path)=='string','path_exists expects a string')
+    local f = io.open(path,'rb')
+    if f then f:close(); return true end
+    return shell_ok('test -e ' .. shell_quote(path))
+end
+function R.make_dir(path)
+    assert(type(path)=='string','make_dir expects a string')
+    if path == '' then return false end
+    return shell_ok('mkdir -p -- ' .. shell_quote(path))
+end
+function R.remove_tree(path)
+    assert(type(path)=='string','remove_tree expects a string')
+    if path == '' or path == '/' then return false end
+    return shell_ok('rm -rf -- ' .. shell_quote(path))
+end
+function R.list_dir(path)
+    assert(type(path)=='string','list_dir expects a string')
+    local out = R.list()
+    local p = io.popen('find ' .. shell_quote(path) .. " -mindepth 1 -maxdepth 1 -printf '%f\\n' 2>/dev/null")
+    if not p then return out end
+    local names = {}
+    for line in p:lines() do names[#names+1] = line end
+    p:close()
+    table.sort(names)
+    for i=1,#names do out[i] = names[i] end
+    return out
+end
+function R.copy_file(src,dst)
+    assert(type(src)=='string' and type(dst)=='string','copy_file expects paths')
+    local input = io.open(src,'rb')
+    if not input then return R.Err('cannot open ' .. src) end
+    local data = input:read('*a')
+    input:close()
+    return R.write_file(dst, data)
+end
 end
 
 
@@ -3075,7 +3123,26 @@ do
     local _fn48
     local _fn49
     local _fn50
-_fn43 = R.fn("is_letter", function(...) local A,K=R.args(...)
+    local _fn51
+    local _fn52
+    local _fn53
+    local _fn54
+    local _fn55
+    local v_priv_lex_file = ""
+_fn43 = R.fn("set_lex_file", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"name"},false,false) then
+            local v_name = R.patternArg(A,K,0, "name")
+            v_priv_lex_file = v_name
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for set_lex_file")
+end)
+    _mod1["set_lex_file"] = _fn43
+_fn44 = R.fn("is_letter", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -3086,8 +3153,8 @@ _fn43 = R.fn("is_letter", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_letter")
 end)
-    _mod1["is_letter"] = _fn43
-_fn44 = R.fn("is_digit", function(...) local A,K=R.args(...)
+    _mod1["is_letter"] = _fn44
+_fn45 = R.fn("is_digit", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -3098,8 +3165,8 @@ _fn44 = R.fn("is_digit", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_digit")
 end)
-    _mod1["is_digit"] = _fn44
-_fn45 = R.fn("is_space", function(...) local A,K=R.args(...)
+    _mod1["is_digit"] = _fn45
+_fn46 = R.fn("is_space", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -3110,8 +3177,8 @@ _fn45 = R.fn("is_space", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_space")
 end)
-    _mod1["is_space"] = _fn45
-_fn46 = R.fn("is_newline", function(...) local A,K=R.args(...)
+    _mod1["is_space"] = _fn46
+_fn47 = R.fn("is_newline", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -3122,8 +3189,8 @@ _fn46 = R.fn("is_newline", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_newline")
 end)
-    _mod1["is_newline"] = _fn46
-_fn47 = R.fn("newline_len", function(...) local A,K=R.args(...)
+    _mod1["is_newline"] = _fn47
+_fn48 = R.fn("newline_len", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src", "i", "n"},false,false) then
@@ -3139,8 +3206,103 @@ _fn47 = R.fn("newline_len", function(...) local A,K=R.args(...)
     end
     error("no matching clause for newline_len")
 end)
-    _mod1["newline_len"] = _fn47
-_fn48 = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
+    _mod1["newline_len"] = _fn48
+_fn49 = R.fn("lex_line_starts", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"src"},false,false) then
+            local v_src = R.patternArg(A,K,0, "src")
+            local v_starts = R.list(R.num("1"))
+            local v_i = R.num("1")
+            local v_n = R.call(P["len"], v_src)
+            while R.bin("<=", v_i, v_n) do
+                if R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i), R.num("10")) then
+                    do local unused = R.call(P["push_back"], v_starts, R.bin("+", v_i, R.num("1"))) end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return v_starts end
+            do return R.None end
+        end
+    end
+    error("no matching clause for lex_line_starts")
+end)
+    _mod1["lex_line_starts"] = _fn49
+_fn50 = R.fn("lex_line_col", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"st", "pos"},false,false) then
+            local v_st = R.patternArg(A,K,0, "st")
+            local v_pos = R.patternArg(A,K,1, "pos")
+            local v_starts = R.get(v_st, R.num("7"))
+            local v_lo = R.num("0")
+            local v_hi = R.bin("-", R.call(P["len"], v_starts), R.num("1"))
+            while R.bin("<", v_lo, v_hi) do
+                local v_mid = R.bin("/", R.bin("+", R.bin("+", v_lo, v_hi), R.num("1")), R.num("2"))
+                v_mid = R.bin("-", v_mid, R.bin("%", v_mid, R.num("1")))
+                if R.bin("<=", R.get(v_starts, v_mid), v_pos) then
+                    v_lo = v_mid
+                else
+                    v_hi = R.bin("-", v_mid, R.num("1"))
+                end
+            end
+            do return R.list(R.bin("+", v_lo, R.num("1")), R.bin("+", R.bin("-", v_pos, R.get(v_starts, v_lo)), R.num("1"))) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for lex_line_col")
+end)
+    _mod1["lex_line_col"] = _fn50
+_fn51 = R.fn("push_token", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"st", "kind", "text", "pos"},false,false) then
+            local v_st = R.patternArg(A,K,0, "st")
+            local v_kind = R.patternArg(A,K,1, "kind")
+            local v_text = R.patternArg(A,K,2, "text")
+            local v_pos = R.patternArg(A,K,3, "pos")
+            local v_lc = R.call(_fn50, v_st, v_pos)
+            do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list(v_kind, v_text, R.get(v_lc, R.num("0")), R.get(v_lc, R.num("1")))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for push_token")
+end)
+    _mod1["push_token"] = _fn51
+_fn52 = R.fn("lex_fail", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"src", "pos", "msg"},false,false) then
+            local v_src = R.patternArg(A,K,0, "src")
+            local v_pos = R.patternArg(A,K,1, "pos")
+            local v_msg = R.patternArg(A,K,2, "msg")
+            local v_line = R.num("1")
+            local v_col = R.num("1")
+            local v_i = R.num("1")
+            while (R.bin("<", v_i, v_pos) and R.bin("<=", v_i, R.call(P["len"], v_src))) do
+                if R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i), R.num("10")) then
+                    v_line = R.bin("+", v_line, R.num("1"))
+                    v_col = R.num("1")
+                else
+                    v_col = R.bin("+", v_col, R.num("1"))
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            if R.bin("!=", v_priv_lex_file, "") then
+                do local unused = R.call(R["print"], R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "simpc: ", v_priv_lex_file), ":"), R.call(R["str"], v_line)), ":"), R.call(R["str"], v_col)), ": "), v_msg)) end
+            else
+                do local unused = R.call(R["print"], R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "simpc: ", R.call(R["str"], v_line)), ":"), R.call(R["str"], v_col)), ": "), v_msg)) end
+            end
+            do local unused = R.call(P["exit"], R.num("1")) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for lex_fail")
+end)
+    _mod1["lex_fail"] = _fn52
+_fn53 = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"st"},false,false) then
@@ -3152,7 +3314,7 @@ _fn48 = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
             local v_n = R.get(v_st, R.num("2"))
             local v_i = R.get(v_st, R.num("1"))
             local v_width = R.num("0")
-            while (R.bin("<=", v_i, v_n) and R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i))) do
+            while (R.bin("<=", v_i, v_n) and R.call(_fn46, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i))) do
                 if R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i), R.num("9")) then
                     v_width = R.bin("+", v_width, R.num("4"))
                 else
@@ -3165,13 +3327,13 @@ _fn48 = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
                 do return false end
             end
             local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)
-            if R.call(_fn46, v_c) then
-                v_i = R.bin("+", v_i, R.call(_fn47, v_src, v_i, v_n))
+            if R.call(_fn47, v_c) then
+                v_i = R.bin("+", v_i, R.call(_fn48, v_src, v_i, v_n))
                 R.set(v_st, R.num("1"), v_i)
                 do return false end
             end
             if ((R.bin("==", v_c, R.num("47")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))), R.num("47"))) then
-                while (R.bin("<=", v_i, v_n) and (not R.call(_fn46, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)))) do
+                while (R.bin("<=", v_i, v_n) and (not R.call(_fn47, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)))) do
                     v_i = R.bin("+", v_i, R.num("1"))
                 end
                 R.set(v_st, R.num("1"), v_i)
@@ -3191,11 +3353,11 @@ _fn48 = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
                     do return true end
                 end
                 do local unused = R.call(P["push_back"], v_indents, v_width) end
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("indent", "")) end
+                do local unused = R.call(_fn51, v_st, "indent", "", v_i) end
             elseif R.bin("<", v_width, v_top) then
                 while (R.bin(">", R.call(P["len"], v_indents), R.num("1")) and R.bin("<", v_width, R.get(v_indents, R.bin("-", R.call(P["len"], v_indents), R.num("1"))))) do
                     do local unused = R.call(P["remove"], v_indents, R.bin("-", R.call(P["len"], v_indents), R.num("1"))) end
-                    do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("dedent", "")) end
+                    do local unused = R.call(_fn51, v_st, "dedent", "", v_i) end
                 end
             end
             R.set(v_st, R.num("1"), v_i)
@@ -3206,8 +3368,8 @@ _fn48 = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
     end
     error("no matching clause for lex_at_line_start")
 end)
-    _mod1["lex_at_line_start"] = _fn48
-_fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
+    _mod1["lex_at_line_start"] = _fn53
+_fn54 = R.fn("scan_one", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"st"},false,false) then
@@ -3216,21 +3378,21 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
             local v_n = R.get(v_st, R.num("2"))
             local v_i = R.get(v_st, R.num("1"))
             local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)
-            if R.call(_fn45, v_c) then
+            if R.call(_fn46, v_c) then
                 R.set(v_st, R.num("1"), R.bin("+", v_i, R.num("1")))
                 do return R.None end
             end
-            if R.call(_fn46, v_c) then
+            if R.call(_fn47, v_c) then
                 if R.bin("==", R.get(v_st, R.num("4")), R.num("0")) then
-                    do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("nl", "\n")) end
+                    do local unused = R.call(_fn51, v_st, "nl", "\n", v_i) end
                     R.set(v_st, R.num("3"), true)
                 end
-                R.set(v_st, R.num("1"), R.bin("+", v_i, R.call(_fn47, v_src, v_i, v_n)))
+                R.set(v_st, R.num("1"), R.bin("+", v_i, R.call(_fn48, v_src, v_i, v_n)))
                 do return R.None end
             end
             if ((R.bin("==", v_c, R.num("47")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))), R.num("47"))) then
                 local v_j = v_i
-                while (R.bin("<=", v_j, v_n) and (not R.call(_fn46, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
+                while (R.bin("<=", v_j, v_n) and (not R.call(_fn47, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
                 R.set(v_st, R.num("1"), v_j)
@@ -3241,6 +3403,9 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
                 while (R.bin("<=", R.bin("+", v_j, R.num("1")), v_n) and (not (R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("42")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))), R.num("47"))))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
+                if R.bin(">", R.bin("+", v_j, R.num("1")), v_n) then
+                    do local unused = R.call(_fn52, v_src, v_i, "unterminated block comment") end
+                end
                 R.set(v_st, R.num("1"), R.bin("+", v_j, R.num("2")))
                 do return R.None end
             end
@@ -3249,40 +3414,53 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
                 while (R.bin("<=", R.bin("+", v_j, R.num("1")), v_n) and (not (R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("42")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))), R.num("41"))))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("doc", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, R.bin("+", v_i, R.num("2")), R.bin("-", v_j, R.num("1"))))) end
+                if R.bin(">", R.bin("+", v_j, R.num("1")), v_n) then
+                    do local unused = R.call(_fn52, v_src, v_i, "unterminated doc comment") end
+                end
+                do local unused = R.call(_fn51, v_st, "doc", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, R.bin("+", v_i, R.num("2")), R.bin("-", v_j, R.num("1"))), v_i) end
                 R.set(v_st, R.num("1"), R.bin("+", v_j, R.num("2")))
                 do return R.None end
             end
             if (((R.bin("==", v_c, R.num("34")) and R.bin("<=", R.bin("+", v_i, R.num("2")), v_n)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))), R.num("34"))) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("2"))), R.num("34"))) then
                 local v_j = R.bin("+", v_i, R.num("3"))
+                local v_closed = false
                 while R.bin("<=", R.bin("+", v_j, R.num("2")), v_n) do
                     if R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("92")) then
                         v_j = R.bin("+", v_j, R.num("2"))
                     elseif ((R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("34")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))), R.num("34"))) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("2"))), R.num("34"))) then
                         v_j = R.bin("+", v_j, R.num("3"))
+                        v_closed = true
                         do break end
                     else
                         v_j = R.bin("+", v_j, R.num("1"))
                     end
                 end
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("str", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
+                if (not v_closed) then
+                    do local unused = R.call(_fn52, v_src, v_i, "unterminated multiline string") end
+                end
+                do local unused = R.call(_fn51, v_st, "str", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))), v_i) end
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
             if R.bin("==", v_c, R.num("34")) then
                 local v_j = R.bin("+", v_i, R.num("1"))
+                local v_closed = false
                 while R.bin("<=", v_j, v_n) do
                     local v_b = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)
                     if R.bin("==", v_b, R.num("92")) then
                         v_j = R.bin("+", v_j, R.num("2"))
                     elseif R.bin("==", v_b, R.num("34")) then
                         v_j = R.bin("+", v_j, R.num("1"))
+                        v_closed = true
                         do break end
                     else
                         v_j = R.bin("+", v_j, R.num("1"))
                     end
                 end
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("str", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
+                if (not v_closed) then
+                    do local unused = R.call(_fn52, v_src, v_i, "unterminated string") end
+                end
+                do local unused = R.call(_fn51, v_st, "str", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))), v_i) end
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
@@ -3291,19 +3469,22 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
                 while (R.bin("<=", v_j, v_n) and R.bin("!=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("96"))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
+                if R.bin(">", v_j, v_n) then
+                    do local unused = R.call(_fn52, v_src, v_i, "unterminated raw string") end
+                end
                 v_j = R.bin("+", v_j, R.num("1"))
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("str", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
+                do local unused = R.call(_fn51, v_st, "str", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))), v_i) end
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
-            if R.call(_fn44, v_c) then
+            if R.call(_fn45, v_c) then
                 local v_j = v_i
-                while (R.bin("<=", v_j, v_n) and R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
+                while (R.bin("<=", v_j, v_n) and R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
-                if ((R.bin("<=", R.bin("+", v_j, R.num("1")), v_n) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("46"))) and R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))))) then
+                if ((R.bin("<=", R.bin("+", v_j, R.num("1")), v_n) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("46"))) and R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))))) then
                     v_j = R.bin("+", v_j, R.num("1"))
-                    while (R.bin("<=", v_j, v_n) and R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
+                    while (R.bin("<=", v_j, v_n) and R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
                         v_j = R.bin("+", v_j, R.num("1"))
                     end
                 end
@@ -3312,41 +3493,41 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
                     if (R.bin("<=", v_k, v_n) and (R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_k), R.num("43")) or R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_k), R.num("45")))) then
                         v_k = R.bin("+", v_k, R.num("1"))
                     end
-                    if (R.bin("<=", v_k, v_n) and R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_k))) then
+                    if (R.bin("<=", v_k, v_n) and R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_k))) then
                         v_j = v_k
-                        while (R.bin("<=", v_j, v_n) and R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
+                        while (R.bin("<=", v_j, v_n) and R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
                             v_j = R.bin("+", v_j, R.num("1"))
                         end
                     end
                 end
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("num", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
+                do local unused = R.call(_fn51, v_st, "num", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))), v_i) end
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
-            if ((R.bin("==", v_c, R.num("64")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.call(_fn43, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))))) then
+            if ((R.bin("==", v_c, R.num("64")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))))) then
                 local v_j = R.bin("+", v_i, R.num("1"))
-                while (R.bin("<=", v_j, v_n) and (R.call(_fn43, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
+                while (R.bin("<=", v_j, v_n) and (R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("atom", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
+                do local unused = R.call(_fn51, v_st, "atom", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))), v_i) end
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
-            if ((R.bin("==", v_c, R.num("36")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.call(_fn43, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))))) then
+            if ((R.bin("==", v_c, R.num("36")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))))) then
                 local v_j = R.bin("+", v_i, R.num("1"))
-                while (R.bin("<=", v_j, v_n) and (R.call(_fn43, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
+                while (R.bin("<=", v_j, v_n) and (R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("name", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
+                do local unused = R.call(_fn51, v_st, "name", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))), v_i) end
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
-            if R.call(_fn43, v_c) then
+            if R.call(_fn44, v_c) then
                 local v_j = v_i
-                while (R.bin("<=", v_j, v_n) and (R.call(_fn43, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
+                while (R.bin("<=", v_j, v_n) and (R.call(_fn44, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn45, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("name", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
+                do local unused = R.call(_fn51, v_st, "name", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))), v_i) end
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
@@ -3355,7 +3536,7 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
                 v_three = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("+", v_i, R.num("2")))
             end
             if R.bin("==", v_three, "...") then
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("op", v_three)) end
+                do local unused = R.call(_fn51, v_st, "op", v_three, v_i) end
                 R.set(v_st, R.num("1"), R.bin("+", v_i, R.num("3")))
                 do return R.None end
             end
@@ -3364,7 +3545,7 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
                 v_two = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("+", v_i, R.num("1")))
             end
             if ((((((((((((((R.bin("==", v_two, ":=") or R.bin("==", v_two, "=>")) or R.bin("==", v_two, "==")) or R.bin("==", v_two, "!=")) or R.bin("==", v_two, ">=")) or R.bin("==", v_two, "<=")) or R.bin("==", v_two, "&&")) or R.bin("==", v_two, "||")) or R.bin("==", v_two, "->")) or R.bin("==", v_two, "<-")) or R.bin("==", v_two, "..")) or R.bin("==", v_two, "**")) or R.bin("==", v_two, "<>")) or R.bin("==", v_two, "::")) or R.bin("==", v_two, "\\\\")) then
-                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("op", v_two)) end
+                do local unused = R.call(_fn51, v_st, "op", v_two, v_i) end
                 R.set(v_st, R.num("1"), R.bin("+", v_i, R.num("2")))
                 do return R.None end
             end
@@ -3374,7 +3555,7 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
             elseif ((R.bin("==", v_one, ")") or R.bin("==", v_one, "]")) or R.bin("==", v_one, "}")) then
                 R.set(v_st, R.num("4"), R.bin("-", R.get(v_st, R.num("4")), R.num("1")))
             end
-            do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("op", v_one)) end
+            do local unused = R.call(_fn51, v_st, "op", v_one, v_i) end
             R.set(v_st, R.num("1"), R.bin("+", v_i, R.num("1")))
             do return R.None end
             do return R.None end
@@ -3382,45 +3563,40 @@ _fn49 = R.fn("scan_one", function(...) local A,K=R.args(...)
     end
     error("no matching clause for scan_one")
 end)
-    _mod1["scan_one"] = _fn49
-_fn50 = R.fn("lex", function(...) local A,K=R.args(...)
+    _mod1["scan_one"] = _fn54
+_fn55 = R.fn("lex", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src"},false,false) then
             local v_src = R.patternArg(A,K,0, "src")
             v_src = R.call(R.field(_mod0, "expand_macros"), v_src)
-            local v_st = R.list(v_src, R.num("1"), R.call(P["len"], v_src), true, R.num("0"), R.list(), R.list(R.num("0")))
+            local v_st = R.list(v_src, R.num("1"), R.call(P["len"], v_src), true, R.num("0"), R.list(), R.list(R.num("0")), R.call(_fn49, v_src))
             while R.bin("<=", R.get(v_st, R.num("1")), R.get(v_st, R.num("2"))) do
-                local v_ready = R.call(_fn48, v_st)
+                local v_ready = R.call(_fn53, v_st)
                 if (v_ready and R.bin("<=", R.get(v_st, R.num("1")), R.get(v_st, R.num("2")))) then
-                    do local unused = R.call(_fn49, v_st) end
+                    do local unused = R.call(_fn54, v_st) end
                 end
             end
             local v_toks = R.get(v_st, R.num("5"))
             if (R.bin("==", R.call(P["len"], v_toks), R.num("0")) or R.bin("!=", R.get(R.get(v_toks, R.bin("-", R.call(P["len"], v_toks), R.num("1"))), R.num("0")), "nl")) then
-                do local unused = R.call(P["push_back"], v_toks, R.list("nl", "\n")) end
+                do local unused = R.call(_fn51, v_st, "nl", "\n", R.bin("+", R.get(v_st, R.num("2")), R.num("1"))) end
             end
             local v_indents = R.get(v_st, R.num("6"))
             while R.bin(">", R.call(P["len"], v_indents), R.num("1")) do
                 do local unused = R.call(P["remove"], v_indents, R.bin("-", R.call(P["len"], v_indents), R.num("1"))) end
-                do local unused = R.call(P["push_back"], v_toks, R.list("dedent", "")) end
+                do local unused = R.call(_fn51, v_st, "dedent", "", R.bin("+", R.get(v_st, R.num("2")), R.num("1"))) end
             end
-            do local unused = R.call(P["push_back"], v_toks, R.list("eof", "")) end
+            do local unused = R.call(_fn51, v_st, "eof", "", R.bin("+", R.get(v_st, R.num("2")), R.num("1"))) end
             do return v_toks end
             do return R.None end
         end
     end
     error("no matching clause for lex")
 end)
-    _mod1["lex"] = _fn50
+    _mod1["lex"] = _fn55
 end
 do
     _mod2 = {__module=true}
-    local _fn51
-    local _fn52
-    local _fn53
-    local _fn54
-    local _fn55
     local _fn56
     local _fn57
     local _fn58
@@ -3466,12 +3642,43 @@ do
     local _fn98
     local _fn99
     local _fn100
-_fn51 = R.fn("fail", function(...) local A,K=R.args(...)
+    local _fn101
+    local _fn102
+    local _fn103
+    local _fn104
+    local _fn105
+    local _fn106
+    local _fn107
+    local v_priv_diag_tok = R.list("", "", R.num("1"), R.num("1"))
+    local v_priv_diag_file = ""
+_fn56 = R.fn("set_source_file", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"name"},false,false) then
+            local v_name = R.patternArg(A,K,0, "name")
+            v_priv_diag_file = v_name
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for set_source_file")
+end)
+    _mod2["set_source_file"] = _fn56
+_fn57 = R.fn("fail", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"msg"},false,false) then
             local v_msg = R.patternArg(A,K,0, "msg")
-            do local unused = R.call(R["print"], R.bin("+", "simpc: ", v_msg)) end
+            local v_tok = v_priv_diag_tok
+            if R.bin(">", R.call(P["len"], v_tok), R.num("3")) then
+                if R.bin("!=", v_priv_diag_file, "") then
+                    do local unused = R.call(R["print"], R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "simpc: ", v_priv_diag_file), ":"), R.call(R["str"], R.get(v_tok, R.num("2")))), ":"), R.call(R["str"], R.get(v_tok, R.num("3")))), ": "), v_msg)) end
+                else
+                    do local unused = R.call(R["print"], R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "simpc: ", R.call(R["str"], R.get(v_tok, R.num("2")))), ":"), R.call(R["str"], R.get(v_tok, R.num("3")))), ": "), v_msg)) end
+                end
+            else
+                do local unused = R.call(R["print"], R.bin("+", "simpc: ", v_msg)) end
+            end
             do local unused = R.call(P["exit"], R.num("1")) end
             do return R.None end
             do return R.None end
@@ -3479,8 +3686,8 @@ _fn51 = R.fn("fail", function(...) local A,K=R.args(...)
     end
     error("no matching clause for fail")
 end)
-    _mod2["fail"] = _fn51
-_fn52 = R.fn("tk", function(...) local A,K=R.args(...)
+    _mod2["fail"] = _fn57
+_fn58 = R.fn("tk", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3488,40 +3695,43 @@ _fn52 = R.fn("tk", function(...) local A,K=R.args(...)
             local v_toks = R.get(v_ps, R.num("0"))
             local v_p = R.get(v_ps, R.num("1"))
             if R.bin("<", v_p, R.call(P["len"], v_toks)) then
-                do return R.get(v_toks, v_p) end
+                local v_tok = R.get(v_toks, v_p)
+                v_priv_diag_tok = v_tok
+                do return v_tok end
             end
-            do return R.list("eof", "") end
+            v_priv_diag_tok = R.list("eof", "", R.num("0"), R.num("0"))
+            do return R.list("eof", "", R.num("0"), R.num("0")) end
             do return R.None end
         end
     end
     error("no matching clause for tk")
 end)
-    _mod2["tk"] = _fn52
-_fn53 = R.fn("tt", function(...) local A,K=R.args(...)
+    _mod2["tk"] = _fn58
+_fn59 = R.fn("tt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do return R.get(R.call(_fn52, v_ps), R.num("1")) end
+            do return R.get(R.call(_fn58, v_ps), R.num("1")) end
             do return R.None end
         end
     end
     error("no matching clause for tt")
 end)
-    _mod2["tt"] = _fn53
-_fn54 = R.fn("tk_kind", function(...) local A,K=R.args(...)
+    _mod2["tt"] = _fn59
+_fn60 = R.fn("tk_kind", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do return R.get(R.call(_fn52, v_ps), R.num("0")) end
+            do return R.get(R.call(_fn58, v_ps), R.num("0")) end
             do return R.None end
         end
     end
     error("no matching clause for tk_kind")
 end)
-    _mod2["tk_kind"] = _fn54
-_fn55 = R.fn("next_tt", function(...) local A,K=R.args(...)
+    _mod2["tk_kind"] = _fn60
+_fn61 = R.fn("next_tt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3537,8 +3747,8 @@ _fn55 = R.fn("next_tt", function(...) local A,K=R.args(...)
     end
     error("no matching clause for next_tt")
 end)
-    _mod2["next_tt"] = _fn55
-_fn56 = R.fn("tok_at", function(...) local A,K=R.args(...)
+    _mod2["next_tt"] = _fn61
+_fn62 = R.fn("tok_at", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "offset"},false,false) then
@@ -3549,14 +3759,14 @@ _fn56 = R.fn("tok_at", function(...) local A,K=R.args(...)
             if R.bin("<", v_p, R.call(P["len"], v_toks)) then
                 do return R.get(v_toks, v_p) end
             end
-            do return R.list("eof", "") end
+            do return R.list("eof", "", R.num("0"), R.num("0")) end
             do return R.None end
         end
     end
     error("no matching clause for tok_at")
 end)
-    _mod2["tok_at"] = _fn56
-_fn57 = R.fn("adv", function(...) local A,K=R.args(...)
+    _mod2["tok_at"] = _fn62
+_fn63 = R.fn("adv", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3568,15 +3778,15 @@ _fn57 = R.fn("adv", function(...) local A,K=R.args(...)
     end
     error("no matching clause for adv")
 end)
-    _mod2["adv"] = _fn57
-_fn58 = R.fn("eat", function(...) local A,K=R.args(...)
+    _mod2["adv"] = _fn63
+_fn64 = R.fn("eat", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "text"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_text = R.patternArg(A,K,1, "text")
-            if R.bin("==", R.call(_fn53, v_ps), v_text) then
-                do local unused = R.call(_fn57, v_ps) end
+            if R.bin("==", R.call(_fn59, v_ps), v_text) then
+                do local unused = R.call(_fn63, v_ps) end
                 do return true end
             end
             do return false end
@@ -3585,15 +3795,37 @@ _fn58 = R.fn("eat", function(...) local A,K=R.args(...)
     end
     error("no matching clause for eat")
 end)
-    _mod2["eat"] = _fn58
-_fn59 = R.fn("need", function(...) local A,K=R.args(...)
+    _mod2["eat"] = _fn64
+_fn65 = R.fn("token_label", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ps"},false,false) then
+            local v_ps = R.patternArg(A,K,0, "ps")
+            local v_t = R.call(_fn58, v_ps)
+            if R.bin("==", R.get(v_t, R.num("0")), "nl") then
+                do return "newline" end
+            end
+            if R.bin("==", R.get(v_t, R.num("0")), "eof") then
+                do return "end of file" end
+            end
+            if R.bin("==", R.get(v_t, R.num("1")), "") then
+                do return R.get(v_t, R.num("0")) end
+            end
+            do return R.get(v_t, R.num("1")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for token_label")
+end)
+    _mod2["token_label"] = _fn65
+_fn66 = R.fn("need", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "text"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_text = R.patternArg(A,K,1, "text")
-            if (not R.call(_fn58, v_ps, v_text)) then
-                do local unused = R.call(_fn51, R.bin("+", R.bin("+", R.bin("+", "expected ", v_text), " got "), R.call(_fn53, v_ps))) end
+            if (not R.call(_fn64, v_ps, v_text)) then
+                do local unused = R.call(_fn57, R.bin("+", R.bin("+", R.bin("+", "expected ", v_text), " got "), R.call(_fn65, v_ps))) end
             end
             do return R.None end
             do return R.None end
@@ -3601,35 +3833,35 @@ _fn59 = R.fn("need", function(...) local A,K=R.args(...)
     end
     error("no matching clause for need")
 end)
-    _mod2["need"] = _fn59
-_fn60 = R.fn("need_kind", function(...) local A,K=R.args(...)
+    _mod2["need"] = _fn66
+_fn67 = R.fn("need_kind", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_kind = R.patternArg(A,K,1, "kind")
-            if R.bin("!=", R.call(_fn54, v_ps), v_kind) then
-                do local unused = R.call(_fn51, R.bin("+", R.bin("+", R.bin("+", "expected ", v_kind), " token got "), R.call(_fn54, v_ps))) end
+            if R.bin("!=", R.call(_fn60, v_ps), v_kind) then
+                do local unused = R.call(_fn57, R.bin("+", R.bin("+", R.bin("+", "expected ", v_kind), " token got "), R.call(_fn65, v_ps))) end
             end
-            do local unused = R.call(_fn57, v_ps) end
+            do local unused = R.call(_fn63, v_ps) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for need_kind")
 end)
-    _mod2["need_kind"] = _fn60
-_fn61 = R.fn("end_statement", function(...) local A,K=R.args(...)
+    _mod2["need_kind"] = _fn67
+_fn68 = R.fn("end_statement", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                do local unused = R.call(_fn57, v_ps) end
+            if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                do local unused = R.call(_fn63, v_ps) end
             elseif (R.bin(">", R.call(P["len"], v_ps), R.num("2")) and R.get(v_ps, R.num("2"))) then
                 R.set(v_ps, R.num("2"), false)
             else
-                do local unused = R.call(_fn60, v_ps, "nl") end
+                do local unused = R.call(_fn67, v_ps, "nl") end
             end
             do return R.None end
             do return R.None end
@@ -3637,8 +3869,8 @@ _fn61 = R.fn("end_statement", function(...) local A,K=R.args(...)
     end
     error("no matching clause for end_statement")
 end)
-    _mod2["end_statement"] = _fn61
-_fn62 = R.fn("trim_doc", function(...) local A,K=R.args(...)
+    _mod2["end_statement"] = _fn68
+_fn69 = R.fn("trim_doc", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -3660,8 +3892,8 @@ _fn62 = R.fn("trim_doc", function(...) local A,K=R.args(...)
     end
     error("no matching clause for trim_doc")
 end)
-    _mod2["trim_doc"] = _fn62
-_fn63 = R.fn("pending_doc", function(...) local A,K=R.args(...)
+    _mod2["trim_doc"] = _fn69
+_fn70 = R.fn("pending_doc", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3675,8 +3907,8 @@ _fn63 = R.fn("pending_doc", function(...) local A,K=R.args(...)
     end
     error("no matching clause for pending_doc")
 end)
-    _mod2["pending_doc"] = _fn63
-_fn64 = R.fn("set_pending_doc", function(...) local A,K=R.args(...)
+    _mod2["pending_doc"] = _fn70
+_fn71 = R.fn("set_pending_doc", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "text"},false,false) then
@@ -3692,8 +3924,8 @@ _fn64 = R.fn("set_pending_doc", function(...) local A,K=R.args(...)
     end
     error("no matching clause for set_pending_doc")
 end)
-    _mod2["set_pending_doc"] = _fn64
-_fn65 = R.fn("clear_pending_doc", function(...) local A,K=R.args(...)
+    _mod2["set_pending_doc"] = _fn71
+_fn72 = R.fn("clear_pending_doc", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -3708,8 +3940,8 @@ _fn65 = R.fn("clear_pending_doc", function(...) local A,K=R.args(...)
     end
     error("no matching clause for clear_pending_doc")
 end)
-    _mod2["clear_pending_doc"] = _fn65
-_fn66 = R.fn("prec", function(...) local A,K=R.args(...)
+    _mod2["clear_pending_doc"] = _fn72
+_fn73 = R.fn("prec", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"oper"},false,false) then
@@ -3735,22 +3967,22 @@ _fn66 = R.fn("prec", function(...) local A,K=R.args(...)
     end
     error("no matching clause for prec")
 end)
-    _mod2["prec"] = _fn66
-_fn67 = R.fn("parse_program", function(...) local A,K=R.args(...)
+    _mod2["prec"] = _fn73
+_fn74 = R.fn("parse_program", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_stmts = R.list()
-            while R.bin("!=", R.call(_fn54, v_ps), "eof") do
-                if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                    do local unused = R.call(_fn57, v_ps) end
-                elseif R.bin("==", R.call(_fn54, v_ps), "doc") then
-                    do local unused = R.call(_fn64, v_ps, R.call(_fn62, R.get(R.call(_fn52, v_ps), R.num("1")))) end
-                    do local unused = R.call(_fn57, v_ps) end
+            while R.bin("!=", R.call(_fn60, v_ps), "eof") do
+                if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                    do local unused = R.call(_fn63, v_ps) end
+                elseif R.bin("==", R.call(_fn60, v_ps), "doc") then
+                    do local unused = R.call(_fn71, v_ps, R.call(_fn69, R.get(R.call(_fn58, v_ps), R.num("1")))) end
+                    do local unused = R.call(_fn63, v_ps) end
                 else
-                    do local unused = R.call(P["push_back"], v_stmts, R.call(_fn89, v_ps)) end
-                    do local unused = R.call(_fn65, v_ps) end
+                    do local unused = R.call(P["push_back"], v_stmts, R.call(_fn96, v_ps)) end
+                    do local unused = R.call(_fn72, v_ps) end
                 end
             end
             do return v_stmts end
@@ -3759,57 +3991,57 @@ _fn67 = R.fn("parse_program", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_program")
 end)
-    _mod2["parse_program"] = _fn67
-_fn68 = R.fn("parse_block", function(...) local A,K=R.args(...)
+    _mod2["parse_program"] = _fn74
+_fn75 = R.fn("parse_block", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn60, v_ps, "nl") end
-            do local unused = R.call(_fn60, v_ps, "indent") end
+            do local unused = R.call(_fn67, v_ps, "nl") end
+            do local unused = R.call(_fn67, v_ps, "indent") end
             local v_stmts = R.list()
-            while (R.bin("!=", R.call(_fn54, v_ps), "dedent") and R.bin("!=", R.call(_fn54, v_ps), "eof")) do
-                if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                    do local unused = R.call(_fn57, v_ps) end
-                elseif R.bin("==", R.call(_fn54, v_ps), "doc") then
-                    do local unused = R.call(_fn64, v_ps, R.call(_fn62, R.get(R.call(_fn52, v_ps), R.num("1")))) end
-                    do local unused = R.call(_fn57, v_ps) end
+            while (R.bin("!=", R.call(_fn60, v_ps), "dedent") and R.bin("!=", R.call(_fn60, v_ps), "eof")) do
+                if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                    do local unused = R.call(_fn63, v_ps) end
+                elseif R.bin("==", R.call(_fn60, v_ps), "doc") then
+                    do local unused = R.call(_fn71, v_ps, R.call(_fn69, R.get(R.call(_fn58, v_ps), R.num("1")))) end
+                    do local unused = R.call(_fn63, v_ps) end
                 else
-                    do local unused = R.call(P["push_back"], v_stmts, R.call(_fn89, v_ps)) end
-                    do local unused = R.call(_fn65, v_ps) end
+                    do local unused = R.call(P["push_back"], v_stmts, R.call(_fn96, v_ps)) end
+                    do local unused = R.call(_fn72, v_ps) end
                 end
             end
-            do local unused = R.call(_fn60, v_ps, "dedent") end
+            do local unused = R.call(_fn67, v_ps, "dedent") end
             do return v_stmts end
             do return R.None end
         end
     end
     error("no matching clause for parse_block")
 end)
-    _mod2["parse_block"] = _fn68
-_fn69 = R.fn("parse_if", function(...) local A,K=R.args(...)
+    _mod2["parse_block"] = _fn75
+_fn76 = R.fn("parse_if", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn57, v_ps) end
+            do local unused = R.call(_fn63, v_ps) end
             local v_branches = R.list()
-            local v_cond = R.call(_fn90, v_ps)
-            do local unused = R.call(_fn59, v_ps, ":") end
-            local v_body = R.call(_fn68, v_ps)
+            local v_cond = R.call(_fn97, v_ps)
+            do local unused = R.call(_fn66, v_ps, ":") end
+            local v_body = R.call(_fn75, v_ps)
             do local unused = R.call(P["push_back"], v_branches, R.list(v_cond, v_body)) end
-            while R.bin("==", R.call(_fn53, v_ps), "elif") do
-                do local unused = R.call(_fn57, v_ps) end
-                local v_c = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn59, v_ps, ":") end
-                local v_b = R.call(_fn68, v_ps)
+            while R.bin("==", R.call(_fn59, v_ps), "elif") do
+                do local unused = R.call(_fn63, v_ps) end
+                local v_c = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn66, v_ps, ":") end
+                local v_b = R.call(_fn75, v_ps)
                 do local unused = R.call(P["push_back"], v_branches, R.list(v_c, v_b)) end
             end
             local v_else_body = R.list()
-            if R.bin("==", R.call(_fn53, v_ps), "else") then
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn59, v_ps, ":") end
-                v_else_body = R.call(_fn68, v_ps)
+            if R.bin("==", R.call(_fn59, v_ps), "else") then
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn66, v_ps, ":") end
+                v_else_body = R.call(_fn75, v_ps)
             end
             do return R.list("if", v_branches, v_else_body) end
             do return R.None end
@@ -3817,36 +4049,36 @@ _fn69 = R.fn("parse_if", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_if")
 end)
-    _mod2["parse_if"] = _fn69
-_fn70 = R.fn("parse_while", function(...) local A,K=R.args(...)
+    _mod2["parse_if"] = _fn76
+_fn77 = R.fn("parse_while", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn57, v_ps) end
-            local v_cond = R.call(_fn90, v_ps)
-            do local unused = R.call(_fn59, v_ps, ":") end
-            local v_body = R.call(_fn68, v_ps)
+            do local unused = R.call(_fn63, v_ps) end
+            local v_cond = R.call(_fn97, v_ps)
+            do local unused = R.call(_fn66, v_ps, ":") end
+            local v_body = R.call(_fn75, v_ps)
             do return R.list("while", v_cond, v_body) end
             do return R.None end
         end
     end
     error("no matching clause for parse_while")
 end)
-    _mod2["parse_while"] = _fn70
-_fn71 = R.fn("parse_pattern_multi", function(...) local A,K=R.args(...)
+    _mod2["parse_while"] = _fn77
+_fn78 = R.fn("parse_pattern_multi", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_first = R.call(_fn74, v_ps)
-            if (not R.call(_fn58, v_ps, ",")) then
+            local v_first = R.call(_fn81, v_ps)
+            if (not R.call(_fn64, v_ps, ",")) then
                 do return v_first end
             end
             local v_items = R.list(v_first)
             while true do
-                do local unused = R.call(P["push_back"], v_items, R.call(_fn74, v_ps)) end
-                if (not R.call(_fn58, v_ps, ",")) then
+                do local unused = R.call(P["push_back"], v_items, R.call(_fn81, v_ps)) end
+                if (not R.call(_fn64, v_ps, ",")) then
                     do break end
                 end
             end
@@ -3856,19 +4088,19 @@ _fn71 = R.fn("parse_pattern_multi", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_pattern_multi")
 end)
-    _mod2["parse_pattern_multi"] = _fn71
-_fn72 = R.fn("parse_for", function(...) local A,K=R.args(...)
+    _mod2["parse_pattern_multi"] = _fn78
+_fn79 = R.fn("parse_for", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_kind = R.patternArg(A,K,1, "kind")
-            do local unused = R.call(_fn57, v_ps) end
-            local v_pat = R.call(_fn71, v_ps)
-            do local unused = R.call(_fn59, v_ps, "in") end
-            local v_iter = R.call(_fn90, v_ps)
-            do local unused = R.call(_fn59, v_ps, ":") end
-            local v_body = R.call(_fn68, v_ps)
+            do local unused = R.call(_fn63, v_ps) end
+            local v_pat = R.call(_fn78, v_ps)
+            do local unused = R.call(_fn66, v_ps, "in") end
+            local v_iter = R.call(_fn97, v_ps)
+            do local unused = R.call(_fn66, v_ps, ":") end
+            local v_body = R.call(_fn75, v_ps)
             if R.bin("==", v_kind, "efor") then
                 do return R.list("for", v_pat, v_iter, v_body, true) end
             end
@@ -3878,8 +4110,8 @@ _fn72 = R.fn("parse_for", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_for")
 end)
-    _mod2["parse_for"] = _fn72
-_fn73 = R.fn("parse_map_pattern", function(...) local A,K=R.args(...)
+    _mod2["parse_for"] = _fn79
+_fn80 = R.fn("parse_map_pattern", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "typ"},false,false) then
@@ -3887,46 +4119,46 @@ _fn73 = R.fn("parse_map_pattern", function(...) local A,K=R.args(...)
             local v_typ = R.patternArg(A,K,1, "typ")
             local v_map_keys = R.list()
             local v_pats = R.list()
-            if (not R.call(_fn58, v_ps, "}")) then
+            if (not R.call(_fn64, v_ps, "}")) then
                 while true do
-                    local v_t = R.call(_fn52, v_ps)
+                    local v_t = R.call(_fn58, v_ps)
                     local v_kind = R.get(v_t, R.num("0"))
                     local v_text = R.get(v_t, R.num("1"))
                     if R.bin("==", v_kind, "atom") then
-                        do local unused = R.call(_fn57, v_ps) end
+                        do local unused = R.call(_fn63, v_ps) end
                         local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("2"), R.call(P["len"], v_text))
                         do local unused = R.call(P["push_back"], v_map_keys, R.list("atom", v_name)) end
-                        if R.call(_fn58, v_ps, ":") then
-                            do local unused = R.call(P["push_back"], v_pats, R.call(_fn74, v_ps)) end
+                        if R.call(_fn64, v_ps, ":") then
+                            do local unused = R.call(P["push_back"], v_pats, R.call(_fn81, v_ps)) end
                         else
                             do local unused = R.call(P["push_back"], v_pats, R.list("pvar", v_name)) end
                         end
                     elseif R.bin("==", v_kind, "str") then
-                        do local unused = R.call(_fn57, v_ps) end
+                        do local unused = R.call(_fn63, v_ps) end
                         do local unused = R.call(P["push_back"], v_map_keys, R.list("str", v_text)) end
-                        do local unused = R.call(_fn59, v_ps, ":") end
-                        do local unused = R.call(P["push_back"], v_pats, R.call(_fn74, v_ps)) end
+                        do local unused = R.call(_fn66, v_ps, ":") end
+                        do local unused = R.call(P["push_back"], v_pats, R.call(_fn81, v_ps)) end
                     elseif R.bin("==", v_text, "[") then
-                        do local unused = R.call(_fn57, v_ps) end
-                        local v_k = R.call(_fn90, v_ps)
-                        do local unused = R.call(_fn59, v_ps, "]") end
-                        do local unused = R.call(_fn59, v_ps, ":") end
+                        do local unused = R.call(_fn63, v_ps) end
+                        local v_k = R.call(_fn97, v_ps)
+                        do local unused = R.call(_fn66, v_ps, "]") end
+                        do local unused = R.call(_fn66, v_ps, ":") end
                         do local unused = R.call(P["push_back"], v_map_keys, v_k) end
-                        do local unused = R.call(P["push_back"], v_pats, R.call(_fn74, v_ps)) end
+                        do local unused = R.call(P["push_back"], v_pats, R.call(_fn81, v_ps)) end
                     elseif R.bin("==", v_kind, "name") then
-                        do local unused = R.call(_fn57, v_ps) end
+                        do local unused = R.call(_fn63, v_ps) end
                         do local unused = R.call(P["push_back"], v_map_keys, R.list("atom", v_text)) end
-                        if R.call(_fn58, v_ps, ":") then
-                            do local unused = R.call(P["push_back"], v_pats, R.call(_fn74, v_ps)) end
+                        if R.call(_fn64, v_ps, ":") then
+                            do local unused = R.call(P["push_back"], v_pats, R.call(_fn81, v_ps)) end
                         else
                             do local unused = R.call(P["push_back"], v_pats, R.list("pvar", v_text)) end
                         end
                     else
-                        do local unused = R.call(_fn51, R.bin("+", "bad map pattern key ", v_text)) end
+                        do local unused = R.call(_fn57, R.bin("+", "bad map pattern key ", v_text)) end
                         do break end
                     end
-                    if (not R.call(_fn58, v_ps, ",")) then
-                        do local unused = R.call(_fn59, v_ps, "}") end
+                    if (not R.call(_fn64, v_ps, ",")) then
+                        do local unused = R.call(_fn66, v_ps, "}") end
                         do break end
                     end
                 end
@@ -3937,84 +4169,84 @@ _fn73 = R.fn("parse_map_pattern", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_map_pattern")
 end)
-    _mod2["parse_map_pattern"] = _fn73
-_fn74 = R.fn("parse_pattern", function(...) local A,K=R.args(...)
+    _mod2["parse_map_pattern"] = _fn80
+_fn81 = R.fn("parse_pattern", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(_fn52, v_ps)
+            local v_t = R.call(_fn58, v_ps)
             local v_kind = R.get(v_t, R.num("0"))
             local v_text = R.get(v_t, R.num("1"))
             if R.bin("==", v_text, "{") then
-                do local unused = R.call(_fn57, v_ps) end
-                do return R.call(_fn73, v_ps, "") end
+                do local unused = R.call(_fn63, v_ps) end
+                do return R.call(_fn80, v_ps, "") end
             end
-            if ((R.bin("==", v_kind, "name") and R.bin("==", R.call(_fn55, v_ps), "%")) and R.bin("==", R.get(R.call(_fn56, v_ps, R.num("2")), R.num("1")), "{")) then
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn57, v_ps) end
-                do return R.call(_fn73, v_ps, v_text) end
+            if ((R.bin("==", v_kind, "name") and R.bin("==", R.call(_fn61, v_ps), "%")) and R.bin("==", R.get(R.call(_fn62, v_ps, R.num("2")), R.num("1")), "{")) then
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                do return R.call(_fn80, v_ps, v_text) end
             end
             if R.bin("==", v_text, "_") then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 do return R.list("pwild") end
             end
             if R.bin("==", v_kind, "num") then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 do return R.list("plit", R.list("num", v_text)) end
             end
             if R.bin("==", v_text, "^") then
-                do local unused = R.call(_fn57, v_ps) end
-                local v_name = R.call(_fn53, v_ps)
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                local v_name = R.call(_fn59, v_ps)
+                do local unused = R.call(_fn63, v_ps) end
                 do return R.list("plit", R.list("var", v_name)) end
             end
             if R.bin("==", v_text, "$") then
-                do local unused = R.call(_fn57, v_ps) end
-                local v_name = R.call(_fn53, v_ps)
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                local v_name = R.call(_fn59, v_ps)
+                do local unused = R.call(_fn63, v_ps) end
                 do return R.list("plit", R.list("var", v_name)) end
             end
             if ((R.bin("==", v_kind, "name") and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("1"), R.num("1")), "$")) and R.bin(">", R.call(P["len"], v_text), R.num("1"))) then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 do return R.list("plit", R.list("var", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("2"), R.call(P["len"], v_text)))) end
             end
             if R.bin("==", v_kind, "str") then
-                do local unused = R.call(_fn57, v_ps) end
-                if ((R.bin("==", R.call(_fn53, v_ps), "<>") or R.bin("==", R.call(_fn53, v_ps), "+")) or R.bin("==", R.call(_fn53, v_ps), "..")) then
-                    do local unused = R.call(_fn57, v_ps) end
-                    do return R.list("pprefix", R.list("str", v_text), R.call(_fn74, v_ps)) end
+                do local unused = R.call(_fn63, v_ps) end
+                if ((R.bin("==", R.call(_fn59, v_ps), "<>") or R.bin("==", R.call(_fn59, v_ps), "+")) or R.bin("==", R.call(_fn59, v_ps), "..")) then
+                    do local unused = R.call(_fn63, v_ps) end
+                    do return R.list("pprefix", R.list("str", v_text), R.call(_fn81, v_ps)) end
                 end
                 do return R.list("plit", R.list("str", v_text)) end
             end
             if R.bin("==", v_kind, "atom") then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("2"), R.call(P["len"], v_text))
                 do return R.list("plit", R.list("atom", v_name)) end
             end
             if (R.bin("==", v_text, "true") or R.bin("==", v_text, "false")) then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 do return R.list("plit", R.list("bool", v_text)) end
             end
             if R.bin("==", v_text, "None") then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 do return R.list("plit", R.list("none")) end
             end
             if R.bin("==", v_text, "[") then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 local v_items = R.list()
                 local v_rest = R.list()
-                if (not R.call(_fn58, v_ps, "]")) then
+                if (not R.call(_fn64, v_ps, "]")) then
                     while true do
-                        do local unused = R.call(P["push_back"], v_items, R.call(_fn74, v_ps)) end
-                        if R.call(_fn58, v_ps, "|") then
-                            v_rest = R.list(R.call(_fn74, v_ps))
-                            do local unused = R.call(_fn59, v_ps, "]") end
+                        do local unused = R.call(P["push_back"], v_items, R.call(_fn81, v_ps)) end
+                        if R.call(_fn64, v_ps, "|") then
+                            v_rest = R.list(R.call(_fn81, v_ps))
+                            do local unused = R.call(_fn66, v_ps, "]") end
                             do break end
                         end
-                        if (not R.call(_fn58, v_ps, ",")) then
-                            do local unused = R.call(_fn59, v_ps, "]") end
+                        if (not R.call(_fn64, v_ps, ",")) then
+                            do local unused = R.call(_fn66, v_ps, "]") end
                             do break end
                         end
                     end
@@ -4022,13 +4254,13 @@ _fn74 = R.fn("parse_pattern", function(...) local A,K=R.args(...)
                 do return R.list("plist", v_items, v_rest) end
             end
             if R.bin("==", v_text, "(") then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 local v_items = R.list()
-                if (not R.call(_fn58, v_ps, ")")) then
+                if (not R.call(_fn64, v_ps, ")")) then
                     while true do
-                        do local unused = R.call(P["push_back"], v_items, R.call(_fn74, v_ps)) end
-                        if (not R.call(_fn58, v_ps, ",")) then
-                            do local unused = R.call(_fn59, v_ps, ")") end
+                        do local unused = R.call(P["push_back"], v_items, R.call(_fn81, v_ps)) end
+                        if (not R.call(_fn64, v_ps, ",")) then
+                            do local unused = R.call(_fn66, v_ps, ")") end
                             do break end
                         end
                     end
@@ -4036,15 +4268,15 @@ _fn74 = R.fn("parse_pattern", function(...) local A,K=R.args(...)
                 do return R.list("ptuple", v_items) end
             end
             if R.bin("==", v_kind, "name") then
-                do local unused = R.call(_fn57, v_ps) end
-                if R.bin("==", R.call(_fn53, v_ps), "(") then
-                    do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                if R.bin("==", R.call(_fn59, v_ps), "(") then
+                    do local unused = R.call(_fn63, v_ps) end
                     local v_items = R.list()
-                    if (not R.call(_fn58, v_ps, ")")) then
+                    if (not R.call(_fn64, v_ps, ")")) then
                         while true do
-                            do local unused = R.call(P["push_back"], v_items, R.call(_fn74, v_ps)) end
-                            if (not R.call(_fn58, v_ps, ",")) then
-                                do local unused = R.call(_fn59, v_ps, ")") end
+                            do local unused = R.call(P["push_back"], v_items, R.call(_fn81, v_ps)) end
+                            if (not R.call(_fn64, v_ps, ",")) then
+                                do local unused = R.call(_fn66, v_ps, ")") end
                                 do break end
                             end
                         end
@@ -4053,15 +4285,15 @@ _fn74 = R.fn("parse_pattern", function(...) local A,K=R.args(...)
                 end
                 do return R.list("pvar", v_text) end
             end
-            do local unused = R.call(_fn51, R.bin("+", "bad pattern token ", v_text)) end
+            do local unused = R.call(_fn57, R.bin("+", "bad pattern token ", v_text)) end
             do return R.list("pwild") end
             do return R.None end
         end
     end
     error("no matching clause for parse_pattern")
 end)
-    _mod2["parse_pattern"] = _fn74
-_fn75 = R.fn("read_annotation", function(...) local A,K=R.args(...)
+    _mod2["parse_pattern"] = _fn81
+_fn82 = R.fn("read_annotation", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "mode"},false,false) then
@@ -4070,7 +4302,7 @@ _fn75 = R.fn("read_annotation", function(...) local A,K=R.args(...)
             local v_toks = R.list()
             local v_depth = R.num("0")
             while true do
-                local v_t = R.call(_fn52, v_ps)
+                local v_t = R.call(_fn58, v_ps)
                 local v_kind = R.get(v_t, R.num("0"))
                 local v_text = R.get(v_t, R.num("1"))
                 if (((R.bin("==", v_kind, "eof") or R.bin("==", v_kind, "nl")) or R.bin("==", v_kind, "indent")) or R.bin("==", v_kind, "dedent")) then
@@ -4096,7 +4328,7 @@ _fn75 = R.fn("read_annotation", function(...) local A,K=R.args(...)
                     v_depth = R.bin("-", v_depth, R.num("1"))
                 end
                 do local unused = R.call(P["push_back"], v_toks, v_text) end
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
             end
             do return v_toks end
             do return R.None end
@@ -4104,27 +4336,27 @@ _fn75 = R.fn("read_annotation", function(...) local A,K=R.args(...)
     end
     error("no matching clause for read_annotation")
 end)
-    _mod2["read_annotation"] = _fn75
-_fn76 = R.fn("parse_params", function(...) local A,K=R.args(...)
+    _mod2["read_annotation"] = _fn82
+_fn83 = R.fn("parse_params", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "closing"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_closing = R.patternArg(A,K,1, "closing")
-            do local unused = R.call(_fn59, v_ps, "(") end
+            do local unused = R.call(_fn66, v_ps, "(") end
             local v_params = R.list()
             local v_defaults = R.list()
             local v_rest = R.list()
             local v_kw = R.list()
             local v_shared = R.num("0")
-            if (not R.call(_fn58, v_ps, ")")) then
+            if (not R.call(_fn64, v_ps, ")")) then
                 while true do
-                    if (R.bin("==", R.call(_fn53, v_ps), "*") or R.bin("==", R.call(_fn53, v_ps), "**")) then
-                        local v_star = R.call(_fn53, v_ps)
-                        do local unused = R.call(_fn57, v_ps) end
-                        local v_pat = R.call(_fn74, v_ps)
-                        if R.call(_fn58, v_ps, ":") then
-                            v_pat = R.list("pann", v_pat, R.call(_fn75, v_ps, "param"))
+                    if (R.bin("==", R.call(_fn59, v_ps), "*") or R.bin("==", R.call(_fn59, v_ps), "**")) then
+                        local v_star = R.call(_fn59, v_ps)
+                        do local unused = R.call(_fn63, v_ps) end
+                        local v_pat = R.call(_fn81, v_ps)
+                        if R.call(_fn64, v_ps, ":") then
+                            v_pat = R.list("pann", v_pat, R.call(_fn82, v_ps, "param"))
                         end
                         if R.bin("==", v_star, "**") then
                             v_kw = v_pat
@@ -4132,10 +4364,10 @@ _fn76 = R.fn("parse_params", function(...) local A,K=R.args(...)
                             v_rest = v_pat
                         end
                     else
-                        do local unused = R.call(P["push_back"], v_params, R.call(_fn74, v_ps)) end
+                        do local unused = R.call(P["push_back"], v_params, R.call(_fn81, v_ps)) end
                         do local unused = R.call(P["push_back"], v_defaults, R.list()) end
-                        if R.call(_fn58, v_ps, ":") then
-                            local v_toks = R.call(_fn75, v_ps, "param")
+                        if R.call(_fn64, v_ps, ":") then
+                            local v_toks = R.call(_fn82, v_ps, "param")
                             local v_j = v_shared
                             while R.bin("<", v_j, R.call(P["len"], v_params)) do
                                 R.set(v_params, v_j, R.list("pann", R.get(v_params, v_j), v_toks))
@@ -4143,12 +4375,12 @@ _fn76 = R.fn("parse_params", function(...) local A,K=R.args(...)
                             end
                             v_shared = R.call(P["len"], v_params)
                         end
-                        if R.call(_fn58, v_ps, "\\\\") then
-                            R.set(v_defaults, R.bin("-", R.call(P["len"], v_defaults), R.num("1")), R.list(R.call(_fn90, v_ps)))
+                        if R.call(_fn64, v_ps, "\\\\") then
+                            R.set(v_defaults, R.bin("-", R.call(P["len"], v_defaults), R.num("1")), R.list(R.call(_fn97, v_ps)))
                         end
                     end
-                    if (not R.call(_fn58, v_ps, ",")) then
-                        do local unused = R.call(_fn59, v_ps, v_closing) end
+                    if (not R.call(_fn64, v_ps, ",")) then
+                        do local unused = R.call(_fn66, v_ps, v_closing) end
                         do break end
                     end
                 end
@@ -4159,8 +4391,8 @@ _fn76 = R.fn("parse_params", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_params")
 end)
-    _mod2["parse_params"] = _fn76
-_fn77 = R.fn("parse_closure_params", function(...) local A,K=R.args(...)
+    _mod2["parse_params"] = _fn83
+_fn84 = R.fn("parse_closure_params", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -4168,29 +4400,29 @@ _fn77 = R.fn("parse_closure_params", function(...) local A,K=R.args(...)
             local v_params = R.list()
             local v_rest = R.list()
             local v_kw = R.list()
-            if R.bin("==", R.call(_fn53, v_ps), "|") then
-                do local unused = R.call(_fn57, v_ps) end
+            if R.bin("==", R.call(_fn59, v_ps), "|") then
+                do local unused = R.call(_fn63, v_ps) end
                 do return R.list(v_params, v_rest, v_kw) end
             end
             while true do
-                if (R.bin("==", R.call(_fn53, v_ps), "*") or R.bin("==", R.call(_fn53, v_ps), "**")) then
-                    local v_star = R.call(_fn53, v_ps)
-                    do local unused = R.call(_fn57, v_ps) end
-                    local v_pat = R.call(_fn74, v_ps)
+                if (R.bin("==", R.call(_fn59, v_ps), "*") or R.bin("==", R.call(_fn59, v_ps), "**")) then
+                    local v_star = R.call(_fn59, v_ps)
+                    do local unused = R.call(_fn63, v_ps) end
+                    local v_pat = R.call(_fn81, v_ps)
                     if R.bin("==", v_star, "**") then
                         v_kw = v_pat
                     else
                         v_rest = v_pat
                     end
                 else
-                    local v_pat = R.call(_fn74, v_ps)
-                    if R.call(_fn58, v_ps, ":") then
-                        v_pat = R.list("pann", v_pat, R.call(_fn75, v_ps, "closure_param"))
+                    local v_pat = R.call(_fn81, v_ps)
+                    if R.call(_fn64, v_ps, ":") then
+                        v_pat = R.list("pann", v_pat, R.call(_fn82, v_ps, "closure_param"))
                     end
                     do local unused = R.call(P["push_back"], v_params, v_pat) end
                 end
-                if (not R.call(_fn58, v_ps, ",")) then
-                    do local unused = R.call(_fn59, v_ps, "|") end
+                if (not R.call(_fn64, v_ps, ",")) then
+                    do local unused = R.call(_fn66, v_ps, "|") end
                     do break end
                 end
             end
@@ -4200,17 +4432,17 @@ _fn77 = R.fn("parse_closure_params", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_closure_params")
 end)
-    _mod2["parse_closure_params"] = _fn77
-_fn78 = R.fn("parse_clause_generics", function(...) local A,K=R.args(...)
+    _mod2["parse_closure_params"] = _fn84
+_fn85 = R.fn("parse_clause_generics", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_gens = R.list()
-            while R.bin("==", R.call(_fn53, v_ps), "'") do
-                do local unused = R.call(_fn57, v_ps) end
-                local v_name = R.call(_fn53, v_ps)
-                do local unused = R.call(_fn57, v_ps) end
+            while R.bin("==", R.call(_fn59, v_ps), "'") do
+                do local unused = R.call(_fn63, v_ps) end
+                local v_name = R.call(_fn59, v_ps)
+                do local unused = R.call(_fn63, v_ps) end
                 do local unused = R.call(P["push_back"], v_gens, R.bin("+", "'", v_name)) end
             end
             do return v_gens end
@@ -4219,44 +4451,44 @@ _fn78 = R.fn("parse_clause_generics", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_clause_generics")
 end)
-    _mod2["parse_clause_generics"] = _fn78
-_fn79 = R.fn("parse_function", function(...) local A,K=R.args(...)
+    _mod2["parse_clause_generics"] = _fn85
+_fn86 = R.fn("parse_function", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "decorators", "doc"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_decorators = R.patternArg(A,K,1, "decorators")
             local v_doc = R.patternArg(A,K,2, "doc")
-            local v_kind = R.call(_fn53, v_ps)
-            do local unused = R.call(_fn57, v_ps) end
-            local v_name = R.call(_fn53, v_ps)
-            do local unused = R.call(_fn57, v_ps) end
+            local v_kind = R.call(_fn59, v_ps)
+            do local unused = R.call(_fn63, v_ps) end
+            local v_name = R.call(_fn59, v_ps)
+            do local unused = R.call(_fn63, v_ps) end
             local v_clauses = R.list()
             while true do
-                local v_gens = R.call(_fn78, v_ps)
-                if R.bin("!=", R.call(_fn53, v_ps), "(") then
-                    do local unused = R.call(_fn51, "expected function parameters") end
+                local v_gens = R.call(_fn85, v_ps)
+                if R.bin("!=", R.call(_fn59, v_ps), "(") then
+                    do local unused = R.call(_fn57, "expected function parameters") end
                     do break end
                 end
-                local v_parsed = R.call(_fn76, v_ps, ")")
+                local v_parsed = R.call(_fn83, v_ps, ")")
                 local v_params = R.get(v_parsed, R.num("0"))
                 local v_defaults = R.get(v_parsed, R.num("1"))
                 local v_rest = R.get(v_parsed, R.num("2"))
                 local v_kw = R.get(v_parsed, R.num("3"))
                 local v_result_tokens = R.list()
-                if R.call(_fn58, v_ps, ":") then
-                    v_result_tokens = R.call(_fn75, v_ps, "return")
+                if R.call(_fn64, v_ps, ":") then
+                    v_result_tokens = R.call(_fn82, v_ps, "return")
                 end
                 local v_guard = R.list()
-                if R.call(_fn58, v_ps, "when") then
-                    v_guard = R.list(R.call(_fn90, v_ps))
+                if R.call(_fn64, v_ps, "when") then
+                    v_guard = R.list(R.call(_fn97, v_ps))
                 end
-                do local unused = R.call(_fn59, v_ps, "=") end
-                local v_body = R.call(_fn68, v_ps)
+                do local unused = R.call(_fn66, v_ps, "=") end
+                local v_body = R.call(_fn75, v_ps)
                 do local unused = R.call(P["push_back"], v_clauses, R.list(v_params, v_defaults, v_guard, v_body, v_result_tokens, v_gens, v_rest, v_kw)) end
-                if (((R.bin("==", R.call(_fn53, v_ps), "fun") or R.bin("==", R.call(_fn53, v_ps), "op")) and R.bin("==", R.call(_fn53, v_ps), v_kind)) and R.bin("==", R.call(_fn55, v_ps), v_name)) then
-                    do local unused = R.call(_fn57, v_ps) end
-                    do local unused = R.call(_fn57, v_ps) end
+                if (((R.bin("==", R.call(_fn59, v_ps), "fun") or R.bin("==", R.call(_fn59, v_ps), "op")) and R.bin("==", R.call(_fn59, v_ps), v_kind)) and R.bin("==", R.call(_fn61, v_ps), v_name)) then
+                    do local unused = R.call(_fn63, v_ps) end
+                    do local unused = R.call(_fn63, v_ps) end
                 else
                     do break end
                 end
@@ -4267,61 +4499,61 @@ _fn79 = R.fn("parse_function", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_function")
 end)
-    _mod2["parse_function"] = _fn79
-_fn80 = R.fn("parse_typedef", function(...) local A,K=R.args(...)
+    _mod2["parse_function"] = _fn86
+_fn87 = R.fn("parse_typedef", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn57, v_ps) end
-            local v_name = R.call(_fn53, v_ps)
-            do local unused = R.call(_fn57, v_ps) end
+            do local unused = R.call(_fn63, v_ps) end
+            local v_name = R.call(_fn59, v_ps)
+            do local unused = R.call(_fn63, v_ps) end
             local v_params = R.list()
-            while R.bin("==", R.call(_fn53, v_ps), "'") do
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(P["push_back"], v_params, R.bin("+", "'", R.call(_fn53, v_ps))) end
-                do local unused = R.call(_fn57, v_ps) end
+            while R.bin("==", R.call(_fn59, v_ps), "'") do
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(P["push_back"], v_params, R.bin("+", "'", R.call(_fn59, v_ps))) end
+                do local unused = R.call(_fn63, v_ps) end
             end
-            do local unused = R.call(_fn59, v_ps, "=") end
-            local v_toks = R.call(_fn75, v_ps, "typedef")
-            do local unused = R.call(_fn61, v_ps) end
+            do local unused = R.call(_fn66, v_ps, "=") end
+            local v_toks = R.call(_fn82, v_ps, "typedef")
+            do local unused = R.call(_fn68, v_ps) end
             do return R.list("typedef", v_name, v_params, v_toks) end
             do return R.None end
         end
     end
     error("no matching clause for parse_typedef")
 end)
-    _mod2["parse_typedef"] = _fn80
-_fn81 = R.fn("parse_use", function(...) local A,K=R.args(...)
+    _mod2["parse_typedef"] = _fn87
+_fn88 = R.fn("parse_use", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn57, v_ps) end
-            local v_segs = R.list(R.list("name", R.call(_fn53, v_ps)))
-            do local unused = R.call(_fn57, v_ps) end
+            do local unused = R.call(_fn63, v_ps) end
+            local v_segs = R.list(R.list("name", R.call(_fn59, v_ps)))
+            do local unused = R.call(_fn63, v_ps) end
             while true do
-                if R.bin("==", R.call(_fn53, v_ps), "...") then
-                    do local unused = R.call(_fn57, v_ps) end
+                if R.bin("==", R.call(_fn59, v_ps), "...") then
+                    do local unused = R.call(_fn63, v_ps) end
                     do local unused = R.call(P["push_back"], v_segs, R.list("all")) end
                     do break end
                 end
-                if (not R.call(_fn58, v_ps, ".")) then
+                if (not R.call(_fn64, v_ps, ".")) then
                     do break end
                 end
-                if R.bin("==", R.call(_fn53, v_ps), "...") then
-                    do local unused = R.call(_fn57, v_ps) end
+                if R.bin("==", R.call(_fn59, v_ps), "...") then
+                    do local unused = R.call(_fn63, v_ps) end
                     do local unused = R.call(P["push_back"], v_segs, R.list("all")) end
                     do break end
                 end
-                if R.call(_fn58, v_ps, "{") then
+                if R.call(_fn64, v_ps, "{") then
                     local v_parts = R.list()
-                    if (not R.call(_fn58, v_ps, "}")) then
+                    if (not R.call(_fn64, v_ps, "}")) then
                         while true do
-                            do local unused = R.call(P["push_back"], v_parts, R.call(_fn53, v_ps)) end
-                            do local unused = R.call(_fn57, v_ps) end
-                            if (not R.call(_fn58, v_ps, ",")) then
-                                do local unused = R.call(_fn59, v_ps, "}") end
+                            do local unused = R.call(P["push_back"], v_parts, R.call(_fn59, v_ps)) end
+                            do local unused = R.call(_fn63, v_ps) end
+                            if (not R.call(_fn64, v_ps, ",")) then
+                                do local unused = R.call(_fn66, v_ps, "}") end
                                 do break end
                             end
                         end
@@ -4329,35 +4561,35 @@ _fn81 = R.fn("parse_use", function(...) local A,K=R.args(...)
                     do local unused = R.call(P["push_back"], v_segs, R.list("group", v_parts)) end
                     do break end
                 end
-                do local unused = R.call(P["push_back"], v_segs, R.list("name", R.call(_fn53, v_ps))) end
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(P["push_back"], v_segs, R.list("name", R.call(_fn59, v_ps))) end
+                do local unused = R.call(_fn63, v_ps) end
             end
-            do local unused = R.call(_fn61, v_ps) end
+            do local unused = R.call(_fn68, v_ps) end
             do return R.list("use", v_segs) end
             do return R.None end
         end
     end
     error("no matching clause for parse_use")
 end)
-    _mod2["parse_use"] = _fn81
-_fn82 = R.fn("parse_mod", function(...) local A,K=R.args(...)
+    _mod2["parse_use"] = _fn88
+_fn89 = R.fn("parse_mod", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn57, v_ps) end
-            local v_name = R.call(_fn53, v_ps)
-            do local unused = R.call(_fn57, v_ps) end
-            do local unused = R.call(_fn59, v_ps, ":") end
-            local v_body = R.call(_fn68, v_ps)
+            do local unused = R.call(_fn63, v_ps) end
+            local v_name = R.call(_fn59, v_ps)
+            do local unused = R.call(_fn63, v_ps) end
+            do local unused = R.call(_fn66, v_ps, ":") end
+            local v_body = R.call(_fn75, v_ps)
             do return R.list("mod", v_name, v_body) end
             do return R.None end
         end
     end
     error("no matching clause for parse_mod")
 end)
-    _mod2["parse_mod"] = _fn82
-_fn83 = R.fn("label_active", function(...) local A,K=R.args(...)
+    _mod2["parse_mod"] = _fn89
+_fn90 = R.fn("label_active", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "name"},false,false) then
@@ -4378,8 +4610,8 @@ _fn83 = R.fn("label_active", function(...) local A,K=R.args(...)
     end
     error("no matching clause for label_active")
 end)
-    _mod2["label_active"] = _fn83
-_fn84 = R.fn("scan_top_assign", function(...) local A,K=R.args(...)
+    _mod2["label_active"] = _fn90
+_fn91 = R.fn("scan_top_assign", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "want"},false,false) then
@@ -4411,35 +4643,35 @@ _fn84 = R.fn("scan_top_assign", function(...) local A,K=R.args(...)
     end
     error("no matching clause for scan_top_assign")
 end)
-    _mod2["scan_top_assign"] = _fn84
-_fn85 = R.fn("parse_arg_list", function(...) local A,K=R.args(...)
+    _mod2["scan_top_assign"] = _fn91
+_fn92 = R.fn("parse_arg_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_args = R.list()
-            if R.call(_fn58, v_ps, ")") then
+            if R.call(_fn64, v_ps, ")") then
                 do return v_args end
             end
             while true do
-                if R.call(_fn58, v_ps, "*") then
-                    do local unused = R.call(P["push_back"], v_args, R.list("spread", R.call(_fn90, v_ps))) end
-                elseif R.call(_fn58, v_ps, "**") then
-                    do local unused = R.call(P["push_back"], v_args, R.list("kwspread", R.call(_fn90, v_ps))) end
-                elseif (R.bin("==", R.call(_fn54, v_ps), "name") and R.bin("==", R.call(_fn55, v_ps), "=")) then
-                    local v_arg_name = R.call(_fn53, v_ps)
-                    do local unused = R.call(_fn57, v_ps) end
-                    do local unused = R.call(_fn57, v_ps) end
-                    do local unused = R.call(P["push_back"], v_args, R.list("named", v_arg_name, R.call(_fn90, v_ps))) end
+                if R.call(_fn64, v_ps, "*") then
+                    do local unused = R.call(P["push_back"], v_args, R.list("spread", R.call(_fn97, v_ps))) end
+                elseif R.call(_fn64, v_ps, "**") then
+                    do local unused = R.call(P["push_back"], v_args, R.list("kwspread", R.call(_fn97, v_ps))) end
+                elseif (R.bin("==", R.call(_fn60, v_ps), "name") and R.bin("==", R.call(_fn61, v_ps), "=")) then
+                    local v_arg_name = R.call(_fn59, v_ps)
+                    do local unused = R.call(_fn63, v_ps) end
+                    do local unused = R.call(_fn63, v_ps) end
+                    do local unused = R.call(P["push_back"], v_args, R.list("named", v_arg_name, R.call(_fn97, v_ps))) end
                 else
-                    do local unused = R.call(P["push_back"], v_args, R.call(_fn90, v_ps)) end
+                    do local unused = R.call(P["push_back"], v_args, R.call(_fn97, v_ps)) end
                 end
-                if R.call(_fn58, v_ps, ",") then
-                    if R.call(_fn58, v_ps, ")") then
+                if R.call(_fn64, v_ps, ",") then
+                    if R.call(_fn64, v_ps, ")") then
                         do break end
                     end
                 else
-                    do local unused = R.call(_fn59, v_ps, ")") end
+                    do local unused = R.call(_fn66, v_ps, ")") end
                     do break end
                 end
             end
@@ -4449,18 +4681,18 @@ _fn85 = R.fn("parse_arg_list", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_arg_list")
 end)
-    _mod2["parse_arg_list"] = _fn85
-_fn86 = R.fn("parse_decorator_expr", function(...) local A,K=R.args(...)
+    _mod2["parse_arg_list"] = _fn92
+_fn93 = R.fn("parse_decorator_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(_fn52, v_ps)
-            do local unused = R.call(_fn57, v_ps) end
+            local v_t = R.call(_fn58, v_ps)
+            do local unused = R.call(_fn63, v_ps) end
             local v_node = R.list("var", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, R.get(v_t, R.num("1")), R.num("2"), R.call(P["len"], R.get(v_t, R.num("1")))))
-            if R.bin("==", R.call(_fn53, v_ps), "(") then
-                do local unused = R.call(_fn57, v_ps) end
-                v_node = R.list("call", v_node, R.call(_fn85, v_ps))
+            if R.bin("==", R.call(_fn59, v_ps), "(") then
+                do local unused = R.call(_fn63, v_ps) end
+                v_node = R.list("call", v_node, R.call(_fn92, v_ps))
             end
             do return v_node end
             do return R.None end
@@ -4468,8 +4700,8 @@ _fn86 = R.fn("parse_decorator_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_decorator_expr")
 end)
-    _mod2["parse_decorator_expr"] = _fn86
-_fn87 = R.fn("scan_send", function(...) local A,K=R.args(...)
+    _mod2["parse_decorator_expr"] = _fn93
+_fn94 = R.fn("scan_send", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -4494,7 +4726,7 @@ _fn87 = R.fn("scan_send", function(...) local A,K=R.args(...)
                             do return false end
                         end
                         local v_prev = R.get(R.get(v_toks, R.bin("-", v_i, R.num("1"))), R.num("1"))
-                        if ((R.bin("!=", R.call(_fn66, v_prev), R.num("0")) or R.bin("==", v_prev, "not")) or R.bin("==", v_prev, "!")) then
+                        if ((R.bin("!=", R.call(_fn73, v_prev), R.num("0")) or R.bin("==", v_prev, "not")) or R.bin("==", v_prev, "!")) then
                             do local unused = R.None end
                         else
                             do return true end
@@ -4515,253 +4747,253 @@ _fn87 = R.fn("scan_send", function(...) local A,K=R.args(...)
     end
     error("no matching clause for scan_send")
 end)
-    _mod2["scan_send"] = _fn87
-_fn88 = R.fn("parse_select", function(...) local A,K=R.args(...)
+    _mod2["scan_send"] = _fn94
+_fn95 = R.fn("parse_select", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn57, v_ps) end
-            do local unused = R.call(_fn59, v_ps, ":") end
-            do local unused = R.call(_fn60, v_ps, "nl") end
-            do local unused = R.call(_fn60, v_ps, "indent") end
+            do local unused = R.call(_fn63, v_ps) end
+            do local unused = R.call(_fn66, v_ps, ":") end
+            do local unused = R.call(_fn67, v_ps, "nl") end
+            do local unused = R.call(_fn67, v_ps, "indent") end
             local v_cases = R.list()
-            while (R.bin("!=", R.call(_fn54, v_ps), "dedent") and R.bin("!=", R.call(_fn54, v_ps), "eof")) do
-                if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                    do local unused = R.call(_fn57, v_ps) end
-                elseif R.bin("==", R.call(_fn53, v_ps), "default") then
-                    do local unused = R.call(_fn57, v_ps) end
-                    do local unused = R.call(_fn59, v_ps, ":") end
-                    local v_body = R.call(_fn68, v_ps)
+            while (R.bin("!=", R.call(_fn60, v_ps), "dedent") and R.bin("!=", R.call(_fn60, v_ps), "eof")) do
+                if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                    do local unused = R.call(_fn63, v_ps) end
+                elseif R.bin("==", R.call(_fn59, v_ps), "default") then
+                    do local unused = R.call(_fn63, v_ps) end
+                    do local unused = R.call(_fn66, v_ps, ":") end
+                    local v_body = R.call(_fn75, v_ps)
                     do local unused = R.call(P["push_back"], v_cases, R.list("default", v_body)) end
                 else
-                    do local unused = R.call(_fn59, v_ps, "case") end
-                    if (R.bin("==", R.call(_fn54, v_ps), "name") and R.bin("==", R.call(_fn55, v_ps), ":=")) then
-                        local v_bind = R.call(_fn53, v_ps)
-                        do local unused = R.call(_fn57, v_ps) end
-                        do local unused = R.call(_fn57, v_ps) end
-                        local v_recv = R.call(_fn90, v_ps)
-                        do local unused = R.call(_fn59, v_ps, ":") end
-                        local v_body = R.call(_fn68, v_ps)
+                    do local unused = R.call(_fn66, v_ps, "case") end
+                    if (R.bin("==", R.call(_fn60, v_ps), "name") and R.bin("==", R.call(_fn61, v_ps), ":=")) then
+                        local v_bind = R.call(_fn59, v_ps)
+                        do local unused = R.call(_fn63, v_ps) end
+                        do local unused = R.call(_fn63, v_ps) end
+                        local v_recv = R.call(_fn97, v_ps)
+                        do local unused = R.call(_fn66, v_ps, ":") end
+                        local v_body = R.call(_fn75, v_ps)
                         do local unused = R.call(P["push_back"], v_cases, R.list("recv", v_bind, R.get(v_recv, R.num("1")), v_body)) end
                     else
-                        local v_first = R.call(_fn90, v_ps)
-                        if R.bin("==", R.call(_fn53, v_ps), "<-") then
-                            do local unused = R.call(_fn57, v_ps) end
-                            local v_val = R.call(_fn90, v_ps)
-                            do local unused = R.call(_fn59, v_ps, ":") end
-                            local v_body = R.call(_fn68, v_ps)
+                        local v_first = R.call(_fn97, v_ps)
+                        if R.bin("==", R.call(_fn59, v_ps), "<-") then
+                            do local unused = R.call(_fn63, v_ps) end
+                            local v_val = R.call(_fn97, v_ps)
+                            do local unused = R.call(_fn66, v_ps, ":") end
+                            local v_body = R.call(_fn75, v_ps)
                             do local unused = R.call(P["push_back"], v_cases, R.list("send", v_first, v_val, v_body)) end
                         else
-                            do local unused = R.call(_fn59, v_ps, ":") end
-                            local v_body = R.call(_fn68, v_ps)
+                            do local unused = R.call(_fn66, v_ps, ":") end
+                            local v_body = R.call(_fn75, v_ps)
                             if R.bin("==", R.get(v_first, R.num("0")), "receive") then
                                 do local unused = R.call(P["push_back"], v_cases, R.list("recv", "", R.get(v_first, R.num("1")), v_body)) end
                             else
-                                do local unused = R.call(_fn51, "invalid select case") end
+                                do local unused = R.call(_fn57, "invalid select case") end
                             end
                         end
                     end
                 end
             end
-            do local unused = R.call(_fn60, v_ps, "dedent") end
+            do local unused = R.call(_fn67, v_ps, "dedent") end
             do return R.list("select", v_cases) end
             do return R.None end
         end
     end
     error("no matching clause for parse_select")
 end)
-    _mod2["parse_select"] = _fn88
-_fn89 = R.fn("parse_statement", function(...) local A,K=R.args(...)
+    _mod2["parse_select"] = _fn95
+_fn96 = R.fn("parse_statement", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(_fn52, v_ps)
+            local v_t = R.call(_fn58, v_ps)
             local v_text = R.get(v_t, R.num("1"))
-            local v_doc = R.call(_fn63, v_ps)
+            local v_doc = R.call(_fn70, v_ps)
             local v_decorators = R.list()
             if ((R.bin("==", R.get(v_t, R.num("0")), "atom") and R.bin(">", R.call(P["len"], v_text), R.num("1"))) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("1"), R.num("1")), "@")) then
-                while ((R.bin("==", R.call(_fn54, v_ps), "atom") and R.bin(">", R.call(P["len"], R.call(_fn53, v_ps)), R.num("1"))) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, R.call(_fn53, v_ps), R.num("1"), R.num("1")), "@")) do
-                    do local unused = R.call(P["push_back"], v_decorators, R.call(_fn86, v_ps)) end
-                    if R.call(_fn58, v_ps, ";") then
+                while ((R.bin("==", R.call(_fn60, v_ps), "atom") and R.bin(">", R.call(P["len"], R.call(_fn59, v_ps)), R.num("1"))) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, R.call(_fn59, v_ps), R.num("1"), R.num("1")), "@")) do
+                    do local unused = R.call(P["push_back"], v_decorators, R.call(_fn93, v_ps)) end
+                    if R.call(_fn64, v_ps, ";") then
                         do local unused = R.None end
                     end
-                    while R.bin("==", R.call(_fn54, v_ps), "nl") do
-                        do local unused = R.call(_fn57, v_ps) end
+                    while R.bin("==", R.call(_fn60, v_ps), "nl") do
+                        do local unused = R.call(_fn63, v_ps) end
                     end
                 end
-                if (R.bin("==", R.call(_fn53, v_ps), "fun") or R.bin("==", R.call(_fn53, v_ps), "op")) then
-                    do return R.call(_fn79, v_ps, v_decorators, v_doc) end
+                if (R.bin("==", R.call(_fn59, v_ps), "fun") or R.bin("==", R.call(_fn59, v_ps), "op")) then
+                    do return R.call(_fn86, v_ps, v_decorators, v_doc) end
                 end
-                if (R.bin("==", R.call(_fn54, v_ps), "name") and R.bin("==", R.call(_fn55, v_ps), ":=")) then
-                    local v_name = R.call(_fn53, v_ps)
-                    do local unused = R.call(_fn57, v_ps) end
-                    do local unused = R.call(_fn57, v_ps) end
-                    local v_val = R.call(_fn90, v_ps)
-                    do local unused = R.call(_fn61, v_ps) end
+                if (R.bin("==", R.call(_fn60, v_ps), "name") and R.bin("==", R.call(_fn61, v_ps), ":=")) then
+                    local v_name = R.call(_fn59, v_ps)
+                    do local unused = R.call(_fn63, v_ps) end
+                    do local unused = R.call(_fn63, v_ps) end
+                    local v_val = R.call(_fn97, v_ps)
+                    do local unused = R.call(_fn68, v_ps) end
                     do return R.list("decl", v_name, R.list("decorate", v_decorators, v_val)) end
                 end
-                do local unused = R.call(_fn51, "expected function or declaration after decorator") end
+                do local unused = R.call(_fn57, "expected function or declaration after decorator") end
             end
             if R.bin("==", v_text, "use") then
-                do return R.call(_fn81, v_ps) end
-            end
-            if R.bin("==", v_text, "typedef") then
-                do return R.call(_fn80, v_ps) end
-            end
-            if R.bin("==", v_text, "select") then
                 do return R.call(_fn88, v_ps) end
             end
+            if R.bin("==", v_text, "typedef") then
+                do return R.call(_fn87, v_ps) end
+            end
+            if R.bin("==", v_text, "select") then
+                do return R.call(_fn95, v_ps) end
+            end
             if R.bin("==", v_text, "mod") then
-                do return R.call(_fn82, v_ps) end
+                do return R.call(_fn89, v_ps) end
             end
             if (R.bin("==", v_text, "fun") or R.bin("==", v_text, "op")) then
-                do return R.call(_fn79, v_ps, v_decorators, v_doc) end
+                do return R.call(_fn86, v_ps, v_decorators, v_doc) end
             end
             if R.bin("==", v_text, "yield") then
-                do local unused = R.call(_fn57, v_ps) end
-                if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                    do local unused = R.call(_fn60, v_ps, "nl") end
+                do local unused = R.call(_fn63, v_ps) end
+                if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                    do local unused = R.call(_fn67, v_ps, "nl") end
                     do return R.list("yield", R.list("none")) end
                 end
-                local v_e = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn61, v_ps) end
+                local v_e = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("yield", v_e) end
             end
             if R.bin("==", v_text, "go") then
-                do local unused = R.call(_fn57, v_ps) end
-                local v_e = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn61, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                local v_e = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("go", v_e) end
             end
-            if (((R.bin("==", R.get(v_t, R.num("0")), "name") or R.bin("==", v_text, "block")) and R.bin("==", R.call(_fn55, v_ps), ":")) and R.bin("==", R.get(R.call(_fn56, v_ps, R.num("2")), R.num("0")), "nl")) then
+            if (((R.bin("==", R.get(v_t, R.num("0")), "name") or R.bin("==", v_text, "block")) and R.bin("==", R.call(_fn61, v_ps), ":")) and R.bin("==", R.get(R.call(_fn62, v_ps, R.num("2")), R.num("0")), "nl")) then
                 local v_label = v_text
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 if R.bin("<", R.call(P["len"], v_ps), R.num("4")) then
                     do local unused = R.call(P["push_back"], v_ps, R.list()) end
                 end
                 do local unused = R.call(P["push_back"], R.get(v_ps, R.num("3")), v_label) end
-                local v_body = R.call(_fn68, v_ps)
+                local v_body = R.call(_fn75, v_ps)
                 do local unused = R.call(P["remove"], R.get(v_ps, R.num("3")), R.bin("-", R.call(P["len"], R.get(v_ps, R.num("3"))), R.num("1"))) end
                 do return R.list("labeled", v_label, v_body) end
             end
             if R.bin("==", v_text, "if") then
-                do return R.call(_fn69, v_ps) end
+                do return R.call(_fn76, v_ps) end
             end
             if R.bin("==", v_text, "while") then
-                do return R.call(_fn70, v_ps) end
+                do return R.call(_fn77, v_ps) end
             end
             if (R.bin("==", v_text, "for") or R.bin("==", v_text, "efor")) then
-                do return R.call(_fn72, v_ps, v_text) end
+                do return R.call(_fn79, v_ps, v_text) end
             end
             if R.bin("==", v_text, "return") then
-                do local unused = R.call(_fn57, v_ps) end
-                if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                    do local unused = R.call(_fn60, v_ps, "nl") end
+                do local unused = R.call(_fn63, v_ps) end
+                if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                    do local unused = R.call(_fn67, v_ps, "nl") end
                     do return R.list("return", R.list("none")) end
                 end
-                local v_e = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn61, v_ps) end
+                local v_e = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("return", v_e) end
             end
             if R.bin("==", v_text, "break") then
-                do local unused = R.call(_fn57, v_ps) end
-                if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                    do local unused = R.call(_fn60, v_ps, "nl") end
+                do local unused = R.call(_fn63, v_ps) end
+                if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                    do local unused = R.call(_fn67, v_ps, "nl") end
                     do return R.list("break") end
                 end
-                local v_nxt = R.call(_fn52, v_ps)
-                if ((R.bin("==", R.get(v_nxt, R.num("0")), "name") and R.bin("==", R.get(R.call(_fn56, v_ps, R.num("1")), R.num("0")), "nl")) and R.call(_fn83, v_ps, R.get(v_nxt, R.num("1")))) then
-                    do local unused = R.call(_fn57, v_ps) end
-                    do local unused = R.call(_fn61, v_ps) end
+                local v_nxt = R.call(_fn58, v_ps)
+                if ((R.bin("==", R.get(v_nxt, R.num("0")), "name") and R.bin("==", R.get(R.call(_fn62, v_ps, R.num("1")), R.num("0")), "nl")) and R.call(_fn90, v_ps, R.get(v_nxt, R.num("1")))) then
+                    do local unused = R.call(_fn63, v_ps) end
+                    do local unused = R.call(_fn68, v_ps) end
                     do return R.list("break_label", R.get(v_nxt, R.num("1"))) end
                 end
-                local v_e = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn61, v_ps) end
+                local v_e = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("break_value", v_e) end
             end
-            if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn55, v_ps), ":=")) then
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn57, v_ps) end
-                local v_e = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn61, v_ps) end
+            if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn61, v_ps), ":=")) then
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                local v_e = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("decl", v_text, v_e) end
             end
-            if R.call(_fn87, v_ps) then
-                local v_ch = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn59, v_ps, "<-") end
-                local v_val = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn61, v_ps) end
+            if R.call(_fn94, v_ps) then
+                local v_ch = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn66, v_ps, "<-") end
+                local v_val = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("send", v_ch, v_val) end
             end
-            if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn55, v_ps), ":")) then
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn57, v_ps) end
-                local v_toks = R.call(_fn75, v_ps, "decl")
+            if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn61, v_ps), ":")) then
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                local v_toks = R.call(_fn82, v_ps, "decl")
                 if R.bin("==", R.call(P["len"], v_toks), R.num("0")) then
-                    do local unused = R.call(_fn51, "empty type annotation") end
+                    do local unused = R.call(_fn57, "empty type annotation") end
                 end
-                if ((not R.call(_fn58, v_ps, "=")) and (not R.call(_fn58, v_ps, ":="))) then
-                    do local unused = R.call(_fn51, "expected = after type annotation") end
+                if ((not R.call(_fn64, v_ps, "=")) and (not R.call(_fn64, v_ps, ":="))) then
+                    do local unused = R.call(_fn57, "expected = after type annotation") end
                 end
-                local v_e = R.call(_fn90, v_ps)
+                local v_e = R.call(_fn97, v_ps)
                 if ((R.bin(">", R.call(P["len"], v_toks), R.num("0")) and R.bin("==", R.get(v_e, R.num("0")), "maplit")) and R.bin("==", R.get(v_e, R.num("1")), "")) then
                     R.set(v_e, R.num("1"), R.get(v_toks, R.num("0")))
                 end
-                do local unused = R.call(_fn61, v_ps) end
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("decl_typed", v_text, v_toks, v_e) end
             end
-            if R.call(_fn84, v_ps, ":=") then
-                local v_pat = R.call(_fn71, v_ps)
-                do local unused = R.call(_fn59, v_ps, ":=") end
-                local v_e = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn61, v_ps) end
+            if R.call(_fn91, v_ps, ":=") then
+                local v_pat = R.call(_fn78, v_ps)
+                do local unused = R.call(_fn66, v_ps, ":=") end
+                local v_e = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("destructure", v_pat, v_e) end
             end
-            local v_e = R.call(_fn90, v_ps)
-            if R.bin("==", R.call(_fn53, v_ps), "=") then
-                do local unused = R.call(_fn57, v_ps) end
-                local v_val = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn61, v_ps) end
+            local v_e = R.call(_fn97, v_ps)
+            if R.bin("==", R.call(_fn59, v_ps), "=") then
+                do local unused = R.call(_fn63, v_ps) end
+                local v_val = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn68, v_ps) end
                 do return R.list("assign", v_e, v_val) end
             end
-            do local unused = R.call(_fn61, v_ps) end
+            do local unused = R.call(_fn68, v_ps) end
             do return R.list("expr", v_e) end
             do return R.None end
         end
     end
     error("no matching clause for parse_statement")
 end)
-    _mod2["parse_statement"] = _fn89
-_fn90 = R.fn("parse_expr", function(...) local A,K=R.args(...)
+    _mod2["parse_statement"] = _fn96
+_fn97 = R.fn("parse_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do return R.call(_fn91, v_ps, R.num("1")) end
+            do return R.call(_fn98, v_ps, R.num("1")) end
             do return R.None end
         end
     end
     error("no matching clause for parse_expr")
 end)
-    _mod2["parse_expr"] = _fn90
-_fn91 = R.fn("parse_binary", function(...) local A,K=R.args(...)
+    _mod2["parse_expr"] = _fn97
+_fn98 = R.fn("parse_binary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "minp"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_minp = R.patternArg(A,K,1, "minp")
-            local v_left = R.call(_fn92, v_ps)
+            local v_left = R.call(_fn99, v_ps)
             while true do
-                local v_oper = R.call(_fn53, v_ps)
-                local v_p = R.call(_fn66, v_oper)
+                local v_oper = R.call(_fn59, v_ps)
+                local v_p = R.call(_fn73, v_oper)
                 if (R.bin("==", v_p, R.num("0")) or R.bin("<", v_p, v_minp)) then
                     do break end
                 end
-                do local unused = R.call(_fn57, v_ps) end
-                local v_right = R.call(_fn91, v_ps, R.bin("+", v_p, R.num("1")))
+                do local unused = R.call(_fn63, v_ps) end
+                local v_right = R.call(_fn98, v_ps, R.bin("+", v_p, R.num("1")))
                 v_left = R.list("binary", v_oper, v_left, v_right)
             end
             do return v_left end
@@ -4770,51 +5002,51 @@ _fn91 = R.fn("parse_binary", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_binary")
 end)
-    _mod2["parse_binary"] = _fn91
-_fn92 = R.fn("parse_unary", function(...) local A,K=R.args(...)
+    _mod2["parse_binary"] = _fn98
+_fn99 = R.fn("parse_unary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(_fn53, v_ps)
+            local v_t = R.call(_fn59, v_ps)
             if ((R.bin("==", v_t, "-") or R.bin("==", v_t, "not")) or R.bin("==", v_t, "!")) then
-                do local unused = R.call(_fn57, v_ps) end
-                do return R.list("unary", v_t, R.call(_fn92, v_ps)) end
+                do local unused = R.call(_fn63, v_ps) end
+                do return R.list("unary", v_t, R.call(_fn99, v_ps)) end
             end
             if R.bin("==", v_t, "<-") then
-                do local unused = R.call(_fn57, v_ps) end
-                do return R.list("receive", R.call(_fn93, v_ps)) end
+                do local unused = R.call(_fn63, v_ps) end
+                do return R.list("receive", R.call(_fn100, v_ps)) end
             end
-            do return R.call(_fn93, v_ps) end
+            do return R.call(_fn100, v_ps) end
             do return R.None end
         end
     end
     error("no matching clause for parse_unary")
 end)
-    _mod2["parse_unary"] = _fn92
-_fn93 = R.fn("parse_postfix", function(...) local A,K=R.args(...)
+    _mod2["parse_unary"] = _fn99
+_fn100 = R.fn("parse_postfix", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_e = R.call(_fn100, v_ps)
+            local v_e = R.call(_fn107, v_ps)
             while true do
-                if R.bin("==", R.call(_fn53, v_ps), "(") then
-                    do local unused = R.call(_fn57, v_ps) end
-                    local v_args = R.call(_fn85, v_ps)
+                if R.bin("==", R.call(_fn59, v_ps), "(") then
+                    do local unused = R.call(_fn63, v_ps) end
+                    local v_args = R.call(_fn92, v_ps)
                     v_e = R.list("call", v_e, v_args)
-                elseif R.bin("==", R.call(_fn53, v_ps), ".") then
-                    do local unused = R.call(_fn57, v_ps) end
-                    local v_name = R.call(_fn53, v_ps)
-                    do local unused = R.call(_fn57, v_ps) end
+                elseif R.bin("==", R.call(_fn59, v_ps), ".") then
+                    do local unused = R.call(_fn63, v_ps) end
+                    local v_name = R.call(_fn59, v_ps)
+                    do local unused = R.call(_fn63, v_ps) end
                     v_e = R.list("field", v_e, v_name)
-                elseif R.bin("==", R.call(_fn53, v_ps), "[") then
-                    do local unused = R.call(_fn57, v_ps) end
-                    local v_key = R.call(_fn90, v_ps)
-                    do local unused = R.call(_fn59, v_ps, "]") end
+                elseif R.bin("==", R.call(_fn59, v_ps), "[") then
+                    do local unused = R.call(_fn63, v_ps) end
+                    local v_key = R.call(_fn97, v_ps)
+                    do local unused = R.call(_fn66, v_ps, "]") end
                     v_e = R.list("index", v_e, v_key)
-                elseif R.bin("==", R.call(_fn53, v_ps), "?") then
-                    do local unused = R.call(_fn57, v_ps) end
+                elseif R.bin("==", R.call(_fn59, v_ps), "?") then
+                    do local unused = R.call(_fn63, v_ps) end
                     v_e = R.list("propagate", v_e)
                 else
                     do break end
@@ -4826,50 +5058,50 @@ _fn93 = R.fn("parse_postfix", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_postfix")
 end)
-    _mod2["parse_postfix"] = _fn93
-_fn94 = R.fn("parse_map_entries", function(...) local A,K=R.args(...)
+    _mod2["parse_postfix"] = _fn100
+_fn101 = R.fn("parse_map_entries", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "map_keys", "vals"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_map_keys = R.patternArg(A,K,1, "map_keys")
             local v_vals = R.patternArg(A,K,2, "vals")
-            while (not R.call(_fn58, v_ps, "}")) do
-                local v_t = R.call(_fn52, v_ps)
+            while (not R.call(_fn64, v_ps, "}")) do
+                local v_t = R.call(_fn58, v_ps)
                 local v_kind = R.get(v_t, R.num("0"))
                 local v_text = R.get(v_t, R.num("1"))
                 if R.bin("==", v_kind, "atom") then
-                    do local unused = R.call(_fn57, v_ps) end
+                    do local unused = R.call(_fn63, v_ps) end
                     local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("2"), R.call(P["len"], v_text))
                     do local unused = R.call(P["push_back"], v_map_keys, R.list("atom", v_name)) end
-                    if R.call(_fn58, v_ps, ":") then
-                        do local unused = R.call(P["push_back"], v_vals, R.call(_fn90, v_ps)) end
+                    if R.call(_fn64, v_ps, ":") then
+                        do local unused = R.call(P["push_back"], v_vals, R.call(_fn97, v_ps)) end
                     else
                         do local unused = R.call(P["push_back"], v_vals, R.list("var", v_name)) end
                     end
                 elseif R.bin("==", v_kind, "str") then
-                    do local unused = R.call(_fn57, v_ps) end
+                    do local unused = R.call(_fn63, v_ps) end
                     do local unused = R.call(P["push_back"], v_map_keys, R.list("str", v_text)) end
-                    do local unused = R.call(_fn59, v_ps, ":") end
-                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn90, v_ps)) end
+                    do local unused = R.call(_fn66, v_ps, ":") end
+                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn97, v_ps)) end
                 elseif R.bin("==", v_text, "[") then
-                    do local unused = R.call(_fn57, v_ps) end
-                    local v_k = R.call(_fn90, v_ps)
-                    do local unused = R.call(_fn59, v_ps, "]") end
-                    do local unused = R.call(_fn59, v_ps, ":") end
+                    do local unused = R.call(_fn63, v_ps) end
+                    local v_k = R.call(_fn97, v_ps)
+                    do local unused = R.call(_fn66, v_ps, "]") end
+                    do local unused = R.call(_fn66, v_ps, ":") end
                     do local unused = R.call(P["push_back"], v_map_keys, v_k) end
-                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn90, v_ps)) end
+                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn97, v_ps)) end
                 elseif R.bin("==", v_kind, "name") then
-                    do local unused = R.call(_fn57, v_ps) end
+                    do local unused = R.call(_fn63, v_ps) end
                     do local unused = R.call(P["push_back"], v_map_keys, R.list("atom", v_text)) end
-                    do local unused = R.call(_fn59, v_ps, ":") end
-                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn90, v_ps)) end
+                    do local unused = R.call(_fn66, v_ps, ":") end
+                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn97, v_ps)) end
                 else
-                    do local unused = R.call(_fn51, R.bin("+", "bad map key ", v_text)) end
+                    do local unused = R.call(_fn57, R.bin("+", "bad map key ", v_text)) end
                     do break end
                 end
-                if (not R.call(_fn58, v_ps, ",")) then
-                    do local unused = R.call(_fn59, v_ps, "}") end
+                if (not R.call(_fn64, v_ps, ",")) then
+                    do local unused = R.call(_fn66, v_ps, "}") end
                     do break end
                 end
             end
@@ -4879,48 +5111,48 @@ _fn94 = R.fn("parse_map_entries", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_map_entries")
 end)
-    _mod2["parse_map_entries"] = _fn94
-_fn95 = R.fn("parse_branch_body", function(...) local A,K=R.args(...)
+    _mod2["parse_map_entries"] = _fn101
+_fn102 = R.fn("parse_branch_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                do return R.list(R.call(_fn68, v_ps), true) end
+            if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                do return R.list(R.call(_fn75, v_ps), true) end
             end
-            local v_e = R.call(_fn90, v_ps)
+            local v_e = R.call(_fn97, v_ps)
             do return R.list(R.list(R.list("expr", v_e)), false) end
             do return R.None end
         end
     end
     error("no matching clause for parse_branch_body")
 end)
-    _mod2["parse_branch_body"] = _fn95
-_fn96 = R.fn("parse_if_expr", function(...) local A,K=R.args(...)
+    _mod2["parse_branch_body"] = _fn102
+_fn103 = R.fn("parse_if_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn57, v_ps) end
+            do local unused = R.call(_fn63, v_ps) end
             local v_branches = R.list()
-            local v_cond = R.call(_fn90, v_ps)
-            do local unused = R.call(_fn59, v_ps, ":") end
-            local v_br = R.call(_fn95, v_ps)
+            local v_cond = R.call(_fn97, v_ps)
+            do local unused = R.call(_fn66, v_ps, ":") end
+            local v_br = R.call(_fn102, v_ps)
             do local unused = R.call(P["push_back"], v_branches, R.list(v_cond, R.get(v_br, R.num("0")))) end
             local v_last_block = R.get(v_br, R.num("1"))
-            while R.bin("==", R.call(_fn53, v_ps), "elif") do
-                do local unused = R.call(_fn57, v_ps) end
-                local v_c = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn59, v_ps, ":") end
-                local v_b = R.call(_fn95, v_ps)
+            while R.bin("==", R.call(_fn59, v_ps), "elif") do
+                do local unused = R.call(_fn63, v_ps) end
+                local v_c = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn66, v_ps, ":") end
+                local v_b = R.call(_fn102, v_ps)
                 do local unused = R.call(P["push_back"], v_branches, R.list(v_c, R.get(v_b, R.num("0")))) end
                 v_last_block = R.get(v_b, R.num("1"))
             end
             local v_else_body = R.list()
-            if R.bin("==", R.call(_fn53, v_ps), "else") then
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn59, v_ps, ":") end
-                local v_b = R.call(_fn95, v_ps)
+            if R.bin("==", R.call(_fn59, v_ps), "else") then
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn66, v_ps, ":") end
+                local v_b = R.call(_fn102, v_ps)
                 v_else_body = R.get(v_b, R.num("0"))
                 v_last_block = R.get(v_b, R.num("1"))
             end
@@ -4933,46 +5165,46 @@ _fn96 = R.fn("parse_if_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_if_expr")
 end)
-    _mod2["parse_if_expr"] = _fn96
-_fn97 = R.fn("parse_match_expr", function(...) local A,K=R.args(...)
+    _mod2["parse_if_expr"] = _fn103
+_fn104 = R.fn("parse_match_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(_fn57, v_ps) end
-            local v_subjects = R.list(R.call(_fn90, v_ps))
-            while R.call(_fn58, v_ps, ",") do
-                do local unused = R.call(P["push_back"], v_subjects, R.call(_fn90, v_ps)) end
+            do local unused = R.call(_fn63, v_ps) end
+            local v_subjects = R.list(R.call(_fn97, v_ps))
+            while R.call(_fn64, v_ps, ",") do
+                do local unused = R.call(P["push_back"], v_subjects, R.call(_fn97, v_ps)) end
             end
-            do local unused = R.call(_fn59, v_ps, ":") end
-            do local unused = R.call(_fn60, v_ps, "nl") end
-            do local unused = R.call(_fn60, v_ps, "indent") end
+            do local unused = R.call(_fn66, v_ps, ":") end
+            do local unused = R.call(_fn67, v_ps, "nl") end
+            do local unused = R.call(_fn67, v_ps, "indent") end
             local v_arms = R.list()
-            while (R.bin("!=", R.call(_fn54, v_ps), "dedent") and R.bin("!=", R.call(_fn54, v_ps), "eof")) do
-                if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                    do local unused = R.call(_fn57, v_ps) end
+            while (R.bin("!=", R.call(_fn60, v_ps), "dedent") and R.bin("!=", R.call(_fn60, v_ps), "eof")) do
+                if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                    do local unused = R.call(_fn63, v_ps) end
                 else
-                    local v_pat = R.call(_fn71, v_ps)
+                    local v_pat = R.call(_fn78, v_ps)
                     local v_guard = R.list()
-                    if R.call(_fn58, v_ps, "when") then
-                        v_guard = R.list(R.call(_fn90, v_ps))
+                    if R.call(_fn64, v_ps, "when") then
+                        v_guard = R.list(R.call(_fn97, v_ps))
                     end
-                    do local unused = R.call(_fn59, v_ps, "=>") end
+                    do local unused = R.call(_fn66, v_ps, "=>") end
                     local v_body = R.list()
-                    if R.bin("==", R.call(_fn54, v_ps), "nl") then
-                        v_body = R.call(_fn68, v_ps)
-                    elseif (R.bin("==", R.call(_fn53, v_ps), "_") and R.bin("==", R.call(_fn55, v_ps), "")) then
-                        do local unused = R.call(_fn57, v_ps) end
-                        do local unused = R.call(_fn60, v_ps, "nl") end
+                    if R.bin("==", R.call(_fn60, v_ps), "nl") then
+                        v_body = R.call(_fn75, v_ps)
+                    elseif (R.bin("==", R.call(_fn59, v_ps), "_") and R.bin("==", R.call(_fn61, v_ps), "")) then
+                        do local unused = R.call(_fn63, v_ps) end
+                        do local unused = R.call(_fn67, v_ps, "nl") end
                     else
-                        local v_e = R.call(_fn90, v_ps)
+                        local v_e = R.call(_fn97, v_ps)
                         v_body = R.list(R.list("expr", v_e))
-                        do local unused = R.call(_fn61, v_ps) end
+                        do local unused = R.call(_fn68, v_ps) end
                     end
                     do local unused = R.call(P["push_back"], v_arms, R.list(v_pat, v_guard, v_body)) end
                 end
             end
-            do local unused = R.call(_fn60, v_ps, "dedent") end
+            do local unused = R.call(_fn67, v_ps, "dedent") end
             R.set(v_ps, R.num("2"), true)
             do return R.list("matchexpr", v_subjects, v_arms) end
             do return R.None end
@@ -4980,32 +5212,32 @@ _fn97 = R.fn("parse_match_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_match_expr")
 end)
-    _mod2["parse_match_expr"] = _fn97
-_fn98 = R.fn("parse_loop_expr", function(...) local A,K=R.args(...)
+    _mod2["parse_match_expr"] = _fn104
+_fn105 = R.fn("parse_loop_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_kind = R.patternArg(A,K,1, "kind")
-            do local unused = R.call(_fn57, v_ps) end
+            do local unused = R.call(_fn63, v_ps) end
             if R.bin("==", v_kind, "while") then
-                local v_cond = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn59, v_ps, ":") end
-                local v_body = R.call(_fn68, v_ps)
+                local v_cond = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn66, v_ps, ":") end
+                local v_body = R.call(_fn75, v_ps)
                 R.set(v_ps, R.num("2"), true)
                 do return R.list("loopexpr", "while", v_cond, R.list(), R.list(), v_body) end
             end
             if (R.bin("==", v_kind, "for") or R.bin("==", v_kind, "efor")) then
-                local v_pat = R.call(_fn71, v_ps)
-                do local unused = R.call(_fn59, v_ps, "in") end
-                local v_iter = R.call(_fn90, v_ps)
-                do local unused = R.call(_fn59, v_ps, ":") end
-                local v_body = R.call(_fn68, v_ps)
+                local v_pat = R.call(_fn78, v_ps)
+                do local unused = R.call(_fn66, v_ps, "in") end
+                local v_iter = R.call(_fn97, v_ps)
+                do local unused = R.call(_fn66, v_ps, ":") end
+                local v_body = R.call(_fn75, v_ps)
                 R.set(v_ps, R.num("2"), true)
                 do return R.list("loopexpr", v_kind, R.list("none"), v_pat, v_iter, v_body) end
             end
-            do local unused = R.call(_fn59, v_ps, ":") end
-            local v_body = R.call(_fn68, v_ps)
+            do local unused = R.call(_fn66, v_ps, ":") end
+            local v_body = R.call(_fn75, v_ps)
             R.set(v_ps, R.num("2"), true)
             do return R.list("loopexpr", "loop", R.list("none"), R.list(), R.list(), v_body) end
             do return R.None end
@@ -5013,75 +5245,75 @@ _fn98 = R.fn("parse_loop_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_loop_expr")
 end)
-    _mod2["parse_loop_expr"] = _fn98
-_fn99 = R.fn("parse_closure_body", function(...) local A,K=R.args(...)
+    _mod2["parse_loop_expr"] = _fn105
+_fn106 = R.fn("parse_closure_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_body = R.list()
-            if R.call(_fn58, v_ps, "}") then
+            if R.call(_fn64, v_ps, "}") then
                 do return v_body end
             end
             while true do
-                local v_t = R.call(_fn52, v_ps)
+                local v_t = R.call(_fn58, v_ps)
                 local v_text = R.get(v_t, R.num("1"))
                 local v_decorators = R.list()
                 while ((R.bin("==", R.get(v_t, R.num("0")), "atom") and R.bin(">", R.call(P["len"], v_text), R.num("1"))) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("1"), R.num("1")), "@")) do
-                    do local unused = R.call(P["push_back"], v_decorators, R.call(_fn86, v_ps)) end
-                    if R.call(_fn58, v_ps, ";") then
+                    do local unused = R.call(P["push_back"], v_decorators, R.call(_fn93, v_ps)) end
+                    if R.call(_fn64, v_ps, ";") then
                         do local unused = R.None end
                     end
-                    v_t = R.call(_fn52, v_ps)
+                    v_t = R.call(_fn58, v_ps)
                     v_text = R.get(v_t, R.num("1"))
                 end
                 if R.bin(">", R.call(P["len"], v_decorators), R.num("0")) then
-                    if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn55, v_ps), ":=")) then
-                        do local unused = R.call(_fn57, v_ps) end
-                        do local unused = R.call(_fn57, v_ps) end
-                        do local unused = R.call(P["push_back"], v_body, R.list("decl", v_text, R.list("decorate", v_decorators, R.call(_fn90, v_ps)))) end
+                    if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn61, v_ps), ":=")) then
+                        do local unused = R.call(_fn63, v_ps) end
+                        do local unused = R.call(_fn63, v_ps) end
+                        do local unused = R.call(P["push_back"], v_body, R.list("decl", v_text, R.list("decorate", v_decorators, R.call(_fn97, v_ps)))) end
                     else
-                        do local unused = R.call(_fn51, "expected decorated declaration in closure") end
+                        do local unused = R.call(_fn57, "expected decorated declaration in closure") end
                     end
                 elseif R.bin("==", R.get(v_t, R.num("0")), "doc") then
-                    do local unused = R.call(_fn57, v_ps) end
+                    do local unused = R.call(_fn63, v_ps) end
                 elseif R.bin("==", v_text, "return") then
-                    do local unused = R.call(_fn57, v_ps) end
-                    if (R.bin("==", R.call(_fn53, v_ps), "}") or R.bin("==", R.call(_fn53, v_ps), ";")) then
+                    do local unused = R.call(_fn63, v_ps) end
+                    if (R.bin("==", R.call(_fn59, v_ps), "}") or R.bin("==", R.call(_fn59, v_ps), ";")) then
                         do local unused = R.call(P["push_back"], v_body, R.list("return", R.list("none"))) end
                     else
-                        do local unused = R.call(P["push_back"], v_body, R.list("return", R.call(_fn90, v_ps))) end
+                        do local unused = R.call(P["push_back"], v_body, R.list("return", R.call(_fn97, v_ps))) end
                     end
                 elseif R.bin("==", v_text, "break") then
-                    do local unused = R.call(_fn57, v_ps) end
-                    if (R.bin("==", R.call(_fn53, v_ps), "}") or R.bin("==", R.call(_fn53, v_ps), ";")) then
+                    do local unused = R.call(_fn63, v_ps) end
+                    if (R.bin("==", R.call(_fn59, v_ps), "}") or R.bin("==", R.call(_fn59, v_ps), ";")) then
                         do local unused = R.call(P["push_back"], v_body, R.list("break")) end
                     else
-                        do local unused = R.call(P["push_back"], v_body, R.list("break_value", R.call(_fn90, v_ps))) end
+                        do local unused = R.call(P["push_back"], v_body, R.list("break_value", R.call(_fn97, v_ps))) end
                     end
-                elseif (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn55, v_ps), ":=")) then
-                    do local unused = R.call(_fn57, v_ps) end
-                    do local unused = R.call(_fn57, v_ps) end
-                    do local unused = R.call(P["push_back"], v_body, R.list("decl", v_text, R.call(_fn90, v_ps))) end
-                elseif R.call(_fn87, v_ps) then
-                    local v_ch = R.call(_fn90, v_ps)
-                    do local unused = R.call(_fn59, v_ps, "<-") end
-                    local v_val = R.call(_fn90, v_ps)
+                elseif (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn61, v_ps), ":=")) then
+                    do local unused = R.call(_fn63, v_ps) end
+                    do local unused = R.call(_fn63, v_ps) end
+                    do local unused = R.call(P["push_back"], v_body, R.list("decl", v_text, R.call(_fn97, v_ps))) end
+                elseif R.call(_fn94, v_ps) then
+                    local v_ch = R.call(_fn97, v_ps)
+                    do local unused = R.call(_fn66, v_ps, "<-") end
+                    local v_val = R.call(_fn97, v_ps)
                     do local unused = R.call(P["push_back"], v_body, R.list("send", v_ch, v_val)) end
                 else
-                    local v_e = R.call(_fn90, v_ps)
-                    if R.bin("==", R.call(_fn53, v_ps), "=") then
-                        do local unused = R.call(_fn57, v_ps) end
-                        do local unused = R.call(P["push_back"], v_body, R.list("assign", v_e, R.call(_fn90, v_ps))) end
+                    local v_e = R.call(_fn97, v_ps)
+                    if R.bin("==", R.call(_fn59, v_ps), "=") then
+                        do local unused = R.call(_fn63, v_ps) end
+                        do local unused = R.call(P["push_back"], v_body, R.list("assign", v_e, R.call(_fn97, v_ps))) end
                     else
                         do local unused = R.call(P["push_back"], v_body, R.list("expr", v_e)) end
                     end
                 end
-                if R.call(_fn58, v_ps, "}") then
+                if R.call(_fn64, v_ps, "}") then
                     do break end
                 end
-                do local unused = R.call(_fn59, v_ps, ";") end
-                if R.call(_fn58, v_ps, "}") then
+                do local unused = R.call(_fn66, v_ps, ";") end
+                if R.call(_fn64, v_ps, "}") then
                     do break end
                 end
             end
@@ -5091,79 +5323,79 @@ _fn99 = R.fn("parse_closure_body", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_closure_body")
 end)
-    _mod2["parse_closure_body"] = _fn99
-_fn100 = R.fn("parse_primary", function(...) local A,K=R.args(...)
+    _mod2["parse_closure_body"] = _fn106
+_fn107 = R.fn("parse_primary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(_fn52, v_ps)
+            local v_t = R.call(_fn58, v_ps)
             local v_kind = R.get(v_t, R.num("0"))
             local v_text = R.get(v_t, R.num("1"))
             if R.bin("==", v_text, "if") then
-                do return R.call(_fn96, v_ps) end
+                do return R.call(_fn103, v_ps) end
             end
             if R.bin("==", v_text, "match") then
-                do return R.call(_fn97, v_ps) end
+                do return R.call(_fn104, v_ps) end
             end
             if (((R.bin("==", v_text, "loop") or R.bin("==", v_text, "while")) or R.bin("==", v_text, "for")) or R.bin("==", v_text, "efor")) then
-                do return R.call(_fn98, v_ps, v_text) end
+                do return R.call(_fn105, v_ps, v_text) end
             end
             if R.bin("==", v_text, "{") then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 local v_map_keys = R.list()
                 local v_vals = R.list()
-                do local unused = R.call(_fn94, v_ps, v_map_keys, v_vals) end
+                do local unused = R.call(_fn101, v_ps, v_map_keys, v_vals) end
                 do return R.list("maplit", "", v_map_keys, v_vals) end
             end
-            if ((R.bin("==", v_kind, "name") and R.bin("==", R.call(_fn55, v_ps), "%")) and R.bin("==", R.get(R.call(_fn56, v_ps, R.num("2")), R.num("1")), "{")) then
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn57, v_ps) end
-                do local unused = R.call(_fn57, v_ps) end
+            if ((R.bin("==", v_kind, "name") and R.bin("==", R.call(_fn61, v_ps), "%")) and R.bin("==", R.get(R.call(_fn62, v_ps, R.num("2")), R.num("1")), "{")) then
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 local v_map_keys = R.list()
                 local v_vals = R.list()
-                do local unused = R.call(_fn94, v_ps, v_map_keys, v_vals) end
+                do local unused = R.call(_fn101, v_ps, v_map_keys, v_vals) end
                 do return R.list("maplit", v_text, v_map_keys, v_vals) end
             end
             if R.bin("==", v_text, "(") then
-                do local unused = R.call(_fn57, v_ps) end
-                if R.call(_fn58, v_ps, ")") then
+                do local unused = R.call(_fn63, v_ps) end
+                if R.call(_fn64, v_ps, ")") then
                     do return R.list("tuple", R.list()) end
                 end
-                local v_first = R.call(_fn90, v_ps)
-                if R.call(_fn58, v_ps, ")") then
+                local v_first = R.call(_fn97, v_ps)
+                if R.call(_fn64, v_ps, ")") then
                     do return v_first end
                 end
-                do local unused = R.call(_fn59, v_ps, ",") end
+                do local unused = R.call(_fn66, v_ps, ",") end
                 local v_items = R.list(v_first)
                 while true do
-                    if R.call(_fn58, v_ps, ")") then
+                    if R.call(_fn64, v_ps, ")") then
                         do break end
                     end
-                    do local unused = R.call(P["push_back"], v_items, R.call(_fn90, v_ps)) end
-                    if R.call(_fn58, v_ps, ",") then
-                        if R.call(_fn58, v_ps, ")") then
+                    do local unused = R.call(P["push_back"], v_items, R.call(_fn97, v_ps)) end
+                    if R.call(_fn64, v_ps, ",") then
+                        if R.call(_fn64, v_ps, ")") then
                             do break end
                         end
                     else
-                        do local unused = R.call(_fn59, v_ps, ")") end
+                        do local unused = R.call(_fn66, v_ps, ")") end
                         do break end
                     end
                 end
                 do return R.list("tuple", v_items) end
             end
             if R.bin("==", v_text, "[") then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 local v_items = R.list()
-                if (not R.call(_fn58, v_ps, "]")) then
+                if (not R.call(_fn64, v_ps, "]")) then
                     while true do
-                        do local unused = R.call(P["push_back"], v_items, R.call(_fn90, v_ps)) end
-                        if R.call(_fn58, v_ps, ",") then
-                            if R.call(_fn58, v_ps, "]") then
+                        do local unused = R.call(P["push_back"], v_items, R.call(_fn97, v_ps)) end
+                        if R.call(_fn64, v_ps, ",") then
+                            if R.call(_fn64, v_ps, "]") then
                                 do break end
                             end
                         else
-                            do local unused = R.call(_fn59, v_ps, "]") end
+                            do local unused = R.call(_fn66, v_ps, "]") end
                             do break end
                         end
                     end
@@ -5171,24 +5403,24 @@ _fn100 = R.fn("parse_primary", function(...) local A,K=R.args(...)
                 do return R.list("list", v_items) end
             end
             if (R.bin("==", v_text, "|") or R.bin("==", v_text, "||")) then
-                do local unused = R.call(_fn57, v_ps) end
+                do local unused = R.call(_fn63, v_ps) end
                 local v_params = R.list()
                 local v_rest = R.list()
                 local v_kw = R.list()
                 if R.bin("==", v_text, "|") then
-                    local v_parsed = R.call(_fn77, v_ps)
+                    local v_parsed = R.call(_fn84, v_ps)
                     v_params = R.get(v_parsed, R.num("0"))
                     v_rest = R.get(v_parsed, R.num("1"))
                     v_kw = R.get(v_parsed, R.num("2"))
                 end
-                while R.bin("==", R.call(_fn54, v_ps), "nl") do
-                    do local unused = R.call(_fn57, v_ps) end
+                while R.bin("==", R.call(_fn60, v_ps), "nl") do
+                    do local unused = R.call(_fn63, v_ps) end
                 end
-                do local unused = R.call(_fn59, v_ps, "{") end
-                local v_body = R.call(_fn99, v_ps)
+                do local unused = R.call(_fn66, v_ps, "{") end
+                local v_body = R.call(_fn106, v_ps)
                 do return R.list("closure", v_params, v_body, v_rest, v_kw) end
             end
-            do local unused = R.call(_fn57, v_ps) end
+            do local unused = R.call(_fn63, v_ps) end
             if R.bin("==", v_kind, "num") then
                 do return R.list("num", v_text) end
             end
@@ -5208,27 +5440,27 @@ _fn100 = R.fn("parse_primary", function(...) local A,K=R.args(...)
             if R.bin("==", v_kind, "name") then
                 do return R.list("var", v_text) end
             end
-            do local unused = R.call(_fn51, R.bin("+", "unexpected token ", v_text)) end
+            do local unused = R.call(_fn57, R.bin("+", "unexpected token ", v_text)) end
             do return R.list("none") end
             do return R.None end
         end
     end
     error("no matching clause for parse_primary")
 end)
-    _mod2["parse_primary"] = _fn100
+    _mod2["parse_primary"] = _fn107
 end
 do
     _mod3 = {__module=true}
-    local _fn101
-    local _fn102
-    local _fn103
-    local _fn104
-    local _fn105
-    local _fn106
-    local _fn107
     local _fn108
     local _fn109
-_fn101 = R.fn("module_loaded", function(...) local A,K=R.args(...)
+    local _fn110
+    local _fn111
+    local _fn112
+    local _fn113
+    local _fn114
+    local _fn115
+    local _fn116
+_fn108 = R.fn("module_loaded", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "ctx"},false,false) then
@@ -5246,8 +5478,8 @@ _fn101 = R.fn("module_loaded", function(...) local A,K=R.args(...)
     end
     error("no matching clause for module_loaded")
 end)
-    _mod3["module_loaded"] = _fn101
-_fn102 = R.fn("module_loading", function(...) local A,K=R.args(...)
+    _mod3["module_loaded"] = _fn108
+_fn109 = R.fn("module_loading", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "ctx"},false,false) then
@@ -5265,29 +5497,31 @@ _fn102 = R.fn("module_loading", function(...) local A,K=R.args(...)
     end
     error("no matching clause for module_loading")
 end)
-    _mod3["module_loading"] = _fn102
-_fn103 = R.fn("read_module_source", function(...) local A,K=R.args(...)
+    _mod3["module_loading"] = _fn109
+_fn110 = R.fn("read_module_source", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "dir"},false,false) then
             local v_root = R.patternArg(A,K,0, "root")
             local v_dir = R.patternArg(A,K,1, "dir")
-            local v_res = R.call(P["read_file"], R.bin("+", R.bin("+", R.bin("+", v_dir, "/"), v_root), ".simp"))
+            local v_path = R.bin("+", R.bin("+", R.bin("+", v_dir, "/"), v_root), ".simp")
+            local v_res = R.call(P["read_file"], v_path)
             if (not R.call(P["is_err"], v_res)) then
-                do return R.call(P["unwrap"], v_res) end
+                do return R.list(R.call(P["unwrap"], v_res), v_path) end
             end
-            local v_alt = R.call(P["read_file"], R.bin("+", R.bin("+", R.bin("+", v_dir, "/"), v_root), "/mod.simp"))
+            local v_alt_path = R.bin("+", R.bin("+", R.bin("+", v_dir, "/"), v_root), "/mod.simp")
+            local v_alt = R.call(P["read_file"], v_alt_path)
             if R.call(P["is_err"], v_alt) then
                 do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", R.bin("+", R.bin("+", "missing module ", v_root), ": "), R.call(R["str"], R.call(P["unwrap_err"], v_alt)))) end
             end
-            do return R.call(P["unwrap"], v_alt) end
+            do return R.list(R.call(P["unwrap"], v_alt), v_alt_path) end
             do return R.None end
         end
     end
     error("no matching clause for read_module_source")
 end)
-    _mod3["read_module_source"] = _fn103
-_fn104 = R.fn("collect_inline_mods", function(...) local A,K=R.args(...)
+    _mod3["read_module_source"] = _fn110
+_fn111 = R.fn("collect_inline_mods", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "out"},false,false) then
@@ -5297,7 +5531,7 @@ _fn104 = R.fn("collect_inline_mods", function(...) local A,K=R.args(...)
                 local v_st = _item
                 if R.bin("==", R.get(v_st, R.num("0")), "mod") then
                     do local unused = R.call(P["push_back"], v_out, R.get(v_st, R.num("1"))) end
-                    do local unused = R.call(_fn104, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn111, R.get(v_st, R.num("2")), v_out) end
                 end
             end
             do return R.None end
@@ -5306,8 +5540,8 @@ _fn104 = R.fn("collect_inline_mods", function(...) local A,K=R.args(...)
     end
     error("no matching clause for collect_inline_mods")
 end)
-    _mod3["collect_inline_mods"] = _fn104
-_fn105 = R.fn("name_in_list", function(...) local A,K=R.args(...)
+    _mod3["collect_inline_mods"] = _fn111
+_fn112 = R.fn("name_in_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"items", "want"},false,false) then
@@ -5325,36 +5559,39 @@ _fn105 = R.fn("name_in_list", function(...) local A,K=R.args(...)
     end
     error("no matching clause for name_in_list")
 end)
-    _mod3["name_in_list"] = _fn105
-_fn106 = R.fn("load_module", function(...) local A,K=R.args(...)
+    _mod3["name_in_list"] = _fn112
+_fn113 = R.fn("load_module", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "dir", "ctx"},false,false) then
             local v_root = R.patternArg(A,K,0, "root")
             local v_dir = R.patternArg(A,K,1, "dir")
             local v_ctx = R.patternArg(A,K,2, "ctx")
-            if R.call(_fn101, v_root, v_ctx) then
+            if R.call(_fn108, v_root, v_ctx) then
                 do return R.None end
             end
-            if R.call(_fn102, v_root, v_ctx) then
+            if R.call(_fn109, v_root, v_ctx) then
                 do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "import cycle at module ", v_root)) end
             end
             do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("13")), v_root) end
-            local v_src = R.call(_fn103, v_root, v_dir)
+            local v_loaded = R.call(_fn110, v_root, v_dir)
+            local v_src = R.get(v_loaded, R.num("0"))
+            do local unused = R.call(R.field(_mod1, "set_lex_file"), R.get(v_loaded, R.num("1"))) end
+            do local unused = R.call(R.field(_mod2, "set_source_file"), R.get(v_loaded, R.num("1"))) end
             local v_toks = R.call(R.field(_mod1, "lex"), v_src)
             local v_ps = R.list(v_toks, R.num("0"), false, R.list())
             local v_mstmts = R.call(R.field(_mod2, "parse_program"), v_ps)
-            do local unused = R.call(_fn109, v_mstmts, v_dir, v_ctx) end
+            do local unused = R.call(_fn116, v_mstmts, v_dir, v_ctx) end
             do local unused = R.call(P["remove"], R.get(v_ctx, R.num("13")), R.bin("-", R.call(P["len"], R.get(v_ctx, R.num("13"))), R.num("1"))) end
-            do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("3")), R.list(v_root, v_mstmts)) end
+            do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("3")), R.list(v_root, v_mstmts, v_src)) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for load_module")
 end)
-    _mod3["load_module"] = _fn106
-_fn107 = R.fn("package_root", function(...) local A,K=R.args(...)
+    _mod3["load_module"] = _fn113
+_fn114 = R.fn("package_root", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "ctx"},false,false) then
@@ -5363,14 +5600,14 @@ _fn107 = R.fn("package_root", function(...) local A,K=R.args(...)
             if R.bin("<=", R.call(P["len"], v_ctx), R.num("14")) then
                 do return false end
             end
-            do return R.call(_fn105, R.get(v_ctx, R.num("14")), v_root) end
+            do return R.call(_fn112, R.get(v_ctx, R.num("14")), v_root) end
             do return R.None end
         end
     end
     error("no matching clause for package_root")
 end)
-    _mod3["package_root"] = _fn107
-_fn108 = R.fn("resolve_uses_with", function(...) local A,K=R.args(...)
+    _mod3["package_root"] = _fn114
+_fn115 = R.fn("resolve_uses_with", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "dir", "ctx", "inline_names"},false,false) then
@@ -5384,12 +5621,12 @@ _fn108 = R.fn("resolve_uses_with", function(...) local A,K=R.args(...)
                     local v_segs = R.get(v_st, R.num("1"))
                     if R.bin(">", R.call(P["len"], v_segs), R.num("0")) then
                         local v_root = R.get(R.get(v_segs, R.num("0")), R.num("1"))
-                        if ((R.bin("!=", v_root, "FunTools") and (not R.call(_fn105, v_inline_names, v_root))) and (not R.call(_fn107, v_root, v_ctx))) then
-                            do local unused = R.call(_fn106, v_root, v_dir, v_ctx) end
+                        if ((R.bin("!=", v_root, "FunTools") and (not R.call(_fn112, v_inline_names, v_root))) and (not R.call(_fn114, v_root, v_ctx))) then
+                            do local unused = R.call(_fn113, v_root, v_dir, v_ctx) end
                         end
                     end
                 elseif R.bin("==", R.get(v_st, R.num("0")), "mod") then
-                    do local unused = R.call(_fn108, R.get(v_st, R.num("2")), v_dir, v_ctx, v_inline_names) end
+                    do local unused = R.call(_fn115, R.get(v_st, R.num("2")), v_dir, v_ctx, v_inline_names) end
                 end
             end
             do return R.None end
@@ -5398,8 +5635,8 @@ _fn108 = R.fn("resolve_uses_with", function(...) local A,K=R.args(...)
     end
     error("no matching clause for resolve_uses_with")
 end)
-    _mod3["resolve_uses_with"] = _fn108
-_fn109 = R.fn("resolve_uses", function(...) local A,K=R.args(...)
+    _mod3["resolve_uses_with"] = _fn115
+_fn116 = R.fn("resolve_uses", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "dir", "ctx"},false,false) then
@@ -5407,25 +5644,18 @@ _fn109 = R.fn("resolve_uses", function(...) local A,K=R.args(...)
             local v_dir = R.patternArg(A,K,1, "dir")
             local v_ctx = R.patternArg(A,K,2, "ctx")
             local v_inline_names = R.list()
-            do local unused = R.call(_fn104, v_stmts, v_inline_names) end
-            do local unused = R.call(_fn108, v_stmts, v_dir, v_ctx, v_inline_names) end
+            do local unused = R.call(_fn111, v_stmts, v_inline_names) end
+            do local unused = R.call(_fn115, v_stmts, v_dir, v_ctx, v_inline_names) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for resolve_uses")
 end)
-    _mod3["resolve_uses"] = _fn109
+    _mod3["resolve_uses"] = _fn116
 end
 do
     _mod4 = {__module=true}
-    local _fn110
-    local _fn111
-    local _fn112
-    local _fn113
-    local _fn114
-    local _fn115
-    local _fn116
     local _fn117
     local _fn118
     local _fn119
@@ -5438,7 +5668,14 @@ do
     local _fn126
     local _fn127
     local _fn128
-_fn110 = R.fn("in_type_list", function(...) local A,K=R.args(...)
+    local _fn129
+    local _fn130
+    local _fn131
+    local _fn132
+    local _fn133
+    local _fn134
+    local _fn135
+_fn117 = R.fn("in_type_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"items", "want"},false,false) then
@@ -5456,8 +5693,8 @@ _fn110 = R.fn("in_type_list", function(...) local A,K=R.args(...)
     end
     error("no matching clause for in_type_list")
 end)
-    _mod4["in_type_list"] = _fn110
-_fn111 = R.fn("type_starts_quote", function(...) local A,K=R.args(...)
+    _mod4["in_type_list"] = _fn117
+_fn118 = R.fn("type_starts_quote", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -5468,8 +5705,8 @@ _fn111 = R.fn("type_starts_quote", function(...) local A,K=R.args(...)
     end
     error("no matching clause for type_starts_quote")
 end)
-    _mod4["type_starts_quote"] = _fn111
-_fn112 = R.fn("type_text_slice", function(...) local A,K=R.args(...)
+    _mod4["type_starts_quote"] = _fn118
+_fn119 = R.fn("type_text_slice", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"items", "start", "stop"},false,false) then
@@ -5488,8 +5725,8 @@ _fn112 = R.fn("type_text_slice", function(...) local A,K=R.args(...)
     end
     error("no matching clause for type_text_slice")
 end)
-    _mod4["type_text_slice"] = _fn112
-_fn113 = R.fn("normalize_type_tokens", function(...) local A,K=R.args(...)
+    _mod4["type_text_slice"] = _fn119
+_fn120 = R.fn("normalize_type_tokens", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"tokens"},false,false) then
@@ -5512,8 +5749,8 @@ _fn113 = R.fn("normalize_type_tokens", function(...) local A,K=R.args(...)
     end
     error("no matching clause for normalize_type_tokens")
 end)
-    _mod4["normalize_type_tokens"] = _fn113
-_fn114 = R.fn("find_type_alias", function(...) local A,K=R.args(...)
+    _mod4["normalize_type_tokens"] = _fn120
+_fn121 = R.fn("find_type_alias", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"aliases", "name"},false,false) then
@@ -5531,8 +5768,8 @@ _fn114 = R.fn("find_type_alias", function(...) local A,K=R.args(...)
     end
     error("no matching clause for find_type_alias")
 end)
-    _mod4["find_type_alias"] = _fn114
-_fn115 = R.fn("alias_param_index", function(...) local A,K=R.args(...)
+    _mod4["find_type_alias"] = _fn121
+_fn122 = R.fn("alias_param_index", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"params", "tok"},false,false) then
@@ -5551,8 +5788,8 @@ _fn115 = R.fn("alias_param_index", function(...) local A,K=R.args(...)
     end
     error("no matching clause for alias_param_index")
 end)
-    _mod4["alias_param_index"] = _fn115
-_fn116 = R.fn("type_quote_arg", function(...) local A,K=R.args(...)
+    _mod4["alias_param_index"] = _fn122
+_fn123 = R.fn("type_quote_arg", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"body"},false,false) then
@@ -5581,7 +5818,7 @@ _fn116 = R.fn("type_quote_arg", function(...) local A,K=R.args(...)
                 do local unused = R.call(P["push_back"], v_out, ")") end
                 do return v_out end
             end
-            if R.call(_fn111, R.get(v_body, R.num("0"))) then
+            if R.call(_fn118, R.get(v_body, R.num("0"))) then
                 do return v_body end
             end
             local v_out = R.list(R.bin("+", "'", R.get(v_body, R.num("0"))))
@@ -5596,8 +5833,8 @@ _fn116 = R.fn("type_quote_arg", function(...) local A,K=R.args(...)
     end
     error("no matching clause for type_quote_arg")
 end)
-    _mod4["type_quote_arg"] = _fn116
-_fn117 = R.fn("type_group_end", function(...) local A,K=R.args(...)
+    _mod4["type_quote_arg"] = _fn123
+_fn124 = R.fn("type_group_end", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"tokens", "open_at"},false,false) then
@@ -5622,8 +5859,8 @@ _fn117 = R.fn("type_group_end", function(...) local A,K=R.args(...)
     end
     error("no matching clause for type_group_end")
 end)
-    _mod4["type_group_end"] = _fn117
-_fn118 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
+    _mod4["type_group_end"] = _fn124
+_fn125 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"tokens", "aliases", "vars", "depth"},false,false) then
@@ -5639,25 +5876,25 @@ _fn118 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
             while R.bin("<", v_i, R.call(P["len"], v_tokens)) do
                 local v_tok = R.get(v_tokens, v_i)
                 if ((R.bin("==", v_tok, "'") and R.bin("<", R.bin("+", v_i, R.num("1")), R.call(P["len"], v_tokens))) and R.bin("==", R.get(v_tokens, R.bin("+", v_i, R.num("1"))), "(")) then
-                    local v_end_at = R.call(_fn117, v_tokens, R.bin("+", v_i, R.num("1")))
-                    local v_inner = R.call(_fn112, v_tokens, R.bin("+", v_i, R.num("2")), v_end_at)
+                    local v_end_at = R.call(_fn124, v_tokens, R.bin("+", v_i, R.num("1")))
+                    local v_inner = R.call(_fn119, v_tokens, R.bin("+", v_i, R.num("2")), v_end_at)
                     do local unused = R.call(P["push_back"], v_out, "'") end
                     do local unused = R.call(P["push_back"], v_out, "(") end
-                    for _item in R.iter(R.call(_fn118, v_inner, v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
+                    for _item in R.iter(R.call(_fn125, v_inner, v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
                         local v_x = _item
                         do local unused = R.call(P["push_back"], v_out, v_x) end
                     end
                     do local unused = R.call(P["push_back"], v_out, ")") end
                     v_i = R.bin("+", v_end_at, R.num("1"))
-                elseif (R.call(_fn111, v_tok) and R.bin(">", R.call(P["len"], v_tok), R.num("1"))) then
+                elseif (R.call(_fn118, v_tok) and R.bin(">", R.call(P["len"], v_tok), R.num("1"))) then
                     local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_tok, R.num("2"), R.call(P["len"], v_tok))
                     local v_alias = R.list()
-                    if (not R.call(_fn110, v_vars, v_name)) then
-                        v_alias = R.call(_fn114, v_aliases, v_name)
+                    if (not R.call(_fn117, v_vars, v_name)) then
+                        v_alias = R.call(_fn121, v_aliases, v_name)
                     end
                     if (R.bin(">", R.call(P["len"], v_alias), R.num("0")) and R.bin("==", R.call(P["len"], R.get(v_alias, R.num("1"))), R.num("0"))) then
-                        local v_body = R.call(_fn118, R.get(v_alias, R.num("2")), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))
-                        for _item in R.iter(R.call(_fn116, v_body)) do
+                        local v_body = R.call(_fn125, R.get(v_alias, R.num("2")), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))
+                        for _item in R.iter(R.call(_fn123, v_body)) do
                             local v_x = _item
                             do local unused = R.call(P["push_back"], v_out, v_x) end
                         end
@@ -5667,12 +5904,12 @@ _fn118 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
                         v_i = R.bin("+", v_i, R.num("1"))
                     end
                 else
-                    local v_alias = R.call(_fn114, v_aliases, v_tok)
+                    local v_alias = R.call(_fn121, v_aliases, v_tok)
                     if R.bin("==", R.call(P["len"], v_alias), R.num("0")) then
                         do local unused = R.call(P["push_back"], v_out, v_tok) end
                         v_i = R.bin("+", v_i, R.num("1"))
                     elseif R.bin("==", R.call(P["len"], R.get(v_alias, R.num("1"))), R.num("0")) then
-                        for _item in R.iter(R.call(_fn118, R.get(v_alias, R.num("2")), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
+                        for _item in R.iter(R.call(_fn125, R.get(v_alias, R.num("2")), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
                             local v_x = _item
                             do local unused = R.call(P["push_back"], v_out, v_x) end
                         end
@@ -5683,8 +5920,8 @@ _fn118 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
                         local v_j = R.bin("+", v_i, R.num("1"))
                         while (R.bin("<", R.call(P["len"], v_args), v_need_args) and R.bin("<", v_j, R.call(P["len"], v_tokens))) do
                             if ((R.bin("==", R.get(v_tokens, v_j), "'") and R.bin("<", R.bin("+", v_j, R.num("1")), R.call(P["len"], v_tokens))) and R.bin("==", R.get(v_tokens, R.bin("+", v_j, R.num("1"))), "(")) then
-                                local v_close_at = R.call(_fn117, v_tokens, R.bin("+", v_j, R.num("1")))
-                                do local unused = R.call(P["push_back"], v_args, R.call(_fn112, v_tokens, v_j, R.bin("+", v_close_at, R.num("1")))) end
+                                local v_close_at = R.call(_fn124, v_tokens, R.bin("+", v_j, R.num("1")))
+                                do local unused = R.call(P["push_back"], v_args, R.call(_fn119, v_tokens, v_j, R.bin("+", v_close_at, R.num("1")))) end
                                 v_j = R.bin("+", v_close_at, R.num("1"))
                             else
                                 do local unused = R.call(P["push_back"], v_args, R.list(R.get(v_tokens, v_j))) end
@@ -5695,9 +5932,9 @@ _fn118 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
                             local v_body = R.list()
                             for _item in R.iter(R.get(v_alias, R.num("2"))) do
                                 local v_b = _item
-                                local v_idx = R.call(_fn115, R.get(v_alias, R.num("1")), v_b)
+                                local v_idx = R.call(_fn122, R.get(v_alias, R.num("1")), v_b)
                                 if R.bin(">=", v_idx, R.num("0")) then
-                                    for _item in R.iter(R.call(_fn118, R.get(v_args, v_idx), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
+                                    for _item in R.iter(R.call(_fn125, R.get(v_args, v_idx), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
                                         local v_x = _item
                                         do local unused = R.call(P["push_back"], v_body, v_x) end
                                     end
@@ -5705,7 +5942,7 @@ _fn118 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
                                     do local unused = R.call(P["push_back"], v_body, v_b) end
                                 end
                             end
-                            for _item in R.iter(R.call(_fn118, v_body, v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
+                            for _item in R.iter(R.call(_fn125, v_body, v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
                                 local v_x = _item
                                 do local unused = R.call(P["push_back"], v_out, v_x) end
                             end
@@ -5723,8 +5960,8 @@ _fn118 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
     end
     error("no matching clause for expand_type_tokens")
 end)
-    _mod4["expand_type_tokens"] = _fn118
-_fn119 = R.fn("ts_peek", function(...) local A,K=R.args(...)
+    _mod4["expand_type_tokens"] = _fn125
+_fn126 = R.fn("ts_peek", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ts"},false,false) then
@@ -5740,13 +5977,13 @@ _fn119 = R.fn("ts_peek", function(...) local A,K=R.args(...)
     end
     error("no matching clause for ts_peek")
 end)
-    _mod4["ts_peek"] = _fn119
-_fn120 = R.fn("ts_next", function(...) local A,K=R.args(...)
+    _mod4["ts_peek"] = _fn126
+_fn127 = R.fn("ts_next", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ts"},false,false) then
             local v_ts = R.patternArg(A,K,0, "ts")
-            local v_tok = R.call(_fn119, v_ts)
+            local v_tok = R.call(_fn126, v_ts)
             R.set(v_ts, R.num("1"), R.bin("+", R.get(v_ts, R.num("1")), R.num("1")))
             do return v_tok end
             do return R.None end
@@ -5754,16 +5991,16 @@ _fn120 = R.fn("ts_next", function(...) local A,K=R.args(...)
     end
     error("no matching clause for ts_next")
 end)
-    _mod4["ts_next"] = _fn120
-_fn121 = R.fn("parse_type_union", function(...) local A,K=R.args(...)
+    _mod4["ts_next"] = _fn127
+_fn128 = R.fn("parse_type_union", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ts"},false,false) then
             local v_ts = R.patternArg(A,K,0, "ts")
-            local v_parts = R.list(R.call(_fn122, v_ts, R.call(_fn120, v_ts)))
-            while R.bin("==", R.call(_fn119, v_ts), "|") do
-                do local unused = R.call(_fn120, v_ts) end
-                do local unused = R.call(P["push_back"], v_parts, R.call(_fn122, v_ts, R.call(_fn120, v_ts))) end
+            local v_parts = R.list(R.call(_fn129, v_ts, R.call(_fn127, v_ts)))
+            while R.bin("==", R.call(_fn126, v_ts), "|") do
+                do local unused = R.call(_fn127, v_ts) end
+                do local unused = R.call(P["push_back"], v_parts, R.call(_fn129, v_ts, R.call(_fn127, v_ts))) end
             end
             if R.bin("==", R.call(P["len"], v_parts), R.num("1")) then
                 do return R.get(v_parts, R.num("0")) end
@@ -5774,8 +6011,8 @@ _fn121 = R.fn("parse_type_union", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_type_union")
 end)
-    _mod4["parse_type_union"] = _fn121
-_fn122 = R.fn("parse_type_from", function(...) local A,K=R.args(...)
+    _mod4["parse_type_union"] = _fn128
+_fn129 = R.fn("parse_type_from", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ts", "first"},false,false) then
@@ -5784,17 +6021,17 @@ _fn122 = R.fn("parse_type_from", function(...) local A,K=R.args(...)
             local v_args = R.list()
             local v_map_keys = R.list()
             local v_unary = (((R.bin("==", v_first, "List") or R.bin("==", v_first, "Option")) or R.bin("==", v_first, "Iterable")) or R.bin("==", v_first, "Iterator"))
-            while R.call(_fn111, R.call(_fn119, v_ts)) do
-                local v_a = R.call(_fn120, v_ts)
+            while R.call(_fn118, R.call(_fn126, v_ts)) do
+                local v_a = R.call(_fn127, v_ts)
                 local v_child = R.list()
-                if (R.bin("==", v_a, "'") and R.bin("==", R.call(_fn119, v_ts), "(")) then
-                    do local unused = R.call(_fn120, v_ts) end
-                    v_child = R.call(_fn121, v_ts)
-                    if R.bin("==", R.call(_fn119, v_ts), ")") then
-                        do local unused = R.call(_fn120, v_ts) end
+                if (R.bin("==", v_a, "'") and R.bin("==", R.call(_fn126, v_ts), "(")) then
+                    do local unused = R.call(_fn127, v_ts) end
+                    v_child = R.call(_fn128, v_ts)
+                    if R.bin("==", R.call(_fn126, v_ts), ")") then
+                        do local unused = R.call(_fn127, v_ts) end
                     end
                 elseif v_unary then
-                    v_child = R.call(_fn122, v_ts, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("2"), R.call(P["len"], v_a)))
+                    v_child = R.call(_fn129, v_ts, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("2"), R.call(P["len"], v_a)))
                 else
                     v_child = R.list("type", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("2"), R.call(P["len"], v_a)), R.list(), R.list())
                 end
@@ -5803,23 +6040,23 @@ _fn122 = R.fn("parse_type_from", function(...) local A,K=R.args(...)
                     do break end
                 end
             end
-            if R.bin("==", R.call(_fn119, v_ts), "%") then
-                do local unused = R.call(_fn120, v_ts) end
-                if R.bin("==", R.call(_fn119, v_ts), "{") then
-                    do local unused = R.call(_fn120, v_ts) end
+            if R.bin("==", R.call(_fn126, v_ts), "%") then
+                do local unused = R.call(_fn127, v_ts) end
+                if R.bin("==", R.call(_fn126, v_ts), "{") then
+                    do local unused = R.call(_fn127, v_ts) end
                 end
-                while (R.bin("!=", R.call(_fn119, v_ts), "}") and R.bin("!=", R.call(_fn119, v_ts), "")) do
-                    do local unused = R.call(P["push_back"], v_map_keys, R.call(_fn120, v_ts)) end
-                    if R.bin("==", R.call(_fn119, v_ts), ",") then
-                        do local unused = R.call(_fn120, v_ts) end
+                while (R.bin("!=", R.call(_fn126, v_ts), "}") and R.bin("!=", R.call(_fn126, v_ts), "")) do
+                    do local unused = R.call(P["push_back"], v_map_keys, R.call(_fn127, v_ts)) end
+                    if R.bin("==", R.call(_fn126, v_ts), ",") then
+                        do local unused = R.call(_fn127, v_ts) end
                     end
                 end
-                if R.bin("==", R.call(_fn119, v_ts), "}") then
-                    do local unused = R.call(_fn120, v_ts) end
+                if R.bin("==", R.call(_fn126, v_ts), "}") then
+                    do local unused = R.call(_fn127, v_ts) end
                 end
             end
-            if R.bin("==", R.call(_fn119, v_ts), "?") then
-                do local unused = R.call(_fn120, v_ts) end
+            if R.bin("==", R.call(_fn126, v_ts), "?") then
+                do local unused = R.call(_fn127, v_ts) end
                 v_first = R.bin("+", v_first, "?")
             end
             do return R.list("type", v_first, v_args, v_map_keys) end
@@ -5828,8 +6065,8 @@ _fn122 = R.fn("parse_type_from", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_type_from")
 end)
-    _mod4["parse_type_from"] = _fn122
-_fn123 = R.fn("hex_digit", function(...) local A,K=R.args(...)
+    _mod4["parse_type_from"] = _fn129
+_fn130 = R.fn("hex_digit", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"n"},false,false) then
@@ -5840,8 +6077,8 @@ _fn123 = R.fn("hex_digit", function(...) local A,K=R.args(...)
     end
     error("no matching clause for hex_digit")
 end)
-    _mod4["hex_digit"] = _fn123
-_fn124 = R.fn("encode_map_key", function(...) local A,K=R.args(...)
+    _mod4["hex_digit"] = _fn130
+_fn131 = R.fn("encode_map_key", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"k"},false,false) then
@@ -5871,7 +6108,7 @@ _fn124 = R.fn("encode_map_key", function(...) local A,K=R.args(...)
                     v_lo = R.bin("-", v_lo, R.num("16"))
                     v_hi = R.bin("+", v_hi, R.num("1"))
                 end
-                v_out = R.bin("+", R.bin("+", v_out, R.call(_fn123, v_hi)), R.call(_fn123, v_lo))
+                v_out = R.bin("+", R.bin("+", v_out, R.call(_fn130, v_hi)), R.call(_fn130, v_lo))
                 v_i = R.bin("+", v_i, R.num("1"))
             end
             do return v_out end
@@ -5880,8 +6117,8 @@ _fn124 = R.fn("encode_map_key", function(...) local A,K=R.args(...)
     end
     error("no matching clause for encode_map_key")
 end)
-    _mod4["encode_map_key"] = _fn124
-_fn125 = R.fn("encode_type_node", function(...) local A,K=R.args(...)
+    _mod4["encode_map_key"] = _fn131
+_fn132 = R.fn("encode_type_node", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "vars", "is_arg"},false,false) then
@@ -5889,7 +6126,7 @@ _fn125 = R.fn("encode_type_node", function(...) local A,K=R.args(...)
             local v_vars = R.patternArg(A,K,1, "vars")
             local v_is_arg = R.patternArg(A,K,2, "is_arg")
             local v_name = R.get(v_node, R.num("1"))
-            if (v_is_arg and R.call(_fn110, v_vars, R.bin("+", "'", v_name))) then
+            if (v_is_arg and R.call(_fn117, v_vars, R.bin("+", "'", v_name))) then
                 do return R.bin("+", "'", v_name) end
             end
             local v_args = R.get(v_node, R.num("2"))
@@ -5898,7 +6135,7 @@ _fn125 = R.fn("encode_type_node", function(...) local A,K=R.args(...)
                 local v_parts = R.list()
                 for _item in R.iter(v_map_keys) do
                     local v_k = _item
-                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn124, v_k)) end
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn131, v_k)) end
                 end
                 do return R.bin("+", R.bin("+", R.bin("+", v_name, "%{"), R.call(P["join"], v_parts, ",")), "}") end
             end
@@ -5908,7 +6145,7 @@ _fn125 = R.fn("encode_type_node", function(...) local A,K=R.args(...)
             local v_parts = R.list()
             for _item in R.iter(v_args) do
                 local v_child = _item
-                do local unused = R.call(P["push_back"], v_parts, R.call(_fn125, v_child, v_vars, true)) end
+                do local unused = R.call(P["push_back"], v_parts, R.call(_fn132, v_child, v_vars, true)) end
             end
             if R.bin("==", v_name, "|") then
                 do return R.call(P["join"], v_parts, "|") end
@@ -5919,67 +6156,60 @@ _fn125 = R.fn("encode_type_node", function(...) local A,K=R.args(...)
     end
     error("no matching clause for encode_type_node")
 end)
-    _mod4["encode_type_node"] = _fn125
-_fn126 = R.fn("type_tokens", function(...) local A,K=R.args(...)
+    _mod4["encode_type_node"] = _fn132
+_fn133 = R.fn("type_tokens", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
             local v_tokens = R.patternArg(A,K,0, "tokens")
             local v_aliases = R.patternArg(A,K,1, "aliases")
             local v_vars = R.patternArg(A,K,2, "vars")
-            local v_norm = R.call(_fn113, v_tokens)
-            do return R.call(_fn118, v_norm, v_aliases, v_vars, R.num("0")) end
+            local v_norm = R.call(_fn120, v_tokens)
+            do return R.call(_fn125, v_norm, v_aliases, v_vars, R.num("0")) end
             do return R.None end
         end
     end
     error("no matching clause for type_tokens")
 end)
-    _mod4["type_tokens"] = _fn126
-_fn127 = R.fn("type_encode", function(...) local A,K=R.args(...)
+    _mod4["type_tokens"] = _fn133
+_fn134 = R.fn("type_encode", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
             local v_tokens = R.patternArg(A,K,0, "tokens")
             local v_aliases = R.patternArg(A,K,1, "aliases")
             local v_vars = R.patternArg(A,K,2, "vars")
-            local v_expanded = R.call(_fn126, v_tokens, v_aliases, v_vars)
+            local v_expanded = R.call(_fn133, v_tokens, v_aliases, v_vars)
             if R.bin("==", R.call(P["len"], v_expanded), R.num("0")) then
                 do return "" end
             end
             local v_ts = R.list(v_expanded, R.num("0"))
-            local v_node = R.call(_fn121, v_ts)
-            do return R.call(_fn125, v_node, v_vars, false) end
+            local v_node = R.call(_fn128, v_ts)
+            do return R.call(_fn132, v_node, v_vars, false) end
             do return R.None end
         end
     end
     error("no matching clause for type_encode")
 end)
-    _mod4["type_encode"] = _fn127
-_fn128 = R.fn("type_display", function(...) local A,K=R.args(...)
+    _mod4["type_encode"] = _fn134
+_fn135 = R.fn("type_display", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
             local v_tokens = R.patternArg(A,K,0, "tokens")
             local v_aliases = R.patternArg(A,K,1, "aliases")
             local v_vars = R.patternArg(A,K,2, "vars")
-            local v_expanded = R.call(_fn126, v_tokens, v_aliases, v_vars)
+            local v_expanded = R.call(_fn133, v_tokens, v_aliases, v_vars)
             do return R.call(P["join"], v_expanded, "") end
             do return R.None end
         end
     end
     error("no matching clause for type_display")
 end)
-    _mod4["type_display"] = _fn128
+    _mod4["type_display"] = _fn135
 end
 do
     _mod5 = {__module=true}
-    local _fn129
-    local _fn130
-    local _fn131
-    local _fn132
-    local _fn133
-    local _fn134
-    local _fn135
     local _fn136
     local _fn137
     local _fn138
@@ -6030,18 +6260,25 @@ do
     local _fn183
     local _fn184
     local _fn185
-_fn129 = R.fn("builtin_list", function(...) local A,K=R.args(...)
+    local _fn186
+    local _fn187
+    local _fn188
+    local _fn189
+    local _fn190
+    local _fn191
+    local _fn192
+_fn136 = R.fn("builtin_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
-            do return R.list("Lua", "print", "str", "Some", "Ok", "Err", "chan", "channel", "spawn", "join", "send", "recv", "receive", "close", "select", "yield", "C", "cdef", "loadlib", "cstr", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext") end
+            do return R.list("Lua", "print", "str", "Some", "Ok", "Err", "chan", "channel", "spawn", "join", "send", "recv", "receive", "close", "select", "yield", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext") end
             do return R.None end
         end
     end
     error("no matching clause for builtin_list")
 end)
-    _mod5["builtin_list"] = _fn129
-_fn130 = R.fn("in_list", function(...) local A,K=R.args(...)
+    _mod5["builtin_list"] = _fn136
+_fn137 = R.fn("in_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"items", "want"},false,false) then
@@ -6059,54 +6296,54 @@ _fn130 = R.fn("in_list", function(...) local A,K=R.args(...)
     end
     error("no matching clause for in_list")
 end)
-    _mod5["in_list"] = _fn130
-_fn131 = R.fn("is_builtin", function(...) local A,K=R.args(...)
+    _mod5["in_list"] = _fn137
+_fn138 = R.fn("is_builtin", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name"},false,false) then
             local v_name = R.patternArg(A,K,0, "name")
-            do return R.call(_fn130, R.call(_fn129), v_name) end
+            do return R.call(_fn137, R.call(_fn136), v_name) end
             do return R.None end
         end
     end
     error("no matching clause for is_builtin")
 end)
-    _mod5["is_builtin"] = _fn131
-_fn132 = R.fn("builtin_ref", function(...) local A,K=R.args(...)
+    _mod5["is_builtin"] = _fn138
+_fn139 = R.fn("builtin_ref", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name"},false,false) then
             local v_name = R.patternArg(A,K,0, "name")
-            if ((((((((((((((((((R.bin("==", v_name, "Lua") or R.bin("==", v_name, "print")) or R.bin("==", v_name, "str")) or R.bin("==", v_name, "Some")) or R.bin("==", v_name, "Ok")) or R.bin("==", v_name, "Err")) or R.bin("==", v_name, "chan")) or R.bin("==", v_name, "channel")) or R.bin("==", v_name, "spawn")) or R.bin("==", v_name, "send")) or R.bin("==", v_name, "recv")) or R.bin("==", v_name, "receive")) or R.bin("==", v_name, "close")) or R.bin("==", v_name, "select")) or R.bin("==", v_name, "yield")) or R.bin("==", v_name, "C")) or R.bin("==", v_name, "cdef")) or R.bin("==", v_name, "loadlib")) or R.bin("==", v_name, "cstr")) then
-                do return R.bin("+", R.bin("+", "R[", R.call(_fn152, v_name)), "]") end
+            if ((((((((((((((((((((((((R.bin("==", v_name, "Lua") or R.bin("==", v_name, "print")) or R.bin("==", v_name, "str")) or R.bin("==", v_name, "Some")) or R.bin("==", v_name, "Ok")) or R.bin("==", v_name, "Err")) or R.bin("==", v_name, "chan")) or R.bin("==", v_name, "channel")) or R.bin("==", v_name, "spawn")) or R.bin("==", v_name, "send")) or R.bin("==", v_name, "recv")) or R.bin("==", v_name, "receive")) or R.bin("==", v_name, "close")) or R.bin("==", v_name, "select")) or R.bin("==", v_name, "yield")) or R.bin("==", v_name, "C")) or R.bin("==", v_name, "cdef")) or R.bin("==", v_name, "loadlib")) or R.bin("==", v_name, "cstr")) or R.bin("==", v_name, "cwd")) or R.bin("==", v_name, "path_exists")) or R.bin("==", v_name, "make_dir")) or R.bin("==", v_name, "remove_tree")) or R.bin("==", v_name, "list_dir")) or R.bin("==", v_name, "copy_file")) then
+                do return R.bin("+", R.bin("+", "R[", R.call(_fn159, v_name)), "]") end
             end
-            do return R.bin("+", R.bin("+", "P[", R.call(_fn152, v_name)), "]") end
+            do return R.bin("+", R.bin("+", "P[", R.call(_fn159, v_name)), "]") end
             do return R.None end
         end
     end
     error("no matching clause for builtin_ref")
 end)
-    _mod5["builtin_ref"] = _fn132
-_fn133 = R.fn("is_user_fn", function(...) local A,K=R.args(...)
+    _mod5["builtin_ref"] = _fn139
+_fn140 = R.fn("is_user_fn", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name", "ctx"},false,false) then
             local v_name = R.patternArg(A,K,0, "name")
             local v_ctx = R.patternArg(A,K,1, "ctx")
-            do return R.call(_fn130, R.get(v_ctx, R.num("0")), v_name) end
+            do return R.call(_fn137, R.get(v_ctx, R.num("0")), v_name) end
             do return R.None end
         end
     end
     error("no matching clause for is_user_fn")
 end)
-    _mod5["is_user_fn"] = _fn133
-_fn134 = R.fn("add_local_name", function(...) local A,K=R.args(...)
+    _mod5["is_user_fn"] = _fn140
+_fn141 = R.fn("add_local_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"out", "name"},false,false) then
             local v_out = R.patternArg(A,K,0, "out")
             local v_name = R.patternArg(A,K,1, "name")
-            if (not R.call(_fn130, v_out, v_name)) then
+            if (not R.call(_fn137, v_out, v_name)) then
                 do local unused = R.call(P["push_back"], v_out, v_name) end
             end
             do return R.None end
@@ -6115,8 +6352,8 @@ _fn134 = R.fn("add_local_name", function(...) local A,K=R.args(...)
     end
     error("no matching clause for add_local_name")
 end)
-    _mod5["add_local_name"] = _fn134
-_fn135 = R.fn("collect_pat_locals", function(...) local A,K=R.args(...)
+    _mod5["add_local_name"] = _fn141
+_fn142 = R.fn("collect_pat_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat", "out"},false,false) then
@@ -6124,36 +6361,36 @@ _fn135 = R.fn("collect_pat_locals", function(...) local A,K=R.args(...)
             local v_out = R.patternArg(A,K,1, "out")
             local v_tag = R.get(v_pat, R.num("0"))
             if R.bin("==", v_tag, "pann") then
-                do local unused = R.call(_fn135, R.get(v_pat, R.num("1")), v_out) end
+                do local unused = R.call(_fn142, R.get(v_pat, R.num("1")), v_out) end
             elseif R.bin("==", v_tag, "pvar") then
-                do local unused = R.call(_fn134, v_out, R.get(v_pat, R.num("1"))) end
+                do local unused = R.call(_fn141, v_out, R.get(v_pat, R.num("1"))) end
             elseif R.bin("==", v_tag, "plist") then
                 for _item in R.iter(R.get(v_pat, R.num("1"))) do
                     local v_item = _item
-                    do local unused = R.call(_fn135, v_item, v_out) end
+                    do local unused = R.call(_fn142, v_item, v_out) end
                 end
                 for _item in R.iter(R.get(v_pat, R.num("2"))) do
                     local v_rest = _item
-                    do local unused = R.call(_fn135, v_rest, v_out) end
+                    do local unused = R.call(_fn142, v_rest, v_out) end
                 end
             elseif R.bin("==", v_tag, "ptag") then
                 for _item in R.iter(R.get(v_pat, R.num("2"))) do
                     local v_item = _item
-                    do local unused = R.call(_fn135, v_item, v_out) end
+                    do local unused = R.call(_fn142, v_item, v_out) end
                 end
             elseif R.bin("==", v_tag, "ptuple") then
                 for _item in R.iter(R.get(v_pat, R.num("1"))) do
                     local v_item = _item
-                    do local unused = R.call(_fn135, v_item, v_out) end
+                    do local unused = R.call(_fn142, v_item, v_out) end
                 end
             elseif R.bin("==", v_tag, "pmap") then
                 for _item in R.iter(R.get(v_pat, R.num("2"))) do
                     local v_key = _item
-                    do local unused = R.call(_fn136, v_key, v_out) end
+                    do local unused = R.call(_fn143, v_key, v_out) end
                 end
                 for _item in R.iter(R.get(v_pat, R.num("3"))) do
                     local v_child = _item
-                    do local unused = R.call(_fn135, v_child, v_out) end
+                    do local unused = R.call(_fn142, v_child, v_out) end
                 end
             end
             do return R.None end
@@ -6162,8 +6399,8 @@ _fn135 = R.fn("collect_pat_locals", function(...) local A,K=R.args(...)
     end
     error("no matching clause for collect_pat_locals")
 end)
-    _mod5["collect_pat_locals"] = _fn135
-_fn136 = R.fn("collect_expr_locals", function(...) local A,K=R.args(...)
+    _mod5["collect_pat_locals"] = _fn142
+_fn143 = R.fn("collect_expr_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "out"},false,false) then
@@ -6173,83 +6410,83 @@ _fn136 = R.fn("collect_expr_locals", function(...) local A,K=R.args(...)
             if R.bin("==", v_tag, "closure") then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_p = _item
-                    do local unused = R.call(_fn135, v_p, v_out) end
+                    do local unused = R.call(_fn142, v_p, v_out) end
                 end
                 if (R.bin(">", R.call(P["len"], v_node), R.num("3")) and R.bin(">", R.call(P["len"], R.get(v_node, R.num("3"))), R.num("0"))) then
-                    do local unused = R.call(_fn135, R.get(v_node, R.num("3")), v_out) end
+                    do local unused = R.call(_fn142, R.get(v_node, R.num("3")), v_out) end
                 end
                 if (R.bin(">", R.call(P["len"], v_node), R.num("4")) and R.bin(">", R.call(P["len"], R.get(v_node, R.num("4"))), R.num("0"))) then
-                    do local unused = R.call(_fn135, R.get(v_node, R.num("4")), v_out) end
+                    do local unused = R.call(_fn142, R.get(v_node, R.num("4")), v_out) end
                 end
-                do local unused = R.call(_fn137, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn144, R.get(v_node, R.num("2")), v_out) end
             elseif R.bin("==", v_tag, "decorate") then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_d = _item
-                    do local unused = R.call(_fn136, v_d, v_out) end
+                    do local unused = R.call(_fn143, v_d, v_out) end
                 end
-                do local unused = R.call(_fn136, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("2")), v_out) end
             elseif R.bin("==", v_tag, "ifexpr") then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_br = _item
-                    do local unused = R.call(_fn136, R.get(v_br, R.num("0")), v_out) end
-                    do local unused = R.call(_fn137, R.get(v_br, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_br, R.num("0")), v_out) end
+                    do local unused = R.call(_fn144, R.get(v_br, R.num("1")), v_out) end
                 end
-                do local unused = R.call(_fn137, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn144, R.get(v_node, R.num("2")), v_out) end
             elseif R.bin("==", v_tag, "matchexpr") then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_sub = _item
-                    do local unused = R.call(_fn136, v_sub, v_out) end
+                    do local unused = R.call(_fn143, v_sub, v_out) end
                 end
                 for _item in R.iter(R.get(v_node, R.num("2"))) do
                     local v_arm = _item
-                    do local unused = R.call(_fn135, R.get(v_arm, R.num("0")), v_out) end
+                    do local unused = R.call(_fn142, R.get(v_arm, R.num("0")), v_out) end
                     for _item in R.iter(R.get(v_arm, R.num("1"))) do
                         local v_g = _item
-                        do local unused = R.call(_fn136, v_g, v_out) end
+                        do local unused = R.call(_fn143, v_g, v_out) end
                     end
-                    do local unused = R.call(_fn137, R.get(v_arm, R.num("2")), v_out) end
+                    do local unused = R.call(_fn144, R.get(v_arm, R.num("2")), v_out) end
                 end
             elseif R.bin("==", v_tag, "loopexpr") then
-                do local unused = R.call(_fn136, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("2")), v_out) end
                 if R.bin(">", R.call(P["len"], R.get(v_node, R.num("3"))), R.num("0")) then
-                    do local unused = R.call(_fn135, R.get(v_node, R.num("3")), v_out) end
+                    do local unused = R.call(_fn142, R.get(v_node, R.num("3")), v_out) end
                 end
                 if R.bin(">", R.call(P["len"], R.get(v_node, R.num("4"))), R.num("0")) then
-                    do local unused = R.call(_fn136, R.get(v_node, R.num("4")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_node, R.num("4")), v_out) end
                 end
-                do local unused = R.call(_fn137, R.get(v_node, R.num("5")), v_out) end
+                do local unused = R.call(_fn144, R.get(v_node, R.num("5")), v_out) end
             elseif R.bin("==", v_tag, "call") then
-                do local unused = R.call(_fn136, R.get(v_node, R.num("1")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("1")), v_out) end
                 for _item in R.iter(R.get(v_node, R.num("2"))) do
                     local v_a = _item
-                    do local unused = R.call(_fn136, v_a, v_out) end
+                    do local unused = R.call(_fn143, v_a, v_out) end
                 end
             elseif R.bin("==", v_tag, "field") then
-                do local unused = R.call(_fn136, R.get(v_node, R.num("1")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("1")), v_out) end
             elseif R.bin("==", v_tag, "index") then
-                do local unused = R.call(_fn136, R.get(v_node, R.num("1")), v_out) end
-                do local unused = R.call(_fn136, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("1")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("2")), v_out) end
             elseif (R.bin("==", v_tag, "list") or R.bin("==", v_tag, "tuple")) then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_x = _item
-                    do local unused = R.call(_fn136, v_x, v_out) end
+                    do local unused = R.call(_fn143, v_x, v_out) end
                 end
             elseif R.bin("==", v_tag, "maplit") then
                 for _item in R.iter(R.get(v_node, R.num("2"))) do
                     local v_k = _item
-                    do local unused = R.call(_fn136, v_k, v_out) end
+                    do local unused = R.call(_fn143, v_k, v_out) end
                 end
                 for _item in R.iter(R.get(v_node, R.num("3"))) do
                     local v_v = _item
-                    do local unused = R.call(_fn136, v_v, v_out) end
+                    do local unused = R.call(_fn143, v_v, v_out) end
                 end
             elseif R.bin("==", v_tag, "unary") then
-                do local unused = R.call(_fn136, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("2")), v_out) end
             elseif R.bin("==", v_tag, "binary") then
-                do local unused = R.call(_fn136, R.get(v_node, R.num("2")), v_out) end
-                do local unused = R.call(_fn136, R.get(v_node, R.num("3")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("3")), v_out) end
             elseif R.bin("==", v_tag, "propagate") then
-                do local unused = R.call(_fn136, R.get(v_node, R.num("1")), v_out) end
+                do local unused = R.call(_fn143, R.get(v_node, R.num("1")), v_out) end
             end
             do return R.None end
             do return R.None end
@@ -6257,8 +6494,8 @@ _fn136 = R.fn("collect_expr_locals", function(...) local A,K=R.args(...)
     end
     error("no matching clause for collect_expr_locals")
 end)
-    _mod5["collect_expr_locals"] = _fn136
-_fn137 = R.fn("collect_stmt_locals", function(...) local A,K=R.args(...)
+    _mod5["collect_expr_locals"] = _fn143
+_fn144 = R.fn("collect_stmt_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "out"},false,false) then
@@ -6268,65 +6505,65 @@ _fn137 = R.fn("collect_stmt_locals", function(...) local A,K=R.args(...)
                 local v_st = _item
                 local v_tag = R.get(v_st, R.num("0"))
                 if R.bin("==", v_tag, "decl") then
-                    do local unused = R.call(_fn134, v_out, R.get(v_st, R.num("1"))) end
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn141, v_out, R.get(v_st, R.num("1"))) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "decl_typed") then
-                    do local unused = R.call(_fn134, v_out, R.get(v_st, R.num("1"))) end
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("3")), v_out) end
+                    do local unused = R.call(_fn141, v_out, R.get(v_st, R.num("1"))) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("3")), v_out) end
                 elseif R.bin("==", v_tag, "destructure") then
-                    do local unused = R.call(_fn135, R.get(v_st, R.num("1")), v_out) end
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn142, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "labeled") then
-                    do local unused = R.call(_fn137, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn144, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "assign") then
                     if R.bin("==", R.get(R.get(v_st, R.num("1")), R.num("0")), "var") then
-                        do local unused = R.call(_fn134, v_out, R.get(R.get(v_st, R.num("1")), R.num("1"))) end
+                        do local unused = R.call(_fn141, v_out, R.get(R.get(v_st, R.num("1")), R.num("1"))) end
                     end
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "expr") then
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("1")), v_out) end
                 elseif R.bin("==", v_tag, "return") then
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("1")), v_out) end
                 elseif R.bin("==", v_tag, "break_value") then
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("1")), v_out) end
                 elseif R.bin("==", v_tag, "send") then
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("1")), v_out) end
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "go") then
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("1")), v_out) end
                 elseif R.bin("==", v_tag, "yield") then
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("1")), v_out) end
                 elseif R.bin("==", v_tag, "select") then
                     for _item in R.iter(R.get(v_st, R.num("1"))) do
                         local v_c = _item
                         if R.bin("==", R.get(v_c, R.num("0")), "recv") then
                             if R.bin("!=", R.get(v_c, R.num("1")), "") then
-                                do local unused = R.call(_fn134, v_out, R.get(v_c, R.num("1"))) end
+                                do local unused = R.call(_fn141, v_out, R.get(v_c, R.num("1"))) end
                             end
-                            do local unused = R.call(_fn136, R.get(v_c, R.num("2")), v_out) end
-                            do local unused = R.call(_fn137, R.get(v_c, R.num("3")), v_out) end
+                            do local unused = R.call(_fn143, R.get(v_c, R.num("2")), v_out) end
+                            do local unused = R.call(_fn144, R.get(v_c, R.num("3")), v_out) end
                         elseif R.bin("==", R.get(v_c, R.num("0")), "send") then
-                            do local unused = R.call(_fn136, R.get(v_c, R.num("1")), v_out) end
-                            do local unused = R.call(_fn136, R.get(v_c, R.num("2")), v_out) end
-                            do local unused = R.call(_fn137, R.get(v_c, R.num("3")), v_out) end
+                            do local unused = R.call(_fn143, R.get(v_c, R.num("1")), v_out) end
+                            do local unused = R.call(_fn143, R.get(v_c, R.num("2")), v_out) end
+                            do local unused = R.call(_fn144, R.get(v_c, R.num("3")), v_out) end
                         else
-                            do local unused = R.call(_fn137, R.get(v_c, R.num("1")), v_out) end
+                            do local unused = R.call(_fn144, R.get(v_c, R.num("1")), v_out) end
                         end
                     end
                 elseif R.bin("==", v_tag, "if") then
                     for _item in R.iter(R.get(v_st, R.num("1"))) do
                         local v_br = _item
-                        do local unused = R.call(_fn136, R.get(v_br, R.num("0")), v_out) end
-                        do local unused = R.call(_fn137, R.get(v_br, R.num("1")), v_out) end
+                        do local unused = R.call(_fn143, R.get(v_br, R.num("0")), v_out) end
+                        do local unused = R.call(_fn144, R.get(v_br, R.num("1")), v_out) end
                     end
-                    do local unused = R.call(_fn137, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn144, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "while") then
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("1")), v_out) end
-                    do local unused = R.call(_fn137, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn144, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "for") then
-                    do local unused = R.call(_fn135, R.get(v_st, R.num("1")), v_out) end
-                    do local unused = R.call(_fn136, R.get(v_st, R.num("2")), v_out) end
-                    do local unused = R.call(_fn137, R.get(v_st, R.num("3")), v_out) end
+                    do local unused = R.call(_fn142, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn143, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn144, R.get(v_st, R.num("3")), v_out) end
                 end
             end
             do return R.None end
@@ -6335,8 +6572,8 @@ _fn137 = R.fn("collect_stmt_locals", function(...) local A,K=R.args(...)
     end
     error("no matching clause for collect_stmt_locals")
 end)
-    _mod5["collect_stmt_locals"] = _fn137
-_fn138 = R.fn("copy_list", function(...) local A,K=R.args(...)
+    _mod5["collect_stmt_locals"] = _fn144
+_fn145 = R.fn("copy_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"items"},false,false) then
@@ -6352,8 +6589,8 @@ _fn138 = R.fn("copy_list", function(...) local A,K=R.args(...)
     end
     error("no matching clause for copy_list")
 end)
-    _mod5["copy_list"] = _fn138
-_fn139 = R.fn("ctx_extra", function(...) local A,K=R.args(...)
+    _mod5["copy_list"] = _fn145
+_fn146 = R.fn("ctx_extra", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "idx"},false,false) then
@@ -6368,8 +6605,8 @@ _fn139 = R.fn("ctx_extra", function(...) local A,K=R.args(...)
     end
     error("no matching clause for ctx_extra")
 end)
-    _mod5["ctx_extra"] = _fn139
-_fn140 = R.fn("var_name", function(...) local A,K=R.args(...)
+    _mod5["ctx_extra"] = _fn146
+_fn147 = R.fn("var_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name"},false,false) then
@@ -6383,8 +6620,8 @@ _fn140 = R.fn("var_name", function(...) local A,K=R.args(...)
     end
     error("no matching clause for var_name")
 end)
-    _mod5["var_name"] = _fn140
-_fn141 = R.fn("is_private_name", function(...) local A,K=R.args(...)
+    _mod5["var_name"] = _fn147
+_fn148 = R.fn("is_private_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name"},false,false) then
@@ -6395,8 +6632,8 @@ _fn141 = R.fn("is_private_name", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_private_name")
 end)
-    _mod5["is_private_name"] = _fn141
-_fn142 = R.fn("lookup_binding", function(...) local A,K=R.args(...)
+    _mod5["is_private_name"] = _fn148
+_fn149 = R.fn("lookup_binding", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "name"},false,false) then
@@ -6419,8 +6656,8 @@ _fn142 = R.fn("lookup_binding", function(...) local A,K=R.args(...)
     end
     error("no matching clause for lookup_binding")
 end)
-    _mod5["lookup_binding"] = _fn142
-_fn143 = R.fn("add_binding", function(...) local A,K=R.args(...)
+    _mod5["lookup_binding"] = _fn149
+_fn150 = R.fn("add_binding", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "name", "expr"},false,false) then
@@ -6434,8 +6671,8 @@ _fn143 = R.fn("add_binding", function(...) local A,K=R.args(...)
     end
     error("no matching clause for add_binding")
 end)
-    _mod5["add_binding"] = _fn143
-_fn144 = R.fn("prealloc_get", function(...) local A,K=R.args(...)
+    _mod5["add_binding"] = _fn150
+_fn151 = R.fn("prealloc_get", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "name"},false,false) then
@@ -6456,8 +6693,8 @@ _fn144 = R.fn("prealloc_get", function(...) local A,K=R.args(...)
     end
     error("no matching clause for prealloc_get")
 end)
-    _mod5["prealloc_get"] = _fn144
-_fn145 = R.fn("prealloc_add", function(...) local A,K=R.args(...)
+    _mod5["prealloc_get"] = _fn151
+_fn152 = R.fn("prealloc_add", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "name", "expr"},false,false) then
@@ -6471,8 +6708,8 @@ _fn145 = R.fn("prealloc_add", function(...) local A,K=R.args(...)
     end
     error("no matching clause for prealloc_add")
 end)
-    _mod5["prealloc_add"] = _fn145
-_fn146 = R.fn("fresh_name", function(...) local A,K=R.args(...)
+    _mod5["prealloc_add"] = _fn152
+_fn153 = R.fn("fresh_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "prefix"},false,false) then
@@ -6487,43 +6724,43 @@ _fn146 = R.fn("fresh_name", function(...) local A,K=R.args(...)
     end
     error("no matching clause for fresh_name")
 end)
-    _mod5["fresh_name"] = _fn146
-_fn147 = R.fn("child_ctx", function(...) local A,K=R.args(...)
+    _mod5["fresh_name"] = _fn153
+_fn154 = R.fn("child_ctx", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "extra"},false,false) then
             local v_ctx = R.patternArg(A,K,0, "ctx")
             local v_extra = R.patternArg(A,K,1, "extra")
-            local v_names = R.call(_fn138, R.call(_fn139, v_ctx, R.num("5")))
+            local v_names = R.call(_fn145, R.call(_fn146, v_ctx, R.num("5")))
             for _item in R.iter(v_extra) do
                 local v_n = _item
-                do local unused = R.call(_fn134, v_names, v_n) end
+                do local unused = R.call(_fn141, v_names, v_n) end
             end
-            local v_labels = R.call(_fn138, R.call(_fn139, v_ctx, R.num("6")))
-            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels, R.call(_fn138, R.call(_fn139, v_ctx, R.num("7"))), R.call(_fn138, R.call(_fn139, v_ctx, R.num("8"))), R.call(_fn138, R.call(_fn139, v_ctx, R.num("9"))), R.call(_fn138, R.call(_fn139, v_ctx, R.num("10"))), R.call(_fn139, v_ctx, R.num("11")), R.call(_fn138, R.call(_fn139, v_ctx, R.num("12")))) end
+            local v_labels = R.call(_fn145, R.call(_fn146, v_ctx, R.num("6")))
+            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels, R.call(_fn145, R.call(_fn146, v_ctx, R.num("7"))), R.call(_fn145, R.call(_fn146, v_ctx, R.num("8"))), R.call(_fn145, R.call(_fn146, v_ctx, R.num("9"))), R.call(_fn145, R.call(_fn146, v_ctx, R.num("10"))), R.call(_fn146, v_ctx, R.num("11")), R.call(_fn145, R.call(_fn146, v_ctx, R.num("12")))) end
             do return R.None end
         end
     end
     error("no matching clause for child_ctx")
 end)
-    _mod5["child_ctx"] = _fn147
-_fn148 = R.fn("child_label_ctx", function(...) local A,K=R.args(...)
+    _mod5["child_ctx"] = _fn154
+_fn155 = R.fn("child_label_ctx", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "label"},false,false) then
             local v_ctx = R.patternArg(A,K,0, "ctx")
             local v_label = R.patternArg(A,K,1, "label")
-            local v_labels = R.call(_fn138, R.call(_fn139, v_ctx, R.num("6")))
+            local v_labels = R.call(_fn145, R.call(_fn146, v_ctx, R.num("6")))
             do local unused = R.call(P["push_back"], v_labels, v_label) end
-            local v_names = R.call(_fn138, R.call(_fn139, v_ctx, R.num("5")))
-            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels, R.call(_fn138, R.call(_fn139, v_ctx, R.num("7"))), R.call(_fn138, R.call(_fn139, v_ctx, R.num("8"))), R.call(_fn138, R.call(_fn139, v_ctx, R.num("9"))), R.call(_fn138, R.call(_fn139, v_ctx, R.num("10"))), R.call(_fn139, v_ctx, R.num("11")), R.call(_fn138, R.call(_fn139, v_ctx, R.num("12")))) end
+            local v_names = R.call(_fn145, R.call(_fn146, v_ctx, R.num("5")))
+            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels, R.call(_fn145, R.call(_fn146, v_ctx, R.num("7"))), R.call(_fn145, R.call(_fn146, v_ctx, R.num("8"))), R.call(_fn145, R.call(_fn146, v_ctx, R.num("9"))), R.call(_fn145, R.call(_fn146, v_ctx, R.num("10"))), R.call(_fn146, v_ctx, R.num("11")), R.call(_fn145, R.call(_fn146, v_ctx, R.num("12")))) end
             do return R.None end
         end
     end
     error("no matching clause for child_label_ctx")
 end)
-    _mod5["child_label_ctx"] = _fn148
-_fn149 = R.fn("label_present", function(...) local A,K=R.args(...)
+    _mod5["child_label_ctx"] = _fn155
+_fn156 = R.fn("label_present", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "label"},false,false) then
@@ -6544,8 +6781,8 @@ _fn149 = R.fn("label_present", function(...) local A,K=R.args(...)
     end
     error("no matching clause for label_present")
 end)
-    _mod5["label_present"] = _fn149
-_fn150 = R.fn("alias_target", function(...) local A,K=R.args(...)
+    _mod5["label_present"] = _fn156
+_fn157 = R.fn("alias_target", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name", "ctx"},false,false) then
@@ -6569,8 +6806,8 @@ _fn150 = R.fn("alias_target", function(...) local A,K=R.args(...)
     end
     error("no matching clause for alias_target")
 end)
-    _mod5["alias_target"] = _fn150
-_fn151 = R.fn("module_field_target", function(...) local A,K=R.args(...)
+    _mod5["alias_target"] = _fn157
+_fn158 = R.fn("module_field_target", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "field", "ctx"},false,false) then
@@ -6580,7 +6817,7 @@ _fn151 = R.fn("module_field_target", function(...) local A,K=R.args(...)
             for _item in R.iter(R.get(v_ctx, R.num("2"))) do
                 local v_pair = _item
                 if R.bin("==", R.get(v_pair, R.num("0")), v_root) then
-                    if R.call(_fn130, R.get(v_pair, R.num("1")), v_field) then
+                    if R.call(_fn137, R.get(v_pair, R.num("1")), v_field) then
                         do return R.bin("+", R.bin("+", R.bin("+", "simp_", v_root), "__"), v_field) end
                     end
                 end
@@ -6591,8 +6828,8 @@ _fn151 = R.fn("module_field_target", function(...) local A,K=R.args(...)
     end
     error("no matching clause for module_field_target")
 end)
-    _mod5["module_field_target"] = _fn151
-_fn152 = R.fn("lua_quote", function(...) local A,K=R.args(...)
+    _mod5["module_field_target"] = _fn158
+_fn159 = R.fn("lua_quote", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -6625,8 +6862,8 @@ _fn152 = R.fn("lua_quote", function(...) local A,K=R.args(...)
     end
     error("no matching clause for lua_quote")
 end)
-    _mod5["lua_quote"] = _fn152
-_fn153 = R.fn("trim_text", function(...) local A,K=R.args(...)
+    _mod5["lua_quote"] = _fn159
+_fn160 = R.fn("trim_text", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -6648,8 +6885,8 @@ _fn153 = R.fn("trim_text", function(...) local A,K=R.args(...)
     end
     error("no matching clause for trim_text")
 end)
-    _mod5["trim_text"] = _fn153
-_fn154 = R.fn("interpolation_end", function(...) local A,K=R.args(...)
+    _mod5["trim_text"] = _fn160
+_fn161 = R.fn("interpolation_end", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"raw", "open_at", "last"},false,false) then
@@ -6693,8 +6930,8 @@ _fn154 = R.fn("interpolation_end", function(...) local A,K=R.args(...)
     end
     error("no matching clause for interpolation_end")
 end)
-    _mod5["interpolation_end"] = _fn154
-_fn155 = R.fn("normalize_triple_content", function(...) local A,K=R.args(...)
+    _mod5["interpolation_end"] = _fn161
+_fn162 = R.fn("normalize_triple_content", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"body"},false,false) then
@@ -6744,8 +6981,8 @@ _fn155 = R.fn("normalize_triple_content", function(...) local A,K=R.args(...)
     end
     error("no matching clause for normalize_triple_content")
 end)
-    _mod5["normalize_triple_content"] = _fn155
-_fn156 = R.fn("cg_string_content", function(...) local A,K=R.args(...)
+    _mod5["normalize_triple_content"] = _fn162
+_fn163 = R.fn("cg_string_content", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"content", "ctx"},false,false) then
@@ -6780,18 +7017,18 @@ _fn156 = R.fn("cg_string_content", function(...) local A,K=R.args(...)
                         v_open_at = R.bin("+", v_i, R.num("1"))
                     end
                     if R.bin(">", R.call(P["len"], v_buf), R.num("0")) then
-                        do local unused = R.call(P["push_back"], v_parts, R.call(_fn152, R.call(P["join"], v_buf, ""))) end
+                        do local unused = R.call(P["push_back"], v_parts, R.call(_fn159, R.call(P["join"], v_buf, ""))) end
                         v_buf = R.list()
                     end
-                    local v_close_at = R.call(_fn154, v_content, v_open_at, v_last)
-                    local v_frag = R.call(_fn153, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_content, R.bin("+", v_open_at, R.num("1")), R.bin("-", v_close_at, R.num("1"))))
+                    local v_close_at = R.call(_fn161, v_content, v_open_at, v_last)
+                    local v_frag = R.call(_fn160, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_content, R.bin("+", v_open_at, R.num("1")), R.bin("-", v_close_at, R.num("1"))))
                     if R.bin("==", v_frag, "") then
                         do local unused = R.call(R.field(_mod2, "fail"), "empty string interpolation") end
                     end
                     local v_toks = R.call(R.field(_mod1, "lex"), v_frag)
                     local v_frag_ps = R.list(v_toks, R.num("0"), false, R.list())
                     local v_expr_node = R.call(R.field(_mod2, "parse_expr"), v_frag_ps)
-                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.str(", R.call(_fn162, v_expr_node, v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.str(", R.call(_fn169, v_expr_node, v_ctx)), ")")) end
                     v_i = R.bin("+", v_close_at, R.num("1"))
                 else
                     do local unused = R.call(P["push_back"], v_buf, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_content, v_i, v_i)) end
@@ -6799,7 +7036,7 @@ _fn156 = R.fn("cg_string_content", function(...) local A,K=R.args(...)
                 end
             end
             if R.bin(">", R.call(P["len"], v_buf), R.num("0")) then
-                do local unused = R.call(P["push_back"], v_parts, R.call(_fn152, R.call(P["join"], v_buf, ""))) end
+                do local unused = R.call(P["push_back"], v_parts, R.call(_fn159, R.call(P["join"], v_buf, ""))) end
             end
             if R.bin("==", R.call(P["len"], v_parts), R.num("0")) then
                 do return "\"\"" end
@@ -6813,8 +7050,8 @@ _fn156 = R.fn("cg_string_content", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_string_content")
 end)
-    _mod5["cg_string_content"] = _fn156
-_fn157 = R.fn("cg_string", function(...) local A,K=R.args(...)
+    _mod5["cg_string_content"] = _fn163
+_fn164 = R.fn("cg_string", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"raw", "ctx"},false,false) then
@@ -6822,16 +7059,16 @@ _fn157 = R.fn("cg_string", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,1, "ctx")
             if (R.bin(">=", R.call(P["len"], v_raw), R.num("6")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.num("1"), R.num("3")), "\"\"\"")) then
                 local v_body = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.num("4"), R.bin("-", R.call(P["len"], v_raw), R.num("3")))
-                do return R.call(_fn156, R.call(_fn155, v_body), v_ctx) end
+                do return R.call(_fn163, R.call(_fn162, v_body), v_ctx) end
             end
-            do return R.call(_fn156, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.num("2"), R.bin("-", R.call(P["len"], v_raw), R.num("1"))), v_ctx) end
+            do return R.call(_fn163, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.num("2"), R.bin("-", R.call(P["len"], v_raw), R.num("1"))), v_ctx) end
             do return R.None end
         end
     end
     error("no matching clause for cg_string")
 end)
-    _mod5["cg_string"] = _fn157
-_fn158 = R.fn("spaces", function(...) local A,K=R.args(...)
+    _mod5["cg_string"] = _fn164
+_fn165 = R.fn("spaces", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"level"},false,false) then
@@ -6848,8 +7085,8 @@ _fn158 = R.fn("spaces", function(...) local A,K=R.args(...)
     end
     error("no matching clause for spaces")
 end)
-    _mod5["spaces"] = _fn158
-_fn159 = R.fn("cg_closure_body", function(...) local A,K=R.args(...)
+    _mod5["spaces"] = _fn165
+_fn166 = R.fn("cg_closure_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "body", "level", "ctx"},false,false) then
@@ -6861,21 +7098,21 @@ _fn159 = R.fn("cg_closure_body", function(...) local A,K=R.args(...)
             while R.bin("<", v_i, R.call(P["len"], v_body)) do
                 local v_st = R.get(v_body, v_i)
                 if (R.bin("==", v_i, R.bin("-", R.call(P["len"], v_body), R.num("1"))) and R.bin("==", R.get(v_st, R.num("0")), "expr")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(_fn158, v_level), "do return "), R.call(_fn162, R.get(v_st, R.num("1")), v_ctx)), " end")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(_fn165, v_level), "do return "), R.call(_fn169, R.get(v_st, R.num("1")), v_ctx)), " end")) end
                 else
-                    do local unused = R.call(_fn167, v_lines, v_st, v_level, v_ctx) end
+                    do local unused = R.call(_fn174, v_lines, v_st, v_level, v_ctx) end
                 end
                 v_i = R.bin("+", v_i, R.num("1"))
             end
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn158, v_level), "do return R.None end")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn165, v_level), "do return R.None end")) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for cg_closure_body")
 end)
-    _mod5["cg_closure_body"] = _fn159
-_fn160 = R.fn("cg_closure", function(...) local A,K=R.args(...)
+    _mod5["cg_closure_body"] = _fn166
+_fn167 = R.fn("cg_closure", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -6894,22 +7131,22 @@ _fn160 = R.fn("cg_closure", function(...) local A,K=R.args(...)
             local v_extra = R.list()
             for _item in R.iter(v_params) do
                 local v_p = _item
-                do local unused = R.call(_fn135, v_p, v_extra) end
+                do local unused = R.call(_fn142, v_p, v_extra) end
             end
             if R.bin(">", R.call(P["len"], v_rest), R.num("0")) then
-                do local unused = R.call(_fn135, v_rest, v_extra) end
+                do local unused = R.call(_fn142, v_rest, v_extra) end
             end
             if R.bin(">", R.call(P["len"], v_kw), R.num("0")) then
-                do local unused = R.call(_fn135, v_kw, v_extra) end
+                do local unused = R.call(_fn142, v_kw, v_extra) end
             end
-            do local unused = R.call(_fn137, v_body, v_extra) end
-            local v_cctx = R.call(_fn147, v_ctx, v_extra)
+            do local unused = R.call(_fn144, v_body, v_extra) end
+            local v_cctx = R.call(_fn154, v_ctx, v_extra)
             R.set(v_cctx, R.num("7"), R.list())
             R.set(v_cctx, R.num("8"), R.list())
             local v_names = R.list()
             for _item in R.iter(v_params) do
                 local v_p = _item
-                do local unused = R.call(P["push_back"], v_names, R.call(_fn174, v_p)) end
+                do local unused = R.call(P["push_back"], v_names, R.call(_fn181, v_p)) end
             end
             local v_spec = R.bin("+", R.bin("+", "{", R.call(P["join"], v_names, ", ")), "}")
             local v_conds = R.list()
@@ -6917,9 +7154,9 @@ _fn160 = R.fn("cg_closure", function(...) local A,K=R.args(...)
             local v_seen = R.list()
             local v_i = R.num("0")
             while R.bin("<", v_i, R.call(P["len"], v_params)) do
-                local v_pname = R.call(_fn174, R.get(v_params, v_i))
+                local v_pname = R.call(_fn181, R.get(v_params, v_i))
                 local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternArg(A,K,", R.call(R["str"], v_i)), ", "), v_pname), ")")
-                local v_res = R.call(_fn175, R.get(v_params, v_i), v_val, v_seen, v_cctx)
+                local v_res = R.call(_fn182, R.get(v_params, v_i), v_val, v_seen, v_cctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                 end
@@ -6938,7 +7175,7 @@ _fn160 = R.fn("cg_closure", function(...) local A,K=R.args(...)
                 v_has_kw = "true"
             end
             if R.bin(">", R.call(P["len"], v_rest), R.num("0")) then
-                local v_res = R.call(_fn175, v_rest, R.bin("+", R.bin("+", "R.patternRest(A,", R.call(R["str"], R.call(P["len"], v_params))), ")"), v_seen, v_cctx)
+                local v_res = R.call(_fn182, v_rest, R.bin("+", R.bin("+", "R.patternRest(A,", R.call(R["str"], R.call(P["len"], v_params))), ")"), v_seen, v_cctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                 end
@@ -6948,7 +7185,7 @@ _fn160 = R.fn("cg_closure", function(...) local A,K=R.args(...)
                 end
             end
             if R.bin(">", R.call(P["len"], v_kw), R.num("0")) then
-                local v_res = R.call(_fn175, v_kw, R.bin("+", R.bin("+", "R.patternKeys(K,", v_spec), ")"), v_seen, v_cctx)
+                local v_res = R.call(_fn182, v_kw, R.bin("+", R.bin("+", "R.patternKeys(K,", v_spec), ")"), v_seen, v_cctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                 end
@@ -6961,16 +7198,16 @@ _fn160 = R.fn("cg_closure", function(...) local A,K=R.args(...)
             if R.bin(">", R.call(P["len"], v_conds), R.num("0")) then
                 v_cond = R.bin("+", R.bin("+", v_cond, " and "), R.call(P["join"], v_conds, " and "))
             end
-            local v_lines = R.list(R.bin("+", R.bin("+", "R.fn(", R.call(_fn152, "<closure>")), ",function(...) local A,K=R.args(...)"))
+            local v_lines = R.list(R.bin("+", R.bin("+", "R.fn(", R.call(_fn159, "<closure>")), ",function(...) local A,K=R.args(...)"))
             do local unused = R.call(P["push_back"], v_lines, "    local G={}") end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    if ", v_cond), " then")) end
             for _item in R.iter(v_binds) do
                 local v_b = _item
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", "        ", v_b)) end
             end
-            do local unused = R.call(_fn159, v_lines, v_body, R.num("3"), v_cctx) end
+            do local unused = R.call(_fn166, v_lines, v_body, R.num("3"), v_cctx) end
             do local unused = R.call(P["push_back"], v_lines, "    end") end
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(_fn152, "no matching clause for <closure>")), ")")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(_fn159, "no matching clause for <closure>")), ")")) end
             do local unused = R.call(P["push_back"], v_lines, "end)") end
             do return R.call(P["join"], v_lines, "\n") end
             do return R.None end
@@ -6978,8 +7215,8 @@ _fn160 = R.fn("cg_closure", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_closure")
 end)
-    _mod5["cg_closure"] = _fn160
-_fn161 = R.fn("cg_args", function(...) local A,K=R.args(...)
+    _mod5["cg_closure"] = _fn167
+_fn168 = R.fn("cg_args", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"args", "ctx"},false,false) then
@@ -6993,13 +7230,13 @@ _fn161 = R.fn("cg_args", function(...) local A,K=R.args(...)
                 local v_a = _item
                 local v_tag = R.get(v_a, R.num("0"))
                 if R.bin("==", v_tag, "spread") then
-                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.spread(", R.call(_fn162, R.get(v_a, R.num("1")), v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.spread(", R.call(_fn169, R.get(v_a, R.num("1")), v_ctx)), ")")) end
                 elseif R.bin("==", v_tag, "kwspread") then
-                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.kw(", R.call(_fn162, R.get(v_a, R.num("1")), v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.kw(", R.call(_fn169, R.get(v_a, R.num("1")), v_ctx)), ")")) end
                 elseif R.bin("==", v_tag, "named") then
-                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.named(", R.call(_fn152, R.get(v_a, R.num("1")))), ", "), R.call(_fn162, R.get(v_a, R.num("2")), v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.named(", R.call(_fn159, R.get(v_a, R.num("1")))), ", "), R.call(_fn169, R.get(v_a, R.num("2")), v_ctx)), ")")) end
                 else
-                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn162, v_a, v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn169, v_a, v_ctx)) end
                 end
             end
             do return R.bin("+", ", ", R.call(P["join"], v_parts, ", ")) end
@@ -7008,8 +7245,8 @@ _fn161 = R.fn("cg_args", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_args")
 end)
-    _mod5["cg_args"] = _fn161
-_fn162 = R.fn("cg_expr", function(...) local A,K=R.args(...)
+    _mod5["cg_args"] = _fn168
+_fn169 = R.fn("cg_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -7017,15 +7254,15 @@ _fn162 = R.fn("cg_expr", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,1, "ctx")
             local v_tag = R.get(v_node, R.num("0"))
             if R.bin("==", v_tag, "num") then
-                do return R.bin("+", R.bin("+", "R.num(", R.call(_fn152, R.get(v_node, R.num("1")))), ")") end
+                do return R.bin("+", R.bin("+", "R.num(", R.call(_fn159, R.get(v_node, R.num("1")))), ")") end
             end
             if R.bin("==", v_tag, "str") then
                 local v_raw = R.get(v_node, R.num("1"))
                 if R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.num("1"), R.num("1")), "`") then
                     local v_inner = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.num("2"), R.bin("-", R.call(P["len"], v_raw), R.num("1")))
-                    do return R.call(_fn152, v_inner) end
+                    do return R.call(_fn159, v_inner) end
                 end
-                do return R.call(_fn157, v_raw, v_ctx) end
+                do return R.call(_fn164, v_raw, v_ctx) end
             end
             if R.bin("==", v_tag, "bool") then
                 do return R.get(v_node, R.num("1")) end
@@ -7034,35 +7271,35 @@ _fn162 = R.fn("cg_expr", function(...) local A,K=R.args(...)
                 do return "R.None" end
             end
             if R.bin("==", v_tag, "atom") then
-                do return R.bin("+", R.bin("+", "R.atom(", R.call(_fn152, R.get(v_node, R.num("1")))), ")") end
+                do return R.bin("+", R.bin("+", "R.atom(", R.call(_fn159, R.get(v_node, R.num("1")))), ")") end
             end
             if R.bin("==", v_tag, "var") then
                 local v_name = R.get(v_node, R.num("1"))
-                if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn130, R.get(v_ctx, R.num("5")), v_name)) then
-                    do return R.bin("+", "v_", R.call(_fn140, v_name)) end
+                if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn137, R.get(v_ctx, R.num("5")), v_name)) then
+                    do return R.bin("+", "v_", R.call(_fn147, v_name)) end
                 end
-                local v_bound = R.call(_fn142, v_ctx, v_name)
+                local v_bound = R.call(_fn149, v_ctx, v_name)
                 if R.bin("!=", v_bound, "") then
                     do return v_bound end
                 end
-                local v_alias = R.call(_fn150, v_name, v_ctx)
+                local v_alias = R.call(_fn157, v_name, v_ctx)
                 if R.bin("!=", v_alias, "") then
                     do return v_alias end
                 end
-                if R.call(_fn133, v_name, v_ctx) then
+                if R.call(_fn140, v_name, v_ctx) then
                     do return R.bin("+", "simp_", v_name) end
                 end
-                if R.call(_fn131, v_name) then
-                    do return R.call(_fn132, v_name) end
+                if R.call(_fn138, v_name) then
+                    do return R.call(_fn139, v_name) end
                 end
-                do return R.bin("+", "v_", R.call(_fn140, v_name)) end
+                do return R.bin("+", "v_", R.call(_fn147, v_name)) end
             end
             if R.bin("==", v_tag, "list") then
                 local v_items = R.get(v_node, R.num("1"))
                 local v_parts = R.list()
                 for _item in R.iter(v_items) do
                     local v_x = _item
-                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn162, v_x, v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn169, v_x, v_ctx)) end
                 end
                 do return R.bin("+", R.bin("+", "R.list(", R.call(P["join"], v_parts, ", ")), ")") end
             end
@@ -7071,74 +7308,74 @@ _fn162 = R.fn("cg_expr", function(...) local A,K=R.args(...)
                 local v_parts = R.list()
                 for _item in R.iter(v_items) do
                     local v_x = _item
-                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn162, v_x, v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn169, v_x, v_ctx)) end
                 end
                 do return R.bin("+", R.bin("+", "R.tuple(", R.call(P["join"], v_parts, ", ")), ")") end
             end
             if R.bin("==", v_tag, "propagate") then
-                do return R.bin("+", R.bin("+", "R.propagate(", R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), ")") end
+                do return R.bin("+", R.bin("+", "R.propagate(", R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), ")") end
             end
             if R.bin("==", v_tag, "receive") then
-                do return R.bin("+", R.bin("+", "(function(v) if v==nil then return R.None end return v end)(R.recv(", R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), "))") end
+                do return R.bin("+", R.bin("+", "(function(v) if v==nil then return R.None end return v end)(R.recv(", R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), "))") end
             end
             if R.bin("==", v_tag, "decorate") then
-                local v_expr = R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)
+                local v_expr = R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)
                 local v_decorators = R.get(v_node, R.num("1"))
                 local v_i = R.bin("-", R.call(P["len"], v_decorators), R.num("1"))
                 while R.bin(">=", v_i, R.num("0")) do
-                    v_expr = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.call(", R.call(_fn162, R.get(v_decorators, v_i), v_ctx)), ", "), v_expr), ")")
+                    v_expr = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.call(", R.call(_fn169, R.get(v_decorators, v_i), v_ctx)), ", "), v_expr), ")")
                     v_i = R.bin("-", v_i, R.num("1"))
                 end
                 do return v_expr end
             end
             if R.bin("==", v_tag, "field") then
                 local v_base = R.get(v_node, R.num("1"))
-                if (R.bin("==", R.get(v_base, R.num("0")), "var") and (not (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn130, R.get(v_ctx, R.num("5")), R.get(v_base, R.num("1")))))) then
-                    local v_target = R.call(_fn151, R.get(v_base, R.num("1")), R.get(v_node, R.num("2")), v_ctx)
+                if (R.bin("==", R.get(v_base, R.num("0")), "var") and (not (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn137, R.get(v_ctx, R.num("5")), R.get(v_base, R.num("1")))))) then
+                    local v_target = R.call(_fn158, R.get(v_base, R.num("1")), R.get(v_node, R.num("2")), v_ctx)
                     if R.bin("!=", v_target, "") then
                         do return v_target end
                     end
                 end
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn152, R.get(v_node, R.num("2")))), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn159, R.get(v_node, R.num("2")))), ")") end
             end
             if R.bin("==", v_tag, "index") then
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)), ")") end
             end
             if R.bin("==", v_tag, "call") then
                 local v_fn = R.get(v_node, R.num("1"))
                 if R.bin("==", R.get(v_fn, R.num("0")), "field") then
                     local v_base = R.get(v_fn, R.num("1"))
                     local v_fname = R.get(v_fn, R.num("2"))
-                    if (R.bin("==", R.get(v_base, R.num("0")), "var") and (not (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn130, R.get(v_ctx, R.num("5")), R.get(v_base, R.num("1")))))) then
-                        local v_target = R.call(_fn151, R.get(v_base, R.num("1")), v_fname, v_ctx)
+                    if (R.bin("==", R.get(v_base, R.num("0")), "var") and (not (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn137, R.get(v_ctx, R.num("5")), R.get(v_base, R.num("1")))))) then
+                        local v_target = R.call(_fn158, R.get(v_base, R.num("1")), v_fname, v_ctx)
                         if R.bin("!=", v_target, "") then
-                            do return R.bin("+", R.bin("+", R.bin("+", "R.call(", v_target), R.call(_fn161, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                            do return R.bin("+", R.bin("+", R.bin("+", "R.call(", v_target), R.call(_fn168, R.get(v_node, R.num("2")), v_ctx)), ")") end
                         end
                     end
-                    local v_fallback = R.bin("+", "v_", R.call(_fn140, v_fname))
-                    if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn130, R.get(v_ctx, R.num("5")), v_fname)) then
-                        v_fallback = R.bin("+", "v_", R.call(_fn140, v_fname))
+                    local v_fallback = R.bin("+", "v_", R.call(_fn147, v_fname))
+                    if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn137, R.get(v_ctx, R.num("5")), v_fname)) then
+                        v_fallback = R.bin("+", "v_", R.call(_fn147, v_fname))
                     else
-                        local v_bound = R.call(_fn142, v_ctx, v_fname)
+                        local v_bound = R.call(_fn149, v_ctx, v_fname)
                         if R.bin("!=", v_bound, "") then
                             v_fallback = v_bound
                         else
-                            local v_alias = R.call(_fn150, v_fname, v_ctx)
+                            local v_alias = R.call(_fn157, v_fname, v_ctx)
                             if R.bin("!=", v_alias, "") then
                                 v_fallback = v_alias
-                            elseif R.call(_fn133, v_fname, v_ctx) then
+                            elseif R.call(_fn140, v_fname, v_ctx) then
                                 v_fallback = R.bin("+", "simp_", v_fname)
-                            elseif R.call(_fn131, v_fname) then
-                                v_fallback = R.call(_fn132, v_fname)
+                            elseif R.call(_fn138, v_fname) then
+                                v_fallback = R.call(_fn139, v_fname)
                             end
                         end
                     end
-                    do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.dot(", R.call(_fn162, v_base, v_ctx)), ", "), R.call(_fn152, v_fname)), ", "), v_fallback), R.call(_fn161, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                    do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.dot(", R.call(_fn169, v_base, v_ctx)), ", "), R.call(_fn159, v_fname)), ", "), v_fallback), R.call(_fn168, R.get(v_node, R.num("2")), v_ctx)), ")") end
                 end
-                do return R.bin("+", R.bin("+", R.bin("+", "R.call(", R.call(_fn162, v_fn, v_ctx)), R.call(_fn161, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", "R.call(", R.call(_fn169, v_fn, v_ctx)), R.call(_fn168, R.get(v_node, R.num("2")), v_ctx)), ")") end
             end
             if R.bin("==", v_tag, "closure") then
-                do return R.call(_fn160, v_node, v_ctx) end
+                do return R.call(_fn167, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "maplit") then
                 local v_typ = R.get(v_node, R.num("1"))
@@ -7147,24 +7384,24 @@ _fn162 = R.fn("cg_expr", function(...) local A,K=R.args(...)
                 local v_flat = R.list()
                 local v_i = R.num("0")
                 while R.bin("<", v_i, R.call(P["len"], v_map_keys)) do
-                    do local unused = R.call(P["push_back"], v_flat, R.call(_fn162, R.get(v_map_keys, v_i), v_ctx)) end
-                    do local unused = R.call(P["push_back"], v_flat, R.call(_fn162, R.get(v_vals, v_i), v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_flat, R.call(_fn169, R.get(v_map_keys, v_i), v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_flat, R.call(_fn169, R.get(v_vals, v_i), v_ctx)) end
                     v_i = R.bin("+", v_i, R.num("1"))
                 end
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.map(", R.call(_fn152, v_typ)), ",{"), R.call(P["join"], v_flat, ",")), "})") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.map(", R.call(_fn159, v_typ)), ",{"), R.call(P["join"], v_flat, ",")), "})") end
             end
             if R.bin("==", v_tag, "ifexpr") then
-                do return R.call(_fn169, v_node, v_ctx) end
+                do return R.call(_fn176, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "matchexpr") then
-                do return R.call(_fn170, v_node, v_ctx) end
+                do return R.call(_fn177, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "loopexpr") then
-                do return R.call(_fn171, v_node, v_ctx) end
+                do return R.call(_fn178, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "unary") then
                 local v_oper = R.get(v_node, R.num("1"))
-                local v_x = R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)
+                local v_x = R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)
                 if (R.bin("==", v_oper, "not") or R.bin("==", v_oper, "!")) then
                     do return R.bin("+", R.bin("+", "(not ", v_x), ")") end
                 end
@@ -7175,15 +7412,15 @@ _fn162 = R.fn("cg_expr", function(...) local A,K=R.args(...)
             end
             if R.bin("==", v_tag, "binary") then
                 local v_oper = R.get(v_node, R.num("1"))
-                local v_l = R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)
-                local v_r = R.call(_fn162, R.get(v_node, R.num("3")), v_ctx)
+                local v_l = R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)
+                local v_r = R.call(_fn169, R.get(v_node, R.num("3")), v_ctx)
                 if (R.bin("==", v_oper, "and") or R.bin("==", v_oper, "&&")) then
                     do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "(", v_l), " and "), v_r), ")") end
                 end
                 if (R.bin("==", v_oper, "or") or R.bin("==", v_oper, "||")) then
                     do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "(", v_l), " or "), v_r), ")") end
                 end
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.bin(", R.call(_fn152, v_oper)), ", "), v_l), ", "), v_r), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.bin(", R.call(_fn159, v_oper)), ", "), v_l), ", "), v_r), ")") end
             end
             do return "R.None" end
             do return R.None end
@@ -7191,8 +7428,8 @@ _fn162 = R.fn("cg_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_expr")
 end)
-    _mod5["cg_expr"] = _fn162
-_fn163 = R.fn("cg_body", function(...) local A,K=R.args(...)
+    _mod5["cg_expr"] = _fn169
+_fn170 = R.fn("cg_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "stmts", "level", "ctx"},false,false) then
@@ -7202,7 +7439,7 @@ _fn163 = R.fn("cg_body", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,3, "ctx")
             for _item in R.iter(v_stmts) do
                 local v_st = _item
-                do local unused = R.call(_fn167, v_lines, v_st, v_level, v_ctx) end
+                do local unused = R.call(_fn174, v_lines, v_st, v_level, v_ctx) end
             end
             do return R.None end
             do return R.None end
@@ -7210,8 +7447,8 @@ _fn163 = R.fn("cg_body", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_body")
 end)
-    _mod5["cg_body"] = _fn163
-_fn164 = R.fn("cg_go_stmt", function(...) local A,K=R.args(...)
+    _mod5["cg_body"] = _fn170
+_fn171 = R.fn("cg_go_stmt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "level", "ctx"},false,false) then
@@ -7219,37 +7456,37 @@ _fn164 = R.fn("cg_go_stmt", function(...) local A,K=R.args(...)
             local v_node = R.patternArg(A,K,1, "node")
             local v_level = R.patternArg(A,K,2, "level")
             local v_ctx = R.patternArg(A,K,3, "ctx")
-            local v_pad = R.call(_fn158, v_level)
+            local v_pad = R.call(_fn165, v_level)
             if R.bin("==", R.get(v_node, R.num("0")), "call") then
                 local v_fn = R.get(v_node, R.num("1"))
                 local v_args = R.get(v_node, R.num("2"))
                 if R.bin("==", R.get(v_fn, R.num("0")), "field") then
                     local v_base = R.get(v_fn, R.num("1"))
                     local v_fname = R.get(v_fn, R.num("2"))
-                    local v_fallback = R.bin("+", "v_", R.call(_fn140, v_fname))
-                    if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn130, R.get(v_ctx, R.num("5")), v_fname)) then
-                        v_fallback = R.bin("+", "v_", R.call(_fn140, v_fname))
+                    local v_fallback = R.bin("+", "v_", R.call(_fn147, v_fname))
+                    if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn137, R.get(v_ctx, R.num("5")), v_fname)) then
+                        v_fallback = R.bin("+", "v_", R.call(_fn147, v_fname))
                     else
-                        local v_bound = R.call(_fn142, v_ctx, v_fname)
+                        local v_bound = R.call(_fn149, v_ctx, v_fname)
                         if R.bin("!=", v_bound, "") then
                             v_fallback = v_bound
                         else
-                            local v_alias = R.call(_fn150, v_fname, v_ctx)
+                            local v_alias = R.call(_fn157, v_fname, v_ctx)
                             if R.bin("!=", v_alias, "") then
                                 v_fallback = v_alias
-                            elseif R.call(_fn133, v_fname, v_ctx) then
+                            elseif R.call(_fn140, v_fname, v_ctx) then
                                 v_fallback = R.bin("+", "simp_", v_fname)
-                            elseif R.call(_fn131, v_fname) then
-                                v_fallback = R.call(_fn132, v_fname)
+                            elseif R.call(_fn138, v_fname) then
+                                v_fallback = R.call(_fn139, v_fname)
                             end
                         end
                     end
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.spawn(R.dot, "), R.call(_fn162, v_base, v_ctx)), ", "), R.call(_fn152, v_fname)), ", "), v_fallback), R.call(_fn161, v_args, v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.spawn(R.dot, "), R.call(_fn169, v_base, v_ctx)), ", "), R.call(_fn159, v_fname)), ", "), v_fallback), R.call(_fn168, v_args, v_ctx)), ")")) end
                 else
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.spawn(R.call, "), R.call(_fn162, v_fn, v_ctx)), R.call(_fn161, v_args, v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.spawn(R.call, "), R.call(_fn169, v_fn, v_ctx)), R.call(_fn168, v_args, v_ctx)), ")")) end
                 end
             else
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "R.spawn(R.call, "), R.call(_fn162, v_node, v_ctx)), ")")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "R.spawn(R.call, "), R.call(_fn169, v_node, v_ctx)), ")")) end
             end
             do return R.None end
             do return R.None end
@@ -7257,8 +7494,8 @@ _fn164 = R.fn("cg_go_stmt", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_go_stmt")
 end)
-    _mod5["cg_go_stmt"] = _fn164
-_fn165 = R.fn("cg_select", function(...) local A,K=R.args(...)
+    _mod5["cg_go_stmt"] = _fn171
+_fn172 = R.fn("cg_select", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "level", "ctx"},false,false) then
@@ -7266,8 +7503,8 @@ _fn165 = R.fn("cg_select", function(...) local A,K=R.args(...)
             local v_node = R.patternArg(A,K,1, "node")
             local v_level = R.patternArg(A,K,2, "level")
             local v_ctx = R.patternArg(A,K,3, "ctx")
-            local v_pad = R.call(_fn158, v_level)
-            local v_p1 = R.call(_fn158, R.bin("+", v_level, R.num("1")))
+            local v_pad = R.call(_fn165, v_level)
+            local v_p1 = R.call(_fn165, R.bin("+", v_level, R.num("1")))
             local v_cases = R.get(v_node, R.num("1"))
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do")) end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p1, "local _cases = {}")) end
@@ -7281,9 +7518,9 @@ _fn165 = R.fn("cg_select", function(...) local A,K=R.args(...)
                     v_default_body = R.get(v_c, R.num("1"))
                 else
                     if R.bin("==", R.get(v_c, R.num("0")), "recv") then
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_p1, "_cases["), R.call(R["str"], v_case_num)), "] = {\"recv\", "), R.call(_fn162, R.get(v_c, R.num("2")), v_ctx)), "}")) end
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_p1, "_cases["), R.call(R["str"], v_case_num)), "] = {\"recv\", "), R.call(_fn169, R.get(v_c, R.num("2")), v_ctx)), "}")) end
                     else
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_p1, "_cases["), R.call(R["str"], v_case_num)), "] = {\"send\", "), R.call(_fn162, R.get(v_c, R.num("1")), v_ctx)), ", "), R.call(_fn162, R.get(v_c, R.num("2")), v_ctx)), "}")) end
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_p1, "_cases["), R.call(R["str"], v_case_num)), "] = {\"send\", "), R.call(_fn169, R.get(v_c, R.num("1")), v_ctx)), ", "), R.call(_fn169, R.get(v_c, R.num("2")), v_ctx)), "}")) end
                     end
                     v_case_num = R.bin("+", v_case_num, R.num("1"))
                 end
@@ -7305,18 +7542,18 @@ _fn165 = R.fn("cg_select", function(...) local A,K=R.args(...)
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p1, "elseif _idx == "), R.call(R["str"], v_idx)), " then")) end
                     end
                     if (R.bin("==", R.get(v_c, R.num("0")), "recv") and R.bin("!=", R.get(v_c, R.num("1")), "")) then
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(_fn158, R.bin("+", v_level, R.num("2"))), "local v_"), R.call(_fn140, R.get(v_c, R.num("1")))), " = (function(v) if v==nil then return R.None end return v end)(_val)")) end
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(_fn165, R.bin("+", v_level, R.num("2"))), "local v_"), R.call(_fn147, R.get(v_c, R.num("1")))), " = (function(v) if v==nil then return R.None end return v end)(_val)")) end
                     end
-                    do local unused = R.call(_fn163, v_lines, R.get(v_c, R.num("3")), R.bin("+", v_level, R.num("2")), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, R.get(v_c, R.num("3")), R.bin("+", v_level, R.num("2")), v_ctx) end
                     v_idx = R.bin("+", v_idx, R.num("1"))
                 end
             end
             if v_has_default then
                 if v_first_branch then
-                    do local unused = R.call(_fn163, v_lines, v_default_body, R.bin("+", v_level, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, v_default_body, R.bin("+", v_level, R.num("1")), v_ctx) end
                 else
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p1, "else")) end
-                    do local unused = R.call(_fn163, v_lines, v_default_body, R.bin("+", v_level, R.num("2")), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, v_default_body, R.bin("+", v_level, R.num("2")), v_ctx) end
                 end
             end
             if (not v_first_branch) then
@@ -7329,8 +7566,8 @@ _fn165 = R.fn("cg_select", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_select")
 end)
-    _mod5["cg_select"] = _fn165
-_fn166 = R.fn("cg_target_get", function(...) local A,K=R.args(...)
+    _mod5["cg_select"] = _fn172
+_fn173 = R.fn("cg_target_get", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -7338,13 +7575,13 @@ _fn166 = R.fn("cg_target_get", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,1, "ctx")
             local v_tag = R.get(v_node, R.num("0"))
             if R.bin("==", v_tag, "var") then
-                do return R.call(_fn162, v_node, v_ctx) end
+                do return R.call(_fn169, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "field") then
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", R.call(_fn166, R.get(v_node, R.num("1")), v_ctx)), ", R.atom("), R.call(_fn152, R.get(v_node, R.num("2")))), "))") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", R.call(_fn173, R.get(v_node, R.num("1")), v_ctx)), ", R.atom("), R.call(_fn159, R.get(v_node, R.num("2")))), "))") end
             end
             if R.bin("==", v_tag, "index") then
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", R.call(_fn166, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", R.call(_fn173, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)), ")") end
             end
             do local unused = R.call(R.field(_mod2, "fail"), "unsupported assignment target") end
             do return "nil" end
@@ -7353,8 +7590,8 @@ _fn166 = R.fn("cg_target_get", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_target_get")
 end)
-    _mod5["cg_target_get"] = _fn166
-_fn167 = R.fn("cg_stmt", function(...) local A,K=R.args(...)
+    _mod5["cg_target_get"] = _fn173
+_fn174 = R.fn("cg_stmt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "level", "ctx"},false,false) then
@@ -7362,29 +7599,29 @@ _fn167 = R.fn("cg_stmt", function(...) local A,K=R.args(...)
             local v_node = R.patternArg(A,K,1, "node")
             local v_level = R.patternArg(A,K,2, "level")
             local v_ctx = R.patternArg(A,K,3, "ctx")
-            local v_pad = R.call(_fn158, v_level)
+            local v_pad = R.call(_fn165, v_level)
             local v_tag = R.get(v_node, R.num("0"))
             if R.bin("==", v_tag, "decl") then
                 if R.bin("==", v_level, R.num("0")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn140, R.get(v_node, R.num("1")))), " = "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx))) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn147, R.get(v_node, R.num("1")))), " = "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx))) end
                 else
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.call(_fn140, R.get(v_node, R.num("1")))), " = "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx))) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.call(_fn147, R.get(v_node, R.num("1")))), " = "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx))) end
                 end
             elseif R.bin("==", v_tag, "decl_typed") then
-                local v_enc = R.call(R.field(_mod4, "type_encode"), R.get(v_node, R.num("2")), R.call(_fn139, v_ctx, R.num("9")), R.call(_fn139, v_ctx, R.num("7")))
-                local v_disp = R.call(R.field(_mod4, "type_display"), R.get(v_node, R.num("2")), R.call(_fn139, v_ctx, R.num("9")), R.call(_fn139, v_ctx, R.num("7")))
-                local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.typed(", R.call(_fn162, R.get(v_node, R.num("3")), v_ctx)), ","), R.call(_fn152, v_enc)), ",nil,"), R.call(_fn152, v_disp)), ")")
+                local v_enc = R.call(R.field(_mod4, "type_encode"), R.get(v_node, R.num("2")), R.call(_fn146, v_ctx, R.num("9")), R.call(_fn146, v_ctx, R.num("7")))
+                local v_disp = R.call(R.field(_mod4, "type_display"), R.get(v_node, R.num("2")), R.call(_fn146, v_ctx, R.num("9")), R.call(_fn146, v_ctx, R.num("7")))
+                local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.typed(", R.call(_fn169, R.get(v_node, R.num("3")), v_ctx)), ","), R.call(_fn159, v_enc)), ",nil,"), R.call(_fn159, v_disp)), ")")
                 if R.bin("==", v_level, R.num("0")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn140, R.get(v_node, R.num("1")))), " = "), v_val)) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn147, R.get(v_node, R.num("1")))), " = "), v_val)) end
                 else
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.call(_fn140, R.get(v_node, R.num("1")))), " = "), v_val)) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.call(_fn147, R.get(v_node, R.num("1")))), " = "), v_val)) end
                 end
             elseif R.bin("==", v_tag, "destructure") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "local _destructure = "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx))) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "local _destructure = "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx))) end
                 local v_seen = R.list()
-                local v_res = R.call(_fn175, R.get(v_node, R.num("1")), "_destructure", v_seen, v_ctx)
+                local v_res = R.call(_fn182, R.get(v_node, R.num("1")), "_destructure", v_seen, v_ctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "if not ("), R.get(v_res, R.num("0"))), ") then error("), R.call(_fn152, "pattern match failed")), ") end")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "if not ("), R.get(v_res, R.num("0"))), ") then error("), R.call(_fn159, "pattern match failed")), ") end")) end
                 end
                 for _item in R.iter(R.get(v_res, R.num("1"))) do
                     local v_b = _item
@@ -7393,12 +7630,12 @@ _fn167 = R.fn("cg_stmt", function(...) local A,K=R.args(...)
             elseif R.bin("==", v_tag, "labeled") then
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "    local unused = (function()")) end
-                local v_lctx = R.call(_fn148, v_ctx, R.get(v_node, R.num("1")))
-                do local unused = R.call(_fn163, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("2")), v_lctx) end
+                local v_lctx = R.call(_fn155, v_ctx, R.get(v_node, R.num("1")))
+                do local unused = R.call(_fn170, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("2")), v_lctx) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "    end)()")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
             elseif R.bin("==", v_tag, "break_label") then
-                if R.call(_fn149, v_ctx, R.get(v_node, R.num("1"))) then
+                if R.call(_fn156, v_ctx, R.get(v_node, R.num("1"))) then
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do return end")) end
                 else
                     do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "unknown break label ", R.get(v_node, R.num("1")))) end
@@ -7406,36 +7643,36 @@ _fn167 = R.fn("cg_stmt", function(...) local A,K=R.args(...)
             elseif R.bin("==", v_tag, "assign") then
                 local v_target = R.get(v_node, R.num("1"))
                 if R.bin("==", R.get(v_target, R.num("0")), "var") then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn140, R.get(v_target, R.num("1")))), " = "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx))) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn147, R.get(v_target, R.num("1")))), " = "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx))) end
                 elseif R.bin("==", R.get(v_target, R.num("0")), "index") then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.set("), R.call(_fn166, R.get(v_target, R.num("1")), v_ctx)), ", "), R.call(_fn162, R.get(v_target, R.num("2")), v_ctx)), ", "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.set("), R.call(_fn173, R.get(v_target, R.num("1")), v_ctx)), ", "), R.call(_fn169, R.get(v_target, R.num("2")), v_ctx)), ", "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)), ")")) end
                 elseif R.bin("==", R.get(v_target, R.num("0")), "field") then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.set("), R.call(_fn166, R.get(v_target, R.num("1")), v_ctx)), ", R.atom("), R.call(_fn152, R.get(v_target, R.num("2")))), "), "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.set("), R.call(_fn173, R.get(v_target, R.num("1")), v_ctx)), ", R.atom("), R.call(_fn159, R.get(v_target, R.num("2")))), "), "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)), ")")) end
                 else
                     do local unused = R.call(R.field(_mod2, "fail"), "unsupported assignment target") end
                 end
             elseif R.bin("==", v_tag, "expr") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do local unused = "), R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), " end")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do local unused = "), R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), " end")) end
             elseif R.bin("==", v_tag, "return") then
-                local v_val = R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)
-                if R.bin(">", R.call(P["len"], R.call(_fn139, v_ctx, R.num("8"))), R.num("0")) then
-                    local v_enc = R.call(R.field(_mod4, "type_encode"), R.get(v_ctx, R.num("8")), R.call(_fn139, v_ctx, R.num("9")), R.call(_fn139, v_ctx, R.num("7")))
-                    local v_disp = R.call(R.field(_mod4, "type_display"), R.get(v_ctx, R.num("8")), R.call(_fn139, v_ctx, R.num("9")), R.call(_fn139, v_ctx, R.num("7")))
-                    v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.typed(", v_val), ","), R.call(_fn152, v_enc)), ",G,"), R.call(_fn152, v_disp)), ")")
+                local v_val = R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)
+                if R.bin(">", R.call(P["len"], R.call(_fn146, v_ctx, R.num("8"))), R.num("0")) then
+                    local v_enc = R.call(R.field(_mod4, "type_encode"), R.get(v_ctx, R.num("8")), R.call(_fn146, v_ctx, R.num("9")), R.call(_fn146, v_ctx, R.num("7")))
+                    local v_disp = R.call(R.field(_mod4, "type_display"), R.get(v_ctx, R.num("8")), R.call(_fn146, v_ctx, R.num("9")), R.call(_fn146, v_ctx, R.num("7")))
+                    v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.typed(", v_val), ","), R.call(_fn159, v_enc)), ",G,"), R.call(_fn159, v_disp)), ")")
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do return "), v_val), " end")) end
             elseif R.bin("==", v_tag, "break") then
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do break end")) end
             elseif R.bin("==", v_tag, "break_value") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do _result = "), R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), "; break end")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do _result = "), R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), "; break end")) end
             elseif R.bin("==", v_tag, "send") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.send("), R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)), ")")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.send("), R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)), ")")) end
             elseif R.bin("==", v_tag, "go") then
-                do local unused = R.call(_fn164, v_lines, R.get(v_node, R.num("1")), v_level, v_ctx) end
+                do local unused = R.call(_fn171, v_lines, R.get(v_node, R.num("1")), v_level, v_ctx) end
             elseif R.bin("==", v_tag, "yield") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "emitValue("), R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), ")")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "emitValue("), R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), ")")) end
             elseif R.bin("==", v_tag, "select") then
-                do local unused = R.call(_fn165, v_lines, v_node, v_level, v_ctx) end
+                do local unused = R.call(_fn172, v_lines, v_node, v_level, v_ctx) end
             elseif R.bin("==", v_tag, "if") then
                 local v_branches = R.get(v_node, R.num("1"))
                 local v_else_body = R.get(v_node, R.num("2"))
@@ -7443,70 +7680,70 @@ _fn167 = R.fn("cg_stmt", function(...) local A,K=R.args(...)
                 for _item in R.iter(v_branches) do
                     local v_br = _item
                     if v_first then
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "if "), R.call(_fn162, R.get(v_br, R.num("0")), v_ctx)), " then")) end
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "if "), R.call(_fn169, R.get(v_br, R.num("0")), v_ctx)), " then")) end
                         v_first = false
                     else
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "elseif "), R.call(_fn162, R.get(v_br, R.num("0")), v_ctx)), " then")) end
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "elseif "), R.call(_fn169, R.get(v_br, R.num("0")), v_ctx)), " then")) end
                     end
-                    do local unused = R.call(_fn163, v_lines, R.get(v_br, R.num("1")), R.bin("+", v_level, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, R.get(v_br, R.num("1")), R.bin("+", v_level, R.num("1")), v_ctx) end
                 end
                 if R.bin(">", R.call(P["len"], v_else_body), R.num("0")) then
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "else")) end
-                    do local unused = R.call(_fn163, v_lines, v_else_body, R.bin("+", v_level, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, v_else_body, R.bin("+", v_level, R.num("1")), v_ctx) end
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
             elseif R.bin("==", v_tag, "while") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "while "), R.call(_fn162, R.get(v_node, R.num("1")), v_ctx)), " do")) end
-                do local unused = R.call(_fn163, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("1")), v_ctx) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "while "), R.call(_fn169, R.get(v_node, R.num("1")), v_ctx)), " do")) end
+                do local unused = R.call(_fn170, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("1")), v_ctx) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
             elseif R.bin("==", v_tag, "for") then
-                local v_iter_code = R.call(_fn162, R.get(v_node, R.num("2")), v_ctx)
+                local v_iter_code = R.call(_fn169, R.get(v_node, R.num("2")), v_ctx)
                 if (R.bin(">", R.call(P["len"], v_node), R.num("4")) and R.get(v_node, R.num("4"))) then
                     v_iter_code = R.bin("+", R.bin("+", "R.call(P[\"enumerate\"],", v_iter_code), ")")
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "for _item in R.iter("), v_iter_code), ") do")) end
                 local v_seen = R.list()
-                local v_res = R.call(_fn175, R.get(v_node, R.num("1")), "_item", v_seen, v_ctx)
+                local v_res = R.call(_fn182, R.get(v_node, R.num("1")), "_item", v_seen, v_ctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "    if "), R.get(v_res, R.num("0"))), " then")) end
                     for _item in R.iter(R.get(v_res, R.num("1"))) do
                         local v_b = _item
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "        "), v_b)) end
                     end
-                    do local unused = R.call(_fn163, v_lines, R.get(v_node, R.num("3")), R.bin("+", v_level, R.num("2")), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, R.get(v_node, R.num("3")), R.bin("+", v_level, R.num("2")), v_ctx) end
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "    end")) end
                 else
                     for _item in R.iter(R.get(v_res, R.num("1"))) do
                         local v_b = _item
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "    "), v_b)) end
                     end
-                    do local unused = R.call(_fn163, v_lines, R.get(v_node, R.num("3")), R.bin("+", v_level, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, R.get(v_node, R.num("3")), R.bin("+", v_level, R.num("1")), v_ctx) end
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
             elseif (R.bin("==", v_tag, "fun") or R.bin("==", v_tag, "op")) then
                 if R.bin("==", R.get(v_node, R.num("0")), "fun") then
-                    local v_target = R.bin("+", "v_", R.call(_fn140, R.get(v_node, R.num("1"))))
-                    do local unused = R.call(_fn134, R.get(v_ctx, R.num("5")), R.get(v_node, R.num("1"))) end
+                    local v_target = R.bin("+", "v_", R.call(_fn147, R.get(v_node, R.num("1"))))
+                    do local unused = R.call(_fn141, R.get(v_ctx, R.num("5")), R.get(v_node, R.num("1"))) end
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "local "), v_target)) end
-                    do local unused = R.call(_fn183, v_lines, v_node, v_target, v_ctx) end
+                    do local unused = R.call(_fn190, v_lines, v_node, v_target, v_ctx) end
                 end
             elseif R.bin("==", v_tag, "mod") then
-                local v_table_var = R.call(_fn144, v_ctx, R.get(v_node, R.num("1")))
+                local v_table_var = R.call(_fn151, v_ctx, R.get(v_node, R.num("1")))
                 if R.bin("==", v_table_var, "") then
-                    v_table_var = R.call(_fn146, v_ctx, "mod")
+                    v_table_var = R.call(_fn153, v_ctx, "mod")
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "local "), v_table_var)) end
                 end
-                do local unused = R.call(_fn143, v_ctx, R.get(v_node, R.num("1")), v_table_var) end
+                do local unused = R.call(_fn150, v_ctx, R.get(v_node, R.num("1")), v_table_var) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "    "), v_table_var), " = {__module=true}")) end
                 local v_extra = R.list()
-                do local unused = R.call(_fn137, R.get(v_node, R.num("2")), v_extra) end
-                local v_mctx = R.call(_fn147, v_ctx, v_extra)
+                do local unused = R.call(_fn144, R.get(v_node, R.num("2")), v_extra) end
+                local v_mctx = R.call(_fn154, v_ctx, v_extra)
                 R.set(v_mctx, R.num("12"), R.list())
-                do local unused = R.call(_fn182, v_lines, v_table_var, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("1")), v_mctx) end
+                do local unused = R.call(_fn189, v_lines, v_table_var, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("1")), v_mctx) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
             elseif R.bin("==", v_tag, "use") then
-                do local unused = R.call(_fn181, R.get(v_node, R.num("1")), v_ctx) end
+                do local unused = R.call(_fn188, R.get(v_node, R.num("1")), v_ctx) end
             elseif R.bin("==", v_tag, "use_legacy") then
                 do return R.None end
             elseif R.bin("==", v_tag, "typedef") then
@@ -7520,8 +7757,8 @@ _fn167 = R.fn("cg_stmt", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_stmt")
 end)
-    _mod5["cg_stmt"] = _fn167
-_fn168 = R.fn("cg_branch_body", function(...) local A,K=R.args(...)
+    _mod5["cg_stmt"] = _fn174
+_fn175 = R.fn("cg_branch_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "stmts", "level", "ctx"},false,false) then
@@ -7532,21 +7769,21 @@ _fn168 = R.fn("cg_branch_body", function(...) local A,K=R.args(...)
             local v_i = R.num("0")
             while R.bin("<", v_i, R.call(P["len"], v_stmts)) do
                 if (R.bin("==", v_i, R.bin("-", R.call(P["len"], v_stmts), R.num("1"))) and R.bin("==", R.get(R.get(v_stmts, v_i), R.num("0")), "expr")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(_fn158, v_level), "do return "), R.call(_fn162, R.get(R.get(v_stmts, v_i), R.num("1")), v_ctx)), " end")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(_fn165, v_level), "do return "), R.call(_fn169, R.get(R.get(v_stmts, v_i), R.num("1")), v_ctx)), " end")) end
                 else
-                    do local unused = R.call(_fn167, v_lines, R.get(v_stmts, v_i), v_level, v_ctx) end
+                    do local unused = R.call(_fn174, v_lines, R.get(v_stmts, v_i), v_level, v_ctx) end
                 end
                 v_i = R.bin("+", v_i, R.num("1"))
             end
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn158, v_level), "do return R.None end")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn165, v_level), "do return R.None end")) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for cg_branch_body")
 end)
-    _mod5["cg_branch_body"] = _fn168
-_fn169 = R.fn("cg_if_expr", function(...) local A,K=R.args(...)
+    _mod5["cg_branch_body"] = _fn175
+_fn176 = R.fn("cg_if_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -7559,16 +7796,16 @@ _fn169 = R.fn("cg_if_expr", function(...) local A,K=R.args(...)
             for _item in R.iter(v_branches) do
                 local v_br = _item
                 if v_first then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    if ", R.call(_fn162, R.get(v_br, R.num("0")), v_ctx)), " then")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    if ", R.call(_fn169, R.get(v_br, R.num("0")), v_ctx)), " then")) end
                     v_first = false
                 else
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    elseif ", R.call(_fn162, R.get(v_br, R.num("0")), v_ctx)), " then")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    elseif ", R.call(_fn169, R.get(v_br, R.num("0")), v_ctx)), " then")) end
                 end
-                do local unused = R.call(_fn168, v_lines, R.get(v_br, R.num("1")), R.num("2"), v_ctx) end
+                do local unused = R.call(_fn175, v_lines, R.get(v_br, R.num("1")), R.num("2"), v_ctx) end
             end
             if R.bin(">", R.call(P["len"], v_else_body), R.num("0")) then
                 do local unused = R.call(P["push_back"], v_lines, "    else") end
-                do local unused = R.call(_fn168, v_lines, v_else_body, R.num("2"), v_ctx) end
+                do local unused = R.call(_fn175, v_lines, v_else_body, R.num("2"), v_ctx) end
             end
             do local unused = R.call(P["push_back"], v_lines, "    end") end
             do local unused = R.call(P["push_back"], v_lines, "    do return R.None end") end
@@ -7579,8 +7816,8 @@ _fn169 = R.fn("cg_if_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_if_expr")
 end)
-    _mod5["cg_if_expr"] = _fn169
-_fn170 = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
+    _mod5["cg_if_expr"] = _fn176
+_fn177 = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -7588,12 +7825,12 @@ _fn170 = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,1, "ctx")
             local v_lines = R.list("(function()")
             local v_subjects = R.get(v_node, R.num("1"))
-            local v_subj = R.call(_fn162, R.get(v_subjects, R.num("0")), v_ctx)
+            local v_subj = R.call(_fn169, R.get(v_subjects, R.num("0")), v_ctx)
             if R.bin(">", R.call(P["len"], v_subjects), R.num("1")) then
                 local v_parts = R.list()
                 for _item in R.iter(v_subjects) do
                     local v_sub = _item
-                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn162, v_sub, v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn169, v_sub, v_ctx)) end
                 end
                 v_subj = R.bin("+", R.bin("+", "R.tuple(", R.call(P["join"], v_parts, ", ")), ")")
             end
@@ -7604,7 +7841,7 @@ _fn170 = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
                 local v_guard = R.get(v_arm, R.num("1"))
                 local v_body = R.get(v_arm, R.num("2"))
                 local v_seen = R.list()
-                local v_res = R.call(_fn175, v_pat, "_match_val", v_seen, v_ctx)
+                local v_res = R.call(_fn182, v_pat, "_match_val", v_seen, v_ctx)
                 local v_cond = R.get(v_res, R.num("0"))
                 local v_binds = R.get(v_res, R.num("1"))
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    if ", v_cond), " then")) end
@@ -7613,11 +7850,11 @@ _fn170 = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", "        ", v_b)) end
                 end
                 if R.bin(">", R.call(P["len"], v_guard), R.num("0")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "        if ", R.call(_fn162, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
-                    do local unused = R.call(_fn168, v_lines, v_body, R.num("3"), v_ctx) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "        if ", R.call(_fn169, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
+                    do local unused = R.call(_fn175, v_lines, v_body, R.num("3"), v_ctx) end
                     do local unused = R.call(P["push_back"], v_lines, "        end") end
                 else
-                    do local unused = R.call(_fn168, v_lines, v_body, R.num("2"), v_ctx) end
+                    do local unused = R.call(_fn175, v_lines, v_body, R.num("2"), v_ctx) end
                 end
                 do local unused = R.call(P["push_back"], v_lines, "    end") end
             end
@@ -7629,8 +7866,8 @@ _fn170 = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_match_expr")
 end)
-    _mod5["cg_match_expr"] = _fn170
-_fn171 = R.fn("cg_loop_expr", function(...) local A,K=R.args(...)
+    _mod5["cg_match_expr"] = _fn177
+_fn178 = R.fn("cg_loop_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -7643,21 +7880,21 @@ _fn171 = R.fn("cg_loop_expr", function(...) local A,K=R.args(...)
             local v_iter = R.get(v_node, R.num("4"))
             local v_body = R.get(v_node, R.num("5"))
             if R.bin("==", v_kind, "while") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    while ", R.call(_fn162, v_cond, v_ctx)), " do")) end
-                do local unused = R.call(_fn163, v_lines, v_body, R.num("2"), v_ctx) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    while ", R.call(_fn169, v_cond, v_ctx)), " do")) end
+                do local unused = R.call(_fn170, v_lines, v_body, R.num("2"), v_ctx) end
                 do local unused = R.call(P["push_back"], v_lines, "    end") end
             elseif R.bin("==", v_kind, "loop") then
                 do local unused = R.call(P["push_back"], v_lines, "    while true do") end
-                do local unused = R.call(_fn163, v_lines, v_body, R.num("2"), v_ctx) end
+                do local unused = R.call(_fn170, v_lines, v_body, R.num("2"), v_ctx) end
                 do local unused = R.call(P["push_back"], v_lines, "    end") end
             else
-                local v_iter_code = R.call(_fn162, v_iter, v_ctx)
+                local v_iter_code = R.call(_fn169, v_iter, v_ctx)
                 if R.bin("==", v_kind, "efor") then
                     v_iter_code = R.bin("+", R.bin("+", "R.call(P[\"enumerate\"],", v_iter_code), ")")
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    for _item in R.iter(", v_iter_code), ") do")) end
                 local v_seen = R.list()
-                local v_res = R.call(_fn175, v_pat, "_item", v_seen, v_ctx)
+                local v_res = R.call(_fn182, v_pat, "_item", v_seen, v_ctx)
                 local v_pcond = R.get(v_res, R.num("0"))
                 local v_binds = R.get(v_res, R.num("1"))
                 if R.bin("!=", v_pcond, "true") then
@@ -7666,14 +7903,14 @@ _fn171 = R.fn("cg_loop_expr", function(...) local A,K=R.args(...)
                         local v_b = _item
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", "            ", v_b)) end
                     end
-                    do local unused = R.call(_fn163, v_lines, v_body, R.num("3"), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, v_body, R.num("3"), v_ctx) end
                     do local unused = R.call(P["push_back"], v_lines, "        end") end
                 else
                     for _item in R.iter(v_binds) do
                         local v_b = _item
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", "        ", v_b)) end
                     end
-                    do local unused = R.call(_fn163, v_lines, v_body, R.num("2"), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, v_body, R.num("2"), v_ctx) end
                 end
                 do local unused = R.call(P["push_back"], v_lines, "    end") end
             end
@@ -7685,8 +7922,8 @@ _fn171 = R.fn("cg_loop_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_loop_expr")
 end)
-    _mod5["cg_loop_expr"] = _fn171
-_fn172 = R.fn("seen_find", function(...) local A,K=R.args(...)
+    _mod5["cg_loop_expr"] = _fn178
+_fn179 = R.fn("seen_find", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"seen", "name"},false,false) then
@@ -7704,14 +7941,14 @@ _fn172 = R.fn("seen_find", function(...) local A,K=R.args(...)
     end
     error("no matching clause for seen_find")
 end)
-    _mod5["seen_find"] = _fn172
-_fn173 = R.fn("unwrap_pattern", function(...) local A,K=R.args(...)
+    _mod5["seen_find"] = _fn179
+_fn180 = R.fn("unwrap_pattern", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat"},false,false) then
             local v_pat = R.patternArg(A,K,0, "pat")
             if R.bin("==", R.get(v_pat, R.num("0")), "pann") then
-                do return R.call(_fn173, R.get(v_pat, R.num("1"))) end
+                do return R.call(_fn180, R.get(v_pat, R.num("1"))) end
             end
             do return v_pat end
             do return R.None end
@@ -7719,15 +7956,15 @@ _fn173 = R.fn("unwrap_pattern", function(...) local A,K=R.args(...)
     end
     error("no matching clause for unwrap_pattern")
 end)
-    _mod5["unwrap_pattern"] = _fn173
-_fn174 = R.fn("pat_arg_name", function(...) local A,K=R.args(...)
+    _mod5["unwrap_pattern"] = _fn180
+_fn181 = R.fn("pat_arg_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat"},false,false) then
             local v_pat = R.patternArg(A,K,0, "pat")
-            local v_p = R.call(_fn173, v_pat)
+            local v_p = R.call(_fn180, v_pat)
             if R.bin("==", R.get(v_p, R.num("0")), "pvar") then
-                do return R.call(_fn152, R.get(v_p, R.num("1"))) end
+                do return R.call(_fn159, R.get(v_p, R.num("1"))) end
             end
             do return "false" end
             do return R.None end
@@ -7735,8 +7972,8 @@ _fn174 = R.fn("pat_arg_name", function(...) local A,K=R.args(...)
     end
     error("no matching clause for pat_arg_name")
 end)
-    _mod5["pat_arg_name"] = _fn174
-_fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
+    _mod5["pat_arg_name"] = _fn181
+_fn182 = R.fn("pat_code", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat", "val", "seen", "ctx"},false,false) then
@@ -7746,9 +7983,9 @@ _fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,3, "ctx")
             local v_tag = R.get(v_pat, R.num("0"))
             if R.bin("==", v_tag, "pann") then
-                local v_enc = R.call(R.field(_mod4, "type_encode"), R.get(v_pat, R.num("2")), R.call(_fn139, v_ctx, R.num("9")), R.call(_fn139, v_ctx, R.num("7")))
-                local v_res = R.call(_fn175, R.get(v_pat, R.num("1")), v_val, v_seen, v_ctx)
-                local v_cond = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternTyped(", v_val), ", "), R.call(_fn152, v_enc)), ", G)")
+                local v_enc = R.call(R.field(_mod4, "type_encode"), R.get(v_pat, R.num("2")), R.call(_fn146, v_ctx, R.num("9")), R.call(_fn146, v_ctx, R.num("7")))
+                local v_res = R.call(_fn182, R.get(v_pat, R.num("1")), v_val, v_seen, v_ctx)
+                local v_cond = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternTyped(", v_val), ", "), R.call(_fn159, v_enc)), ", G)")
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     v_cond = R.bin("+", R.bin("+", v_cond, " and "), R.get(v_res, R.num("0")))
                 end
@@ -7759,19 +7996,19 @@ _fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
             end
             if R.bin("==", v_tag, "pvar") then
                 local v_name = R.get(v_pat, R.num("1"))
-                local v_prev = R.call(_fn172, v_seen, v_name)
+                local v_prev = R.call(_fn179, v_seen, v_name)
                 if R.bin("!=", v_prev, "") then
                     do return R.list(R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.eq(", v_val), ", "), v_prev), ")"), R.list()) end
                 end
                 do local unused = R.call(P["push_back"], v_seen, R.list(v_name, v_val)) end
-                do return R.list("true", R.list(R.bin("+", R.bin("+", R.bin("+", "local v_", R.call(_fn140, v_name)), " = "), v_val))) end
+                do return R.list("true", R.list(R.bin("+", R.bin("+", R.bin("+", "local v_", R.call(_fn147, v_name)), " = "), v_val))) end
             end
             if R.bin("==", v_tag, "plit") then
-                do return R.list(R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.eq(", v_val), ", "), R.call(_fn162, R.get(v_pat, R.num("1")), v_ctx)), ")"), R.list()) end
+                do return R.list(R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.eq(", v_val), ", "), R.call(_fn169, R.get(v_pat, R.num("1")), v_ctx)), ")"), R.list()) end
             end
             if R.bin("==", v_tag, "pprefix") then
-                local v_prefix = R.call(_fn162, R.get(v_pat, R.num("1")), v_ctx)
-                local v_res = R.call(_fn175, R.get(v_pat, R.num("2")), R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternAfter(", v_val), ", "), v_prefix), ")"), v_seen, v_ctx)
+                local v_prefix = R.call(_fn169, R.get(v_pat, R.num("1")), v_ctx)
+                local v_res = R.call(_fn182, R.get(v_pat, R.num("2")), R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternAfter(", v_val), ", "), v_prefix), ")"), v_seen, v_ctx)
                 local v_cond = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternPrefix(", v_val), ", "), v_prefix), ")")
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     v_cond = R.bin("+", R.bin("+", v_cond, " and "), R.get(v_res, R.num("0")))
@@ -7786,14 +8023,14 @@ _fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
                 if R.bin(">", R.call(P["len"], v_rest), R.num("0")) then
                     do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternList(", v_val), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
                 else
-                    do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.is(", v_val), ", "), R.call(_fn152, "List")), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
+                    do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.is(", v_val), ", "), R.call(_fn159, "List")), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
                 end
                 do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", "R.patternShape(", v_val), ", false)")) end
                 local v_i = R.num("0")
                 for _item in R.iter(v_items) do
                     local v_item = _item
                     local v_child = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", v_val), ", "), R.call(R["str"], v_i)), ")")
-                    local v_res = R.call(_fn175, v_item, v_child, v_seen, v_ctx)
+                    local v_res = R.call(_fn182, v_item, v_child, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -7805,7 +8042,7 @@ _fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
                 end
                 if R.bin(">", R.call(P["len"], v_rest), R.num("0")) then
                     local v_child = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternRest(", v_val), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")
-                    local v_res = R.call(_fn175, R.get(v_rest, R.num("0")), v_child, v_seen, v_ctx)
+                    local v_res = R.call(_fn182, R.get(v_rest, R.num("0")), v_child, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -7829,7 +8066,7 @@ _fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
                 end
                 local v_conds = R.list()
                 local v_binds = R.list()
-                do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.is(", v_val), ", "), R.call(_fn152, v_kind)), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
+                do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.is(", v_val), ", "), R.call(_fn159, v_kind)), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
                 if v_is_tag then
                     do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", "R.patternShape(", v_val), ", true)")) end
                 else
@@ -7839,7 +8076,7 @@ _fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
                 for _item in R.iter(v_items) do
                     local v_item = _item
                     local v_child = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", v_val), ", "), R.call(R["str"], v_i)), ")")
-                    local v_res = R.call(_fn175, v_item, v_child, v_seen, v_ctx)
+                    local v_res = R.call(_fn182, v_item, v_child, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -7857,12 +8094,12 @@ _fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
                 local v_pats = R.get(v_pat, R.num("3"))
                 local v_conds = R.list()
                 local v_binds = R.list()
-                do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternMap(", v_val), ", "), R.call(_fn152, v_typ)), ")")) end
+                do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternMap(", v_val), ", "), R.call(_fn159, v_typ)), ")")) end
                 local v_i = R.num("0")
                 while R.bin("<", v_i, R.call(P["len"], v_map_keys)) do
-                    local v_field = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", v_val), ", "), R.call(_fn162, R.get(v_map_keys, v_i), v_ctx)), ")")
+                    local v_field = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", v_val), ", "), R.call(_fn169, R.get(v_map_keys, v_i), v_ctx)), ")")
                     do local unused = R.call(P["push_back"], v_conds, R.bin("+", v_field, " ~= nil")) end
-                    local v_res = R.call(_fn175, R.get(v_pats, v_i), v_field, v_seen, v_ctx)
+                    local v_res = R.call(_fn182, R.get(v_pats, v_i), v_field, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -7880,8 +8117,8 @@ _fn175 = R.fn("pat_code", function(...) local A,K=R.args(...)
     end
     error("no matching clause for pat_code")
 end)
-    _mod5["pat_code"] = _fn175
-_fn176 = R.fn("stmts_have_yield", function(...) local A,K=R.args(...)
+    _mod5["pat_code"] = _fn182
+_fn183 = R.fn("stmts_have_yield", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts"},false,false) then
@@ -7895,33 +8132,33 @@ _fn176 = R.fn("stmts_have_yield", function(...) local A,K=R.args(...)
                 if R.bin("==", v_tag, "if") then
                     for _item in R.iter(R.get(v_st, R.num("1"))) do
                         local v_br = _item
-                        if R.call(_fn176, R.get(v_br, R.num("1"))) then
+                        if R.call(_fn183, R.get(v_br, R.num("1"))) then
                             do return true end
                         end
                     end
-                    if R.call(_fn176, R.get(v_st, R.num("2"))) then
+                    if R.call(_fn183, R.get(v_st, R.num("2"))) then
                         do return true end
                     end
                 elseif R.bin("==", v_tag, "while") then
-                    if R.call(_fn176, R.get(v_st, R.num("2"))) then
+                    if R.call(_fn183, R.get(v_st, R.num("2"))) then
                         do return true end
                     end
                 elseif R.bin("==", v_tag, "for") then
-                    if R.call(_fn176, R.get(v_st, R.num("3"))) then
+                    if R.call(_fn183, R.get(v_st, R.num("3"))) then
                         do return true end
                     end
                 elseif R.bin("==", v_tag, "labeled") then
-                    if R.call(_fn176, R.get(v_st, R.num("2"))) then
+                    if R.call(_fn183, R.get(v_st, R.num("2"))) then
                         do return true end
                     end
                 elseif R.bin("==", v_tag, "select") then
                     for _item in R.iter(R.get(v_st, R.num("1"))) do
                         local v_c = _item
                         if (R.bin("==", R.get(v_c, R.num("0")), "recv") or R.bin("==", R.get(v_c, R.num("0")), "send")) then
-                            if R.call(_fn176, R.get(v_c, R.num("3"))) then
+                            if R.call(_fn183, R.get(v_c, R.num("3"))) then
                                 do return true end
                             end
-                        elseif R.call(_fn176, R.get(v_c, R.num("1"))) then
+                        elseif R.call(_fn183, R.get(v_c, R.num("1"))) then
                             do return true end
                         end
                     end
@@ -7933,8 +8170,8 @@ _fn176 = R.fn("stmts_have_yield", function(...) local A,K=R.args(...)
     end
     error("no matching clause for stmts_have_yield")
 end)
-    _mod5["stmts_have_yield"] = _fn176
-_fn177 = R.fn("cg_clause", function(...) local A,K=R.args(...)
+    _mod5["stmts_have_yield"] = _fn183
+_fn184 = R.fn("cg_clause", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "clause", "level", "ctx"},false,false) then
@@ -7956,7 +8193,7 @@ _fn177 = R.fn("cg_clause", function(...) local A,K=R.args(...)
             local v_names = R.list()
             for _item in R.iter(v_params) do
                 local v_p = _item
-                do local unused = R.call(P["push_back"], v_names, R.call(_fn174, v_p)) end
+                do local unused = R.call(P["push_back"], v_names, R.call(_fn181, v_p)) end
             end
             local v_spec = R.bin("+", R.bin("+", "{", R.call(P["join"], v_names, ", ")), "}")
             local v_conds = R.list()
@@ -7974,9 +8211,9 @@ _fn177 = R.fn("cg_clause", function(...) local A,K=R.args(...)
             local v_i = R.num("0")
             for _item in R.iter(v_params) do
                 local v_p = _item
-                local v_pname = R.call(_fn174, v_p)
+                local v_pname = R.call(_fn181, v_p)
                 local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternArg(A,K,", R.call(R["str"], v_i)), ", "), v_pname), ")")
-                local v_res = R.call(_fn175, v_p, v_val, v_seen, v_ctx)
+                local v_res = R.call(_fn182, v_p, v_val, v_seen, v_ctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                 end
@@ -7987,7 +8224,7 @@ _fn177 = R.fn("cg_clause", function(...) local A,K=R.args(...)
                 v_i = R.bin("+", v_i, R.num("1"))
             end
             if R.bin(">", R.call(P["len"], v_rest), R.num("0")) then
-                local v_res = R.call(_fn175, v_rest, R.bin("+", R.bin("+", "R.patternRest(A,", R.call(R["str"], R.call(P["len"], v_params))), ")"), v_seen, v_ctx)
+                local v_res = R.call(_fn182, v_rest, R.bin("+", R.bin("+", "R.patternRest(A,", R.call(R["str"], R.call(P["len"], v_params))), ")"), v_seen, v_ctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                 end
@@ -7997,7 +8234,7 @@ _fn177 = R.fn("cg_clause", function(...) local A,K=R.args(...)
                 end
             end
             if R.bin(">", R.call(P["len"], v_kw), R.num("0")) then
-                local v_res = R.call(_fn175, v_kw, R.bin("+", R.bin("+", "R.patternKeys(K,", v_spec), ")"), v_seen, v_ctx)
+                local v_res = R.call(_fn182, v_kw, R.bin("+", R.bin("+", "R.patternKeys(K,", v_spec), ")"), v_seen, v_ctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                 end
@@ -8006,9 +8243,9 @@ _fn177 = R.fn("cg_clause", function(...) local A,K=R.args(...)
                     do local unused = R.call(P["push_back"], v_binds, v_b) end
                 end
             end
-            local v_p1 = R.call(_fn158, v_level)
-            local v_p2 = R.call(_fn158, R.bin("+", v_level, R.num("1")))
-            local v_p3 = R.call(_fn158, R.bin("+", v_level, R.num("2")))
+            local v_p1 = R.call(_fn165, v_level)
+            local v_p2 = R.call(_fn165, R.bin("+", v_level, R.num("1")))
+            local v_p3 = R.call(_fn165, R.bin("+", v_level, R.num("2")))
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p1, "do")) end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p2, "local G={}")) end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p2, "if "), R.call(P["join"], v_conds, " and ")), " then")) end
@@ -8016,26 +8253,26 @@ _fn177 = R.fn("cg_clause", function(...) local A,K=R.args(...)
                 local v_b = _item
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, v_b)) end
             end
-            if R.call(_fn176, v_body) then
+            if R.call(_fn183, v_body) then
                 if R.bin(">", R.call(P["len"], v_guard), R.num("0")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p3, "if "), R.call(_fn162, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn158, R.bin("+", v_level, R.num("3"))), "return R.generator(function(emitValue)")) end
-                    do local unused = R.call(_fn163, v_lines, v_body, R.bin("+", v_level, R.num("4")), v_ctx) end
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn158, R.bin("+", v_level, R.num("3"))), "end)")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p3, "if "), R.call(_fn169, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn165, R.bin("+", v_level, R.num("3"))), "return R.generator(function(emitValue)")) end
+                    do local unused = R.call(_fn170, v_lines, v_body, R.bin("+", v_level, R.num("4")), v_ctx) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn165, R.bin("+", v_level, R.num("3"))), "end)")) end
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, "end")) end
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, "do return R.None end")) end
                 else
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, "return R.generator(function(emitValue)")) end
-                    do local unused = R.call(_fn163, v_lines, v_body, R.bin("+", v_level, R.num("3")), v_ctx) end
+                    do local unused = R.call(_fn170, v_lines, v_body, R.bin("+", v_level, R.num("3")), v_ctx) end
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, "end)")) end
                 end
             elseif R.bin(">", R.call(P["len"], v_guard), R.num("0")) then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p3, "if "), R.call(_fn162, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
-                do local unused = R.call(_fn163, v_lines, v_body, R.bin("+", v_level, R.num("3")), v_ctx) end
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn158, R.bin("+", v_level, R.num("3"))), "do return R.None end")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p3, "if "), R.call(_fn169, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
+                do local unused = R.call(_fn170, v_lines, v_body, R.bin("+", v_level, R.num("3")), v_ctx) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn165, R.bin("+", v_level, R.num("3"))), "do return R.None end")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, "end")) end
             else
-                do local unused = R.call(_fn163, v_lines, v_body, R.bin("+", v_level, R.num("2")), v_ctx) end
+                do local unused = R.call(_fn170, v_lines, v_body, R.bin("+", v_level, R.num("2")), v_ctx) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, "do return R.None end")) end
             end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p2, "end")) end
@@ -8046,8 +8283,8 @@ _fn177 = R.fn("cg_clause", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_clause")
 end)
-    _mod5["cg_clause"] = _fn177
-_fn178 = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
+    _mod5["cg_clause"] = _fn184
+_fn185 = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "name", "clause", "level", "ctx"},false,false) then
@@ -8075,7 +8312,7 @@ _fn178 = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
                 local v_names = R.list()
                 local v_idx = R.num("0")
                 while R.bin("<", v_idx, v_k) do
-                    do local unused = R.call(P["push_back"], v_names, R.call(_fn174, R.get(v_params, v_idx))) end
+                    do local unused = R.call(P["push_back"], v_names, R.call(_fn181, R.get(v_params, v_idx))) end
                     v_idx = R.bin("+", v_idx, R.num("1"))
                 end
                 local v_spec = R.bin("+", R.bin("+", "{", R.call(P["join"], v_names, ", ")), "}")
@@ -8085,9 +8322,9 @@ _fn178 = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
                 do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", "R.patternArgs(A,K,", v_spec), ",false,false)")) end
                 v_idx = R.num("0")
                 while R.bin("<", v_idx, v_k) do
-                    local v_pname = R.call(_fn174, R.get(v_params, v_idx))
+                    local v_pname = R.call(_fn181, R.get(v_params, v_idx))
                     local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternArg(A,K,", R.call(R["str"], v_idx)), ", "), v_pname), ")")
-                    local v_res = R.call(_fn175, R.get(v_params, v_idx), v_val, v_seen, v_ctx)
+                    local v_res = R.call(_fn182, R.get(v_params, v_idx), v_val, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -8097,9 +8334,9 @@ _fn178 = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
                     end
                     v_idx = R.bin("+", v_idx, R.num("1"))
                 end
-                local v_p1 = R.call(_fn158, v_level)
-                local v_p2 = R.call(_fn158, R.bin("+", v_level, R.num("1")))
-                local v_p3 = R.call(_fn158, R.bin("+", v_level, R.num("2")))
+                local v_p1 = R.call(_fn165, v_level)
+                local v_p2 = R.call(_fn165, R.bin("+", v_level, R.num("1")))
+                local v_p3 = R.call(_fn165, R.bin("+", v_level, R.num("2")))
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p1, "do")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p2, "local G={}")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p2, "if "), R.call(P["join"], v_conds, " and ")), " then")) end
@@ -8110,20 +8347,20 @@ _fn178 = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
                 local v_args = R.list()
                 v_idx = R.num("0")
                 while R.bin("<", v_idx, v_k) do
-                    local v_pname = R.call(_fn174, R.get(v_params, v_idx))
+                    local v_pname = R.call(_fn181, R.get(v_params, v_idx))
                     do local unused = R.call(P["push_back"], v_args, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternArg(A,K,", R.call(R["str"], v_idx)), ", "), v_pname), ")")) end
                     v_idx = R.bin("+", v_idx, R.num("1"))
                 end
                 local v_j = v_k
                 while R.bin("<", v_j, v_n) do
-                    local v_pat = R.call(_fn173, R.get(v_params, v_j))
+                    local v_pat = R.call(_fn180, R.get(v_params, v_j))
                     if R.bin("!=", R.get(v_pat, R.num("0")), "pvar") then
                         do local unused = R.call(R.field(_mod2, "fail"), "default parameter must be a simple name") end
                     end
                     local v_pname2 = R.get(v_pat, R.num("1"))
-                    local v_val2 = R.call(_fn162, R.get(R.get(v_defaults, v_j), R.num("0")), v_ctx)
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_p3, "local v_"), R.call(_fn140, v_pname2)), " = "), v_val2)) end
-                    do local unused = R.call(P["push_back"], v_args, R.bin("+", "v_", R.call(_fn140, v_pname2))) end
+                    local v_val2 = R.call(_fn169, R.get(R.get(v_defaults, v_j), R.num("0")), v_ctx)
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_p3, "local v_"), R.call(_fn147, v_pname2)), " = "), v_val2)) end
+                    do local unused = R.call(P["push_back"], v_args, R.bin("+", "v_", R.call(_fn147, v_pname2))) end
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
                 local v_call = R.bin("+", "R.call(", v_name)
@@ -8142,8 +8379,8 @@ _fn178 = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_wrappers")
 end)
-    _mod5["cg_wrappers"] = _fn178
-_fn179 = R.fn("collect_aliases", function(...) local A,K=R.args(...)
+    _mod5["cg_wrappers"] = _fn185
+_fn186 = R.fn("collect_aliases", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts"},false,false) then
@@ -8161,8 +8398,8 @@ _fn179 = R.fn("collect_aliases", function(...) local A,K=R.args(...)
     end
     error("no matching clause for collect_aliases")
 end)
-    _mod5["collect_aliases"] = _fn179
-_fn180 = R.fn("clause_ctx", function(...) local A,K=R.args(...)
+    _mod5["collect_aliases"] = _fn186
+_fn187 = R.fn("clause_ctx", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "clause"},false,false) then
@@ -8171,16 +8408,16 @@ _fn180 = R.fn("clause_ctx", function(...) local A,K=R.args(...)
             local v_extra = R.list()
             for _item in R.iter(R.get(v_clause, R.num("0"))) do
                 local v_p = _item
-                do local unused = R.call(_fn135, v_p, v_extra) end
+                do local unused = R.call(_fn142, v_p, v_extra) end
             end
             for _item in R.iter(R.get(v_clause, R.num("1"))) do
                 local v_d = _item
                 if R.bin(">", R.call(P["len"], v_d), R.num("0")) then
-                    do local unused = R.call(_fn136, R.get(v_d, R.num("0")), v_extra) end
+                    do local unused = R.call(_fn143, R.get(v_d, R.num("0")), v_extra) end
                 end
             end
-            do local unused = R.call(_fn137, R.get(v_clause, R.num("3")), v_extra) end
-            local v_cctx = R.call(_fn147, v_ctx, v_extra)
+            do local unused = R.call(_fn144, R.get(v_clause, R.num("3")), v_extra) end
+            local v_cctx = R.call(_fn154, v_ctx, v_extra)
             if R.bin(">", R.call(P["len"], v_clause), R.num("5")) then
                 R.set(v_cctx, R.num("7"), R.get(v_clause, R.num("5")))
             else
@@ -8197,8 +8434,8 @@ _fn180 = R.fn("clause_ctx", function(...) local A,K=R.args(...)
     end
     error("no matching clause for clause_ctx")
 end)
-    _mod5["clause_ctx"] = _fn180
-_fn181 = R.fn("resolve_use_segments", function(...) local A,K=R.args(...)
+    _mod5["clause_ctx"] = _fn187
+_fn188 = R.fn("resolve_use_segments", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"segments", "ctx"},false,false) then
@@ -8212,7 +8449,7 @@ _fn181 = R.fn("resolve_use_segments", function(...) local A,K=R.args(...)
             if R.bin("==", v_root, "FunTools") then
                 v_base = "R[\"FunTools\"]"
             else
-                v_base = R.call(_fn142, v_ctx, v_root)
+                v_base = R.call(_fn149, v_ctx, v_root)
                 if R.bin("==", v_base, "") then
                     do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "unknown module ", v_root)) end
                 end
@@ -8226,14 +8463,14 @@ _fn181 = R.fn("resolve_use_segments", function(...) local A,K=R.args(...)
                 local v_kind = R.get(v_seg, R.num("0"))
                 if R.bin("==", v_kind, "name") then
                     if R.bin("==", v_i, R.bin("-", R.call(P["len"], v_segments), R.num("1"))) then
-                        do local unused = R.call(_fn143, v_ctx, R.get(v_seg, R.num("1")), R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn152, R.get(v_seg, R.num("1")))), ")")) end
+                        do local unused = R.call(_fn150, v_ctx, R.get(v_seg, R.num("1")), R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn159, R.get(v_seg, R.num("1")))), ")")) end
                     else
-                        v_base = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn152, R.get(v_seg, R.num("1")))), ")")
+                        v_base = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn159, R.get(v_seg, R.num("1")))), ")")
                     end
                 elseif R.bin("==", v_kind, "group") then
                     for _item in R.iter(R.get(v_seg, R.num("1"))) do
                         local v_member = _item
-                        do local unused = R.call(_fn143, v_ctx, v_member, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn152, v_member)), ")")) end
+                        do local unused = R.call(_fn150, v_ctx, v_member, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn159, v_member)), ")")) end
                     end
                 elseif R.bin("==", v_kind, "all") then
                     do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "use ... is not supported for module ", v_root)) end
@@ -8246,8 +8483,8 @@ _fn181 = R.fn("resolve_use_segments", function(...) local A,K=R.args(...)
     end
     error("no matching clause for resolve_use_segments")
 end)
-    _mod5["resolve_use_segments"] = _fn181
-_fn182 = R.fn("cg_module_body", function(...) local A,K=R.args(...)
+    _mod5["resolve_use_segments"] = _fn188
+_fn189 = R.fn("cg_module_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "table_var", "body", "level", "ctx"},false,false) then
@@ -8256,23 +8493,23 @@ _fn182 = R.fn("cg_module_body", function(...) local A,K=R.args(...)
             local v_body = R.patternArg(A,K,2, "body")
             local v_level = R.patternArg(A,K,3, "level")
             local v_ctx = R.patternArg(A,K,4, "ctx")
-            local v_pad = R.call(_fn158, v_level)
+            local v_pad = R.call(_fn165, v_level)
             local v_pre_lines = R.list()
             for _item in R.iter(v_body) do
                 local v_st = _item
                 if R.bin("==", R.get(v_st, R.num("0")), "fun") then
-                    local v_target = R.call(_fn146, v_ctx, "fn")
-                    do local unused = R.call(_fn143, v_ctx, R.get(v_st, R.num("1")), v_target) end
+                    local v_target = R.call(_fn153, v_ctx, "fn")
+                    do local unused = R.call(_fn150, v_ctx, R.get(v_st, R.num("1")), v_target) end
                     do local unused = R.call(P["push_back"], v_pre_lines, R.bin("+", "local ", v_target)) end
                 elseif R.bin("==", R.get(v_st, R.num("0")), "mod") then
-                    local v_mvar = R.call(_fn146, v_ctx, "mod")
-                    do local unused = R.call(_fn143, v_ctx, R.get(v_st, R.num("1")), v_mvar) end
-                    do local unused = R.call(_fn145, v_ctx, R.get(v_st, R.num("1")), v_mvar) end
+                    local v_mvar = R.call(_fn153, v_ctx, "mod")
+                    do local unused = R.call(_fn150, v_ctx, R.get(v_st, R.num("1")), v_mvar) end
+                    do local unused = R.call(_fn152, v_ctx, R.get(v_st, R.num("1")), v_mvar) end
                     do local unused = R.call(P["push_back"], v_pre_lines, R.bin("+", "local ", v_mvar)) end
                 end
             end
-            local v_aliases = R.call(_fn138, R.call(_fn139, v_ctx, R.num("9")))
-            for _item in R.iter(R.call(_fn179, v_body)) do
+            local v_aliases = R.call(_fn145, R.call(_fn146, v_ctx, R.num("9")))
+            for _item in R.iter(R.call(_fn186, v_body)) do
                 local v_alias = _item
                 do local unused = R.call(P["push_back"], v_aliases, v_alias) end
             end
@@ -8280,7 +8517,7 @@ _fn182 = R.fn("cg_module_body", function(...) local A,K=R.args(...)
             for _item in R.iter(v_body) do
                 local v_st = _item
                 if R.bin("==", R.get(v_st, R.num("0")), "use") then
-                    do local unused = R.call(_fn181, R.get(v_st, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn188, R.get(v_st, R.num("1")), v_ctx) end
                 end
             end
             for _item in R.iter(v_pre_lines) do
@@ -8291,31 +8528,31 @@ _fn182 = R.fn("cg_module_body", function(...) local A,K=R.args(...)
                 local v_st = _item
                 local v_tag = R.get(v_st, R.num("0"))
                 if R.bin("==", v_tag, "fun") then
-                    local v_target = R.call(_fn142, v_ctx, R.get(v_st, R.num("1")))
-                    do local unused = R.call(_fn183, v_lines, v_st, v_target, v_ctx) end
-                    if (not R.call(_fn141, R.get(v_st, R.num("1")))) then
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn152, R.get(v_st, R.num("1")))), "] = "), v_target)) end
+                    local v_target = R.call(_fn149, v_ctx, R.get(v_st, R.num("1")))
+                    do local unused = R.call(_fn190, v_lines, v_st, v_target, v_ctx) end
+                    if (not R.call(_fn148, R.get(v_st, R.num("1")))) then
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn159, R.get(v_st, R.num("1")))), "] = "), v_target)) end
                     end
                 elseif R.bin("==", v_tag, "mod") then
-                    do local unused = R.call(_fn167, v_lines, v_st, v_level, v_ctx) end
-                    local v_child_var = R.call(_fn142, v_ctx, R.get(v_st, R.num("1")))
-                    if (not R.call(_fn141, R.get(v_st, R.num("1")))) then
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn152, R.get(v_st, R.num("1")))), "] = "), v_child_var)) end
+                    do local unused = R.call(_fn174, v_lines, v_st, v_level, v_ctx) end
+                    local v_child_var = R.call(_fn149, v_ctx, R.get(v_st, R.num("1")))
+                    if (not R.call(_fn148, R.get(v_st, R.num("1")))) then
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn159, R.get(v_st, R.num("1")))), "] = "), v_child_var)) end
                     end
                 elseif (R.bin("==", v_tag, "use") or R.bin("==", v_tag, "typedef")) then
                     do local unused = R.None end
                 elseif (R.bin("==", v_tag, "decl") or R.bin("==", v_tag, "decl_typed")) then
-                    do local unused = R.call(_fn167, v_lines, v_st, v_level, v_ctx) end
-                    if (not R.call(_fn141, R.get(v_st, R.num("1")))) then
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn152, R.get(v_st, R.num("1")))), "] = v_"), R.call(_fn140, R.get(v_st, R.num("1"))))) end
+                    do local unused = R.call(_fn174, v_lines, v_st, v_level, v_ctx) end
+                    if (not R.call(_fn148, R.get(v_st, R.num("1")))) then
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn159, R.get(v_st, R.num("1")))), "] = v_"), R.call(_fn147, R.get(v_st, R.num("1"))))) end
                     end
                 elseif R.bin("==", v_tag, "assign") then
-                    do local unused = R.call(_fn167, v_lines, v_st, v_level, v_ctx) end
-                    if (R.bin("==", R.get(R.get(v_st, R.num("1")), R.num("0")), "var") and (not R.call(_fn141, R.get(R.get(v_st, R.num("1")), R.num("1"))))) then
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn152, R.get(R.get(v_st, R.num("1")), R.num("1")))), "] = v_"), R.call(_fn140, R.get(R.get(v_st, R.num("1")), R.num("1"))))) end
+                    do local unused = R.call(_fn174, v_lines, v_st, v_level, v_ctx) end
+                    if (R.bin("==", R.get(R.get(v_st, R.num("1")), R.num("0")), "var") and (not R.call(_fn148, R.get(R.get(v_st, R.num("1")), R.num("1"))))) then
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn159, R.get(R.get(v_st, R.num("1")), R.num("1")))), "] = v_"), R.call(_fn147, R.get(R.get(v_st, R.num("1")), R.num("1"))))) end
                     end
                 else
-                    do local unused = R.call(_fn167, v_lines, v_st, v_level, v_ctx) end
+                    do local unused = R.call(_fn174, v_lines, v_st, v_level, v_ctx) end
                 end
             end
             do return R.None end
@@ -8324,8 +8561,8 @@ _fn182 = R.fn("cg_module_body", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_module_body")
 end)
-    _mod5["cg_module_body"] = _fn182
-_fn183 = R.fn("cg_fun_target", function(...) local A,K=R.args(...)
+    _mod5["cg_module_body"] = _fn189
+_fn190 = R.fn("cg_fun_target", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "target", "ctx"},false,false) then
@@ -8336,27 +8573,27 @@ _fn183 = R.fn("cg_fun_target", function(...) local A,K=R.args(...)
             local v_name = R.get(v_node, R.num("1"))
             local v_clauses = R.get(v_node, R.num("2"))
             local v_full = v_target
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_full, " = R.fn("), R.call(_fn152, v_name)), ", function(...) local A,K=R.args(...)")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_full, " = R.fn("), R.call(_fn159, v_name)), ", function(...) local A,K=R.args(...)")) end
             for _item in R.iter(v_clauses) do
                 local v_cl = _item
-                local v_cctx = R.call(_fn180, v_ctx, v_cl)
-                do local unused = R.call(_fn177, v_lines, v_cl, R.num("1"), v_cctx) end
+                local v_cctx = R.call(_fn187, v_ctx, v_cl)
+                do local unused = R.call(_fn184, v_lines, v_cl, R.num("1"), v_cctx) end
             end
             for _item in R.iter(v_clauses) do
                 local v_cl = _item
-                local v_cctx = R.call(_fn180, v_ctx, v_cl)
-                do local unused = R.call(_fn178, v_lines, v_full, v_cl, R.num("1"), v_cctx) end
+                local v_cctx = R.call(_fn187, v_ctx, v_cl)
+                do local unused = R.call(_fn185, v_lines, v_full, v_cl, R.num("1"), v_cctx) end
             end
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(_fn152, R.bin("+", "no matching clause for ", v_name))), ")")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(_fn159, R.bin("+", "no matching clause for ", v_name))), ")")) end
             do local unused = R.call(P["push_back"], v_lines, "end)") end
             if (R.bin(">", R.call(P["len"], v_node), R.num("4")) and R.bin("!=", R.get(v_node, R.num("4")), "")) then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_target, "[R.atom(\"doc\")] = "), R.call(_fn152, R.get(v_node, R.num("4"))))) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_target, "[R.atom(\"doc\")] = "), R.call(_fn159, R.get(v_node, R.num("4"))))) end
             end
             if R.bin(">", R.call(P["len"], v_node), R.num("3")) then
                 local v_ds = R.get(v_node, R.num("3"))
                 local v_i = R.bin("-", R.call(P["len"], v_ds), R.num("1"))
                 while R.bin(">=", v_i, R.num("0")) do
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_target, " = R.call("), R.call(_fn162, R.get(v_ds, v_i), v_ctx)), ", "), v_target), ")")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_target, " = R.call("), R.call(_fn169, R.get(v_ds, v_i), v_ctx)), ", "), v_target), ")")) end
                     v_i = R.bin("-", v_i, R.num("1"))
                 end
             end
@@ -8366,8 +8603,8 @@ _fn183 = R.fn("cg_fun_target", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_fun_target")
 end)
-    _mod5["cg_fun_target"] = _fn183
-_fn184 = R.fn("cg_fun", function(...) local A,K=R.args(...)
+    _mod5["cg_fun_target"] = _fn190
+_fn191 = R.fn("cg_fun", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "prefix", "ctx"},false,false) then
@@ -8375,15 +8612,15 @@ _fn184 = R.fn("cg_fun", function(...) local A,K=R.args(...)
             local v_node = R.patternArg(A,K,1, "node")
             local v_prefix = R.patternArg(A,K,2, "prefix")
             local v_ctx = R.patternArg(A,K,3, "ctx")
-            do local unused = R.call(_fn183, v_lines, v_node, R.bin("+", v_prefix, R.get(v_node, R.num("1"))), v_ctx) end
+            do local unused = R.call(_fn190, v_lines, v_node, R.bin("+", v_prefix, R.get(v_node, R.num("1"))), v_ctx) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for cg_fun")
 end)
-    _mod5["cg_fun"] = _fn184
-_fn185 = R.fn("gen_program", function(...) local A,K=R.args(...)
+    _mod5["cg_fun"] = _fn191
+_fn192 = R.fn("gen_program", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "ctx"},false,false) then
@@ -8406,58 +8643,58 @@ _fn185 = R.fn("gen_program", function(...) local A,K=R.args(...)
             for _item in R.iter(R.get(v_ctx, R.num("3"))) do
                 local v_unit = _item
                 do local unused = R.call(P["push_back"], v_file_mods, R.list("mod", R.get(v_unit, R.num("0")), R.get(v_unit, R.num("1")))) end
-                local v_var = R.call(_fn146, v_ctx, "mod")
-                do local unused = R.call(_fn145, v_ctx, R.get(v_unit, R.num("0")), v_var) end
-                do local unused = R.call(_fn143, v_ctx, R.get(v_unit, R.num("0")), v_var) end
+                local v_var = R.call(_fn153, v_ctx, "mod")
+                do local unused = R.call(_fn152, v_ctx, R.get(v_unit, R.num("0")), v_var) end
+                do local unused = R.call(_fn150, v_ctx, R.get(v_unit, R.num("0")), v_var) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local ", v_var)) end
             end
             for _item in R.iter(v_file_mods) do
                 local v_fm = _item
-                do local unused = R.call(_fn167, v_lines, v_fm, R.num("0"), v_ctx) end
+                do local unused = R.call(_fn174, v_lines, v_fm, R.num("0"), v_ctx) end
             end
             local v_predecl = R.list()
             for _item in R.iter(v_stmts) do
                 local v_st = _item
                 if (R.bin("==", R.get(v_st, R.num("0")), "decl") or R.bin("==", R.get(v_st, R.num("0")), "decl_typed")) then
-                    do local unused = R.call(_fn134, v_predecl, R.get(v_st, R.num("1"))) end
+                    do local unused = R.call(_fn141, v_predecl, R.get(v_st, R.num("1"))) end
                 elseif R.bin("==", R.get(v_st, R.num("0")), "destructure") then
-                    do local unused = R.call(_fn135, R.get(v_st, R.num("1")), v_predecl) end
+                    do local unused = R.call(_fn142, R.get(v_st, R.num("1")), v_predecl) end
                 end
             end
             for _item in R.iter(v_predecl) do
                 local v_name = _item
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local v_", R.call(_fn140, v_name))) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local v_", R.call(_fn147, v_name))) end
             end
             for _item in R.iter(v_stmts) do
                 local v_st = _item
-                if (R.bin("==", R.get(v_st, R.num("0")), "mod") and R.bin("==", R.call(_fn144, v_ctx, R.get(v_st, R.num("1"))), "")) then
-                    local v_var2 = R.call(_fn146, v_ctx, "mod")
-                    do local unused = R.call(_fn145, v_ctx, R.get(v_st, R.num("1")), v_var2) end
-                    do local unused = R.call(_fn143, v_ctx, R.get(v_st, R.num("1")), v_var2) end
+                if (R.bin("==", R.get(v_st, R.num("0")), "mod") and R.bin("==", R.call(_fn151, v_ctx, R.get(v_st, R.num("1"))), "")) then
+                    local v_var2 = R.call(_fn153, v_ctx, "mod")
+                    do local unused = R.call(_fn152, v_ctx, R.get(v_st, R.num("1")), v_var2) end
+                    do local unused = R.call(_fn150, v_ctx, R.get(v_st, R.num("1")), v_var2) end
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local ", v_var2)) end
                 end
             end
-            R.set(v_ctx, R.num("9"), R.call(_fn179, v_stmts))
+            R.set(v_ctx, R.num("9"), R.call(_fn186, v_stmts))
             R.set(v_ctx, R.num("5"), R.list())
-            do local unused = R.call(_fn137, v_stmts, R.get(v_ctx, R.num("5"))) end
+            do local unused = R.call(_fn144, v_stmts, R.get(v_ctx, R.num("5"))) end
             for _item in R.iter(v_predecl) do
                 local v_name = _item
-                do local unused = R.call(_fn134, R.get(v_ctx, R.num("5")), v_name) end
+                do local unused = R.call(_fn141, R.get(v_ctx, R.num("5")), v_name) end
             end
             for _item in R.iter(v_stmts) do
                 local v_st = _item
                 if R.bin("==", R.get(v_st, R.num("0")), "use") then
-                    do local unused = R.call(_fn181, R.get(v_st, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn188, R.get(v_st, R.num("1")), v_ctx) end
                 end
             end
             for _item in R.iter(v_stmts) do
                 local v_st = _item
                 if R.bin("==", R.get(v_st, R.num("0")), "fun") then
-                    do local unused = R.call(_fn184, v_lines, v_st, "simp_", v_ctx) end
+                    do local unused = R.call(_fn191, v_lines, v_st, "simp_", v_ctx) end
                 elseif R.bin("==", R.get(v_st, R.num("0")), "op") then
-                    do local unused = R.call(_fn183, v_lines, v_st, R.bin("+", R.bin("+", "R.ops[", R.call(_fn152, R.get(v_st, R.num("1")))), "]"), v_ctx) end
+                    do local unused = R.call(_fn190, v_lines, v_st, R.bin("+", R.bin("+", "R.ops[", R.call(_fn159, R.get(v_st, R.num("1")))), "]"), v_ctx) end
                 else
-                    do local unused = R.call(_fn167, v_lines, v_st, R.num("0"), v_ctx) end
+                    do local unused = R.call(_fn174, v_lines, v_st, R.num("0"), v_ctx) end
                 end
             end
             do return R.call(P["join"], v_lines, "\n") end
@@ -8466,32 +8703,25 @@ _fn185 = R.fn("gen_program", function(...) local A,K=R.args(...)
     end
     error("no matching clause for gen_program")
 end)
-    _mod5["gen_program"] = _fn185
+    _mod5["gen_program"] = _fn192
 end
 do
     _mod6 = {__module=true}
-    local _fn186
-_fn186 = R.fn("runtime_bundle", function(...) local A,K=R.args(...)
+    local _fn193
+_fn193 = R.fn("runtime_bundle", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
-            do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "local R = {}\ndo\nlocal unpack = table.unpack or unpack\nlocal function pack(...) return {n = select('#', ...), ...} end\nlocal atoms = {}\nfunction R.atom(name)\n    if not atoms[name] then atoms[name] = {kind='Atom', name=name} end\n    return atoms[name]\nend\nfunction R.list(...) return {kind='List', ...} end\nfunction R.tuple(...) return {kind='Tuple', ...} end\nR.None = {kind='None', tag=true}\nfunction R.tag(name, ...)\n    if name == 'None' and select('#', ...) == 0 then return R.None end\n    return {kind=name, tag=true, ...}\nend\nfunction R.Ok(...) return R.tag('Ok', ...) end\nfunction R.Err(...) return R.tag('Err', ...) end\nfunction R.Some(...) return R.tag('Some', ...) end\n\n-- Numeric hooks are installed by the next chunk, not at runtime initialization.\nlocal function numeric(v) return R.numeric and R.numeric(v) or type(v)=='number' end\nlocal function less(a,b)\n    if R.compare and numeric(a) and numeric(b) then return R.compare(a,b)<0 end\n    return a<b\nend\nlocal function add(a,b)\n    if R.arith and numeric(a) and numeric(b) then return R.arith('+',a,b) end\n    return a+b\nend\nlocal function key(k)\n    if numeric(k) then return 'n' .. (R.numberKey and R.numberKey(k) or tostring(k)) end\n    if type(k)=='string' then return 's' .. k end\n    return k\nend\nlocal function index(i)\n    if type(i) ~= 'number' and numeric(i) then i = tonumber(R.numberKey(i)) end\n    assert(type(i)=='number' and i >= 0 and i % 1 == 0, 'expected nonnegative integer index')\n    return i\nend\n-- Keep index arithmetic separate: clx otherwise evaluates it for nonnumeric map keys.\nfunction R.offset(k) return index(k)+1 end\nfunction R.map(name, flat)\n    if type(name) ~= 'string' then return R.transform(name, flat) end\n    local m = {kind=name=='' and 'Map' or name, entries={}, order={}}\n    assert(#flat % 2 == 0, 'expected key/value pairs')\n    for i=1,#flat,2 do R.set(m, flat[i], flat[i+1]) end\n    return m\nend\nfunction R.get(o, k)\n    if type(o)=='string' then\n        local i = R.offset(k)\n        if i <= #o then return o:sub(i,i) end\n        return nil\n    end\n    if o.entries then\n        local e = o.entries[key(k)]\n        if e then return e.value end\n        return nil\n    end\n    if numeric(k) then return o[R.offset(k)] end\n    return o[k]\nend\nfunction R.set(o, k, v)\n    assert(v ~= nil, 'use None instead of nil')\n    if o.entries then\n        local id = key(k)\n        local e = o.entries[id]\n        if not e then\n            e = {key=k}\n            o.entries[id], o.order[#o.order+1] = e, e\n        end\n        e.value = v\n    else\n        local i = R.offset(k)\n        assert(o.kind=='List' and i <= #o, 'invalid list assignment')\n        o[i] = v\n    end\n    return v\nend\nfunction R.len(o) return type(o)=='table' and o.order and #o.order or #o end\nR.size = R.len\nfunction R.empty(o) return R.len(o)==0 end\nfunction R.is(o, kind, n)\n    return type(o)=='table' and o.kind==kind and (n==nil or R.len(o)==n)\nend\nlocal function equal(a,b,seen)\n    if rawequal(a,b) then return true end\n    if numeric(a) or numeric(b) then return numeric(a) and numeric(b) and key(a)==key(b) end\n    if type(a)~='table' or type(b)~='table' or not a.kind or a.kind~=b.kind then return false end\n    if a.tag~=b.tag or (not a.entries)~=(not b.entries) then return false end\n    if not (a.entries or a.tag or a.kind=='List' or a.kind=='Tuple') then return false end\n    if R.len(a)~=R.len(b) then return false end\n    if seen[a] and seen[a][b] then return true end\n    seen[a] = seen[a] or {}\n    seen[a][b] = true\n    if a.entries then\n        for id,e in pairs(a.entries) do\n            if not b.entries[id] or not equal(e.value,b.entries[id].value,seen) then return false end\n        end\n    else\n        for i=1,#a do if not equal(a[i],b[i],seen) then return false end end\n    end\n    return true\nend\nfunction R.eq(a,b) return equal(a,b,{}) end\nlocal function render(v,active)\n    if numeric(v) then return R.numberKey(v) end\n    if type(v)~='table' or not v.kind then return tostring(v) end\n    if active[v] then return '...' end\n    active[v] = true\n    local parts, left, right = {}, '(', ')'\n    if v.entries then\n        left, right = (v.kind=='Map' and '' or v.kind)..'{', '}'\n        for i,e in ipairs(v.order) do parts[i]=render(e.key,active)..': '..render(e.value,active) end\n    else\n        if v.tag then\n            left = v.kind..'('\n            if #v==0 then left,right=v.kind,'' end\n        elseif v.kind=='List' then left,right='[',']'\n        elseif v.kind=='Atom' then left,right='@'..v.name,''\n        elseif v.kind~='Tuple' then left,right='<'..v.kind..'>','' end\n        for i=1,#v do parts[i]=render(v[i],active) end\n    end\n    active[v]=nil\n    return left..table.concat(parts,', ')..right\nend\nfunction R.str(v) return render(v,{}) end\nfunction R.print(...)\n    local out = {}\n    for i=1,select('#',...) do out[i]=R.str(select(i,...)) end\n    print(table.concat(out,' '))\nend\n\nlocal tasks,current={},nil\nfunction R.generator(fn)\n    -- Capture a stable frame, not a parameter slot reused by clx on suspension.\n    local state={fn=fn}\n    local co = coroutine.create(function() state.fn(coroutine.yield) end)\n    return {kind='Generator', nextValue=function()\n        if coroutine.status(co)=='dead' then return nil end\n        while true do\n            local ok,v = coroutine.resume(co)\n            if not ok then error(v,0) end\n            if coroutine.status(co)=='dead' then return nil end\n            if not (current and current.wait) then return v end\n            -- Forward scheduler suspension through nested generator frames.\n            coroutine.yield()\n        end\n    end}\nend\nfunction R.iter(o)\n    if type(o)=='function' then return o end\n    if type(o)=='string' then return o:gmatch('.') end\n    if o.nextValue then return o.nextValue end\n    local i=0\n    return function()\n        i=i+1\n        if o.entries then\n            local e=o.order[i]\n            if e then return R.tuple(e.key,e.value) end\n            return nil\n        end\n        return o[i]\n    end\nend\nfunction R.enumerate(o,start)\n    return R.generator(function(emit)\n        local i=start or 0\n        for x in R.iter(o) do emit(R.tuple(i,x)); i=i+1 end\n    end)\nend\nfunction R.range(first,last,step)\n    if last==nil then first,last=0,first end\n    step=step or 1\n    assert(not R.eq(step,0),'zero range step')\n    return R.generator(function(emit)\n        local i, up=first,less(0,step)\n        while (up and less(i,last)) or (not up and less(last,i)) do\n            emit(i)\n            i=add(i,step)\n        end\n    end)\nend\nfunction R.collect(o)\n    local a=R.list()\n    for x in R.iter(o) do a[#a+1]=x end\n    return a\nend\nfunction R.transform(o,f)\n    if o==R.None then return R.None end\n    if R.is(o,'Some',1) then return R.Some(f(o[1])) end\n    if R.is(o,'Ok',1) then return R.Ok(f(o[1])) end\n    if R.is(o,'Err',1) then return o end\n    local a=R.list()\n    for x in R.iter(o) do R.push_back(a,f(x)) end\n    return a\nend\nfunction R.filter(o,f)\n    if o==R.None then return R.None end\n    if R.is(o,'Some',1) then if f(o[1]) then return o end return R.None end\n    local a=R.list()\n    for x in R.iter(o) do if f(x) then a[#a+1]=x end end\n    return a\nend\nfunction R.reduce(o,f,init)\n    local acc=init\n    for x in R.iter(o) do\n        if acc==nil then acc=x else acc=f(acc,x) end\n    end\n    return acc\nend\nfunction R.fold(o,init,f) return R.reduce(o,f,init) end\nfunction R.for_each(o,f) for x in R.iter(o) do f(x) end end\nR.foreach=R.for_each\nfunction R.any(o,f) for x in R.iter(o) do if f(x) then return true end end return false end\nfunction R.all(o,f) for x in R.iter(o) do if not f(x) then return false end end return true end\nfunction R.sum(o) return R.reduce(o,add,0) end\nfunction R.zip(a,b)\n    if a==R.None or R.is(a,'Some',1) or b==R.None or R.is(b,'Some',1) then\n        if R.is(a,'Some',1) and R.is(b,'Some',1) then return R.Some(R.tuple(a[1],b[1])) end\n        return R.None\n    end\n    local nextB=R.iter(b)\n    local out=R.list()\n    for x in R.iter(a) do\n        local y=nextB()\n        if y==nil then break end\n        out[#out+1]=R.tuple(x,y)\n    end\n    return out\nend\nfunction R.keys(m) return R.transform(m,function(p) return p[1] end) end\nfunction R.values(m) return R.transform(m,function(p) return p[2] end) end\n\n-- Vector capacity is a logical high-water mark; Lua manages physical storage.\nlocal function bound(a,i)\n    i=index(i)\n    assert(i<=#a,'index out of bounds')\n    return i\nend\nfunction R.at(a,i)\n    local v=R.get(a,i)\n    assert(v~=nil,'index out of bounds')\n    return v\nend\nfunction R.front(a) return R.at(a,0) end\nfunction R.back(a) return R.at(a,#a-1) end\nfunction R.capacity(a) return math.max(#a,a.cap or 0) end\nfunction R.reserve(a,n) a.cap=math.max(R.capacity(a),index(n)); return a end\nfunction R.shrink_to_fit(a) a.cap=#a; return a end\nfunction R.insert(a,i,v)\n    assert(v~=nil,'cannot insert nil')\n    table.insert(a,bound(a,i)+1,v)\n    return a\nend\nfunction R.push_back(a,v) return R.insert(a,#a,v) end\nfunction R.push_front(a,v) return R.insert(a,0,v) end\nR.push,R.append,R.emplace_back=R.push_back,R.push_back,R.push_back\nfunction R.remove(a,i)\n    R.reserve(a,#a)\n    R.at(a,i)\n    return table.remove(a,index(i)+1)\nend\nfunction R.pop_back(a) return R.remove(a,#a-1) end\nfunction R.pop_front(a) return R.remove(a,0) end\nR.pop=R.pop_back\nfunction R.erase(a,i,j)\n    if a.entries then\n        local id=key(i)\n        for p,e in ipairs(a.order) do\n            if e==a.entries[id] then table.remove(a.order,p); a.entries[id]=nil; break end\n        end\n        return a\n    end\n    i=bound(a,i)\n    j=bound(a,j or i+1)\n    assert(j>=i,'reversed erase range')\n    R.reserve(a,#a)\n    for p=i+1,#a do a[p]=a[p+j-i] end\n    return a\nend\nfunction R.clear(a)\n    if a.entries then a.entries,a.order={},{}; return a end\n    return R.erase(a,0,#a)\nend\nfunction R.resize(a,n,v)\n    n=index(n)\n    if n<#a then return R.erase(a,n,#a) end\n    if v==nil then v=R.None end\n    for i=#a+1,n do a[i]=v end\n    return a\nend\nfunction R.extend(a,b)\n    if a==b then b=R.collect(b) end\n    for x in R.iter(b) do a[#a+1]=x end\n    return a\nend\nfunction R.assign(a,b,v)\n    if a==b then return a end\n    R.clear(a)\n    if numeric(b) then return R.resize(a,b,v) end\n    return R.extend(a,b)\nend\nfunction R.slice(a,i,j)\n    if type(a)=='string' then\n        local n=#a\n        i=index(i or 0); j=index(j or n)\n        assert(j<=n,'string slice out of bounds')\n        assert(j>=i,'reversed string slice range')\n        return a:sub(i+1,j)\n    end\n    local out=R.list()\n    for p=bound(a,i or 0)+1,bound(a,j or #a) do out[#out+1]=a[p] end\n    return out\nend\nfunction R.swap(a,i,j)\n    if j==nil then\n        local tmp=R.collect(a)\n        R.assign(a,i); R.assign(i,tmp)\n    else\n        local x,y=R.at(a,i),R.at(a,j)\n        R.set(a,i,y); R.set(a,j,x)\n    end\n    return a\nend\nfunction R.reverse(a)\n    for i=1,math.floor(#a/2) do local j=#a-i+1; a[i],a[j]=a[j],a[i] end\n    return a\nend\nfunction R.sort(a,f)\n    if f then table.sort(a,function(x,y) return f(x,y) end) else table.sort(a,less) end\n    return a\nend\nfunction R.sorted(o,f) return R.sort(R.collect(o),f) end\nfunction R.find_if(o,f)\n    local i=0\n    for x in R.iter(o) do if f(x) then return i end; i=i+1 end\n    return -1\nend\nfunction R.find(o,v) return R.find_if(o,function(x) return R.eq(x,v) end) end\nfunction R.contains(o,v)\n    if type(o)=='string' then return type(v)=='string' and o:find(v,1,true)~=nil end\n    if type(o)=='table' and o.entries then return o.entries[key(v)]~=nil end\n    return R.find(o,v)~=-1\nend\nfunction R.count(o,v)\n    local n=0\n    for x in R.iter(o) do if R.eq(x,v) then n=n+1 end end\n    return n\nend\n\n-- FIFO queues with constant-time removal of losing select cases.\nlocal function push(q,node)\n    node.prev,node.owner=q.last,q\n    if q.last then q.last.next=node else q.first=node end\n    q.last=node\nend\nlocal function unlink(node)\n    local q=node.owner\n    if node.prev then node.prev.next=node.next else q.first=node.next end\n    if node.next then node.next.prev=node.prev else q.last=node.prev end\n    node.prev,node.next,node.owner=nil,nil,nil\nend\nlocal function cancel(w)\n    for _,node in ipairs(w) do unlink(node) end\nend\nlocal function register(w,q,i,v)\n    local node={waiter=w,i=i,value=v}\n    w[#w+1]=node\n    push(q,node)\nend\nlocal function wake(node,value,err)\n    local w=node.waiter\n    cancel(w)\n    w.i,w.value,w.err=node.i,value,err\n    if w.task then push(tasks,w.task) end\nend\nlocal function tick()\n    local t=tasks.first\n    unlink(t)\n    current=t\n    local result=pack(coroutine.resume(t.co))\n    current=nil\n    if coroutine.status(t.co)=='dead' then\n        t.result=result\n        while t.joiners.first do wake(t.joiners.first) end\n    elseif not t.wait then push(tasks,t) end\nend\nlocal function park(w)\n    if current then\n        -- Generator frames forward this suspension to the task coroutine.\n        current.wait=w\n        coroutine.yield()\n        current.wait=nil\n    else\n        while not w.i do\n            if not tasks.first then\n                cancel(w)\n                error('cooperative scheduler deadlock')\n            end\n            tick()\n        end\n    end\n    if w.err then error(w.err,0) end\n    return w.i,w.value\nend\nfunction R.spawn(fn,...)\n    local args=pack(...)\n    args.fn=fn\n    local t={kind='Task',joiners={},co=coroutine.create(function() return args.fn(unpack(args,1,args.n)) end)}\n    push(tasks,t)\n    return t\nend\nfunction R.join(t)\n    if not t.result then\n        local w={task=current}\n        register(w,t.joiners,1)\n        park(w)\n    end\n    local r=t.result\n    if not r[1] then error(r[2],0) end\n    return unpack(r,2,r.n)\nend\nfunction R.yield(...)\n    local co,main=coroutine.running()\n    if co and not main then return coroutine.yield(...) end\n    if tasks.first then tick() end\nend\nfunction R.channel(cap)\n    return {kind='Channel',limit=cap and index(cap) or math.huge,head=1,tail=0,queue={},send={},recv={}}\nend\nfunction R.chan(n) return R.channel(n or 0) end\nlocal function buffer(c,v)\n    c.tail=c.tail+1\n    c.queue[c.tail]=v\nend\nlocal function trySend(c,v)\n    assert(not c.closed,'closed channel')\n    if c.recv.first then wake(c.recv.first,v)\n    elseif c.tail-c.head+1<c.limit then buffer(c,v)\n    else return false end\n    return true\nend\nlocal function tryRecv(c)\n    local sender=c.send.first\n    if c.head<=c.tail then\n        local v=c.queue[c.head]\n        c.queue[c.head],c.head=nil,c.head+1\n        -- Reserve the freed slot before another sender can overtake this one.\n        if sender then buffer(c,sender.value); wake(sender) end\n        return true,v\n    end\n    if sender then wake(sender); return true,sender.value end\n    return c.closed,nil\nend\nfunction R.send(c,v)\n    assert(v~=nil,'cannot send nil')\n    if not trySend(c,v) then\n        local w={task=current}\n        register(w,c.send,1,v)\n        park(w)\n    end\nend\nfunction R.recv(c)\n    local ok,v=tryRecv(c)\n    if ok then return v end\n    local w={task=current}\n    register(w,c.recv,1)\n    local _,value=park(w)\n    return value\nend\nR.receive=R.recv\nfunction R.select(cases,hasDefault)\n    for _,case in ipairs(cases) do\n        assert(case[1]=='recv' or case[1]=='send','invalid select operation')\n        assert(case[2].kind=='Channel','expected channel')\n        assert(case[1]~='send' or case[3]~=nil,'cannot send nil')\n    end\n    -- Probe before registering so a select cannot rendezvous with itself.\n    for i,case in ipairs(cases) do\n        if case[1]=='recv' then\n            local ok,v=tryRecv(case[2])\n            if ok then return i,v end\n        elseif trySend(case[2],case[3]) then return i,nil end\n    end\n    if hasDefault then return 0,nil end\n    local w={task=current}\n    for i,case in ipairs(cases) do register(w,case[2][case[1]],i,case[3]) end\n    return park(w)\nend\nfunction R.close(c)\n    c.closed=true\n    while c.recv.first do wake(c.recv.first) end\n    while c.send.first do wake(c.send.first,nil,'closed channel') end\nend\n\nlocal ffi\nlocal function native()\n    if not ffi then\n        local ok,mod=pcall(require,'ffi')\n        assert(ok,'C interop requires LuaJIT ffi')\n        ffi=mod\n    end\n    return ffi\nend\nfunction R.cdef(decl) return native().cdef(decl) end\nfunction R.loadlib(name) return native().load(name) end\nfunction R.cstr(ptr) return native().string(ptr) end\n-- FFI returns 64-bit integers as cdata. Convert them to Simp numbers.\nfunction R.cvalue(v)\n    if type(v)~='cdata' then return v end\n    local s=tostring(v)\n    local digits=s:match('^(-?%d+)LL$') or s:match('^(-?%d+)ULL$')\n    if digits then return R.num(digits) end\n    return v\nend\n-- C takes machine numbers: convert arbitrary-precision values at the boundary.\nlocal function cplain(v)\n    if type(v)=='table' and R.numeric(v) then return tonumber(R.numberKey(v)) end\n    return v\nend\nfunction R.cargs(...)\n    local n=select('#',...)\n    local a={}\n    for i=1,n do a[i]=cplain((select(i,...))) end\n    return unpack(a,1,n)\nend\nlocal common_cdefs_ready=false\nlocal function ensure_common_cdefs()\n    if common_cdefs_ready then return end\n    native().cdef[[\nint abs(int);\nlong labs(long);\ndouble fabs(double);\ndouble sqrt(double);\ndouble pow(double, double);\ndouble floor(double);\ndouble ceil(double);\ndouble exp(double);\ndouble log(double);\ndouble sin(double);\ndouble cos(double);\ndouble tan(double);\nsize_t strlen(const char *);\nint strcmp(const char *, const char *);\nint toupper(int);\nint tolower(int);\n]]\n    common_cdefs_ready=true\nend\nR.C=setmetatable({}, {\n    __index=function(_,name) return function(...) ensure_common_cdefs(); return R.cvalue(native().C[name](R.cargs(...))) end end,\n    __call=function(_,name,...) ensure_common_cdefs(); return R.cvalue(native().C[name](R.cargs(...))) end\n})\nend\n\n-- Embedded after local R = {}. Magnitudes are unsigned decimal strings;\n-- scale counts fractional places. Keep native results short enough that\n-- LuaJIT's default tostring never rounds them or switches to exponent form.\ndo\n    local mt = {}\n    local function trim(s)\n        local i = s:find('[^0]')\n        return i and s:sub(i) or '0'\n    end\n\n    local function pad(s, n)\n        if s == '0' or n == 0 then return s end\n        return s .. string.rep('0', n)\n    end\n\n    local function make(sign, digits, scale)\n        digits = trim(digits)\n        if digits == '0' then return 0 end\n        if scale < 0 then\n            digits, scale = pad(digits, -scale), 0\n        elseif scale > 0 then\n            local last = #digits\n            while scale > 0 and digits:byte(last) == 48 do\n                last, scale = last - 1, scale - 1\n            end\n            digits = digits:sub(1, last)\n        end\n        if scale == 0 and #digits <= 14 then return sign * tonumber(digits) end\n        return setmetatable({sign = sign, digits = digits, scale = scale}, mt)\n    end\n\n    function R.num(s)\n        if type(s) ~= 'string' then error('expected numeric string') end\n        local body, exp = s:match('^([+-]?[%d.]+)[eE]([+-]?%d+)$')\n        local prefix, whole, frac = (body or s):match('^([+-]?)(%d*)%.?(%d*)$')\n        if not prefix or whole .. frac == '' then error('invalid number: ' .. s) end\n        exp = tonumber(exp or '0')\n        if exp < -1000000 or exp > 1000000 then error('decimal exponent out of range') end\n        return make(prefix == '-' and -1 or 1, whole .. frac, #frac - exp)\n    end\n\n    function R.numeric(v)\n        if type(v) == 'number' then return v > -math.huge and v < math.huge end\n        return type(v) == 'table' and getmetatable(v) == mt\n    end\n\n    local function parts(v)\n        if not R.numeric(v) then error('expected finite number') end\n        if type(v) == 'table' then return v.sign, v.digits, v.scale end\n        if v == 0 then return 1, '0', 0 end\n        if v % 1 ~= 0 then return parts(R.num(tostring(v))) end\n        local s = math.type and math.type(v) == 'integer' and tostring(v) or string.format('%.0f', v)\n        if v < 0 then return -1, s:sub(2), 0 end\n        return 1, s, 0\n    end\n\n    function R.numberKey(v)\n        local sign, d, k = parts(v)\n        if k >= #d then\n            d = '0.' .. string.rep('0', k - #d) .. d\n        elseif k > 0 then\n            d = d:sub(1, #d-k) .. '.' .. d:sub(#d-k+1)\n        end\n        return (sign < 0 and '-' or '') .. d\n    end\n\n    local function cmp(a, b)\n        if #a ~= #b then return #a < #b and -1 or 1 end\n        if a == b then return 0 end\n        return a < b and -1 or 1\n    end\n\n    local function align(a, i, b, j)\n        local k = math.max(i, j)\n        return pad(a, k-i), pad(b, k-j), k\n    end\n\n    function R.compare(x, y)\n        local s, a, i = parts(x)\n        local t, b, j = parts(y)\n        if s ~= t then return s end\n        return s * cmp(align(a, i, b, j))\n    end\n\n    function R.neg(x)\n        local s, a, i = parts(x)\n        return make(-s, a, i)\n    end\n\n    -- Compute a + direction*b, with a >= b for subtraction.\n    local function combine(a, b, direction)\n        local out, carry = {}, 0\n        local n = math.max(#a, #b)\n        for p = 0, n-1 do\n            local x = p < #a and a:byte(#a-p)-48 or 0\n            local y = p < #b and b:byte(#b-p)-48 or 0\n            local z = x + direction*y + carry\n            out[n-p+1] = string.char(48 + z%10)\n            carry = math.floor(z/10)\n        end\n        out[1] = carry == 1 and '1' or ''\n        return trim(table.concat(out))\n    end\n\n    -- Base 10^6 keeps each multiply-accumulate below 2^53 on LuaJIT.\n    local function chunks(d)\n        local v = {}\n        for i = #d, 1, -6 do v[#v+1] = tonumber(d:sub(math.max(1, i-5), i)) end\n        return v\n    end\n\n    local function mul(a, b)\n        if a == '0' or b == '0' then return '0' end\n        local x, y, out = chunks(a), chunks(b), {}\n        for i = 1, #x do\n            local carry = 0\n            for j = 1, #y do\n                local p = i+j-1\n                local z = x[i]*y[j] + (out[p] or 0) + carry\n                out[p], carry = z%1000000, math.floor(z/1000000)\n            end\n            out[i+#y] = carry\n        end\n        local text = {}\n        for i = #out, 1, -1 do text[#text+1] = string.format('%06d', out[i]) end\n        return trim(table.concat(text))\n    end\n\n    local function divide(a, b, fractional)\n        if b == '0' then error('division by zero') end\n        local multiples = {[0] = '0', b}\n        for n = 2, 9 do multiples[n] = combine(multiples[n-1], b, 1) end\n        local rem, out = '0', {}\n        local function step(d)\n            rem = trim(rem .. d)\n            local n = 9\n            while cmp(rem, multiples[n]) < 0 do n = n-1 end\n            if n > 0 then rem = combine(rem, multiples[n], -1) end\n            out[#out+1] = string.char(48+n)\n        end\n        for p = 1, #a do step(a:sub(p,p)) end\n        local q = trim(table.concat(out))\n        if not fractional or rem == '0' then return q, rem, 0 end\n\n        -- A terminating reduced denominator divides 10^k for k <= log2(b).\n        -- Continue far enough to distinguish it from a repeating quotient.\n        local limit = math.max(4*#b, #b+34)\n        out = {}\n        while rem ~= '0' and #out < limit do step('0') end\n        local frac = table.concat(out)\n        if rem ~= '0' then\n            if #q > 34 then return pad(q:sub(1,34), #q-34), rem, 0 end\n            local places = q == '0' and frac:find('[^0]')+33 or 34-#q\n            frac = frac:sub(1, places)\n        end\n        return q .. frac, rem, #frac\n    end\n\n    local function power(x, sign, exponent, scale)\n        if scale ~= 0 then error('expected integer exponent') end\n        if exponent == '0' then return 1 end\n        if R.compare(x, 0) == 0 then\n            if sign < 0 then error('division by zero') end\n            return 0\n        end\n        if R.compare(x, 1) == 0 then return 1 end\n        if R.compare(x, -1) == 0 then return exponent:byte(-1)%2 == 0 and 1 or -1 end\n        local n = tonumber(exponent)\n        if n > 9007199254740991 then error('power exponent out of range') end\n        local result = 1\n        while n > 0 do\n            if n%2 == 1 then result = R.arith('*', result, x) end\n            n = math.floor(n/2)\n            if n > 0 then x = R.arith('*', x, x) end\n        end\n        if sign < 0 then return R.arith('/', 1, result) end\n        return result\n    end\n\n    function R.arith(op, x, y)\n        local s, a, i = parts(x)\n        local t, b, j = parts(y)\n        if op == '*' then return make(s*t, mul(a,b), i+j) end\n        if op == '^' or op == '**' then return power(x, t, b, j) end\n        local k\n        a, b, k = align(a, i, b, j)\n        if op == '+' or op == '-' then\n            if op == '-' then t = -t end\n            if s == t then return make(s, combine(a,b,1), k) end\n            if cmp(a,b) < 0 then return make(t, combine(b,a,-1), k) end\n            return make(s, combine(a,b,-1), k)\n        end\n        if op == '/' or op == '//' or op == '%' then\n            local q, r, places = divide(a, b, op == '/')\n            if op == '/' then return make(s*t, q, places) end\n            if s ~= t and r ~= '0' then\n                q, r = combine(q,'1',1), combine(b,r,-1)\n            end\n            if op == '%' then return make(t, r, k) end\n            return make(s*t, q, 0)\n        end\n        error('unknown arithmetic operator: ' .. tostring(op))\n    end\n\n    function R.abs(x)\n        if R.compare(x,0) < 0 then return R.neg(x) end\n        return x\n    end\n    function R.min(x,y)\n        if R.compare(x,y) <= 0 then return x end\n        return y\n    end\n    function R.max(x,y)\n        if R.compare(x,y) >= 0 then return x end\n        return y\n    end\n    function R.clamp(x,lo,hi)\n        assert(R.compare(lo,hi) <= 0,'clamp bounds reversed')\n        if R.compare(x,lo) < 0 then return lo end\n        if R.compare(x,hi) > 0 then return hi end\n        return x\n    end\n    function R.floor(x)\n        local s,a,k = parts(x)\n        if k == 0 then return make(s,a,0) end\n        if #a <= k then return s < 0 and -1 or 0 end\n        local whole, frac = a:sub(1,#a-k), a:sub(#a-k+1)\n        local v = make(s,whole,0)\n        if s < 0 and frac:find('[^0]') then return R.arith('-',v,1) end\n        return v\n    end\n    function R.ceil(x)\n        local s,a,k = parts(x)\n        if k == 0 then return make(s,a,0) end\n        if #a <= k then return s > 0 and 1 or 0 end\n        local whole, frac = a:sub(1,#a-k), a:sub(#a-k+1)\n        local v = make(s,whole,0)\n        if s > 0 and frac:find('[^0]') then return R.arith('+',v,1) end\n        return v\n    end\n    function R.round(x)\n        local s,a,k = parts(x)\n        if k == 0 then return make(s,a,0) end\n        local whole = #a > k and a:sub(1,#a-k) or '0'\n        local frac = #a > k and a:sub(#a-k+1) or string.rep('0',k-#a)..a\n        local v = make(1,whole,0)\n        if frac:byte(1) >= 53 then v = R.arith('+',v,1) end\n        if s < 0 then return R.neg(v) end\n        return v\n    end\n    function R.gcd(a,b)\n        local _,_,ka = parts(a); local _,_,kb = parts(b)\n        assert(ka == 0 and kb == 0,'gcd expects integers')\n        local x,y = R.abs(a),R.abs(b)\n        while R.compare(y,0) ~= 0 do\n            local r = R.arith('%',x,y)\n            x,y = y,R.abs(r)\n        end\n        return x\n    end\n    function R.divmod(a,b)\n        return R.tuple(R.arith('//',a,b), R.arith('%',a,b))\n    end\n    function R.sqrt(x)\n        if R.compare(x,0) < 0 then error('sqrt of negative number') end\n        if R.compare(x,0) == 0 then return 0 end\n        local approx = tonumber(R.numberKey(x))\n        if not approx or approx == math.huge then error('number out of range for sqrt') end\n        local y = R.num(string.format('%.17g',math.sqrt(approx)))\n        for _=1,8 do y = R.arith('/',R.arith('+',y,R.arith('/',x,y)),2) end\n        return y\n    end\n    function R.pow(x,y) return R.arith('^',x,y) end\n    function R.parse_int(text)\n        if type(text) ~= 'string' or not text:match('^[+-]?%d+$') then return R.None end\n        local ok,v = pcall(R.num,text)\n        if not ok then return R.None end\n        return R.Some(v)\n    end\n    function R.parse_decimal(text)\n        if type(text) ~= 'string' or not text:match('^[+-]?[%d%.]+[eE]?[+-]?%d*$') then return R.None end\n        local ok,v = pcall(R.num,text)\n        if not ok then return R.None end\n        return R.Some(v)\n    end\n    function R.random() return math.random() end\n    function R.random_int(lo,hi)\n        local a,b = tonumber(R.numberKey(lo)),tonumber(R.numberKey(hi))\n        assert(a and b and a <= b,'invalid random range')\n        return math.random(a,b)\n    end\n    function R.random_seed(seed)\n        math.randomseed(tonumber(R.numberKey(seed)))\n        return R.None\n    end\n\n    mt.__tostring, mt.__unm = R.numberKey, R.neg\n    mt.__eq = function(a,b) return R.compare(a,b) == 0 end\n    mt.__lt = function(a,b) return R.compare(a,b) < 0 end\n    mt.__le = function(a,b) return R.compare(a,b) <= 0 end\n    for name, op in pairs({__add='+', __sub='-', __mul='*', __div='/', __idiv='//', __mod='%', __pow='^'}) do\n        mt[name] = function(a,b) return R.arith(op,a,b) end\n    end\nend\n\ndo\nlocal unpack = table.unpack or unpack\nlocal spread, kw, named = {}, {}, {}\nfunction R.spread(list) return setmetatable({list}, spread) end\nfunction R.kw(map) return setmetatable({map}, kw) end\nfunction R.named(name,value) return setmetatable({name,value}, named) end\n\nfunction R.args(...)\n    local a,k = R.list(), R.map('',{})\n    local function keyword(name,value)\n        assert(type(name)=='string', 'expected string keyword')\n        assert(R.get(k,name)==nil, 'duplicate keyword: '..name)\n        R.set(k,name,value)\n    end\n    for i=1,select('#',...) do\n        local v = select(i,...)\n        local marker = getmetatable(v)\n        if marker==spread then\n            assert(R.is(v[1],'List') or R.is(v[1],'Tuple'), 'expected list to spread')\n            for _,x in ipairs(v[1]) do a[#a+1]=x end\n        elseif marker==kw then\n            assert(type(v[1])=='table' and v[1].entries, 'expected keyword map')\n            for _,e in ipairs(v[1].order) do keyword(e.key,e.value) end\n        elseif marker==named then\n            keyword(v[1],v[2])\n        else\n            assert(v~=nil, 'use None instead of nil')\n            a[#a+1]=v\n        end\n    end\n    return a,k\nend\n\n-- Keep keywords marked so forwarding through a vararg wrapper is lossless.\nfunction R.call(fn,...)\n    for i=1,select('#',...) do\n        local marker = getmetatable((select(i,...)))\n        if marker==spread or marker==kw or marker==named then\n            local a,k = R.args(...)\n            if #k.order>0 then a[#a+1]=R.kw(k) end\n            return fn(unpack(a))\n        end\n    end\n    return fn(...)\nend\n\nlocal callable = {__call=function(self,...) return R.call(self.fn,...) end}\nlocal nameKey,docKey,wrappedKey = R.atom('name'),R.atom('doc'),R.atom('wrapped')\nfunction R.fn(name,fn,doc)\n    return setmetatable({kind='Fn',fn=R.catch(fn),[nameKey]=name,[docKey]=doc or R.None,[wrappedKey]=R.None}, callable)\nend\nR.FunTools = {__module=true}\nfunction R.FunTools.wraps(original)\n    return function(wrapper)\n        if type(wrapper)=='function' then wrapper=R.fn(original[nameKey],wrapper) end\n        wrapper[nameKey],wrapper[docKey],wrapper[wrappedKey] = original[nameKey],original[docKey],original\n        return wrapper\n    end\nend\nfunction R.field(v,name)\n    if v.__module then\n        assert(v[name]~=nil,'unknown field: '..name)\n        return v[name]\n    end\n    return R.get(v,R.atom(name))\nend\nfunction R.dot(receiver,name,fallback,...)\n    if receiver==R.C then return R.call(R.C[name],...) end\n    if type(receiver)=='table' and receiver.__module then\n        assert(name:sub(1,1)~='_', 'private module field: '..name)\n        local field = R.get(receiver,name)\n        assert(field~=nil, 'unknown module field: '..name)\n        return R.call(field,...)\n    end\n    if type(receiver)=='table' and (receiver.entries or receiver.kind=='Fn') then\n        local field=R.get(receiver,R.atom(name))\n        if field~=nil then return R.call(field,...) end\n    end\n    return R.call(fallback,receiver,...)\nend\n\nlocal function kind(v)\n    if R.numeric(v) then return 'Num' end\n    local t = type(v)\n    if t=='table' then return rawget(v,'kind') or t end\n    if t=='string' then return 'Str' end\n    if t=='boolean' then return 'Bool' end\n    if t=='function' then return 'Fn' end\n    return t\nend\n\n-- Split only outside nested generic arguments.\nlocal function split(s,sep)\n    local parts,start,depth = {},1,0\n    for i=1,#s do\n        local c=s:sub(i,i)\n        if c=='[' or c=='<' or c=='{' then depth=depth+1\n        elseif c==']' or c=='>' or c=='}' then depth=depth-1\n        elseif depth==0 and c==sep then\n            parts[#parts+1]=s:sub(start,i-1)\n            start=i+1\n        end\n    end\n    parts[#parts+1]=s:sub(start)\n    return parts\nend\nlocal function isChar(v)\n    return type(v)=='string' and v:match('^[%z\\1-\\127\\194-\\244][\\128-\\191]*$')~=nil\nend\nlocal function dynamicType(v)\n    local t=kind(v)\n    if t=='Num' then return R.numberKey(v):find('%.') and 'Decimal' or 'Int' end\n    if t=='Str' and isChar(v) then return 'Char' end\n    return t\nend\nlocal function matches(v,s,G)\n    local union=split(s,'|')\n    if #union>1 then\n        -- Only commit bindings from a successful alternative.\n        for _,alt in ipairs(union) do\n            local trial=setmetatable({}, {__index=G})\n            if matches(v,alt,trial) then\n                for name,t in pairs(trial) do G[name]=t end\n                return true\n            end\n        end\n        return false\n    end\n    local record,keys=s:match('^([%w_]+)%%{(.*)}$')\n    if record then\n        if kind(v)~=record or type(v)~='table' or not v.entries then return false end\n        local required,extras={},{}\n        for k in keys:gmatch('[^,]+') do\n            local prefix=k:sub(1,1)\n            if prefix==\"'\" then extras[#extras+1]=k\n            else\n                local key\n                if prefix=='@' then key=R.atom(k:sub(2))\n                else key=k:sub(2):gsub('..',function(pair) return string.char(tonumber(pair,16)) end) end\n                if R.get(v,key)==nil then return false end\n                required[key]=true\n            end\n        end\n        if #extras==0 then return true end\n        local function accepts(extra,t)\n            local g=G[extra]\n            if g==nil then return true end\n            if type(g)=='string' then return g==t end\n            if type(g)=='table' then return g[t]==true end\n            return false\n        end\n        local function repr(key)\n            if type(key)=='string' then return 's'..key end\n            if R.numeric(key) then return 'n'..R.numberKey(key) end\n            if type(key)=='table' and key.kind=='Atom' then return 'a'..key.name end\n            return type(key)..R.str(key)\n        end\n        local available={}\n        for _,e in ipairs(v.order) do\n            if not required[e.key] then\n                available[#available+1]={key=e.key,type=dynamicType(e.key)}\n            end\n        end\n        table.sort(available,function(a,b)\n            if a.type~=b.type then return a.type<b.type end\n            return repr(a.key)<repr(b.key)\n        end)\n        local assignment,used,results={},{},{}\n        local found=false\n        local function search(pos)\n            if pos>#extras then\n                found=true\n                for i,extra in ipairs(extras) do\n                    local set=results[extra]\n                    if not set then set={}; results[extra]=set end\n                    set[assignment[i]]=true\n                end\n                return\n            end\n            local extra=extras[pos]\n            for idx,cand in ipairs(available) do\n                if not used[idx] and accepts(extra,cand.type) then\n                    used[idx]=true\n                    assignment[pos]=cand.type\n                    search(pos+1)\n                    used[idx]=false\n                    assignment[pos]=nil\n                end\n            end\n        end\n        search(1)\n        if not found then return false end\n        for extra,set in pairs(results) do G[extra]=set end\n        return true\n    end\n    local base,args=s:match('^([%w_]+)%[(.*)%]$')\n    if not base then base,args=s:match('^([%w_]+)<(.*)>$') end\n    if not base then base,args=s:match(\"^([%w_]+)('[%w_]+)$\") end\n    base=base or s\n    if base=='Any' then return true end\n    if base:sub(1,1)==\"'\" then\n        local t=dynamicType(v)\n        if type(G[base])=='table' then\n            if not G[base][t] then return false end\n            G[base]=t\n            return true\n        end\n        if G[base] then return G[base]==t end\n        G[base]=t\n        return true\n    end\n    if base=='Option' then return v==R.None or (R.is(v,'Some',1) and (not args or matches(v[1],args,G))) end\n    if base=='Result' then return R.is(v,'Ok',1) or R.is(v,'Err',1) end\n    if base=='Decimal' then return R.numeric(v) end\n    if base=='Char' then return isChar(v) end\n    if base=='Number' then return R.numeric(v) end\n    if base=='Int' then return R.numeric(v) and not R.numberKey(v):find('%.') end\n    if kind(v)~=base then return false end\n    if not args then return true end\n    local types=split(args,',')\n    if base=='List' then\n        if #types~=1 then return false end\n        for _,x in ipairs(v) do if not matches(x,types[1],G) then return false end end\n    elseif base=='Map' then\n        if #types~=2 then return false end\n        for _,e in ipairs(v.order) do\n            if not matches(e.key,types[1],G) or not matches(e.value,types[2],G) then return false end\n        end\n    elseif base=='Tuple' then\n        if #types~=#v then return false end\n        for i,t in ipairs(types) do if not matches(v[i],t,G) then return false end end\n    end\n    return true\nend\nfunction R.typed(value,s,G,label)\n    assert(matches(value,(s:gsub('%s+','')),G or {}), 'expected '..(label or s)..', got '..kind(value))\n    return value\nend\nR.listAssign = R.assign\nfunction R.assign(old,new)\n    assert(kind(old)==kind(new), 'cannot assign '..kind(new)..' to '..kind(old))\n    return new\nend\n\nR.ops = {}\nlocal active = setmetatable({}, {__mode='k'})\nfunction R.bin(op,a,b)\n    local fn=R.ops[op]\n    if fn then\n        -- Re-entering the same operator from its overload uses the built-in.\n        local thread=coroutine.running() or R\n        local busy=active[thread] or {}\n        if not busy[op] then\n            active[thread],busy[op]=busy,true\n            local ok,result=pcall(R.call,fn,a,b)\n            busy[op]=nil\n            if not ok then error(result,0) end\n            return result\n        end\n    end\n    if op=='in' then return R.contains(b,a) end\n        if op=='is' then return rawequal(a,b) end\n        if op=='==' then return R.eq(a,b) end\n    if op=='!=' or op=='~=' then return not R.eq(a,b) end\n    local cmp\n    if R.numeric(a) and R.numeric(b) then\n        if op~='<' and op~='>' and op~='<=' and op~='>=' then return R.arith(op,a,b) end\n        cmp=R.compare(a,b)\n    elseif type(a)=='string' and type(b)=='string' then\n        if op=='+' or op=='..' then return a..b end\n        if op=='/' then\n            if a=='' then return b end\n            return (a:gsub('/+$',''))..'/'..(b:gsub('^/+',''))\n        end\n        cmp=a==b and 0 or (a<b and -1 or 1)\n    end\n    if cmp then\n        if op=='<' then return cmp<0 end\n        if op=='>' then return cmp>0 end\n        if op=='<=' then return cmp<=0 end\n        if op=='>=' then return cmp>=0 end\n    end\n    error('unsupported operator: '..kind(a)..' '..op..' '..kind(b))\nend\n\n-- ", R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "?"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), " raises an unwind marker that R.catch turns into an early return from\n-- the innermost R.fn call. This keeps ? usable inside short-circuit\n-- expressions, arguments, closures and if-expressions.\nlocal unwind = {}\nfunction R.propagate(v)\n    if R.is(v,'Err') or v==R.None then\n        error({[unwind]=true,value=v},0)\n    end\n    assert(R.is(v,'Ok',1) or R.is(v,'Some',1),'expected Result or Option')\n    return v[1]\nend\nfunction R.catch(fn)\n    return function(...)\n        local ok,value=pcall(fn,...)\n        if ok then return value end\n        if type(value)=='table' and value[unwind] then return value.value end\n        error(value,0)\n    end\nend\nend\n\n-- Higher-level pure Lua standard library used by the implicit Prelude.\ndo\nlocal task_join = R.join\nlocal function kind(v) return type(v)=='table' and v.kind or nil end\nlocal function is_some(v) return R.is(v,'Some',1) end\nlocal function is_ok(v) return R.is(v,'Ok',1) end\nlocal function is_err(v) return R.is(v,'Err',1) end\nlocal function present(v) return is_some(v) or is_ok(v) end\nlocal function message(v)\n    if type(v)=='string' then return v end\n    return R.str(v)\nend\nlocal function order(a,b)\n    if R.numeric(a) and R.numeric(b) then return R.compare(a,b) end\n    if a < b then return -1 end\n    if a > b then return 1 end\n    return 0\nend\nlocal function utf8chars(s)\n    local out = {}\n    local i,n = 1,#s\n    while i <= n do\n        local b = s:byte(i)\n        local width = 1\n        if b >= 240 then width = 4 elseif b >= 224 then width = 3 elseif b >= 192 then width = 2 end\n        if i + width - 1 > n then width = 1 end\n        out[#out+1] = s:sub(i,i+width-1)\n        i = i + width\n    end\n    return out\nend\n\n-- ---- strings ----\nfunction R.split(text, separator)\n    assert(type(text)=='string' and type(separator)=='string','split expects strings')\n    local out = R.list()\n    if separator == '' then\n        out = utf8chars(text)\n        return out\n    end\n    local pos = 1\n    while true do\n        local first,last = text:find(separator,pos,true)\n        if not first then out[#out+1] = text:sub(pos); break end\n        out[#out+1] = text:sub(pos,first-1)\n        pos = last + 1\n    end\n    return out\nend\nfunction R.join(items, separator)\n    if separator == nil then return task_join(items) end\n    assert(type(separator)=='string','join separator must be a string')\n    local parts = {}\n    local i = 0\n    for value in R.iter(items) do\n        i = i + 1\n        parts[i] = type(value)=='string' and value or R.str(value)\n    end\n    return table.concat(parts,separator)\nend\nfunction R.lower(text)\n    assert(type(text)=='string','lower expects a string')\n    return string.lower(text)\nend\nfunction R.upper(text)\n    assert(type(text)=='string','upper expects a string')\n    return string.upper(text)\nend\nfunction R.trim(text)\n    assert(type(text)=='string','trim expects a string')\n    return (text:gsub('^%s+',''):gsub('%s+$',''))\nend\nfunction R.trim_start(text)\n    assert(type(text)=='string','trim_start expects a string')\n    return (text:gsub('^%s+',''))\nend\nfunction R.trim_end(text)\n    assert(type(text)=='string','trim_end expects a string')\n    return (text:gsub('%s+$',''))\nend\nfunction R.starts_with(text,prefix)\n    assert(type(text)=='string' and type(prefix)=='string','starts_with expects strings')\n    return text:sub(1,#prefix) == prefix\nend\nfunction R.ends_with(text,suffix)\n    assert(type(text)=='string' and type(suffix)=='string','ends_with expects strings')\n    return suffix == '' or text:sub(#text-#suffix+1) == suffix\nend\nfunction R.replace(text,old,new)\n    assert(type(text)=='string' and type(old)=='string' and type(new)=='string','replace expects strings')\n    if old == '' then return text end\n    local out,pos = {},1\n    while true do\n        local first,last = text:find(old,pos,true)\n        if not first then out[#out+1] = text:sub(pos); break end\n        out[#out+1] = text:sub(pos,first-1)\n        out[#out+1] = new\n        pos = last + 1\n    end\n    return table.concat(out)\nend\nfunction R.utf8_len(text)\n    assert(type(text)=='string','utf8_len expects a string')\n    return #utf8chars(text)\nend\nfunction R.utf8_chars(text)\n    assert(type(text)=='string','utf8_chars expects a string')\n    local out = R.list()\n    for _,ch in ipairs(utf8chars(text)) do out[#out+1] = ch end\n    return out\nend\nfunction R.utf8_slice(text,first,last)\n    assert(type(text)=='string','utf8_slice expects a string')\n    local chars = utf8chars(text)\n    local i = first and tonumber(R.numberKey(first)) or 0\n    local j = last and tonumber(R.numberKey(last)) or #chars\n    assert(i >= 0 and j >= i and j <= #chars,'utf8_slice out of bounds')\n    local out = {}\n    for p=i+1,j do out[#out+1] = chars[p] end\n    return table.concat(out)\nend\n\n-- ---- Option and Result ----\nfunction R.is_some(v) return is_some(v) end\nfunction R.is_none(v) return v == R.None end\nfunction R.is_ok(v) return is_ok(v) end\nfunction R.is_err(v) return is_err(v) end\nfunction R.ok(v)\n    if is_ok(v) then return R.Some(v[1]) end\n    if is_err(v) then return R.None end\n    if v == R.None or is_some(v) then return v end\n    error('expected Result or Option')\nend\nfunction R.err(v)\n    if is_err(v) then return R.Some(v[1]) end\n    if is_ok(v) then return R.None end\n    error('expected Result')\nend\nfunction R.unwrap(v)\n    if present(v) then return v[1] end\n    if v == R.None then error('called unwrap on None') end\n    if is_err(v) then error('called unwrap on Err: '..R.str(v[1])) end\n    error('expected Option or Result')\nend\nfunction R.unwrap_err(v)\n    if is_err(v) then return v[1] end\n    if is_ok(v) then error('called unwrap_err on Ok: '..R.str(v[1])) end\n    error('expected Result')\nend\nfunction R.expect(v,text)\n    if present(v) then return v[1] end\n    local msg = message(text)\n    if v == R.None then error(msg..': None') end\n    if is_err(v) then error(msg..': '..R.str(v[1])) end\n    error('expected Option or Result')\nend\nfunction R.expect_err(v,text)\n    if is_err(v) then return v[1] end\n    local msg = message(text)\n    if is_ok(v) then error(msg..': Ok('..R.str(v[1])..')') end\n    error('expected Result')\nend\nfunction R.unwrap_or(v,fallback)\n    if present(v) then return v[1] end\n    if v == R.None or is_err(v) then return fallback end\n    error('expected Option or Result')\nend\nfunction R.unwrap_or_else(v,fn)\n    if present(v) then return v[1] end\n    if v == R.None then return fn() end\n    if is_err(v) then return fn(v[1]) end\n    error('expected Option or Result')\nend\nfunction R.map_err(v,fn)\n    if is_err(v) then return R.Err(fn(v[1])) end\n    if is_ok(v) or v == R.None or is_some(v) then return v end\n    error('expected Result or Option')\nend\nfunction R.and_then(v,fn)\n    if v == R.None or is_err(v) then return v end\n    if present(v) then return fn(v[1]) end\n    error('expected Option or Result')\nend\nfunction R.or_else(v,fn)\n    if v == R.None then return fn() end\n    if is_err(v) then return fn(v[1]) end\n    if present(v) then return v end\n    error('expected Option or Result')\nend\nfunction R.option_or(v,fallback)\n    if present(v) then return v end\n    if v == R.None or is_err(v) then return fallback end\n    error('expected Option or Result')\nend\nfunction R.ok_or(v,err)\n    if is_some(v) then return R.Ok(v[1]) end\n    if v == R.None then return R.Err(err) end\n    if is_ok(v) or is_err(v) then return v end\n    error('expected Option or Result')\nend\nfunction R.ok_or_else(v,fn)\n    if is_some(v) then return R.Ok(v[1]) end\n    if v == R.None then return R.Err(fn()) end\n    if is_ok(v) or is_err(v) then return v end\n    error('expected Option or Result')\nend\nfunction R.is_some_and(v,predicate)\n    if not is_some(v) then return false end\n    return predicate(v[1]) == true\nend\nfunction R.is_ok_and(v,predicate)\n    if not is_ok(v) then return false end\n    return predicate(v[1]) == true\nend\nfunction R.inspect(v,fn)\n    if present(v) then fn(v[1]) end\n    return v\nend\nfunction R.map_or(v,fallback,fn)\n    if present(v) then return fn(v[1]) end\n    if v == R.None or is_err(v) then return fallback end\n    error('expected Option or Result')\nend\nfunction R.map_or_else(v,fallback,fn)\n    if present(v) then return fn(v[1]) end\n    if v == R.None then return fallback() end\n    if is_err(v) then return fallback(v[1]) end\n    error('expected Option or Result')\nend\nfunction R.flatten(v)\n    if present(v) then return v[1] end\n    if v == R.None or is_err(v) then return v end\n    error('expected Option or Result')\nend\n\n-- ---- collections ----\nfunction R.flat_map(items,fn)\n    local out = R.list()\n    for value in R.iter(items) do\n        for nested in R.iter(fn(value)) do out[#out+1] = nested end\n    end\n    return out\nend\nfunction R.filter_map(items,fn)\n    local out = R.list()\n    for value in R.iter(items) do\n        local mapped = fn(value)\n        if is_some(mapped) then out[#out+1] = mapped[1] end\n    end\n    return out\nend\nfunction R.partition(items,predicate)\n    local yes,no = R.list(),R.list()\n    for value in R.iter(items) do\n        if predicate(value) then yes[#yes+1] = value else no[#no+1] = value end\n    end\n    return R.tuple(yes,no)\nend\nfunction R.group_by(items,keyfn)\n    local out = R.map('',{})\n    for value in R.iter(items) do\n        local key = keyfn(value)\n        local bucket = R.get(out,key)\n        if bucket == nil then bucket = R.list(); R.set(out,key,bucket) end\n        bucket[#bucket+1] = value\n    end\n    return out\nend\nfunction R.unique(items)\n    local out = R.list()\n    for value in R.iter(items) do\n        local exists = false\n        for _,seen in ipairs(out) do if R.eq(seen,value) then exists = true; break end end\n        if not exists then out[#out+1] = value end\n    end\n    return out\nend\nfunction R.take(items,count)\n    local n = tonumber(R.numberKey(count))\n    assert(n and n >= 0,'take count must be nonnegative')\n    local out, i = R.list(),0\n    for value in R.iter(items) do\n        if i >= n then break end\n        out[#out+1] = value; i = i + 1\n    end\n    return out\nend\nfunction R.skip(items,count)\n    local n = tonumber(R.numberKey(count))\n    assert(n and n >= 0,'skip count must be nonnegative')\n    local out, i = R.list(),0\n    for value in R.iter(items) do\n        if i >= n then out[#out+1] = value end\n        i = i + 1\n    end\n    return out\nend\nfunction R.take_while(items,predicate)\n    local out = R.list()\n    for value in R.iter(items) do\n        if not predicate(value) then break end\n        out[#out+1] = value\n    end\n    return out\nend\nfunction R.skip_while(items,predicate)\n    local out, keeping = R.list(),false\n    for value in R.iter(items) do\n        if not keeping and not predicate(value) then keeping = true end\n        if keeping then out[#out+1] = value end\n    end\n    return out\nend\nfunction R.min_by(items,keyfn)\n    local found,best,bestKey = false,nil,nil\n    for value in R.iter(items) do\n        if not found then\n            found,best,bestKey = true,value,keyfn(value)\n        else\n            local key = keyfn(value)\n            if order(key,bestKey) < 0 then best,bestKey = value,key end\n        end\n    end\n    if not found then return R.None end\n    return R.Some(best)\nend\nfunction R.max_by(items,keyfn)\n    local found,best,bestKey = false,nil,nil\n    for value in R.iter(items) do\n        if not found then\n            found,best,bestKey = true,value,keyfn(value)\n        else\n            local key = keyfn(value)\n            if order(key,bestKey) > 0 then best,bestKey = value,key end\n        end\n    end\n    if not found then return R.None end\n    return R.Some(best)\nend\nfunction R.sort_by(items,keyfn)\n    local out = R.collect(items)\n    local keyed = {}\n    for i,value in ipairs(out) do keyed[i] = {value=value, key=keyfn(value), index=i} end\n    table.sort(keyed,function(a,b)\n        local c = order(a.key,b.key)\n        if c ~= 0 then return c < 0 end\n        return a.index < b.index\n    end)\n    for i,item in ipairs(keyed) do out[i] = item.value end\n    return out\nend\nfunction R.index_of(items,value) return R.find(items,value) end\nfunction R.sum_by(items,fn)\n    local sum = 0\n    for value in R.iter(items) do sum = R.arith('+',sum,fn(value)) end\n    return sum\nend\n\n-- ---- maps ----\nfunction R.entries(m)\n    assert(type(m)=='table' and m.entries,'entries expects a Map')\n    local out = R.list()\n    for tuple in R.iter(m) do out[#out+1] = tuple end\n    return out\nend\nfunction R.has_key(m,key)\n    assert(type(m)=='table' and m.entries,'has_key expects a Map')\n    return R.get(m,key) ~= nil\nend\nfunction R.get_or(m,key,fallback)\n    local value = R.get(m,key)\n    if value == nil then return fallback end\n    return value\nend\nfunction R.merge(a,b)\n    assert(type(a)=='table' and a.entries and type(b)=='table' and b.entries,'merge expects Maps')\n    local name = a.kind == 'Map' and '' or a.kind\n    local out = R.map(name,{})\n    for _,e in ipairs(a.order) do R.set(out,e.key,e.value) end\n    for _,e in ipairs(b.order) do R.set(out,e.key,e.value) end\n    return out\nend\nfunction R.map_values(m,fn)\n    assert(type(m)=='table' and m.entries,'map_values expects a Map')\n    local name = m.kind == 'Map' and '' or m.kind\n    local out = R.map(name,{})\n    for _,e in ipairs(m.order) do R.set(out,e.key,fn(e.value)) end\n    return out\nend\nfunction R.put(m,key,value)\n    assert(type(m)=='table' and m.entries,'put expects a Map')\n    R.set(m,key,value)\n    return m\nend\nfunction R.update(m,key,fn)\n    assert(type(m)=='table' and m.entries,'update expects a Map')\n    local current = R.get(m,key)\n    if current == nil then return m end\n    R.set(m,key,fn(current))\n    return m\nend\n\n-- ---- files, environment and paths ----\nlocal function io_available() return type(io)=='table' and io.open ~= nil end\nfunction R.cli_args()\n    local out = R.list()\n    if type(arg) ~= 'table' then return out end\n    local n = 0\n    for k in pairs(arg) do if type(k)=='number' and k > n then n = k end end\n    for i=1,n do out[#out+1] = tostring(arg[i]) end\n    return out\nend\nfunction R.env(name)\n    assert(type(name)=='string','env expects a variable name')\n    local ok,value = pcall(function() return os.getenv(name) end)\n    if not ok or value == nil then return R.None end\n    return R.Some(value)\nend\nfunction R.read_file(path)\n    assert(type(path)=='string','read_file expects a path')\n    if not io_available() then return R.Err('io library unavailable') end\n    local f,err = io.open(path,'rb')\n    if not f then return R.Err(err or 'cannot open file') end\n    local data = f:read('*a')\n    f:close()\n    if data == nil then return R.Err('cannot read file') end\n    return R.Ok(data)\nend\nfunction R.write_file(path,data)\n    assert(type(path)=='string','write_file expects a path')\n    if type(data) ~= 'string' then data = R.str(data) end\n    if not io_available() then return R.Err('io library unavailable') end\n    local f,err = io.open(path,'wb')\n    if not f then return R.Err(err or 'cannot open file') end\n    local ok,writeErr = f:write(data)\n    f:close()\n    if not ok then return R.Err(writeErr or 'cannot write file') end\n    return R.Ok(true)\nend\nfunction R.read_stdin()\n    if type(io) ~= 'table' or io.read == nil then return R.Err('io library unavailable') end\n    local data = io.read('*a')\n    if data == nil then return R.Err('cannot read stdin') end\n    return R.Ok(data)\nend\nfunction R.exit(code)\n    local n = code and tonumber(R.numberKey(code)) or 0\n    if os and os.exit then os.exit(n) end\n    return R.None\nend\nfunction R.path_join(a,b)\n    assert(type(a)=='string' and type(b)=='string','path_join expects strings')\n    if b:sub(1,1) == '/' or a == '' then return b end\n    if b == '' then return a end\n    if a:sub(-1) == '/' then return a..b end\n    return a..'/'..b\nend\nfunction R.path_dirname(path)\n    assert(type(path)=='string','path_dirname expects a string')\n    local trimmed = path:gsub('/+$','')\n    local i = trimmed:match('^.*()/')\n    if not i then return '.' end\n    if i == 1 then return '/' end\n    return trimmed:sub(1,i-1)\nend\nfunction R.path_basename(path)\n    assert(type(path)=='string','path_basename expects a string')\n    local trimmed = path:gsub('/+$','')\n    return trimmed:match('([^/]*)$') or ''\nend\nfunction R.path_ext(path)\n    assert(type(path)=='string','path_ext expects a string')\n    local base = path:match('([^/]*)$') or ''\n    local dot = base:match('()%.')\n    while dot do\n        local nextDot = base:match('()%.',dot+1)\n        if not nextDot then break end\n        dot = nextDot\n    end\n    if not dot or dot == 1 then return '' end\n    return base:sub(dot)\nend\nend\n\n\ndo\nlocal unpack = table.unpack or unpack\nlocal function wrap(lib,name)\n    return function(...)\n        local fn=assert(lib and lib[name], 'Lua library function unavailable: '..name)\n        local args = {...}\n        for i=1,#args do\n            local v=args[i]\n            if type(v)=='table' and R.numeric(v) then\n                args[i]=tonumber(R.numberKey(v))\n            end\n        end\n        local result = fn(unpack(args))\n        if result == nil then return R.None end\n        return result\n    end\nend\nR.Lua = {__module=true}\nR.Lua.string={__module=true}\nR.Lua.string.len=wrap(string,\"len\")\nR.Lua.string.lower=wrap(string,\"lower\")\nR.Lua.string.upper=wrap(string,\"upper\")\nR.Lua.string.reverse=wrap(string,\"reverse\")\nR.Lua.string.sub=wrap(string,\"sub\")\nR.Lua.string.rep=wrap(string,\"rep\")\nR.Lua.string.char=wrap(string,\"char\")\nR.Lua.string.format=wrap(string,\"format\")\nR.Lua.string.find=wrap(string,\"find\")\nR.Lua.string.match=wrap(string,\"match\")\nR.Lua.string.gmatch=wrap(string,\"gmatch\")\nR.Lua.string.gsub=wrap(string,\"gsub\")\nR.Lua.string.byte=wrap(string,\"byte\")\nR.Lua.math={__module=true}\nR.Lua.math.abs=wrap(math,\"abs\")\nR.Lua.math.ceil=wrap(math,\"ceil\")\nR.Lua.math.floor=wrap(math,\"floor\")\nR.Lua.math.sqrt=wrap(math,\"sqrt\")\nR.Lua.math.exp=wrap(math,\"exp\")\nR.Lua.math.log=wrap(math,\"log\")\nR.Lua.math.sin=wrap(math,\"sin\")\nR.Lua.math.cos=wrap(math,\"cos\")\nR.Lua.math.tan=wrap(math,\"tan\")\nR.Lua.math.rad=wrap(math,\"rad\")\nR.Lua.math.deg=wrap(math,\"deg\")\nR.Lua.math.min=wrap(math,\"min\")\nR.Lua.math.max=wrap(math,\"max\")\nR.Lua.math.fmod=wrap(math,\"fmod\")\nR.Lua.math.modf=function(x) local a,c=math.modf(tonumber(R.numberKey(x)) or x); return R.tuple(a,c) end\nR.Lua.math.random=wrap(math,\"random\")\nR.Lua.math.randomseed=wrap(math,\"randomseed\")\nR.Lua.table={__module=true}\nR.Lua.table.concat=wrap(table,\"concat\")\nR.Lua.table.insert=wrap(table,\"insert\")\nR.Lua.table.remove=wrap(table,\"remove\")\nR.Lua.table.sort=wrap(table,\"sort\")\nR.Lua.table.pack=wrap(table,\"pack\")\nR.Lua.os={__module=true}\nR.Lua.os.clock=wrap(os,\"clock\")\nR.Lua.os.time=wrap(os,\"time\")\nR.Lua.os.date=wrap(os,\"date\")\nend\n\n\ndo\n-- R.typed asserts on mismatch and can return false on success.\nfunction R.patternTyped(v,t,G)\n    local ok = pcall(R.typed,v,t,G)\n    return ok\nend\nfunction R.patternShape(v,tag)\n    return not v.entries and (v.tag==true)==tag\nend\nfunction R.patternMap(v,name)\n    return type(v)=='table' and v.entries~=nil and (name=='' or R.is(v,name))\nend\nfunction R.patternList(v,n)\n    return R.is(v,'List') and R.len(v)>=n\nend\nfunction R.patternPrefix(v,p)\n    return type(v)=='string' and v:sub(1,#p)==p\nend\nfunction R.patternAfter(v,p)\n    return v:sub(#p+1)\nend\nfunction R.patternArgs(a,k,names,rest,kw)\n    if not rest and #a>#names then return false end\n    local used={}\n    local count=0\n    for i,name in ipairs(names) do\n        if i<=#a then\n            if name and R.get(k,name)~=nil then return false end\n        else\n            if not name or used[name] or R.get(k,name)==nil then return false end\n            used[name]=true\n            count=count+1\n        end\n    end\n    return kw or count==R.len(k)\nend\nfunction R.patternArg(a,k,i,name)\n    if i<#a then return R.get(a,i) end\n    return R.get(k,name)\nend\nfunction R.patternRest(a,n)\n    local t=R.list()\n    for i=n+1,#a do t[#t+1]=a[i] end\n    return t\nend\nfunction R.patternKeys(k,names)\n    local used,t={},R.map('',{})\n    for _,name in ipairs(names) do if name then used[name]=true end end\n    for _,e in ipairs(k.order) do\n        if not used[e.key] then R.set(t,e.key,e.value) end\n    end\n    return t\nend\nend\n\nlocal P = {}\nP[\"filter\"] = R.fn(\"filter\",assert(R[\"filter\"]),\"Keep the elements for which predicate returns true. Returns a new list in encounter order and leaves the input unchanged.\\n\\nExample: "), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "[1, 2, 3].filter(|n|{n > 1})"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), " returns "), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "[2, 3]"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), ".\")\nP[\"map\"] = R.fn(\"map\",assert(R[\"transform\"]),\"Apply transform to each element and return the results in a new list.\\n\\nExample: "), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "[1, 2].map(|n|{n * 2})"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), " returns "), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "[2, 4]"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), ".\")\nP[\"transform\"] = R.fn(\"transform\",assert(R[\"transform\"]),\"Apply a function to each element and collect the results in order.\")\nP[\"size\"] = R.fn(\"size\",assert(R[\"size\"]),\"Count the elements in a collection, entries in a map, or bytes in a string.\")\nP[\"len\"] = R.fn(\"len\",assert(R[\"len\"]),\"Return the number of elements, map entries, or string bytes.\")\nP[\"empty\"] = R.fn(\"empty\",assert(R[\"empty\"]),\"Return true if the collection has no elements.\")\nP[\"all\"] = R.fn(\"all\",assert(R[\"all\"]),\"Return true if every element satisfies predicate. An empty input returns true.\")\nP[\"any\"] = R.fn(\"any\",assert(R[\"any\"]),\"Return true as soon as an element satisfies predicate. An empty input returns false.\")\nP[\"for_each\"] = R.fn(\"for_each\",assert(R[\"for_each\"]),\"Call action once for each element in iteration order.\")\nP[\"sum\"] = R.fn(\"sum\",assert(R[\"sum\"]),\"Add all elements, starting from zero.\")\nP[\"reduce\"] = R.fn(\"reduce\",assert(R[\"reduce\"]),\"Combine elements from left to right. Without an initial value the first element becomes the accumulator.\")\nP[\"fold\"] = R.fn(\"fold\",assert(R[\"fold\"]),\"Start with initial and call combine(accumulator, element) for each element.\")\nP[\"collect\"] = R.fn(\"collect\",assert(R[\"collect\"]),\"Copy an iterable into a new list, consuming an iterator if supplied.\")\nP[\"enumerate\"] = R.fn(\"enumerate\",assert(R[\"enumerate\"]),\"Yield (index, element) pairs. The first index defaults to zero.\")\nP[\"range\"] = R.fn(\"range\",assert(R[\"range\"]),\"Yield numbers up to but excluding stop. Start defaults to zero and step to one. The step must be nonzero.\")\nP[\"zip\"] = R.fn(\"zip\",assert(R[\"zip\"]),\"Pair corresponding elements in order, stopping at the shorter input.\")\nP[\"keys\"] = R.fn(\"keys\",assert(R[\"keys\"]),\"Return the keys in insertion order.\")\nP[\"values\"] = R.fn(\"values\",assert(R[\"values\"]),\"Return the values in key insertion order.\")\nP[\"at\"] = R.fn(\"at\",assert(R[\"at\"]),\"Return the element at a zero-based index. An invalid index raises an error.\")\nP[\"front\"] = R.fn(\"front\",assert(R[\"front\"]),\"Return the first element. An empty list raises an error.\")\nP[\"back\"] = R.fn(\"back\",assert(R[\"back\"]),\"Return the last element. An empty list raises an error.\")\nP[\"capacity\"] = R.fn(\"capacity\",assert(R[\"capacity\"]),\"Return the logical capacity, which is at least the current size.\")\nP[\"reserve\"] = R.fn(\"reserve\",assert(R[\"reserve\"]),\"Raise the logical capacity to at least count without changing the size.\")\nP[\"shrink_to_fit\"] = R.fn(\"shrink_to_fit\",assert(R[\"shrink_to_fit\"]),\"Set the logical capacity to the current size and return the same list.\")\nP[\"insert\"] = R.fn(\"insert\",assert(R[\"insert\"]),\"Insert value before the zero-based index and return the modified list.\")\nP[\"push_back\"] = R.fn(\"push_back\",assert(R[\"push_back\"]),\"Append value in place and return the same list.\")\nP[\"push_front\"] = R.fn(\"push_front\",assert(R[\"push_front\"]),\"Insert value at the beginning and return the modified list.\")\nP[\"push\"] = R.fn(\"push\",assert(R[\"push_back\"]),\"Append value in place. Alias for push_back.\")\nP[\"append\"] = R.fn(\"append\",assert(R[\"push_back\"]),\"Append one value and return the modified list.\")\nP[\"emplace_back\"] = R.fn(\"emplace_back\",assert(R[\"push_back\"]),\"Append one value in place. Alias for push_back.\")\nP[\"remove\"] = R.fn(\"remove\",assert(R[\"remove\"]),\"Remove and return the element at a zero-based index.\")\nP[\"pop_back\"] = R.fn(\"pop_back\",assert(R[\"pop_back\"]),\"Remove and return the last element. An empty list raises an error.\")\nP[\"pop_front\"] = R.fn(\"pop_front\",assert(R[\"pop_front\"]),\"Remove and return the first element. An empty list raises an error.\")\nP[\"pop\"] = R.fn(\"pop\",assert(R[\"pop_back\"]),\"Remove and return the last element. Alias for pop_back.\")\nP[\"erase\"] = R.fn(\"erase\",assert(R[\"erase\"]),\"Remove a key or index, or erase the half-open interval [start, stop) in place.\")\nP[\"clear\"] = R.fn(\"clear\",assert(R[\"clear\"]),\"Remove all elements or entries and return the same collection.\")\nP[\"resize\"] = R.fn(\"resize\",assert(R[\"resize\"]),\"Change the list size in place. New positions hold fill, defaulting to None.\")\nP[\"extend\"] = R.fn(\"extend\",assert(R[\"extend\"]),\"Append every element of other and return the modified list.\")\nP[\"assign\"] = R.fn(\"assign\",assert(R[\"listAssign\"]),\"Replace the contents with elements from another iterable or count copies of value.\")\nP[\"slice\"] = R.fn(\"slice\",assert(R[\"slice\"]),\"Copy elements from start inclusive to stop exclusive. Omitted bounds default to zero and the list size.\")\nP[\"swap\"] = R.fn(\"swap\",assert(R[\"swap\"]),\"Exchange the contents of two lists or swap two indexed elements in place.\")\nP[\"reverse\"] = R.fn(\"reverse\",assert(R[\"reverse\"]),\"Reverse the list in place and return it.\")\nP[\"sort\"] = R.fn(\"sort\",assert(R[\"sort\"]),\"Sort the list in place. An optional comparator returns true when its first argument belongs before its second.\")\nP[\"sorted\"] = R.fn(\"sorted\",assert(R[\"sorted\"]),\"Return a sorted copy without changing the input. The optional comparator must not block.\")\nP[\"find_if\"] = R.fn(\"find_if\",assert(R[\"find_if\"]),\"Return the zero-based index of the first matching element, or -1 if none matches.\")\nP[\"find\"] = R.fn(\"find\",assert(R[\"find\"]),\"Return the first zero-based index of value, or -1 if absent.\")\nP[\"contains\"] = R.fn(\"contains\",assert(R[\"contains\"]),\"Test whether the collection contains value. For maps this tests key membership.\")\nP[\"count\"] = R.fn(\"count\",assert(R[\"count\"]),\"Count the elements equal to value.\")\nP[\"split\"] = R.fn(\"split\",assert(R[\"split\"]),\"Split text by a literal separator. An empty separator splits into UTF-8 characters.\")\nP[\"join\"] = R.fn(\"join\",assert(R[\"join\"]),\"Join values with a separator. With one task argument, wait for the spawned task.\")\nP[\"lower\"] = R.fn(\"lower\",assert(R[\"lower\"]),\"Convert ASCII letters to lowercase.\")\nP[\"upper\"] = R.fn(\"upper\",assert(R[\"upper\"]),\"Convert ASCII letters to uppercase.\")\nP[\"trim\"] = R.fn(\"trim\",assert(R[\"trim\"]),\"Remove leading and trailing whitespace.\")\nP[\"trim_start\"] = R.fn(\"trim_start\",assert(R[\"trim_start\"]),\"Remove leading whitespace.\")\nP[\"trim_end\"] = R.fn(\"trim_end\",assert(R[\"trim_end\"]),\"Remove trailing whitespace.\")\nP[\"starts_with\"] = R.fn(\"starts_with\",assert(R[\"starts_with\"]),\"Return true when text starts with prefix.\")\nP[\"ends_with\"] = R.fn(\"ends_with\",assert(R[\"ends_with\"]),\"Return true when text ends with suffix.\")\nP[\"replace\"] = R.fn(\"replace\",assert(R[\"replace\"]),\"Replace every plain occurrence of old with new.\")\nP[\"utf8_len\"] = R.fn(\"utf8_len\",assert(R[\"utf8_len\"]),\"Count Unicode code points in text.\")\nP[\"utf8_chars\"] = R.fn(\"utf8_chars\",assert(R[\"utf8_chars\"]),\"Split text into single UTF-8 characters.\")\nP[\"utf8_slice\"] = R.fn(\"utf8_slice\",assert(R[\"utf8_slice\"]),\"Extract a zero-based half-open slice by Unicode code points.\")\nP[\"is_some\"] = R.fn(\"is_some\",assert(R[\"is_some\"]),\"Return true when value is Some.\")\nP[\"is_none\"] = R.fn(\"is_none\",assert(R[\"is_none\"]),\"Return true when value is None.\")\nP[\"is_ok\"] = R.fn(\"is_ok\",assert(R[\"is_ok\"]),\"Return true when value is Ok.\")\nP[\"is_err\"] = R.fn(\"is_err\",assert(R[\"is_err\"]),\"Return true when value is Err.\")\nP[\"ok\"] = R.fn(\"ok\",assert(R[\"ok\"]),\"Convert a Result to Option: Ok(x) becomes Some(x), Err becomes None.\")\nP[\"err\"] = R.fn(\"err\",assert(R[\"err\"]),\"Convert a Result to Option: Err(e) becomes Some(e), Ok becomes None.\")\nP[\"unwrap\"] = R.fn(\"unwrap\",assert(R[\"unwrap\"]),\"Unwrap Ok or Some, raising an error for Err or None.\")\nP[\"unwrap_err\"] = R.fn(\"unwrap_err\",assert(R[\"unwrap_err\"]),\"Unwrap the error of Err, raising an error for Ok.\")\nP[\"expect\"] = R.fn(\"expect\",assert(R[\"expect\"]),\"Unwrap Ok or Some, raising message with the failing value otherwise.\")\nP[\"expect_err\"] = R.fn(\"expect_err\",assert(R[\"expect_err\"]),\"Unwrap Err, raising message with Ok otherwise.\")\nP[\"unwrap_or\"] = R.fn(\"unwrap_or\",assert(R[\"unwrap_or\"]),\"Return the contained value, or fallback for Err and None.\")\nP[\"unwrap_or_else\"] = R.fn(\"unwrap_or_else\",assert(R[\"unwrap_or_else\"]),\"Return the contained value, or call fallback lazily for Err or None.\")\nP[\"map_err\"] = R.fn(\"map_err\",assert(R[\"map_err\"]),\"Transform an Err value, leaving Ok and Option values unchanged.\")\nP[\"and_then\"] = R.fn(\"and_then\",assert(R[\"and_then\"]),\"Chain Option or Result computations without nested matching.\")\nP[\"or_else\"] = R.fn(\"or_else\",assert(R[\"or_else\"]),\"Return the value when present, otherwise call a fallback producing a value.\")\nP[\"or\"] = R.fn(\"or\",assert(R[\"option_or\"]),\"Return the value when present, otherwise return the fallback value.\")\nP[\"ok_or\"] = R.fn(\"ok_or\",assert(R[\"ok_or\"]),\"Convert None to Err(err) and Some(x) to Ok(x).\")\nP[\"ok_or_else\"] = R.fn(\"ok_or_else\",assert(R[\"ok_or_else\"]),\"Convert None to Err(fallback()) and Some(x) to Ok(x).\")\nP[\"is_some_and\"] = R.fn(\"is_some_and\",assert(R[\"is_some_and\"]),\"Return true when Some exists and satisfies predicate.\")\nP[\"is_ok_and\"] = R.fn(\"is_ok_and\",assert(R[\"is_ok_and\"]),\"Return true when Ok exists and satisfies predicate.\")\nP[\"inspect\"] = R.fn(\"inspect\",assert(R[\"inspect\"]),\"Call action on the contained value when present and return the original value.\")\nP[\"map_or\"] = R.fn(\"map_or\",assert(R[\"map_or\"]),\"Map or return a default value when Err or None.\")\nP[\"map_or_else\"] = R.fn(\"map_or_else\",assert(R[\"map_or_else\"]),\"Map or call a lazy default function when Err or None.\")\nP[\"flatten\"] = R.fn(\"flatten\",assert(R[\"flatten\"]),\"Flatten a nested Option or Result by one level.\")\nP[\"flat_map\"] = R.fn(\"flat_map\",assert(R[\"flat_map\"]),\"Map each element to an iterable and concatenate the results.\")\nP[\"filter_map\"] = R.fn(\"filter_map\",assert(R[\"filter_map\"]),\"Map elements and keep only Some results.\")\nP[\"partition\"] = R.fn(\"partition\",assert(R[\"partition\"]),\"Split elements into a tuple of passing and failing lists.\")\nP[\"group_by\"] = R.fn(\"group_by\",assert(R[\"group_by\"]),\"Group elements into a Map keyed by the result of key.\")\nP[\"unique\"] = R.fn(\"unique\",assert(R[\"unique\"]),\"Remove duplicate elements while preserving first occurrence order.\")\nP[\"take\"] = R.fn(\"take\",assert(R[\"take\"]),\"Return at most count elements from the front.\")\nP[\"skip\"] = R.fn(\"skip\",assert(R[\"skip\"]),\"Return elements after skipping the first count.\")\nP[\"take_while\"] = R.fn(\"take_while\",assert(R[\"take_while\"]),\"Take elements while predicate is true.\")\nP[\"skip_while\"] = R.fn(\"skip_while\",assert(R[\"skip_while\"]),\"Skip elements while predicate is true, then keep the rest.\")\nP[\"min_by\"] = R.fn(\"min_by\",assert(R[\"min_by\"]),\"Return Some(element) with the smallest key, or None when empty.\")\nP[\"max_by\"] = R.fn(\"max_by\",assert(R[\"max_by\"]),\"Return Some(element) with the largest key, or None when empty.\")\nP[\"sort_by\"] = R.fn(\"sort_by\",assert(R[\"sort_by\"]),\"Return a copy sorted by the key returned from keyfn.\")\nP[\"index_of\"] = R.fn(\"index_of\",assert(R[\"index_of\"]),\"Return the zero-based index of value, or -1 when absent.\")\nP[\"sum_by\"] = R.fn(\"sum_by\",assert(R[\"sum_by\"]),\"Sum values produced by fn for every element.\")\nP[\"entries\"] = R.fn(\"entries\",assert(R[\"entries\"]),\"Return key-value pairs in insertion order.\")\nP[\"has_key\"] = R.fn(\"has_key\",assert(R[\"has_key\"]),\"Return true when key exists in the map.\")\nP[\"get_or\"] = R.fn(\"get_or\",assert(R[\"get_or\"]),\"Return the value for key, or fallback when the key is absent.\")\nP[\"merge\"] = R.fn(\"merge\",assert(R[\"merge\"]),\"Return a new map containing entries of left and right; right wins on duplicates.\")\nP[\"map_values\"] = R.fn(\"map_values\",assert(R[\"map_values\"]),\"Return a new map with transform applied to each entry value.\")\nP[\"put\"] = R.fn(\"put\",assert(R[\"put\"]),\"Set a key in place and return the map.\")\nP[\"update\"] = R.fn(\"update\",assert(R[\"update\"]),\"Replace an existing value with transform(value) and return the map.\")\nP[\"abs\"] = R.fn(\"abs\",assert(R[\"abs\"]),\"Return the absolute value.\")\nP[\"min\"] = R.fn(\"min\",assert(R[\"min\"]),\"Return the smaller of two numbers.\")\nP[\"max\"] = R.fn(\"max\",assert(R[\"max\"]),\"Return the larger of two numbers.\")\nP[\"clamp\"] = R.fn(\"clamp\",assert(R[\"clamp\"]),\"Clamp x into the inclusive range [low, high].\")\nP[\"floor\"] = R.fn(\"floor\",assert(R[\"floor\"]),\"Round down to an integer.\")\nP[\"ceil\"] = R.fn(\"ceil\",assert(R[\"ceil\"]),\"Round up to an integer.\")\nP[\"round\"] = R.fn(\"round\",assert(R[\"round\"]),\"Round to the nearest integer, halves away from zero.\")\nP[\"gcd\"] = R.fn(\"gcd\",assert(R[\"gcd\"]),\"Return the greatest common divisor of two integers.\")\nP[\"divmod\"] = R.fn(\"divmod\",assert(R[\"divmod\"]),\"Return the integer quotient and remainder as a tuple.\")\nP[\"parse_int\"] = R.fn(\"parse_int\",assert(R[\"parse_int\"]),\"Parse a decimal integer, returning None when invalid.\")\nP[\"parse_decimal\"] = R.fn(\"parse_decimal\",assert(R[\"parse_decimal\"]),\"Parse a decimal number, returning None when invalid.\")\nP[\"sqrt\"] = R.fn(\"sqrt\",assert(R[\"sqrt\"]),\"Return the square root with high-precision decimal iteration.\")\nP[\"pow\"] = R.fn(\"pow\",assert(R[\"pow\"]),\"Raise x to an integer power.\")\nP[\"random\"] = R.fn(\"random\",assert(R[\"random\"]),\"Return a random decimal in [0, 1).\")\nP[\"random_int\"] = R.fn(\"random_int\",assert(R[\"random_int\"]),\"Return a random integer in [low, high].\")\nP[\"random_seed\"] = R.fn(\"random_seed\",assert(R[\"random_seed\"]),\"Seed the pseudo-random generator.\")\nP[\"cli_args\"] = R.fn(\"cli_args\",assert(R[\"cli_args\"]),\"Return command line arguments as a list of strings.\")\nP[\"env\"] = R.fn(\"env\",assert(R[\"env\"]),\"Read an environment variable as Option'Str.\")\nP[\"read_file\"] = R.fn(\"read_file\",assert(R[\"read_file\"]),\"Read a whole file as Result'Str'Str.\")\nP[\"write_file\"] = R.fn(\"write_file\",assert(R[\"write_file\"]),\"Write text to a file, returning Ok(true) or Err(message).\")\nP[\"read_stdin\"] = R.fn(\"read_stdin\",assert(R[\"read_stdin\"]),\"Read all of standard input as Result'Str'Str.\")\nP[\"exit\"] = R.fn(\"exit\",assert(R[\"exit\"]),\"Exit the process with an integer status code.\")\nP[\"path_join\"] = R.fn(\"path_join\",assert(R[\"path_join\"]),\"Join two path segments.\")\nP[\"path_dirname\"] = R.fn(\"path_dirname\",assert(R[\"path_dirname\"]),\"Return the directory portion of a path.\")\nP[\"path_basename\"] = R.fn(\"path_basename\",assert(R[\"path_basename\"]),\"Return the final component of a path.\")\nP[\"path_ext\"] = R.fn(\"path_ext\",assert(R[\"path_ext\"]),\"Return the final extension including the dot, or an empty string.\")\n\n\n") end
+            do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "local R = {}\ndo\nlocal unpack = table.unpack or unpack\nlocal function pack(...) return {n = select('#', ...), ...} end\nlocal atoms = {}\nfunction R.atom(name)\n    if not atoms[name] then atoms[name] = {kind='Atom', name=name} end\n    return atoms[name]\nend\nfunction R.list(...) return {kind='List', ...} end\nfunction R.tuple(...) return {kind='Tuple', ...} end\nR.None = {kind='None', tag=true}\nfunction R.tag(name, ...)\n    if name == 'None' and select('#', ...) == 0 then return R.None end\n    return {kind=name, tag=true, ...}\nend\nfunction R.Ok(...) return R.tag('Ok', ...) end\nfunction R.Err(...) return R.tag('Err', ...) end\nfunction R.Some(...) return R.tag('Some', ...) end\n\n-- Numeric hooks are installed by the next chunk, not at runtime initialization.\nlocal function numeric(v) return R.numeric and R.numeric(v) or type(v)=='number' end\nlocal function less(a,b)\n    if R.compare and numeric(a) and numeric(b) then return R.compare(a,b)<0 end\n    return a<b\nend\nlocal function add(a,b)\n    if R.arith and numeric(a) and numeric(b) then return R.arith('+',a,b) end\n    return a+b\nend\nlocal function key(k)\n    if numeric(k) then return 'n' .. (R.numberKey and R.numberKey(k) or tostring(k)) end\n    if type(k)=='string' then return 's' .. k end\n    return k\nend\nlocal function index(i)\n    if type(i) ~= 'number' and numeric(i) then i = tonumber(R.numberKey(i)) end\n    assert(type(i)=='number' and i >= 0 and i % 1 == 0, 'expected nonnegative integer index')\n    return i\nend\n-- Keep index arithmetic separate: clx otherwise evaluates it for nonnumeric map keys.\nfunction R.offset(k) return index(k)+1 end\nfunction R.map(name, flat)\n    if type(name) ~= 'string' then return R.transform(name, flat) end\n    local m = {kind=name=='' and 'Map' or name, entries={}, order={}}\n    assert(#flat % 2 == 0, 'expected key/value pairs')\n    for i=1,#flat,2 do R.set(m, flat[i], flat[i+1]) end\n    return m\nend\nfunction R.get(o, k)\n    if type(o)=='string' then\n        local i = R.offset(k)\n        if i <= #o then return o:sub(i,i) end\n        return nil\n    end\n    if o.entries then\n        local e = o.entries[key(k)]\n        if e then return e.value end\n        return nil\n    end\n    if numeric(k) then return o[R.offset(k)] end\n    return o[k]\nend\nfunction R.set(o, k, v)\n    assert(v ~= nil, 'use None instead of nil')\n    if o.entries then\n        local id = key(k)\n        local e = o.entries[id]\n        if not e then\n            e = {key=k}\n            o.entries[id], o.order[#o.order+1] = e, e\n        end\n        e.value = v\n    else\n        local i = R.offset(k)\n        assert(o.kind=='List' and i <= #o, 'invalid list assignment')\n        o[i] = v\n    end\n    return v\nend\nfunction R.len(o) return type(o)=='table' and o.order and #o.order or #o end\nR.size = R.len\nfunction R.empty(o) return R.len(o)==0 end\nfunction R.is(o, kind, n)\n    return type(o)=='table' and o.kind==kind and (n==nil or R.len(o)==n)\nend\nlocal function equal(a,b,seen)\n    if rawequal(a,b) then return true end\n    if numeric(a) or numeric(b) then return numeric(a) and numeric(b) and key(a)==key(b) end\n    if type(a)~='table' or type(b)~='table' or not a.kind or a.kind~=b.kind then return false end\n    if a.tag~=b.tag or (not a.entries)~=(not b.entries) then return false end\n    if not (a.entries or a.tag or a.kind=='List' or a.kind=='Tuple') then return false end\n    if R.len(a)~=R.len(b) then return false end\n    if seen[a] and seen[a][b] then return true end\n    seen[a] = seen[a] or {}\n    seen[a][b] = true\n    if a.entries then\n        for id,e in pairs(a.entries) do\n            if not b.entries[id] or not equal(e.value,b.entries[id].value,seen) then return false end\n        end\n    else\n        for i=1,#a do if not equal(a[i],b[i],seen) then return false end end\n    end\n    return true\nend\nfunction R.eq(a,b) return equal(a,b,{}) end\nlocal function render(v,active)\n    if numeric(v) then return R.numberKey(v) end\n    if type(v)~='table' or not v.kind then return tostring(v) end\n    if active[v] then return '...' end\n    active[v] = true\n    local parts, left, right = {}, '(', ')'\n    if v.entries then\n        left, right = (v.kind=='Map' and '' or v.kind)..'{', '}'\n        for i,e in ipairs(v.order) do parts[i]=render(e.key,active)..': '..render(e.value,active) end\n    else\n        if v.tag then\n            left = v.kind..'('\n            if #v==0 then left,right=v.kind,'' end\n        elseif v.kind=='List' then left,right='[',']'\n        elseif v.kind=='Atom' then left,right='@'..v.name,''\n        elseif v.kind~='Tuple' then left,right='<'..v.kind..'>','' end\n        for i=1,#v do parts[i]=render(v[i],active) end\n    end\n    active[v]=nil\n    return left..table.concat(parts,', ')..right\nend\nfunction R.str(v) return render(v,{}) end\nfunction R.print(...)\n    local out = {}\n    for i=1,select('#',...) do out[i]=R.str(select(i,...)) end\n    print(table.concat(out,' '))\nend\n\nlocal tasks,current={},nil\nfunction R.generator(fn)\n    -- Capture a stable frame, not a parameter slot reused by clx on suspension.\n    local state={fn=fn}\n    local co = coroutine.create(function() state.fn(coroutine.yield) end)\n    return {kind='Generator', nextValue=function()\n        if coroutine.status(co)=='dead' then return nil end\n        while true do\n            local ok,v = coroutine.resume(co)\n            if not ok then error(v,0) end\n            if coroutine.status(co)=='dead' then return nil end\n            if not (current and current.wait) then return v end\n            -- Forward scheduler suspension through nested generator frames.\n            coroutine.yield()\n        end\n    end}\nend\nfunction R.iter(o)\n    if type(o)=='function' then return o end\n    if type(o)=='string' then return o:gmatch('.') end\n    if o.nextValue then return o.nextValue end\n    local i=0\n    return function()\n        i=i+1\n        if o.entries then\n            local e=o.order[i]\n            if e then return R.tuple(e.key,e.value) end\n            return nil\n        end\n        return o[i]\n    end\nend\nfunction R.enumerate(o,start)\n    return R.generator(function(emit)\n        local i=start or 0\n        for x in R.iter(o) do emit(R.tuple(i,x)); i=i+1 end\n    end)\nend\nfunction R.range(first,last,step)\n    if last==nil then first,last=0,first end\n    step=step or 1\n    assert(not R.eq(step,0),'zero range step')\n    return R.generator(function(emit)\n        local i, up=first,less(0,step)\n        while (up and less(i,last)) or (not up and less(last,i)) do\n            emit(i)\n            i=add(i,step)\n        end\n    end)\nend\nfunction R.collect(o)\n    local a=R.list()\n    for x in R.iter(o) do a[#a+1]=x end\n    return a\nend\nfunction R.transform(o,f)\n    if o==R.None then return R.None end\n    if R.is(o,'Some',1) then return R.Some(f(o[1])) end\n    if R.is(o,'Ok',1) then return R.Ok(f(o[1])) end\n    if R.is(o,'Err',1) then return o end\n    local a=R.list()\n    for x in R.iter(o) do R.push_back(a,f(x)) end\n    return a\nend\nfunction R.filter(o,f)\n    if o==R.None then return R.None end\n    if R.is(o,'Some',1) then if f(o[1]) then return o end return R.None end\n    local a=R.list()\n    for x in R.iter(o) do if f(x) then a[#a+1]=x end end\n    return a\nend\nfunction R.reduce(o,f,init)\n    local acc=init\n    for x in R.iter(o) do\n        if acc==nil then acc=x else acc=f(acc,x) end\n    end\n    return acc\nend\nfunction R.fold(o,init,f) return R.reduce(o,f,init) end\nfunction R.for_each(o,f) for x in R.iter(o) do f(x) end end\nR.foreach=R.for_each\nfunction R.any(o,f) for x in R.iter(o) do if f(x) then return true end end return false end\nfunction R.all(o,f) for x in R.iter(o) do if not f(x) then return false end end return true end\nfunction R.sum(o) return R.reduce(o,add,0) end\nfunction R.zip(a,b)\n    if a==R.None or R.is(a,'Some',1) or b==R.None or R.is(b,'Some',1) then\n        if R.is(a,'Some',1) and R.is(b,'Some',1) then return R.Some(R.tuple(a[1],b[1])) end\n        return R.None\n    end\n    local nextB=R.iter(b)\n    local out=R.list()\n    for x in R.iter(a) do\n        local y=nextB()\n        if y==nil then break end\n        out[#out+1]=R.tuple(x,y)\n    end\n    return out\nend\nfunction R.keys(m) return R.transform(m,function(p) return p[1] end) end\nfunction R.values(m) return R.transform(m,function(p) return p[2] end) end\n\n-- Vector capacity is a logical high-water mark; Lua manages physical storage.\nlocal function bound(a,i)\n    i=index(i)\n    assert(i<=#a,'index out of bounds')\n    return i\nend\nfunction R.at(a,i)\n    local v=R.get(a,i)\n    assert(v~=nil,'index out of bounds')\n    return v\nend\nfunction R.front(a) return R.at(a,0) end\nfunction R.back(a) return R.at(a,#a-1) end\nfunction R.capacity(a) return math.max(#a,a.cap or 0) end\nfunction R.reserve(a,n) a.cap=math.max(R.capacity(a),index(n)); return a end\nfunction R.shrink_to_fit(a) a.cap=#a; return a end\nfunction R.insert(a,i,v)\n    assert(v~=nil,'cannot insert nil')\n    table.insert(a,bound(a,i)+1,v)\n    return a\nend\nfunction R.push_back(a,v) return R.insert(a,#a,v) end\nfunction R.push_front(a,v) return R.insert(a,0,v) end\nR.push,R.append,R.emplace_back=R.push_back,R.push_back,R.push_back\nfunction R.remove(a,i)\n    R.reserve(a,#a)\n    R.at(a,i)\n    return table.remove(a,index(i)+1)\nend\nfunction R.pop_back(a) return R.remove(a,#a-1) end\nfunction R.pop_front(a) return R.remove(a,0) end\nR.pop=R.pop_back\nfunction R.erase(a,i,j)\n    if a.entries then\n        local id=key(i)\n        for p,e in ipairs(a.order) do\n            if e==a.entries[id] then table.remove(a.order,p); a.entries[id]=nil; break end\n        end\n        return a\n    end\n    i=bound(a,i)\n    j=bound(a,j or i+1)\n    assert(j>=i,'reversed erase range')\n    R.reserve(a,#a)\n    for p=i+1,#a do a[p]=a[p+j-i] end\n    return a\nend\nfunction R.clear(a)\n    if a.entries then a.entries,a.order={},{}; return a end\n    return R.erase(a,0,#a)\nend\nfunction R.resize(a,n,v)\n    n=index(n)\n    if n<#a then return R.erase(a,n,#a) end\n    if v==nil then v=R.None end\n    for i=#a+1,n do a[i]=v end\n    return a\nend\nfunction R.extend(a,b)\n    if a==b then b=R.collect(b) end\n    for x in R.iter(b) do a[#a+1]=x end\n    return a\nend\nfunction R.assign(a,b,v)\n    if a==b then return a end\n    R.clear(a)\n    if numeric(b) then return R.resize(a,b,v) end\n    return R.extend(a,b)\nend\nfunction R.slice(a,i,j)\n    if type(a)=='string' then\n        local n=#a\n        i=index(i or 0); j=index(j or n)\n        assert(j<=n,'string slice out of bounds')\n        assert(j>=i,'reversed string slice range')\n        return a:sub(i+1,j)\n    end\n    local out=R.list()\n    for p=bound(a,i or 0)+1,bound(a,j or #a) do out[#out+1]=a[p] end\n    return out\nend\nfunction R.swap(a,i,j)\n    if j==nil then\n        local tmp=R.collect(a)\n        R.assign(a,i); R.assign(i,tmp)\n    else\n        local x,y=R.at(a,i),R.at(a,j)\n        R.set(a,i,y); R.set(a,j,x)\n    end\n    return a\nend\nfunction R.reverse(a)\n    for i=1,math.floor(#a/2) do local j=#a-i+1; a[i],a[j]=a[j],a[i] end\n    return a\nend\nfunction R.sort(a,f)\n    if f then table.sort(a,function(x,y) return f(x,y) end) else table.sort(a,less) end\n    return a\nend\nfunction R.sorted(o,f) return R.sort(R.collect(o),f) end\nfunction R.find_if(o,f)\n    local i=0\n    for x in R.iter(o) do if f(x) then return i end; i=i+1 end\n    return -1\nend\nfunction R.find(o,v) return R.find_if(o,function(x) return R.eq(x,v) end) end\nfunction R.contains(o,v)\n    if type(o)=='string' then return type(v)=='string' and o:find(v,1,true)~=nil end\n    if type(o)=='table' and o.entries then return o.entries[key(v)]~=nil end\n    return R.find(o,v)~=-1\nend\nfunction R.count(o,v)\n    local n=0\n    for x in R.iter(o) do if R.eq(x,v) then n=n+1 end end\n    return n\nend\n\n-- FIFO queues with constant-time removal of losing select cases.\nlocal function push(q,node)\n    node.prev,node.owner=q.last,q\n    if q.last then q.last.next=node else q.first=node end\n    q.last=node\nend\nlocal function unlink(node)\n    local q=node.owner\n    if node.prev then node.prev.next=node.next else q.first=node.next end\n    if node.next then node.next.prev=node.prev else q.last=node.prev end\n    node.prev,node.next,node.owner=nil,nil,nil\nend\nlocal function cancel(w)\n    for _,node in ipairs(w) do unlink(node) end\nend\nlocal function register(w,q,i,v)\n    local node={waiter=w,i=i,value=v}\n    w[#w+1]=node\n    push(q,node)\nend\nlocal function wake(node,value,err)\n    local w=node.waiter\n    cancel(w)\n    w.i,w.value,w.err=node.i,value,err\n    if w.task then push(tasks,w.task) end\nend\nlocal function tick()\n    local t=tasks.first\n    unlink(t)\n    current=t\n    local result=pack(coroutine.resume(t.co))\n    current=nil\n    if coroutine.status(t.co)=='dead' then\n        t.result=result\n        while t.joiners.first do wake(t.joiners.first) end\n    elseif not t.wait then push(tasks,t) end\nend\nlocal function park(w)\n    if current then\n        -- Generator frames forward this suspension to the task coroutine.\n        current.wait=w\n        coroutine.yield()\n        current.wait=nil\n    else\n        while not w.i do\n            if not tasks.first then\n                cancel(w)\n                error('cooperative scheduler deadlock')\n            end\n            tick()\n        end\n    end\n    if w.err then error(w.err,0) end\n    return w.i,w.value\nend\nfunction R.spawn(fn,...)\n    local args=pack(...)\n    args.fn=fn\n    local t={kind='Task',joiners={},co=coroutine.create(function() return args.fn(unpack(args,1,args.n)) end)}\n    push(tasks,t)\n    return t\nend\nfunction R.join(t)\n    if not t.result then\n        local w={task=current}\n        register(w,t.joiners,1)\n        park(w)\n    end\n    local r=t.result\n    if not r[1] then error(r[2],0) end\n    return unpack(r,2,r.n)\nend\nfunction R.yield(...)\n    local co,main=coroutine.running()\n    if co and not main then return coroutine.yield(...) end\n    if tasks.first then tick() end\nend\nfunction R.channel(cap)\n    return {kind='Channel',limit=cap and index(cap) or math.huge,head=1,tail=0,queue={},send={},recv={}}\nend\nfunction R.chan(n) return R.channel(n or 0) end\nlocal function buffer(c,v)\n    c.tail=c.tail+1\n    c.queue[c.tail]=v\nend\nlocal function trySend(c,v)\n    assert(not c.closed,'closed channel')\n    if c.recv.first then wake(c.recv.first,v)\n    elseif c.tail-c.head+1<c.limit then buffer(c,v)\n    else return false end\n    return true\nend\nlocal function tryRecv(c)\n    local sender=c.send.first\n    if c.head<=c.tail then\n        local v=c.queue[c.head]\n        c.queue[c.head],c.head=nil,c.head+1\n        -- Reserve the freed slot before another sender can overtake this one.\n        if sender then buffer(c,sender.value); wake(sender) end\n        return true,v\n    end\n    if sender then wake(sender); return true,sender.value end\n    return c.closed,nil\nend\nfunction R.send(c,v)\n    assert(v~=nil,'cannot send nil')\n    if not trySend(c,v) then\n        local w={task=current}\n        register(w,c.send,1,v)\n        park(w)\n    end\nend\nfunction R.recv(c)\n    local ok,v=tryRecv(c)\n    if ok then return v end\n    local w={task=current}\n    register(w,c.recv,1)\n    local _,value=park(w)\n    return value\nend\nR.receive=R.recv\nfunction R.select(cases,hasDefault)\n    for _,case in ipairs(cases) do\n        assert(case[1]=='recv' or case[1]=='send','invalid select operation')\n        assert(case[2].kind=='Channel','expected channel')\n        assert(case[1]~='send' or case[3]~=nil,'cannot send nil')\n    end\n    -- Probe before registering so a select cannot rendezvous with itself.\n    for i,case in ipairs(cases) do\n        if case[1]=='recv' then\n            local ok,v=tryRecv(case[2])\n            if ok then return i,v end\n        elseif trySend(case[2],case[3]) then return i,nil end\n    end\n    if hasDefault then return 0,nil end\n    local w={task=current}\n    for i,case in ipairs(cases) do register(w,case[2][case[1]],i,case[3]) end\n    return park(w)\nend\nfunction R.close(c)\n    c.closed=true\n    while c.recv.first do wake(c.recv.first) end\n    while c.send.first do wake(c.send.first,nil,'closed channel') end\nend\n\nlocal ffi\nlocal function native()\n    if not ffi then\n        local ok,mod=pcall(require,'ffi')\n        assert(ok,'C interop requires LuaJIT ffi')\n        ffi=mod\n    end\n    return ffi\nend\nfunction R.cdef(decl) return native().cdef(decl) end\nfunction R.loadlib(name) return native().load(name) end\nfunction R.cstr(ptr) return native().string(ptr) end\n-- FFI returns 64-bit integers as cdata. Convert them to Simp numbers.\nfunction R.cvalue(v)\n    if type(v)~='cdata' then return v end\n    local s=tostring(v)\n    local digits=s:match('^(-?%d+)LL$') or s:match('^(-?%d+)ULL$')\n    if digits then return R.num(digits) end\n    return v\nend\n-- C takes machine numbers: convert arbitrary-precision values at the boundary.\nlocal function cplain(v)\n    if type(v)=='table' and R.numeric(v) then return tonumber(R.numberKey(v)) end\n    return v\nend\nfunction R.cargs(...)\n    local n=select('#',...)\n    local a={}\n    for i=1,n do a[i]=cplain((select(i,...))) end\n    return unpack(a,1,n)\nend\nlocal common_cdefs_ready=false\nlocal function ensure_common_cdefs()\n    if common_cdefs_ready then return end\n    native().cdef[[\nint abs(int);\nlong labs(long);\ndouble fabs(double);\ndouble sqrt(double);\ndouble pow(double, double);\ndouble floor(double);\ndouble ceil(double);\ndouble exp(double);\ndouble log(double);\ndouble sin(double);\ndouble cos(double);\ndouble tan(double);\nsize_t strlen(const char *);\nint strcmp(const char *, const char *);\nint toupper(int);\nint tolower(int);\n]]\n    common_cdefs_ready=true\nend\nR.C=setmetatable({}, {\n    __index=function(_,name) return function(...) ensure_common_cdefs(); return R.cvalue(native().C[name](R.cargs(...))) end end,\n    __call=function(_,name,...) ensure_common_cdefs(); return R.cvalue(native().C[name](R.cargs(...))) end\n})\nend\n\n-- Embedded after local R = {}. Magnitudes are unsigned decimal strings;\n-- scale counts fractional places. Keep native results short enough that\n-- LuaJIT's default tostring never rounds them or switches to exponent form.\ndo\n    local mt = {}\n    local function trim(s)\n        local i = s:find('[^0]')\n        return i and s:sub(i) or '0'\n    end\n\n    local function pad(s, n)\n        if s == '0' or n == 0 then return s end\n        return s .. string.rep('0', n)\n    end\n\n    local function make(sign, digits, scale)\n        digits = trim(digits)\n        if digits == '0' then return 0 end\n        if scale < 0 then\n            digits, scale = pad(digits, -scale), 0\n        elseif scale > 0 then\n            local last = #digits\n            while scale > 0 and digits:byte(last) == 48 do\n                last, scale = last - 1, scale - 1\n            end\n            digits = digits:sub(1, last)\n        end\n        if scale == 0 and #digits <= 14 then return sign * tonumber(digits) end\n        return setmetatable({sign = sign, digits = digits, scale = scale}, mt)\n    end\n\n    function R.num(s)\n        if type(s) ~= 'string' then error('expected numeric string') end\n        local body, exp = s:match('^([+-]?[%d.]+)[eE]([+-]?%d+)$')\n        local prefix, whole, frac = (body or s):match('^([+-]?)(%d*)%.?(%d*)$')\n        if not prefix or whole .. frac == '' then error('invalid number: ' .. s) end\n        exp = tonumber(exp or '0')\n        if exp < -1000000 or exp > 1000000 then error('decimal exponent out of range') end\n        return make(prefix == '-' and -1 or 1, whole .. frac, #frac - exp)\n    end\n\n    function R.numeric(v)\n        if type(v) == 'number' then return v > -math.huge and v < math.huge end\n        return type(v) == 'table' and getmetatable(v) == mt\n    end\n\n    local function parts(v)\n        if not R.numeric(v) then error('expected finite number') end\n        if type(v) == 'table' then return v.sign, v.digits, v.scale end\n        if v == 0 then return 1, '0', 0 end\n        if v % 1 ~= 0 then return parts(R.num(tostring(v))) end\n        local s = math.type and math.type(v) == 'integer' and tostring(v) or string.format('%.0f', v)\n        if v < 0 then return -1, s:sub(2), 0 end\n        return 1, s, 0\n    end\n\n    function R.numberKey(v)\n        local sign, d, k = parts(v)\n        if k >= #d then\n            d = '0.' .. string.rep('0', k - #d) .. d\n        elseif k > 0 then\n            d = d:sub(1, #d-k) .. '.' .. d:sub(#d-k+1)\n        end\n        return (sign < 0 and '-' or '') .. d\n    end\n\n    local function cmp(a, b)\n        if #a ~= #b then return #a < #b and -1 or 1 end\n        if a == b then return 0 end\n        return a < b and -1 or 1\n    end\n\n    local function align(a, i, b, j)\n        local k = math.max(i, j)\n        return pad(a, k-i), pad(b, k-j), k\n    end\n\n    function R.compare(x, y)\n        local s, a, i = parts(x)\n        local t, b, j = parts(y)\n        if s ~= t then return s end\n        return s * cmp(align(a, i, b, j))\n    end\n\n    function R.neg(x)\n        local s, a, i = parts(x)\n        return make(-s, a, i)\n    end\n\n    -- Compute a + direction*b, with a >= b for subtraction.\n    local function combine(a, b, direction)\n        local out, carry = {}, 0\n        local n = math.max(#a, #b)\n        for p = 0, n-1 do\n            local x = p < #a and a:byte(#a-p)-48 or 0\n            local y = p < #b and b:byte(#b-p)-48 or 0\n            local z = x + direction*y + carry\n            out[n-p+1] = string.char(48 + z%10)\n            carry = math.floor(z/10)\n        end\n        out[1] = carry == 1 and '1' or ''\n        return trim(table.concat(out))\n    end\n\n    -- Base 10^6 keeps each multiply-accumulate below 2^53 on LuaJIT.\n    local function chunks(d)\n        local v = {}\n        for i = #d, 1, -6 do v[#v+1] = tonumber(d:sub(math.max(1, i-5), i)) end\n        return v\n    end\n\n    local function mul(a, b)\n        if a == '0' or b == '0' then return '0' end\n        local x, y, out = chunks(a), chunks(b), {}\n        for i = 1, #x do\n            local carry = 0\n            for j = 1, #y do\n                local p = i+j-1\n                local z = x[i]*y[j] + (out[p] or 0) + carry\n                out[p], carry = z%1000000, math.floor(z/1000000)\n            end\n            out[i+#y] = carry\n        end\n        local text = {}\n        for i = #out, 1, -1 do text[#text+1] = string.format('%06d', out[i]) end\n        return trim(table.concat(text))\n    end\n\n    local function divide(a, b, fractional)\n        if b == '0' then error('division by zero') end\n        local multiples = {[0] = '0', b}\n        for n = 2, 9 do multiples[n] = combine(multiples[n-1], b, 1) end\n        local rem, out = '0', {}\n        local function step(d)\n            rem = trim(rem .. d)\n            local n = 9\n            while cmp(rem, multiples[n]) < 0 do n = n-1 end\n            if n > 0 then rem = combine(rem, multiples[n], -1) end\n            out[#out+1] = string.char(48+n)\n        end\n        for p = 1, #a do step(a:sub(p,p)) end\n        local q = trim(table.concat(out))\n        if not fractional or rem == '0' then return q, rem, 0 end\n\n        -- A terminating reduced denominator divides 10^k for k <= log2(b).\n        -- Continue far enough to distinguish it from a repeating quotient.\n        local limit = math.max(4*#b, #b+34)\n        out = {}\n        while rem ~= '0' and #out < limit do step('0') end\n        local frac = table.concat(out)\n        if rem ~= '0' then\n            if #q > 34 then return pad(q:sub(1,34), #q-34), rem, 0 end\n            local places = q == '0' and frac:find('[^0]')+33 or 34-#q\n            frac = frac:sub(1, places)\n        end\n        return q .. frac, rem, #frac\n    end\n\n    local function power(x, sign, exponent, scale)\n        if scale ~= 0 then error('expected integer exponent') end\n        if exponent == '0' then return 1 end\n        if R.compare(x, 0) == 0 then\n            if sign < 0 then error('division by zero') end\n            return 0\n        end\n        if R.compare(x, 1) == 0 then return 1 end\n        if R.compare(x, -1) == 0 then return exponent:byte(-1)%2 == 0 and 1 or -1 end\n        local n = tonumber(exponent)\n        if n > 9007199254740991 then error('power exponent out of range') end\n        local result = 1\n        while n > 0 do\n            if n%2 == 1 then result = R.arith('*', result, x) end\n            n = math.floor(n/2)\n            if n > 0 then x = R.arith('*', x, x) end\n        end\n        if sign < 0 then return R.arith('/', 1, result) end\n        return result\n    end\n\n    function R.arith(op, x, y)\n        local s, a, i = parts(x)\n        local t, b, j = parts(y)\n        if op == '*' then return make(s*t, mul(a,b), i+j) end\n        if op == '^' or op == '**' then return power(x, t, b, j) end\n        local k\n        a, b, k = align(a, i, b, j)\n        if op == '+' or op == '-' then\n            if op == '-' then t = -t end\n            if s == t then return make(s, combine(a,b,1), k) end\n            if cmp(a,b) < 0 then return make(t, combine(b,a,-1), k) end\n            return make(s, combine(a,b,-1), k)\n        end\n        if op == '/' or op == '//' or op == '%' then\n            local q, r, places = divide(a, b, op == '/')\n            if op == '/' then return make(s*t, q, places) end\n            if s ~= t and r ~= '0' then\n                q, r = combine(q,'1',1), combine(b,r,-1)\n            end\n            if op == '%' then return make(t, r, k) end\n            return make(s*t, q, 0)\n        end\n        error('unknown arithmetic operator: ' .. tostring(op))\n    end\n\n    function R.abs(x)\n        if R.compare(x,0) < 0 then return R.neg(x) end\n        return x\n    end\n    function R.min(x,y)\n        if R.compare(x,y) <= 0 then return x end\n        return y\n    end\n    function R.max(x,y)\n        if R.compare(x,y) >= 0 then return x end\n        return y\n    end\n    function R.clamp(x,lo,hi)\n        assert(R.compare(lo,hi) <= 0,'clamp bounds reversed')\n        if R.compare(x,lo) < 0 then return lo end\n        if R.compare(x,hi) > 0 then return hi end\n        return x\n    end\n    function R.floor(x)\n        local s,a,k = parts(x)\n        if k == 0 then return make(s,a,0) end\n        if #a <= k then return s < 0 and -1 or 0 end\n        local whole, frac = a:sub(1,#a-k), a:sub(#a-k+1)\n        local v = make(s,whole,0)\n        if s < 0 and frac:find('[^0]') then return R.arith('-',v,1) end\n        return v\n    end\n    function R.ceil(x)\n        local s,a,k = parts(x)\n        if k == 0 then return make(s,a,0) end\n        if #a <= k then return s > 0 and 1 or 0 end\n        local whole, frac = a:sub(1,#a-k), a:sub(#a-k+1)\n        local v = make(s,whole,0)\n        if s > 0 and frac:find('[^0]') then return R.arith('+',v,1) end\n        return v\n    end\n    function R.round(x)\n        local s,a,k = parts(x)\n        if k == 0 then return make(s,a,0) end\n        local whole = #a > k and a:sub(1,#a-k) or '0'\n        local frac = #a > k and a:sub(#a-k+1) or string.rep('0',k-#a)..a\n        local v = make(1,whole,0)\n        if frac:byte(1) >= 53 then v = R.arith('+',v,1) end\n        if s < 0 then return R.neg(v) end\n        return v\n    end\n    function R.gcd(a,b)\n        local _,_,ka = parts(a); local _,_,kb = parts(b)\n        assert(ka == 0 and kb == 0,'gcd expects integers')\n        local x,y = R.abs(a),R.abs(b)\n        while R.compare(y,0) ~= 0 do\n            local r = R.arith('%',x,y)\n            x,y = y,R.abs(r)\n        end\n        return x\n    end\n    function R.divmod(a,b)\n        return R.tuple(R.arith('//',a,b), R.arith('%',a,b))\n    end\n    function R.sqrt(x)\n        if R.compare(x,0) < 0 then error('sqrt of negative number') end\n        if R.compare(x,0) == 0 then return 0 end\n        local approx = tonumber(R.numberKey(x))\n        if not approx or approx == math.huge then error('number out of range for sqrt') end\n        local y = R.num(string.format('%.17g',math.sqrt(approx)))\n        for _=1,8 do y = R.arith('/',R.arith('+',y,R.arith('/',x,y)),2) end\n        return y\n    end\n    function R.pow(x,y) return R.arith('^',x,y) end\n    function R.parse_int(text)\n        if type(text) ~= 'string' or not text:match('^[+-]?%d+$') then return R.None end\n        local ok,v = pcall(R.num,text)\n        if not ok then return R.None end\n        return R.Some(v)\n    end\n    function R.parse_decimal(text)\n        if type(text) ~= 'string' or not text:match('^[+-]?[%d%.]+[eE]?[+-]?%d*$') then return R.None end\n        local ok,v = pcall(R.num,text)\n        if not ok then return R.None end\n        return R.Some(v)\n    end\n    function R.random() return math.random() end\n    function R.random_int(lo,hi)\n        local a,b = tonumber(R.numberKey(lo)),tonumber(R.numberKey(hi))\n        assert(a and b and a <= b,'invalid random range')\n        return math.random(a,b)\n    end\n    function R.random_seed(seed)\n        math.randomseed(tonumber(R.numberKey(seed)))\n        return R.None\n    end\n\n    mt.__tostring, mt.__unm = R.numberKey, R.neg\n    mt.__eq = function(a,b) return R.compare(a,b) == 0 end\n    mt.__lt = function(a,b) return R.compare(a,b) < 0 end\n    mt.__le = function(a,b) return R.compare(a,b) <= 0 end\n    for name, op in pairs({__add='+', __sub='-', __mul='*', __div='/', __idiv='//', __mod='%', __pow='^'}) do\n        mt[name] = function(a,b) return R.arith(op,a,b) end\n    end\nend\n\ndo\nlocal unpack = table.unpack or unpack\nlocal spread, kw, named = {}, {}, {}\nfunction R.spread(list) return setmetatable({list}, spread) end\nfunction R.kw(map) return setmetatable({map}, kw) end\nfunction R.named(name,value) return setmetatable({name,value}, named) end\n\nfunction R.args(...)\n    local a,k = R.list(), R.map('',{})\n    local function keyword(name,value)\n        assert(type(name)=='string', 'expected string keyword')\n        assert(R.get(k,name)==nil, 'duplicate keyword: '..name)\n        R.set(k,name,value)\n    end\n    for i=1,select('#',...) do\n        local v = select(i,...)\n        local marker = getmetatable(v)\n        if marker==spread then\n            assert(R.is(v[1],'List') or R.is(v[1],'Tuple'), 'expected list to spread')\n            for _,x in ipairs(v[1]) do a[#a+1]=x end\n        elseif marker==kw then\n            assert(type(v[1])=='table' and v[1].entries, 'expected keyword map')\n            for _,e in ipairs(v[1].order) do keyword(e.key,e.value) end\n        elseif marker==named then\n            keyword(v[1],v[2])\n        else\n            assert(v~=nil, 'use None instead of nil')\n            a[#a+1]=v\n        end\n    end\n    return a,k\nend\n\n-- Keep keywords marked so forwarding through a vararg wrapper is lossless.\nfunction R.call(fn,...)\n    for i=1,select('#',...) do\n        local marker = getmetatable((select(i,...)))\n        if marker==spread or marker==kw or marker==named then\n            local a,k = R.args(...)\n            if #k.order>0 then a[#a+1]=R.kw(k) end\n            return fn(unpack(a))\n        end\n    end\n    return fn(...)\nend\n\nlocal callable = {__call=function(self,...) return R.call(self.fn,...) end}\nlocal nameKey,docKey,wrappedKey = R.atom('name'),R.atom('doc'),R.atom('wrapped')\nfunction R.fn(name,fn,doc)\n    return setmetatable({kind='Fn',fn=R.catch(fn),[nameKey]=name,[docKey]=doc or R.None,[wrappedKey]=R.None}, callable)\nend\nR.FunTools = {__module=true}\nfunction R.FunTools.wraps(original)\n    return function(wrapper)\n        if type(wrapper)=='function' then wrapper=R.fn(original[nameKey],wrapper) end\n        wrapper[nameKey],wrapper[docKey],wrapper[wrappedKey] = original[nameKey],original[docKey],original\n        return wrapper\n    end\nend\nfunction R.field(v,name)\n    if v.__module then\n        assert(v[name]~=nil,'unknown field: '..name)\n        return v[name]\n    end\n    return R.get(v,R.atom(name))\nend\nfunction R.dot(receiver,name,fallback,...)\n    if receiver==R.C then return R.call(R.C[name],...) end\n    if type(receiver)=='table' and receiver.__module then\n        assert(name:sub(1,1)~='_', 'private module field: '..name)\n        local field = R.get(receiver,name)\n        assert(field~=nil, 'unknown module field: '..name)\n        return R.call(field,...)\n    end\n    if type(receiver)=='table' and (receiver.entries or receiver.kind=='Fn') then\n        local field=R.get(receiver,R.atom(name))\n        if field~=nil then return R.call(field,...) end\n    end\n    return R.call(fallback,receiver,...)\nend\n\nlocal function kind(v)\n    if R.numeric(v) then return 'Num' end\n    local t = type(v)\n    if t=='table' then return rawget(v,'kind') or t end\n    if t=='string' then return 'Str' end\n    if t=='boolean' then return 'Bool' end\n    if t=='function' then return 'Fn' end\n    return t\nend\n\n-- Split only outside nested generic arguments.\nlocal function split(s,sep)\n    local parts,start,depth = {},1,0\n    for i=1,#s do\n        local c=s:sub(i,i)\n        if c=='[' or c=='<' or c=='{' then depth=depth+1\n        elseif c==']' or c=='>' or c=='}' then depth=depth-1\n        elseif depth==0 and c==sep then\n            parts[#parts+1]=s:sub(start,i-1)\n            start=i+1\n        end\n    end\n    parts[#parts+1]=s:sub(start)\n    return parts\nend\nlocal function isChar(v)\n    return type(v)=='string' and v:match('^[%z\\1-\\127\\194-\\244][\\128-\\191]*$')~=nil\nend\nlocal function dynamicType(v)\n    local t=kind(v)\n    if t=='Num' then return R.numberKey(v):find('%.') and 'Decimal' or 'Int' end\n    if t=='Str' and isChar(v) then return 'Char' end\n    return t\nend\nlocal function matches(v,s,G)\n    local union=split(s,'|')\n    if #union>1 then\n        -- Only commit bindings from a successful alternative.\n        for _,alt in ipairs(union) do\n            local trial=setmetatable({}, {__index=G})\n            if matches(v,alt,trial) then\n                for name,t in pairs(trial) do G[name]=t end\n                return true\n            end\n        end\n        return false\n    end\n    local record,keys=s:match('^([%w_]+)%%{(.*)}$')\n    if record then\n        if kind(v)~=record or type(v)~='table' or not v.entries then return false end\n        local required,extras={},{}\n        for k in keys:gmatch('[^,]+') do\n            local prefix=k:sub(1,1)\n            if prefix==\"'\" then extras[#extras+1]=k\n            else\n                local key\n                if prefix=='@' then key=R.atom(k:sub(2))\n                else key=k:sub(2):gsub('..',function(pair) return string.char(tonumber(pair,16)) end) end\n                if R.get(v,key)==nil then return false end\n                required[key]=true\n            end\n        end\n        if #extras==0 then return true end\n        local function accepts(extra,t)\n            local g=G[extra]\n            if g==nil then return true end\n            if type(g)=='string' then return g==t end\n            if type(g)=='table' then return g[t]==true end\n            return false\n        end\n        local function repr(key)\n            if type(key)=='string' then return 's'..key end\n            if R.numeric(key) then return 'n'..R.numberKey(key) end\n            if type(key)=='table' and key.kind=='Atom' then return 'a'..key.name end\n            return type(key)..R.str(key)\n        end\n        local available={}\n        for _,e in ipairs(v.order) do\n            if not required[e.key] then\n                available[#available+1]={key=e.key,type=dynamicType(e.key)}\n            end\n        end\n        table.sort(available,function(a,b)\n            if a.type~=b.type then return a.type<b.type end\n            return repr(a.key)<repr(b.key)\n        end)\n        local assignment,used,results={},{},{}\n        local found=false\n        local function search(pos)\n            if pos>#extras then\n                found=true\n                for i,extra in ipairs(extras) do\n                    local set=results[extra]\n                    if not set then set={}; results[extra]=set end\n                    set[assignment[i]]=true\n                end\n                return\n            end\n            local extra=extras[pos]\n            for idx,cand in ipairs(available) do\n                if not used[idx] and accepts(extra,cand.type) then\n                    used[idx]=true\n                    assignment[pos]=cand.type\n                    search(pos+1)\n                    used[idx]=false\n                    assignment[pos]=nil\n                end\n            end\n        end\n        search(1)\n        if not found then return false end\n        for extra,set in pairs(results) do G[extra]=set end\n        return true\n    end\n    local base,args=s:match('^([%w_]+)%[(.*)%]$')\n    if not base then base,args=s:match('^([%w_]+)<(.*)>$') end\n    if not base then base,args=s:match(\"^([%w_]+)('[%w_]+)$\") end\n    base=base or s\n    if base=='Any' then return true end\n    if base:sub(1,1)==\"'\" then\n        local t=dynamicType(v)\n        if type(G[base])=='table' then\n            if not G[base][t] then return false end\n            G[base]=t\n            return true\n        end\n        if G[base] then return G[base]==t end\n        G[base]=t\n        return true\n    end\n    if base=='Option' then return v==R.None or (R.is(v,'Some',1) and (not args or matches(v[1],args,G))) end\n    if base=='Result' then return R.is(v,'Ok',1) or R.is(v,'Err',1) end\n    if base=='Decimal' then return R.numeric(v) end\n    if base=='Char' then return isChar(v) end\n    if base=='Number' then return R.numeric(v) end\n    if base=='Int' then return R.numeric(v) and not R.numberKey(v):find('%.') end\n    if kind(v)~=base then return false end\n    if not args then return true end\n    local types=split(args,',')\n    if base=='List' then\n        if #types~=1 then return false end\n        for _,x in ipairs(v) do if not matches(x,types[1],G) then return false end end\n    elseif base=='Map' then\n        if #types~=2 then return false end\n        for _,e in ipairs(v.order) do\n            if not matches(e.key,types[1],G) or not matches(e.value,types[2],G) then return false end\n        end\n    elseif base=='Tuple' then\n        if #types~=#v then return false end\n        for i,t in ipairs(types) do if not matches(v[i],t,G) then return false end end\n    end\n    return true\nend\nfunction R.typed(value,s,G,label)\n    assert(matches(value,(s:gsub('%s+','')),G or {}), 'expected '..(label or s)..', got '..kind(value))\n    return value\nend\nR.listAssign = R.assign\nfunction R.assign(old,new)\n    assert(kind(old)==kind(new), 'cannot assign '..kind(new)..' to '..kind(old))\n    return new\nend\n\nR.ops = {}\nlocal active = setmetatable({}, {__mode='k'})\nfunction R.bin(op,a,b)\n    local fn=R.ops[op]\n    if fn then\n        -- Re-entering the same operator from its overload uses the built-in.\n        local thread=coroutine.running() or R\n        local busy=active[thread] or {}\n        if not busy[op] then\n            active[thread],busy[op]=busy,true\n            local ok,result=pcall(R.call,fn,a,b)\n            busy[op]=nil\n            if not ok then error(result,0) end\n            return result\n        end\n    end\n    if op=='in' then return R.contains(b,a) end\n        if op=='is' then return rawequal(a,b) end\n        if op=='==' then return R.eq(a,b) end\n    if op=='!=' or op=='~=' then return not R.eq(a,b) end\n    local cmp\n    if R.numeric(a) and R.numeric(b) then\n        if op~='<' and op~='>' and op~='<=' and op~='>=' then return R.arith(op,a,b) end\n        cmp=R.compare(a,b)\n    elseif type(a)=='string' and type(b)=='string' then\n        if op=='+' or op=='..' then return a..b end\n        if op=='/' then\n            if a=='' then return b end\n            return (a:gsub('/+$',''))..'/'..(b:gsub('^/+',''))\n        end\n        cmp=a==b and 0 or (a<b and -1 or 1)\n    end\n    if cmp then\n        if op=='<' then return cmp<0 end\n        if op=='>' then return cmp>0 end\n        if op=='<=' then return cmp<=0 end\n        if op=='>=' then return cmp>=0 end\n    end\n    error('unsupported operator: '..kind(a)..' '..op..' '..kind(b))\nend\n\n-- ", R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "?"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), " raises an unwind marker that R.catch turns into an early return from\n-- the innermost R.fn call. This keeps ? usable inside short-circuit\n-- expressions, arguments, closures and if-expressions.\nlocal unwind = {}\nfunction R.propagate(v)\n    if R.is(v,'Err') or v==R.None then\n        error({[unwind]=true,value=v},0)\n    end\n    assert(R.is(v,'Ok',1) or R.is(v,'Some',1),'expected Result or Option')\n    return v[1]\nend\nfunction R.catch(fn)\n    return function(...)\n        local ok,value=pcall(fn,...)\n        if ok then return value end\n        if type(value)=='table' and value[unwind] then return value.value end\n        error(value,0)\n    end\nend\nend\n\n-- Higher-level pure Lua standard library used by the implicit Prelude.\ndo\nlocal task_join = R.join\nlocal function kind(v) return type(v)=='table' and v.kind or nil end\nlocal function is_some(v) return R.is(v,'Some',1) end\nlocal function is_ok(v) return R.is(v,'Ok',1) end\nlocal function is_err(v) return R.is(v,'Err',1) end\nlocal function present(v) return is_some(v) or is_ok(v) end\nlocal function message(v)\n    if type(v)=='string' then return v end\n    return R.str(v)\nend\nlocal function order(a,b)\n    if R.numeric(a) and R.numeric(b) then return R.compare(a,b) end\n    if a < b then return -1 end\n    if a > b then return 1 end\n    return 0\nend\nlocal function utf8chars(s)\n    local out = {}\n    local i,n = 1,#s\n    while i <= n do\n        local b = s:byte(i)\n        local width = 1\n        if b >= 240 then width = 4 elseif b >= 224 then width = 3 elseif b >= 192 then width = 2 end\n        if i + width - 1 > n then width = 1 end\n        out[#out+1] = s:sub(i,i+width-1)\n        i = i + width\n    end\n    return out\nend\n\n-- ---- strings ----\nfunction R.split(text, separator)\n    assert(type(text)=='string' and type(separator)=='string','split expects strings')\n    local out = R.list()\n    if separator == '' then\n        out = utf8chars(text)\n        return out\n    end\n    local pos = 1\n    while true do\n        local first,last = text:find(separator,pos,true)\n        if not first then out[#out+1] = text:sub(pos); break end\n        out[#out+1] = text:sub(pos,first-1)\n        pos = last + 1\n    end\n    return out\nend\nfunction R.join(items, separator)\n    if separator == nil then return task_join(items) end\n    assert(type(separator)=='string','join separator must be a string')\n    local parts = {}\n    local i = 0\n    for value in R.iter(items) do\n        i = i + 1\n        parts[i] = type(value)=='string' and value or R.str(value)\n    end\n    return table.concat(parts,separator)\nend\nfunction R.lower(text)\n    assert(type(text)=='string','lower expects a string')\n    return string.lower(text)\nend\nfunction R.upper(text)\n    assert(type(text)=='string','upper expects a string')\n    return string.upper(text)\nend\nfunction R.trim(text)\n    assert(type(text)=='string','trim expects a string')\n    return (text:gsub('^%s+',''):gsub('%s+$',''))\nend\nfunction R.trim_start(text)\n    assert(type(text)=='string','trim_start expects a string')\n    return (text:gsub('^%s+',''))\nend\nfunction R.trim_end(text)\n    assert(type(text)=='string','trim_end expects a string')\n    return (text:gsub('%s+$',''))\nend\nfunction R.starts_with(text,prefix)\n    assert(type(text)=='string' and type(prefix)=='string','starts_with expects strings')\n    return text:sub(1,#prefix) == prefix\nend\nfunction R.ends_with(text,suffix)\n    assert(type(text)=='string' and type(suffix)=='string','ends_with expects strings')\n    return suffix == '' or text:sub(#text-#suffix+1) == suffix\nend\nfunction R.replace(text,old,new)\n    assert(type(text)=='string' and type(old)=='string' and type(new)=='string','replace expects strings')\n    if old == '' then return text end\n    local out,pos = {},1\n    while true do\n        local first,last = text:find(old,pos,true)\n        if not first then out[#out+1] = text:sub(pos); break end\n        out[#out+1] = text:sub(pos,first-1)\n        out[#out+1] = new\n        pos = last + 1\n    end\n    return table.concat(out)\nend\nfunction R.utf8_len(text)\n    assert(type(text)=='string','utf8_len expects a string')\n    return #utf8chars(text)\nend\nfunction R.utf8_chars(text)\n    assert(type(text)=='string','utf8_chars expects a string')\n    local out = R.list()\n    for _,ch in ipairs(utf8chars(text)) do out[#out+1] = ch end\n    return out\nend\nfunction R.utf8_slice(text,first,last)\n    assert(type(text)=='string','utf8_slice expects a string')\n    local chars = utf8chars(text)\n    local i = first and tonumber(R.numberKey(first)) or 0\n    local j = last and tonumber(R.numberKey(last)) or #chars\n    assert(i >= 0 and j >= i and j <= #chars,'utf8_slice out of bounds')\n    local out = {}\n    for p=i+1,j do out[#out+1] = chars[p] end\n    return table.concat(out)\nend\n\n-- ---- Option and Result ----\nfunction R.is_some(v) return is_some(v) end\nfunction R.is_none(v) return v == R.None end\nfunction R.is_ok(v) return is_ok(v) end\nfunction R.is_err(v) return is_err(v) end\nfunction R.ok(v)\n    if is_ok(v) then return R.Some(v[1]) end\n    if is_err(v) then return R.None end\n    if v == R.None or is_some(v) then return v end\n    error('expected Result or Option')\nend\nfunction R.err(v)\n    if is_err(v) then return R.Some(v[1]) end\n    if is_ok(v) then return R.None end\n    error('expected Result')\nend\nfunction R.unwrap(v)\n    if present(v) then return v[1] end\n    if v == R.None then error('called unwrap on None') end\n    if is_err(v) then error('called unwrap on Err: '..R.str(v[1])) end\n    error('expected Option or Result')\nend\nfunction R.unwrap_err(v)\n    if is_err(v) then return v[1] end\n    if is_ok(v) then error('called unwrap_err on Ok: '..R.str(v[1])) end\n    error('expected Result')\nend\nfunction R.expect(v,text)\n    if present(v) then return v[1] end\n    local msg = message(text)\n    if v == R.None then error(msg..': None') end\n    if is_err(v) then error(msg..': '..R.str(v[1])) end\n    error('expected Option or Result')\nend\nfunction R.expect_err(v,text)\n    if is_err(v) then return v[1] end\n    local msg = message(text)\n    if is_ok(v) then error(msg..': Ok('..R.str(v[1])..')') end\n    error('expected Result')\nend\nfunction R.unwrap_or(v,fallback)\n    if present(v) then return v[1] end\n    if v == R.None or is_err(v) then return fallback end\n    error('expected Option or Result')\nend\nfunction R.unwrap_or_else(v,fn)\n    if present(v) then return v[1] end\n    if v == R.None then return fn() end\n    if is_err(v) then return fn(v[1]) end\n    error('expected Option or Result')\nend\nfunction R.map_err(v,fn)\n    if is_err(v) then return R.Err(fn(v[1])) end\n    if is_ok(v) or v == R.None or is_some(v) then return v end\n    error('expected Result or Option')\nend\nfunction R.and_then(v,fn)\n    if v == R.None or is_err(v) then return v end\n    if present(v) then return fn(v[1]) end\n    error('expected Option or Result')\nend\nfunction R.or_else(v,fn)\n    if v == R.None then return fn() end\n    if is_err(v) then return fn(v[1]) end\n    if present(v) then return v end\n    error('expected Option or Result')\nend\nfunction R.option_or(v,fallback)\n    if present(v) then return v end\n    if v == R.None or is_err(v) then return fallback end\n    error('expected Option or Result')\nend\nfunction R.ok_or(v,err)\n    if is_some(v) then return R.Ok(v[1]) end\n    if v == R.None then return R.Err(err) end\n    if is_ok(v) or is_err(v) then return v end\n    error('expected Option or Result')\nend\nfunction R.ok_or_else(v,fn)\n    if is_some(v) then return R.Ok(v[1]) end\n    if v == R.None then return R.Err(fn()) end\n    if is_ok(v) or is_err(v) then return v end\n    error('expected Option or Result')\nend\nfunction R.is_some_and(v,predicate)\n    if not is_some(v) then return false end\n    return predicate(v[1]) == true\nend\nfunction R.is_ok_and(v,predicate)\n    if not is_ok(v) then return false end\n    return predicate(v[1]) == true\nend\nfunction R.inspect(v,fn)\n    if present(v) then fn(v[1]) end\n    return v\nend\nfunction R.map_or(v,fallback,fn)\n    if present(v) then return fn(v[1]) end\n    if v == R.None or is_err(v) then return fallback end\n    error('expected Option or Result')\nend\nfunction R.map_or_else(v,fallback,fn)\n    if present(v) then return fn(v[1]) end\n    if v == R.None then return fallback() end\n    if is_err(v) then return fallback(v[1]) end\n    error('expected Option or Result')\nend\nfunction R.flatten(v)\n    if present(v) then return v[1] end\n    if v == R.None or is_err(v) then return v end\n    error('expected Option or Result')\nend\n\n-- ---- collections ----\nfunction R.flat_map(items,fn)\n    local out = R.list()\n    for value in R.iter(items) do\n        for nested in R.iter(fn(value)) do out[#out+1] = nested end\n    end\n    return out\nend\nfunction R.filter_map(items,fn)\n    local out = R.list()\n    for value in R.iter(items) do\n        local mapped = fn(value)\n        if is_some(mapped) then out[#out+1] = mapped[1] end\n    end\n    return out\nend\nfunction R.partition(items,predicate)\n    local yes,no = R.list(),R.list()\n    for value in R.iter(items) do\n        if predicate(value) then yes[#yes+1] = value else no[#no+1] = value end\n    end\n    return R.tuple(yes,no)\nend\nfunction R.group_by(items,keyfn)\n    local out = R.map('',{})\n    for value in R.iter(items) do\n        local key = keyfn(value)\n        local bucket = R.get(out,key)\n        if bucket == nil then bucket = R.list(); R.set(out,key,bucket) end\n        bucket[#bucket+1] = value\n    end\n    return out\nend\nfunction R.unique(items)\n    local out = R.list()\n    for value in R.iter(items) do\n        local exists = false\n        for _,seen in ipairs(out) do if R.eq(seen,value) then exists = true; break end end\n        if not exists then out[#out+1] = value end\n    end\n    return out\nend\nfunction R.take(items,count)\n    local n = tonumber(R.numberKey(count))\n    assert(n and n >= 0,'take count must be nonnegative')\n    local out, i = R.list(),0\n    for value in R.iter(items) do\n        if i >= n then break end\n        out[#out+1] = value; i = i + 1\n    end\n    return out\nend\nfunction R.skip(items,count)\n    local n = tonumber(R.numberKey(count))\n    assert(n and n >= 0,'skip count must be nonnegative')\n    local out, i = R.list(),0\n    for value in R.iter(items) do\n        if i >= n then out[#out+1] = value end\n        i = i + 1\n    end\n    return out\nend\nfunction R.take_while(items,predicate)\n    local out = R.list()\n    for value in R.iter(items) do\n        if not predicate(value) then break end\n        out[#out+1] = value\n    end\n    return out\nend\nfunction R.skip_while(items,predicate)\n    local out, keeping = R.list(),false\n    for value in R.iter(items) do\n        if not keeping and not predicate(value) then keeping = true end\n        if keeping then out[#out+1] = value end\n    end\n    return out\nend\nfunction R.min_by(items,keyfn)\n    local found,best,bestKey = false,nil,nil\n    for value in R.iter(items) do\n        if not found then\n            found,best,bestKey = true,value,keyfn(value)\n        else\n            local key = keyfn(value)\n            if order(key,bestKey) < 0 then best,bestKey = value,key end\n        end\n    end\n    if not found then return R.None end\n    return R.Some(best)\nend\nfunction R.max_by(items,keyfn)\n    local found,best,bestKey = false,nil,nil\n    for value in R.iter(items) do\n        if not found then\n            found,best,bestKey = true,value,keyfn(value)\n        else\n            local key = keyfn(value)\n            if order(key,bestKey) > 0 then best,bestKey = value,key end\n        end\n    end\n    if not found then return R.None end\n    return R.Some(best)\nend\nfunction R.sort_by(items,keyfn)\n    local out = R.collect(items)\n    local keyed = {}\n    for i,value in ipairs(out) do keyed[i] = {value=value, key=keyfn(value), index=i} end\n    table.sort(keyed,function(a,b)\n        local c = order(a.key,b.key)\n        if c ~= 0 then return c < 0 end\n        return a.index < b.index\n    end)\n    for i,item in ipairs(keyed) do out[i] = item.value end\n    return out\nend\nfunction R.index_of(items,value) return R.find(items,value) end\nfunction R.sum_by(items,fn)\n    local sum = 0\n    for value in R.iter(items) do sum = R.arith('+',sum,fn(value)) end\n    return sum\nend\n\n-- ---- maps ----\nfunction R.entries(m)\n    assert(type(m)=='table' and m.entries,'entries expects a Map')\n    local out = R.list()\n    for tuple in R.iter(m) do out[#out+1] = tuple end\n    return out\nend\nfunction R.has_key(m,key)\n    assert(type(m)=='table' and m.entries,'has_key expects a Map')\n    return R.get(m,key) ~= nil\nend\nfunction R.get_or(m,key,fallback)\n    local value = R.get(m,key)\n    if value == nil then return fallback end\n    return value\nend\nfunction R.merge(a,b)\n    assert(type(a)=='table' and a.entries and type(b)=='table' and b.entries,'merge expects Maps')\n    local name = a.kind == 'Map' and '' or a.kind\n    local out = R.map(name,{})\n    for _,e in ipairs(a.order) do R.set(out,e.key,e.value) end\n    for _,e in ipairs(b.order) do R.set(out,e.key,e.value) end\n    return out\nend\nfunction R.map_values(m,fn)\n    assert(type(m)=='table' and m.entries,'map_values expects a Map')\n    local name = m.kind == 'Map' and '' or m.kind\n    local out = R.map(name,{})\n    for _,e in ipairs(m.order) do R.set(out,e.key,fn(e.value)) end\n    return out\nend\nfunction R.put(m,key,value)\n    assert(type(m)=='table' and m.entries,'put expects a Map')\n    R.set(m,key,value)\n    return m\nend\nfunction R.update(m,key,fn)\n    assert(type(m)=='table' and m.entries,'update expects a Map')\n    local current = R.get(m,key)\n    if current == nil then return m end\n    R.set(m,key,fn(current))\n    return m\nend\n\n-- ---- files, environment and paths ----\nlocal function io_available() return type(io)=='table' and io.open ~= nil end\nfunction R.cli_args()\n    local out = R.list()\n    if type(arg) ~= 'table' then return out end\n    local n = 0\n    for k in pairs(arg) do if type(k)=='number' and k > n then n = k end end\n    for i=1,n do out[#out+1] = tostring(arg[i]) end\n    return out\nend\nfunction R.env(name)\n    assert(type(name)=='string','env expects a variable name')\n    local ok,value = pcall(function() return os.getenv(name) end)\n    if not ok or value == nil then return R.None end\n    return R.Some(value)\nend\nfunction R.read_file(path)\n    assert(type(path)=='string','read_file expects a path')\n    if not io_available() then return R.Err('io library unavailable') end\n    local f,err = io.open(path,'rb')\n    if not f then return R.Err(err or 'cannot open file') end\n    local data = f:read('*a')\n    f:close()\n    if data == nil then return R.Err('cannot read file') end\n    return R.Ok(data)\nend\nfunction R.write_file(path,data)\n    assert(type(path)=='string','write_file expects a path')\n    if type(data) ~= 'string' then data = R.str(data) end\n    if not io_available() then return R.Err('io library unavailable') end\n    local f,err = io.open(path,'wb')\n    if not f then return R.Err(err or 'cannot open file') end\n    local ok,writeErr = f:write(data)\n    f:close()\n    if not ok then return R.Err(writeErr or 'cannot write file') end\n    return R.Ok(true)\nend\nfunction R.read_stdin()\n    if type(io) ~= 'table' or io.read == nil then return R.Err('io library unavailable') end\n    local data = io.read('*a')\n    if data == nil then return R.Err('cannot read stdin') end\n    return R.Ok(data)\nend\nfunction R.exit(code)\n    local n = code and tonumber(R.numberKey(code)) or 0\n    if os and os.exit then os.exit(n) end\n    return R.None\nend\nfunction R.path_join(a,b)\n    assert(type(a)=='string' and type(b)=='string','path_join expects strings')\n    if b:sub(1,1) == '/' or a == '' then return b end\n    if b == '' then return a end\n    if a:sub(-1) == '/' then return a..b end\n    return a..'/'..b\nend\nfunction R.path_dirname(path)\n    assert(type(path)=='string','path_dirname expects a string')\n    local trimmed = path:gsub('/+$','')\n    local i = trimmed:match('^.*()/')\n    if not i then return '.' end\n    if i == 1 then return '/' end\n    return trimmed:sub(1,i-1)\nend\nfunction R.path_basename(path)\n    assert(type(path)=='string','path_basename expects a string')\n    local trimmed = path:gsub('/+$','')\n    return trimmed:match('([^/]*)$') or ''\nend\nfunction R.path_ext(path)\n    assert(type(path)=='string','path_ext expects a string')\n    local base = path:match('([^/]*)$') or ''\n    local dot = base:match('()%.')\n    while dot do\n        local nextDot = base:match('()%.',dot+1)\n        if not nextDot then break end\n        dot = nextDot\n    end\n    if not dot or dot == 1 then return '' end\n    return base:sub(dot)\nend\nlocal function shell_quote(s)\n    return \"'\" .. tostring(s):gsub(\"'\", \"'\\\\''\") .. \"'\"\nend\nlocal function shell_ok(cmd)\n    local ok = os.execute(cmd)\n    return ok == true or ok == 0\nend\nfunction R.cwd()\n    local ok, value = pcall(function() return os.getenv('PWD') end)\n    if ok and type(value) == 'string' and value ~= '' then return value end\n    return '.'\nend\nfunction R.path_exists(path)\n    assert(type(path)=='string','path_exists expects a string')\n    local f = io.open(path,'rb')\n    if f then f:close(); return true end\n    return shell_ok('test -e ' .. shell_quote(path))\nend\nfunction R.make_dir(path)\n    assert(type(path)=='string','make_dir expects a string')\n    if path == '' then return false end\n    return shell_ok('mkdir -p -- ' .. shell_quote(path))\nend\nfunction R.remove_tree(path)\n    assert(type(path)=='string','remove_tree expects a string')\n    if path == '' or path == '/' then return false end\n    return shell_ok('rm -rf -- ' .. shell_quote(path))\nend\nfunction R.list_dir(path)\n    assert(type(path)=='string','list_dir expects a string')\n    local out = R.list()\n    local p = io.popen('find ' .. shell_quote(path) .. \" -mindepth 1 -maxdepth 1 -printf '%f\\\\n' 2>/dev/null\")\n    if not p then return out end\n    local names = {}\n    for line in p:lines() do names[#names+1] = line end\n    p:close()\n    table.sort(names)\n    for i=1,#names do out[i] = names[i] end\n    return out\nend\nfunction R.copy_file(src,dst)\n    assert(type(src)=='string' and type(dst)=='string','copy_file expects paths')\n    local input = io.open(src,'rb')\n    if not input then return R.Err('cannot open ' .. src) end\n    local data = input:read('*a')\n    input:close()\n    return R.write_file(dst, data)\nend\nend\n\n\ndo\nlocal unpack = table.unpack or unpack\nlocal function wrap(lib,name)\n    return function(...)\n        local fn=assert(lib and lib[name], 'Lua library function unavailable: '..name)\n        local args = {...}\n        for i=1,#args do\n            local v=args[i]\n            if type(v)=='table' and R.numeric(v) then\n                args[i]=tonumber(R.numberKey(v))\n            end\n        end\n        local result = fn(unpack(args))\n        if result == nil then return R.None end\n        return result\n    end\nend\nR.Lua = {__module=true}\nR.Lua.string={__module=true}\nR.Lua.string.len=wrap(string,\"len\")\nR.Lua.string.lower=wrap(string,\"lower\")\nR.Lua.string.upper=wrap(string,\"upper\")\nR.Lua.string.reverse=wrap(string,\"reverse\")\nR.Lua.string.sub=wrap(string,\"sub\")\nR.Lua.string.rep=wrap(string,\"rep\")\nR.Lua.string.char=wrap(string,\"char\")\nR.Lua.string.format=wrap(string,\"format\")\nR.Lua.string.find=wrap(string,\"find\")\nR.Lua.string.match=wrap(string,\"match\")\nR.Lua.string.gmatch=wrap(string,\"gmatch\")\nR.Lua.string.gsub=wrap(string,\"gsub\")\nR.Lua.string.byte=wrap(string,\"byte\")\nR.Lua.math={__module=true}\nR.Lua.math.abs=wrap(math,\"abs\")\nR.Lua.math.ceil=wrap(math,\"ceil\")\nR.Lua.math.floor=wrap(math,\"floor\")\nR.Lua.math.sqrt=wrap(math,\"sqrt\")\nR.Lua.math.exp=wrap(math,\"exp\")\nR.Lua.math.log=wrap(math,\"log\")\nR.Lua.math.sin=wrap(math,\"sin\")\nR.Lua.math.cos=wrap(math,\"cos\")\nR.Lua.math.tan=wrap(math,\"tan\")\nR.Lua.math.rad=wrap(math,\"rad\")\nR.Lua.math.deg=wrap(math,\"deg\")\nR.Lua.math.min=wrap(math,\"min\")\nR.Lua.math.max=wrap(math,\"max\")\nR.Lua.math.fmod=wrap(math,\"fmod\")\nR.Lua.math.modf=function(x) local a,c=math.modf(tonumber(R.numberKey(x)) or x); return R.tuple(a,c) end\nR.Lua.math.random=wrap(math,\"random\")\nR.Lua.math.randomseed=wrap(math,\"randomseed\")\nR.Lua.table={__module=true}\nR.Lua.table.concat=wrap(table,\"concat\")\nR.Lua.table.insert=wrap(table,\"insert\")\nR.Lua.table.remove=wrap(table,\"remove\")\nR.Lua.table.sort=wrap(table,\"sort\")\nR.Lua.table.pack=wrap(table,\"pack\")\nR.Lua.os={__module=true}\nR.Lua.os.clock=wrap(os,\"clock\")\nR.Lua.os.time=wrap(os,\"time\")\nR.Lua.os.date=wrap(os,\"date\")\nend\n\n\ndo\n-- R.typed asserts on mismatch and can return false on success.\nfunction R.patternTyped(v,t,G)\n    local ok = pcall(R.typed,v,t,G)\n    return ok\nend\nfunction R.patternShape(v,tag)\n    return not v.entries and (v.tag==true)==tag\nend\nfunction R.patternMap(v,name)\n    return type(v)=='table' and v.entries~=nil and (name=='' or R.is(v,name))\nend\nfunction R.patternList(v,n)\n    return R.is(v,'List') and R.len(v)>=n\nend\nfunction R.patternPrefix(v,p)\n    return type(v)=='string' and v:sub(1,#p)==p\nend\nfunction R.patternAfter(v,p)\n    return v:sub(#p+1)\nend\nfunction R.patternArgs(a,k,names,rest,kw)\n    if not rest and #a>#names then return false end\n    local used={}\n    local count=0\n    for i,name in ipairs(names) do\n        if i<=#a then\n            if name and R.get(k,name)~=nil then return false end\n        else\n            if not name or used[name] or R.get(k,name)==nil then return false end\n            used[name]=true\n            count=count+1\n        end\n    end\n    return kw or count==R.len(k)\nend\nfunction R.patternArg(a,k,i,name)\n    if i<#a then return R.get(a,i) end\n    return R.get(k,name)\nend\nfunction R.patternRest(a,n)\n    local t=R.list()\n    for i=n+1,#a do t[#t+1]=a[i] end\n    return t\nend\nfunction R.patternKeys(k,names)\n    local used,t={},R.map('',{})\n    for _,name in ipairs(names) do if name then used[name]=true end end\n    for _,e in ipairs(k.order) do\n        if not used[e.key] then R.set(t,e.key,e.value) end\n    end\n    return t\nend\nend\n\nlocal P = {}\nP[\"filter\"] = R.fn(\"filter\",assert(R[\"filter\"]),\"Keep the elements for which predicate returns true. Returns a new list in encounter order and leaves the input unchanged.\\n\\nExample: "), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "[1, 2, 3].filter(|n|{n > 1})"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), " returns "), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "[2, 3]"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), ".\")\nP[\"map\"] = R.fn(\"map\",assert(R[\"transform\"]),\"Apply transform to each element and return the results in a new list.\\n\\nExample: "), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "[1, 2].map(|n|{n * 2})"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), " returns "), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), "[2, 4]"), R.dot(R.field(R["Lua"], "string"), "char", v_char, R.num("96"))), ".\")\nP[\"transform\"] = R.fn(\"transform\",assert(R[\"transform\"]),\"Apply a function to each element and collect the results in order.\")\nP[\"size\"] = R.fn(\"size\",assert(R[\"size\"]),\"Count the elements in a collection, entries in a map, or bytes in a string.\")\nP[\"len\"] = R.fn(\"len\",assert(R[\"len\"]),\"Return the number of elements, map entries, or string bytes.\")\nP[\"empty\"] = R.fn(\"empty\",assert(R[\"empty\"]),\"Return true if the collection has no elements.\")\nP[\"all\"] = R.fn(\"all\",assert(R[\"all\"]),\"Return true if every element satisfies predicate. An empty input returns true.\")\nP[\"any\"] = R.fn(\"any\",assert(R[\"any\"]),\"Return true as soon as an element satisfies predicate. An empty input returns false.\")\nP[\"for_each\"] = R.fn(\"for_each\",assert(R[\"for_each\"]),\"Call action once for each element in iteration order.\")\nP[\"sum\"] = R.fn(\"sum\",assert(R[\"sum\"]),\"Add all elements, starting from zero.\")\nP[\"reduce\"] = R.fn(\"reduce\",assert(R[\"reduce\"]),\"Combine elements from left to right. Without an initial value the first element becomes the accumulator.\")\nP[\"fold\"] = R.fn(\"fold\",assert(R[\"fold\"]),\"Start with initial and call combine(accumulator, element) for each element.\")\nP[\"collect\"] = R.fn(\"collect\",assert(R[\"collect\"]),\"Copy an iterable into a new list, consuming an iterator if supplied.\")\nP[\"enumerate\"] = R.fn(\"enumerate\",assert(R[\"enumerate\"]),\"Yield (index, element) pairs. The first index defaults to zero.\")\nP[\"range\"] = R.fn(\"range\",assert(R[\"range\"]),\"Yield numbers up to but excluding stop. Start defaults to zero and step to one. The step must be nonzero.\")\nP[\"zip\"] = R.fn(\"zip\",assert(R[\"zip\"]),\"Pair corresponding elements in order, stopping at the shorter input.\")\nP[\"keys\"] = R.fn(\"keys\",assert(R[\"keys\"]),\"Return the keys in insertion order.\")\nP[\"values\"] = R.fn(\"values\",assert(R[\"values\"]),\"Return the values in key insertion order.\")\nP[\"at\"] = R.fn(\"at\",assert(R[\"at\"]),\"Return the element at a zero-based index. An invalid index raises an error.\")\nP[\"front\"] = R.fn(\"front\",assert(R[\"front\"]),\"Return the first element. An empty list raises an error.\")\nP[\"back\"] = R.fn(\"back\",assert(R[\"back\"]),\"Return the last element. An empty list raises an error.\")\nP[\"capacity\"] = R.fn(\"capacity\",assert(R[\"capacity\"]),\"Return the logical capacity, which is at least the current size.\")\nP[\"reserve\"] = R.fn(\"reserve\",assert(R[\"reserve\"]),\"Raise the logical capacity to at least count without changing the size.\")\nP[\"shrink_to_fit\"] = R.fn(\"shrink_to_fit\",assert(R[\"shrink_to_fit\"]),\"Set the logical capacity to the current size and return the same list.\")\nP[\"insert\"] = R.fn(\"insert\",assert(R[\"insert\"]),\"Insert value before the zero-based index and return the modified list.\")\nP[\"push_back\"] = R.fn(\"push_back\",assert(R[\"push_back\"]),\"Append value in place and return the same list.\")\nP[\"push_front\"] = R.fn(\"push_front\",assert(R[\"push_front\"]),\"Insert value at the beginning and return the modified list.\")\nP[\"push\"] = R.fn(\"push\",assert(R[\"push_back\"]),\"Append value in place. Alias for push_back.\")\nP[\"append\"] = R.fn(\"append\",assert(R[\"push_back\"]),\"Append one value and return the modified list.\")\nP[\"emplace_back\"] = R.fn(\"emplace_back\",assert(R[\"push_back\"]),\"Append one value in place. Alias for push_back.\")\nP[\"remove\"] = R.fn(\"remove\",assert(R[\"remove\"]),\"Remove and return the element at a zero-based index.\")\nP[\"pop_back\"] = R.fn(\"pop_back\",assert(R[\"pop_back\"]),\"Remove and return the last element. An empty list raises an error.\")\nP[\"pop_front\"] = R.fn(\"pop_front\",assert(R[\"pop_front\"]),\"Remove and return the first element. An empty list raises an error.\")\nP[\"pop\"] = R.fn(\"pop\",assert(R[\"pop_back\"]),\"Remove and return the last element. Alias for pop_back.\")\nP[\"erase\"] = R.fn(\"erase\",assert(R[\"erase\"]),\"Remove a key or index, or erase the half-open interval [start, stop) in place.\")\nP[\"clear\"] = R.fn(\"clear\",assert(R[\"clear\"]),\"Remove all elements or entries and return the same collection.\")\nP[\"resize\"] = R.fn(\"resize\",assert(R[\"resize\"]),\"Change the list size in place. New positions hold fill, defaulting to None.\")\nP[\"extend\"] = R.fn(\"extend\",assert(R[\"extend\"]),\"Append every element of other and return the modified list.\")\nP[\"assign\"] = R.fn(\"assign\",assert(R[\"listAssign\"]),\"Replace the contents with elements from another iterable or count copies of value.\")\nP[\"slice\"] = R.fn(\"slice\",assert(R[\"slice\"]),\"Copy elements from start inclusive to stop exclusive. Omitted bounds default to zero and the list size.\")\nP[\"swap\"] = R.fn(\"swap\",assert(R[\"swap\"]),\"Exchange the contents of two lists or swap two indexed elements in place.\")\nP[\"reverse\"] = R.fn(\"reverse\",assert(R[\"reverse\"]),\"Reverse the list in place and return it.\")\nP[\"sort\"] = R.fn(\"sort\",assert(R[\"sort\"]),\"Sort the list in place. An optional comparator returns true when its first argument belongs before its second.\")\nP[\"sorted\"] = R.fn(\"sorted\",assert(R[\"sorted\"]),\"Return a sorted copy without changing the input. The optional comparator must not block.\")\nP[\"find_if\"] = R.fn(\"find_if\",assert(R[\"find_if\"]),\"Return the zero-based index of the first matching element, or -1 if none matches.\")\nP[\"find\"] = R.fn(\"find\",assert(R[\"find\"]),\"Return the first zero-based index of value, or -1 if absent.\")\nP[\"contains\"] = R.fn(\"contains\",assert(R[\"contains\"]),\"Test whether the collection contains value. For maps this tests key membership.\")\nP[\"count\"] = R.fn(\"count\",assert(R[\"count\"]),\"Count the elements equal to value.\")\nP[\"split\"] = R.fn(\"split\",assert(R[\"split\"]),\"Split text by a literal separator. An empty separator splits into UTF-8 characters.\")\nP[\"join\"] = R.fn(\"join\",assert(R[\"join\"]),\"Join values with a separator. With one task argument, wait for the spawned task.\")\nP[\"lower\"] = R.fn(\"lower\",assert(R[\"lower\"]),\"Convert ASCII letters to lowercase.\")\nP[\"upper\"] = R.fn(\"upper\",assert(R[\"upper\"]),\"Convert ASCII letters to uppercase.\")\nP[\"trim\"] = R.fn(\"trim\",assert(R[\"trim\"]),\"Remove leading and trailing whitespace.\")\nP[\"trim_start\"] = R.fn(\"trim_start\",assert(R[\"trim_start\"]),\"Remove leading whitespace.\")\nP[\"trim_end\"] = R.fn(\"trim_end\",assert(R[\"trim_end\"]),\"Remove trailing whitespace.\")\nP[\"starts_with\"] = R.fn(\"starts_with\",assert(R[\"starts_with\"]),\"Return true when text starts with prefix.\")\nP[\"ends_with\"] = R.fn(\"ends_with\",assert(R[\"ends_with\"]),\"Return true when text ends with suffix.\")\nP[\"replace\"] = R.fn(\"replace\",assert(R[\"replace\"]),\"Replace every plain occurrence of old with new.\")\nP[\"utf8_len\"] = R.fn(\"utf8_len\",assert(R[\"utf8_len\"]),\"Count Unicode code points in text.\")\nP[\"utf8_chars\"] = R.fn(\"utf8_chars\",assert(R[\"utf8_chars\"]),\"Split text into single UTF-8 characters.\")\nP[\"utf8_slice\"] = R.fn(\"utf8_slice\",assert(R[\"utf8_slice\"]),\"Extract a zero-based half-open slice by Unicode code points.\")\nP[\"is_some\"] = R.fn(\"is_some\",assert(R[\"is_some\"]),\"Return true when value is Some.\")\nP[\"is_none\"] = R.fn(\"is_none\",assert(R[\"is_none\"]),\"Return true when value is None.\")\nP[\"is_ok\"] = R.fn(\"is_ok\",assert(R[\"is_ok\"]),\"Return true when value is Ok.\")\nP[\"is_err\"] = R.fn(\"is_err\",assert(R[\"is_err\"]),\"Return true when value is Err.\")\nP[\"ok\"] = R.fn(\"ok\",assert(R[\"ok\"]),\"Convert a Result to Option: Ok(x) becomes Some(x), Err becomes None.\")\nP[\"err\"] = R.fn(\"err\",assert(R[\"err\"]),\"Convert a Result to Option: Err(e) becomes Some(e), Ok becomes None.\")\nP[\"unwrap\"] = R.fn(\"unwrap\",assert(R[\"unwrap\"]),\"Unwrap Ok or Some, raising an error for Err or None.\")\nP[\"unwrap_err\"] = R.fn(\"unwrap_err\",assert(R[\"unwrap_err\"]),\"Unwrap the error of Err, raising an error for Ok.\")\nP[\"expect\"] = R.fn(\"expect\",assert(R[\"expect\"]),\"Unwrap Ok or Some, raising message with the failing value otherwise.\")\nP[\"expect_err\"] = R.fn(\"expect_err\",assert(R[\"expect_err\"]),\"Unwrap Err, raising message with Ok otherwise.\")\nP[\"unwrap_or\"] = R.fn(\"unwrap_or\",assert(R[\"unwrap_or\"]),\"Return the contained value, or fallback for Err and None.\")\nP[\"unwrap_or_else\"] = R.fn(\"unwrap_or_else\",assert(R[\"unwrap_or_else\"]),\"Return the contained value, or call fallback lazily for Err or None.\")\nP[\"map_err\"] = R.fn(\"map_err\",assert(R[\"map_err\"]),\"Transform an Err value, leaving Ok and Option values unchanged.\")\nP[\"and_then\"] = R.fn(\"and_then\",assert(R[\"and_then\"]),\"Chain Option or Result computations without nested matching.\")\nP[\"or_else\"] = R.fn(\"or_else\",assert(R[\"or_else\"]),\"Return the value when present, otherwise call a fallback producing a value.\")\nP[\"or\"] = R.fn(\"or\",assert(R[\"option_or\"]),\"Return the value when present, otherwise return the fallback value.\")\nP[\"ok_or\"] = R.fn(\"ok_or\",assert(R[\"ok_or\"]),\"Convert None to Err(err) and Some(x) to Ok(x).\")\nP[\"ok_or_else\"] = R.fn(\"ok_or_else\",assert(R[\"ok_or_else\"]),\"Convert None to Err(fallback()) and Some(x) to Ok(x).\")\nP[\"is_some_and\"] = R.fn(\"is_some_and\",assert(R[\"is_some_and\"]),\"Return true when Some exists and satisfies predicate.\")\nP[\"is_ok_and\"] = R.fn(\"is_ok_and\",assert(R[\"is_ok_and\"]),\"Return true when Ok exists and satisfies predicate.\")\nP[\"inspect\"] = R.fn(\"inspect\",assert(R[\"inspect\"]),\"Call action on the contained value when present and return the original value.\")\nP[\"map_or\"] = R.fn(\"map_or\",assert(R[\"map_or\"]),\"Map or return a default value when Err or None.\")\nP[\"map_or_else\"] = R.fn(\"map_or_else\",assert(R[\"map_or_else\"]),\"Map or call a lazy default function when Err or None.\")\nP[\"flatten\"] = R.fn(\"flatten\",assert(R[\"flatten\"]),\"Flatten a nested Option or Result by one level.\")\nP[\"flat_map\"] = R.fn(\"flat_map\",assert(R[\"flat_map\"]),\"Map each element to an iterable and concatenate the results.\")\nP[\"filter_map\"] = R.fn(\"filter_map\",assert(R[\"filter_map\"]),\"Map elements and keep only Some results.\")\nP[\"partition\"] = R.fn(\"partition\",assert(R[\"partition\"]),\"Split elements into a tuple of passing and failing lists.\")\nP[\"group_by\"] = R.fn(\"group_by\",assert(R[\"group_by\"]),\"Group elements into a Map keyed by the result of key.\")\nP[\"unique\"] = R.fn(\"unique\",assert(R[\"unique\"]),\"Remove duplicate elements while preserving first occurrence order.\")\nP[\"take\"] = R.fn(\"take\",assert(R[\"take\"]),\"Return at most count elements from the front.\")\nP[\"skip\"] = R.fn(\"skip\",assert(R[\"skip\"]),\"Return elements after skipping the first count.\")\nP[\"take_while\"] = R.fn(\"take_while\",assert(R[\"take_while\"]),\"Take elements while predicate is true.\")\nP[\"skip_while\"] = R.fn(\"skip_while\",assert(R[\"skip_while\"]),\"Skip elements while predicate is true, then keep the rest.\")\nP[\"min_by\"] = R.fn(\"min_by\",assert(R[\"min_by\"]),\"Return Some(element) with the smallest key, or None when empty.\")\nP[\"max_by\"] = R.fn(\"max_by\",assert(R[\"max_by\"]),\"Return Some(element) with the largest key, or None when empty.\")\nP[\"sort_by\"] = R.fn(\"sort_by\",assert(R[\"sort_by\"]),\"Return a copy sorted by the key returned from keyfn.\")\nP[\"index_of\"] = R.fn(\"index_of\",assert(R[\"index_of\"]),\"Return the zero-based index of value, or -1 when absent.\")\nP[\"sum_by\"] = R.fn(\"sum_by\",assert(R[\"sum_by\"]),\"Sum values produced by fn for every element.\")\nP[\"entries\"] = R.fn(\"entries\",assert(R[\"entries\"]),\"Return key-value pairs in insertion order.\")\nP[\"has_key\"] = R.fn(\"has_key\",assert(R[\"has_key\"]),\"Return true when key exists in the map.\")\nP[\"get_or\"] = R.fn(\"get_or\",assert(R[\"get_or\"]),\"Return the value for key, or fallback when the key is absent.\")\nP[\"merge\"] = R.fn(\"merge\",assert(R[\"merge\"]),\"Return a new map containing entries of left and right; right wins on duplicates.\")\nP[\"map_values\"] = R.fn(\"map_values\",assert(R[\"map_values\"]),\"Return a new map with transform applied to each entry value.\")\nP[\"put\"] = R.fn(\"put\",assert(R[\"put\"]),\"Set a key in place and return the map.\")\nP[\"update\"] = R.fn(\"update\",assert(R[\"update\"]),\"Replace an existing value with transform(value) and return the map.\")\nP[\"abs\"] = R.fn(\"abs\",assert(R[\"abs\"]),\"Return the absolute value.\")\nP[\"min\"] = R.fn(\"min\",assert(R[\"min\"]),\"Return the smaller of two numbers.\")\nP[\"max\"] = R.fn(\"max\",assert(R[\"max\"]),\"Return the larger of two numbers.\")\nP[\"clamp\"] = R.fn(\"clamp\",assert(R[\"clamp\"]),\"Clamp x into the inclusive range [low, high].\")\nP[\"floor\"] = R.fn(\"floor\",assert(R[\"floor\"]),\"Round down to an integer.\")\nP[\"ceil\"] = R.fn(\"ceil\",assert(R[\"ceil\"]),\"Round up to an integer.\")\nP[\"round\"] = R.fn(\"round\",assert(R[\"round\"]),\"Round to the nearest integer, halves away from zero.\")\nP[\"gcd\"] = R.fn(\"gcd\",assert(R[\"gcd\"]),\"Return the greatest common divisor of two integers.\")\nP[\"divmod\"] = R.fn(\"divmod\",assert(R[\"divmod\"]),\"Return the integer quotient and remainder as a tuple.\")\nP[\"parse_int\"] = R.fn(\"parse_int\",assert(R[\"parse_int\"]),\"Parse a decimal integer, returning None when invalid.\")\nP[\"parse_decimal\"] = R.fn(\"parse_decimal\",assert(R[\"parse_decimal\"]),\"Parse a decimal number, returning None when invalid.\")\nP[\"sqrt\"] = R.fn(\"sqrt\",assert(R[\"sqrt\"]),\"Return the square root with high-precision decimal iteration.\")\nP[\"pow\"] = R.fn(\"pow\",assert(R[\"pow\"]),\"Raise x to an integer power.\")\nP[\"random\"] = R.fn(\"random\",assert(R[\"random\"]),\"Return a random decimal in [0, 1).\")\nP[\"random_int\"] = R.fn(\"random_int\",assert(R[\"random_int\"]),\"Return a random integer in [low, high].\")\nP[\"random_seed\"] = R.fn(\"random_seed\",assert(R[\"random_seed\"]),\"Seed the pseudo-random generator.\")\nP[\"cli_args\"] = R.fn(\"cli_args\",assert(R[\"cli_args\"]),\"Return command line arguments as a list of strings.\")\nP[\"env\"] = R.fn(\"env\",assert(R[\"env\"]),\"Read an environment variable as Option'Str.\")\nP[\"read_file\"] = R.fn(\"read_file\",assert(R[\"read_file\"]),\"Read a whole file as Result'Str'Str.\")\nP[\"write_file\"] = R.fn(\"write_file\",assert(R[\"write_file\"]),\"Write text to a file, returning Ok(true) or Err(message).\")\nP[\"read_stdin\"] = R.fn(\"read_stdin\",assert(R[\"read_stdin\"]),\"Read all of standard input as Result'Str'Str.\")\nP[\"exit\"] = R.fn(\"exit\",assert(R[\"exit\"]),\"Exit the process with an integer status code.\")\nP[\"path_join\"] = R.fn(\"path_join\",assert(R[\"path_join\"]),\"Join two path segments.\")\nP[\"path_dirname\"] = R.fn(\"path_dirname\",assert(R[\"path_dirname\"]),\"Return the directory portion of a path.\")\nP[\"path_basename\"] = R.fn(\"path_basename\",assert(R[\"path_basename\"]),\"Return the final component of a path.\")\nP[\"path_ext\"] = R.fn(\"path_ext\",assert(R[\"path_ext\"]),\"Return the final extension including the dot, or an empty string.\")\n\n\n") end
             do return R.None end
         end
     end
     error("no matching clause for runtime_bundle")
 end)
-    _mod6["runtime_bundle"] = _fn186
+    _mod6["runtime_bundle"] = _fn193
 end
 do
     _mod7 = {__module=true}
-    local _fn187
-    local _fn188
-    local _fn189
-    local _fn190
-    local _fn191
-    local _fn192
-    local _fn193
     local _fn194
     local _fn195
     local _fn196
@@ -8500,7 +8730,34 @@ do
     local _fn199
     local _fn200
     local _fn201
-_fn187 = R.fn("proj_starts_with", function(...) local A,K=R.args(...)
+    local _fn202
+    local _fn203
+    local _fn204
+    local _fn205
+    local _fn206
+    local _fn207
+    local _fn208
+    local _fn209
+    local _fn210
+    local _fn211
+    local _fn212
+    local _fn213
+    local _fn214
+    local _fn215
+    local _fn216
+    local _fn217
+    local _fn218
+    local _fn219
+    local _fn220
+    local _fn221
+    local _fn222
+    local _fn223
+    local _fn224
+    local _fn225
+    local _fn226
+    local _fn227
+    local _fn228
+_fn194 = R.fn("proj_starts_with", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s", "prefix"},false,false) then
@@ -8512,8 +8769,27 @@ _fn187 = R.fn("proj_starts_with", function(...) local A,K=R.args(...)
     end
     error("no matching clause for proj_starts_with")
 end)
-    _mod7["proj_starts_with"] = _fn187
-_fn188 = R.fn("proj_trim", function(...) local A,K=R.args(...)
+    _mod7["proj_starts_with"] = _fn194
+_fn195 = R.fn("proj_name_in_list", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"items", "want"},false,false) then
+            local v_items = R.patternArg(A,K,0, "items")
+            local v_want = R.patternArg(A,K,1, "want")
+            for _item in R.iter(v_items) do
+                local v_item = _item
+                if R.bin("==", v_item, v_want) then
+                    do return true end
+                end
+            end
+            do return false end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_name_in_list")
+end)
+    _mod7["proj_name_in_list"] = _fn195
+_fn196 = R.fn("proj_trim", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -8535,8 +8811,8 @@ _fn188 = R.fn("proj_trim", function(...) local A,K=R.args(...)
     end
     error("no matching clause for proj_trim")
 end)
-    _mod7["proj_trim"] = _fn188
-_fn189 = R.fn("proj_split_lines", function(...) local A,K=R.args(...)
+    _mod7["proj_trim"] = _fn196
+_fn197 = R.fn("proj_split_lines", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src"},false,false) then
@@ -8565,8 +8841,8 @@ _fn189 = R.fn("proj_split_lines", function(...) local A,K=R.args(...)
     end
     error("no matching clause for proj_split_lines")
 end)
-    _mod7["proj_split_lines"] = _fn189
-_fn190 = R.fn("proj_find_byte", function(...) local A,K=R.args(...)
+    _mod7["proj_split_lines"] = _fn197
+_fn198 = R.fn("proj_find_byte", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s", "target", "from"},false,false) then
@@ -8587,8 +8863,8 @@ _fn190 = R.fn("proj_find_byte", function(...) local A,K=R.args(...)
     end
     error("no matching clause for proj_find_byte")
 end)
-    _mod7["proj_find_byte"] = _fn190
-_fn191 = R.fn("proj_find_sub", function(...) local A,K=R.args(...)
+    _mod7["proj_find_byte"] = _fn198
+_fn199 = R.fn("proj_find_sub", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s", "needle"},false,false) then
@@ -8612,17 +8888,17 @@ _fn191 = R.fn("proj_find_sub", function(...) local A,K=R.args(...)
     end
     error("no matching clause for proj_find_sub")
 end)
-    _mod7["proj_find_sub"] = _fn191
-_fn192 = R.fn("proj_quoted", function(...) local A,K=R.args(...)
+    _mod7["proj_find_sub"] = _fn199
+_fn200 = R.fn("proj_quoted", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
             local v_s = R.patternArg(A,K,0, "s")
-            local v_open_at = R.call(_fn190, v_s, R.num("34"), R.num("1"))
+            local v_open_at = R.call(_fn198, v_s, R.num("34"), R.num("1"))
             if R.bin("<", v_open_at, R.num("0")) then
                 do return "" end
             end
-            local v_close_at = R.call(_fn190, v_s, R.num("34"), R.bin("+", v_open_at, R.num("1")))
+            local v_close_at = R.call(_fn198, v_s, R.num("34"), R.bin("+", v_open_at, R.num("1")))
             if R.bin("<", v_close_at, R.num("0")) then
                 do return "" end
             end
@@ -8632,8 +8908,8 @@ _fn192 = R.fn("proj_quoted", function(...) local A,K=R.args(...)
     end
     error("no matching clause for proj_quoted")
 end)
-    _mod7["proj_quoted"] = _fn192
-_fn193 = R.fn("proj_all_quoted", function(...) local A,K=R.args(...)
+    _mod7["proj_quoted"] = _fn200
+_fn201 = R.fn("proj_all_quoted", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -8643,7 +8919,7 @@ _fn193 = R.fn("proj_all_quoted", function(...) local A,K=R.args(...)
             local v_n = R.call(P["len"], v_s)
             while R.bin("<=", v_i, v_n) do
                 if R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_i), R.num("34")) then
-                    local v_close_at = R.call(_fn190, v_s, R.num("34"), R.bin("+", v_i, R.num("1")))
+                    local v_close_at = R.call(_fn198, v_s, R.num("34"), R.bin("+", v_i, R.num("1")))
                     if R.bin("<", v_close_at, R.num("0")) then
                         do return v_out end
                     end
@@ -8659,30 +8935,30 @@ _fn193 = R.fn("proj_all_quoted", function(...) local A,K=R.args(...)
     end
     error("no matching clause for proj_all_quoted")
 end)
-    _mod7["proj_all_quoted"] = _fn193
-_fn194 = R.fn("proj_attr", function(...) local A,K=R.args(...)
+    _mod7["proj_all_quoted"] = _fn201
+_fn202 = R.fn("proj_attr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"rest", "key"},false,false) then
             local v_rest = R.patternArg(A,K,0, "rest")
             local v_key = R.patternArg(A,K,1, "key")
-            local v_pos = R.call(_fn191, v_rest, v_key)
+            local v_pos = R.call(_fn199, v_rest, v_key)
             if R.bin("<", v_pos, R.num("0")) then
                 do return "" end
             end
             local v_tail = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_rest, R.bin("+", v_pos, R.call(P["len"], v_key)), R.call(P["len"], v_rest))
-            local v_eq = R.call(_fn190, v_tail, R.num("61"), R.num("1"))
+            local v_eq = R.call(_fn198, v_tail, R.num("61"), R.num("1"))
             if R.bin("<", v_eq, R.num("0")) then
                 do return "" end
             end
-            do return R.call(_fn192, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_tail, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_tail))) end
+            do return R.call(_fn200, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_tail, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_tail))) end
             do return R.None end
         end
     end
     error("no matching clause for proj_attr")
 end)
-    _mod7["proj_attr"] = _fn194
-_fn195 = R.fn("parse_manifest", function(...) local A,K=R.args(...)
+    _mod7["proj_attr"] = _fn202
+_fn203 = R.fn("parse_manifest", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src"},false,false) then
@@ -8692,42 +8968,42 @@ _fn195 = R.fn("parse_manifest", function(...) local A,K=R.args(...)
             local v_replaces = R.list()
             local v_members = R.list()
             local v_section = ""
-            for _item in R.iter(R.call(_fn189, v_src)) do
+            for _item in R.iter(R.call(_fn197, v_src)) do
                 local v_raw = _item
-                local v_line = R.call(_fn188, v_raw)
+                local v_line = R.call(_fn196, v_raw)
                 if R.bin("==", R.call(P["len"], v_line), R.num("0")) then
                     do local unused = R.None end
                 elseif R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.num("1")), "#") then
                     do local unused = R.None end
                 elseif R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.num("1")), "[") then
-                    local v_close_at = R.call(_fn190, v_line, R.num("93"), R.num("2"))
+                    local v_close_at = R.call(_fn198, v_line, R.num("93"), R.num("2"))
                     if R.bin(">", v_close_at, R.num("0")) then
-                        v_section = R.call(_fn188, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("2"), R.bin("-", v_close_at, R.num("1"))))
+                        v_section = R.call(_fn196, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("2"), R.bin("-", v_close_at, R.num("1"))))
                     end
-                elseif R.call(_fn187, v_line, "module") then
-                    local v_eq = R.call(_fn190, v_line, R.num("61"), R.num("1"))
+                elseif R.call(_fn194, v_line, "module") then
+                    local v_eq = R.call(_fn198, v_line, R.num("61"), R.num("1"))
                     if R.bin(">", v_eq, R.num("0")) then
-                        v_module_name = R.call(_fn192, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))
+                        v_module_name = R.call(_fn200, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))
                     end
                 elseif R.bin("==", v_section, "dependencies") then
-                    local v_eq = R.call(_fn190, v_line, R.num("61"), R.num("1"))
+                    local v_eq = R.call(_fn198, v_line, R.num("61"), R.num("1"))
                     if R.bin(">", v_eq, R.num("0")) then
-                        local v_alias = R.call(_fn188, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.bin("-", v_eq, R.num("1"))))
+                        local v_alias = R.call(_fn196, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.bin("-", v_eq, R.num("1"))))
                         local v_rest = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line))
-                        do local unused = R.call(P["push_back"], v_deps, R.list(v_alias, R.call(_fn194, v_rest, "git"), R.call(_fn194, v_rest, "version"), R.call(_fn194, v_rest, "kind"), R.call(_fn194, v_rest, "entry"))) end
+                        do local unused = R.call(P["push_back"], v_deps, R.list(v_alias, R.call(_fn202, v_rest, "git"), R.call(_fn202, v_rest, "version"), R.call(_fn202, v_rest, "kind"), R.call(_fn202, v_rest, "entry"))) end
                     end
                 elseif R.bin("==", v_section, "replace") then
-                    local v_eq = R.call(_fn190, v_line, R.num("61"), R.num("1"))
+                    local v_eq = R.call(_fn198, v_line, R.num("61"), R.num("1"))
                     if R.bin(">", v_eq, R.num("0")) then
-                        local v_repo = R.call(_fn192, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.bin("-", v_eq, R.num("1"))))
-                        local v_local_path = R.call(_fn192, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))
+                        local v_repo = R.call(_fn200, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.bin("-", v_eq, R.num("1"))))
+                        local v_local_path = R.call(_fn200, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))
                         do local unused = R.call(P["push_back"], v_replaces, R.list(v_repo, v_local_path)) end
                     end
                 elseif R.bin("==", v_section, "workspace") then
-                    if R.call(_fn187, v_line, "members") then
-                        local v_eq = R.call(_fn190, v_line, R.num("61"), R.num("1"))
+                    if R.call(_fn194, v_line, "members") then
+                        local v_eq = R.call(_fn198, v_line, R.num("61"), R.num("1"))
                         if R.bin(">", v_eq, R.num("0")) then
-                            for _item in R.iter(R.call(_fn193, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))) do
+                            for _item in R.iter(R.call(_fn201, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))) do
                                 local v_member = _item
                                 do local unused = R.call(P["push_back"], v_members, v_member) end
                             end
@@ -8741,8 +9017,8 @@ _fn195 = R.fn("parse_manifest", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_manifest")
 end)
-    _mod7["parse_manifest"] = _fn195
-_fn196 = R.fn("project_manifest", function(...) local A,K=R.args(...)
+    _mod7["parse_manifest"] = _fn203
+_fn204 = R.fn("project_manifest", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root"},false,false) then
@@ -8751,14 +9027,14 @@ _fn196 = R.fn("project_manifest", function(...) local A,K=R.args(...)
             if R.call(P["is_err"], v_res) then
                 do return R.list() end
             end
-            do return R.call(_fn195, R.call(P["unwrap"], v_res)) end
+            do return R.call(_fn203, R.call(P["unwrap"], v_res)) end
             do return R.None end
         end
     end
     error("no matching clause for project_manifest")
 end)
-    _mod7["project_manifest"] = _fn196
-_fn197 = R.fn("project_is_dir", function(...) local A,K=R.args(...)
+    _mod7["project_manifest"] = _fn204
+_fn205 = R.fn("project_is_dir", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"path"},false,false) then
@@ -8769,8 +9045,8 @@ _fn197 = R.fn("project_is_dir", function(...) local A,K=R.args(...)
     end
     error("no matching clause for project_is_dir")
 end)
-    _mod7["project_is_dir"] = _fn197
-_fn198 = R.fn("project_entry_source", function(...) local A,K=R.args(...)
+    _mod7["project_is_dir"] = _fn205
+_fn206 = R.fn("project_entry_source", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root"},false,false) then
@@ -8793,8 +9069,8 @@ _fn198 = R.fn("project_entry_source", function(...) local A,K=R.args(...)
     end
     error("no matching clause for project_entry_source")
 end)
-    _mod7["project_entry_source"] = _fn198
-_fn199 = R.fn("project_lookup_local", function(...) local A,K=R.args(...)
+    _mod7["project_entry_source"] = _fn206
+_fn207 = R.fn("project_lookup_local", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"local_dirs", "repo"},false,false) then
@@ -8813,14 +9089,16 @@ _fn199 = R.fn("project_lookup_local", function(...) local A,K=R.args(...)
     end
     error("no matching clause for project_lookup_local")
 end)
-    _mod7["project_lookup_local"] = _fn199
-_fn200 = R.fn("project_parse_units", function(...) local A,K=R.args(...)
+    _mod7["project_lookup_local"] = _fn207
+_fn208 = R.fn("project_parse_units", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src", "dir", "ctx"},false,false) then
             local v_src = R.patternArg(A,K,0, "src")
             local v_dir = R.patternArg(A,K,1, "dir")
             local v_ctx = R.patternArg(A,K,2, "ctx")
+            do local unused = R.call(R.field(_mod1, "set_lex_file"), R.bin("+", v_dir, "/lib.simp")) end
+            do local unused = R.call(R.field(_mod2, "set_source_file"), R.bin("+", v_dir, "/lib.simp")) end
             local v_toks = R.call(R.field(_mod1, "lex"), v_src)
             local v_ps = R.list(v_toks, R.num("0"), false, R.list())
             local v_stmts = R.call(R.field(_mod2, "parse_program"), v_ps)
@@ -8831,19 +9109,18 @@ _fn200 = R.fn("project_parse_units", function(...) local A,K=R.args(...)
     end
     error("no matching clause for project_parse_units")
 end)
-    _mod7["project_parse_units"] = _fn200
-_fn201 = R.fn("project_load_packages", function(...) local A,K=R.args(...)
+    _mod7["project_parse_units"] = _fn208
+_fn209 = R.fn("project_local_dirs", function(...) local A,K=R.args(...)
     do
         local G={}
-        if R.patternArgs(A,K,{"root", "manifest", "ctx"},false,false) then
+        if R.patternArgs(A,K,{"root", "manifest"},false,false) then
             local v_root = R.patternArg(A,K,0, "root")
             local v_manifest = R.patternArg(A,K,1, "manifest")
-            local v_ctx = R.patternArg(A,K,2, "ctx")
             local v_local_dirs = R.list()
             for _item in R.iter(R.get(v_manifest, R.num("3"))) do
                 local v_member = _item
                 local v_mdir = R.bin("+", R.bin("+", v_root, "/"), v_member)
-                local v_mm = R.call(_fn196, v_mdir)
+                local v_mm = R.call(_fn204, v_mdir)
                 if (R.bin(">", R.call(P["len"], v_mm), R.num("0")) and R.bin("!=", R.get(v_mm, R.num("0")), "")) then
                     do local unused = R.call(P["push_back"], v_local_dirs, R.list(R.get(v_mm, R.num("0")), v_mdir)) end
                 end
@@ -8852,6 +9129,21 @@ _fn201 = R.fn("project_load_packages", function(...) local A,K=R.args(...)
                 local v_pair = _item
                 do local unused = R.call(P["push_back"], v_local_dirs, R.list(R.get(v_pair, R.num("0")), R.bin("+", R.bin("+", v_root, "/"), R.get(v_pair, R.num("1"))))) end
             end
+            do return v_local_dirs end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_local_dirs")
+end)
+    _mod7["project_local_dirs"] = _fn209
+_fn210 = R.fn("project_load_packages", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "manifest", "ctx"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_manifest = R.patternArg(A,K,1, "manifest")
+            local v_ctx = R.patternArg(A,K,2, "ctx")
+            local v_local_dirs = R.call(_fn209, v_root, v_manifest)
             local v_pkg_units = R.list()
             for _item in R.iter(R.get(v_manifest, R.num("1"))) do
                 local v_dep = _item
@@ -8861,7 +9153,7 @@ _fn201 = R.fn("project_load_packages", function(...) local A,K=R.args(...)
                 if (R.bin("==", v_kind, "lua") or R.bin("==", v_kind, "c")) then
                     do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", R.bin("+", "dependency ", v_alias), " requires foreign build support")) end
                 end
-                local v_dir = R.call(_fn199, v_local_dirs, v_repo)
+                local v_dir = R.call(_fn207, v_local_dirs, v_repo)
                 if R.bin("==", v_dir, "") then
                     do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", R.bin("+", "dependency ", v_repo), " is not available locally")) end
                 end
@@ -8874,8 +9166,8 @@ _fn201 = R.fn("project_load_packages", function(...) local A,K=R.args(...)
             end
             for _item in R.iter(v_pkg_units) do
                 local v_pkg = _item
-                local v_stmts = R.call(_fn200, R.get(v_pkg, R.num("2")), R.get(v_pkg, R.num("1")), v_ctx)
-                do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("3")), R.list(R.get(v_pkg, R.num("0")), v_stmts)) end
+                local v_stmts = R.call(_fn208, R.get(v_pkg, R.num("2")), R.get(v_pkg, R.num("1")), v_ctx)
+                do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("3")), R.list(R.get(v_pkg, R.num("0")), v_stmts, R.get(v_pkg, R.num("2")))) end
             end
             do return R.None end
             do return R.None end
@@ -8883,7 +9175,645 @@ _fn201 = R.fn("project_load_packages", function(...) local A,K=R.args(...)
     end
     error("no matching clause for project_load_packages")
 end)
-    _mod7["project_load_packages"] = _fn201
+    _mod7["project_load_packages"] = _fn210
+_fn211 = R.fn("proj_hex32", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"n"},false,false) then
+            local v_n = R.patternArg(A,K,0, "n")
+            local v_out = ""
+            local v_i = R.num("0")
+            while R.bin("<", v_i, R.num("8")) do
+                local v_d = R.bin("%", v_n, R.num("16"))
+                v_out = R.bin("+", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, "0123456789abcdef", R.bin("+", v_d, R.num("1")), R.bin("+", v_d, R.num("1"))), v_out)
+                v_n = R.bin("/", R.bin("-", v_n, v_d), R.num("16"))
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return v_out end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_hex32")
+end)
+    _mod7["proj_hex32"] = _fn211
+_fn212 = R.fn("proj_hash_text", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            local v_h = R.num("5381")
+            local v_i = R.num("1")
+            local v_n = R.call(P["len"], v_s)
+            while R.bin("<=", v_i, v_n) do
+                v_h = R.bin("%", R.bin("+", R.bin("*", v_h, R.num("33")), R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_i)), R.num("2147483648"))
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return R.call(_fn211, v_h) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_hash_text")
+end)
+    _mod7["proj_hash_text"] = _fn212
+_fn213 = R.fn("proj_sorted_strings", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"items"},false,false) then
+            local v_items = R.patternArg(A,K,0, "items")
+            local v_rest = R.list()
+            for _item in R.iter(v_items) do
+                local v_item = _item
+                do local unused = R.call(P["push_back"], v_rest, v_item) end
+            end
+            local v_out = R.list()
+            while R.bin(">", R.call(P["len"], v_rest), R.num("0")) do
+                local v_min_i = R.num("0")
+                local v_i = R.num("1")
+                while R.bin("<", v_i, R.call(P["len"], v_rest)) do
+                    if R.bin("<", R.get(v_rest, v_i), R.get(v_rest, v_min_i)) then
+                        v_min_i = v_i
+                    end
+                    v_i = R.bin("+", v_i, R.num("1"))
+                end
+                do local unused = R.call(P["push_back"], v_out, R.get(v_rest, v_min_i)) end
+                do local unused = R.call(P["remove"], v_rest, v_min_i) end
+            end
+            do return v_out end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_sorted_strings")
+end)
+    _mod7["proj_sorted_strings"] = _fn213
+_fn214 = R.fn("proj_is_ignored", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"name"},false,false) then
+            local v_name = R.patternArg(A,K,0, "name")
+            do return ((((((R.bin("==", v_name, ".git") or R.bin("==", v_name, "simp.lock")) or R.bin("==", v_name, "vendor")) or R.bin("==", v_name, "dist")) or R.bin("==", v_name, "target")) or R.bin("==", v_name, ".simp")) or R.call(_fn194, v_name, ".simp-")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_is_ignored")
+end)
+    _mod7["proj_is_ignored"] = _fn214
+_fn215 = R.fn("proj_tree_hash", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"dir"},false,false) then
+            local v_dir = R.patternArg(A,K,0, "dir")
+            local v_parts = R.list()
+            do local unused = R.call(_fn216, v_dir, "", v_parts) end
+            do return R.call(_fn212, R.call(P["join"], v_parts, "\n")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_tree_hash")
+end)
+    _mod7["proj_tree_hash"] = _fn215
+_fn216 = R.fn("project_hash_tree_walk", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"dir", "base", "out"},false,false) then
+            local v_dir = R.patternArg(A,K,0, "dir")
+            local v_base = R.patternArg(A,K,1, "base")
+            local v_out = R.patternArg(A,K,2, "out")
+            for _item in R.iter(R.call(R["list_dir"], v_dir)) do
+                local v_name = _item
+                if (not R.call(_fn214, v_name)) then
+                    local v_path = R.bin("+", R.bin("+", v_dir, "/"), v_name)
+                    local v_rel = v_name
+                    if R.bin("!=", v_base, "") then
+                        v_rel = R.bin("+", R.bin("+", v_base, "/"), v_name)
+                    end
+                    local v_res = R.call(P["read_file"], v_path)
+                    if R.call(P["is_err"], v_res) then
+                        do local unused = R.call(_fn216, v_path, v_rel, v_out) end
+                    else
+                        do local unused = R.call(P["push_back"], v_out, R.bin("+", R.bin("+", v_rel, ":"), R.call(_fn212, R.call(P["unwrap"], v_res)))) end
+                    end
+                end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_hash_tree_walk")
+end)
+    _mod7["project_hash_tree_walk"] = _fn216
+_fn217 = R.fn("proj_copy_tree", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"src", "dst"},false,false) then
+            local v_src = R.patternArg(A,K,0, "src")
+            local v_dst = R.patternArg(A,K,1, "dst")
+            do local unused = R.call(R["make_dir"], v_dst) end
+            for _item in R.iter(R.call(R["list_dir"], v_src)) do
+                local v_name = _item
+                if (not R.call(_fn214, v_name)) then
+                    local v_sp = R.bin("+", R.bin("+", v_src, "/"), v_name)
+                    local v_dp = R.bin("+", R.bin("+", v_dst, "/"), v_name)
+                    local v_res = R.call(P["read_file"], v_sp)
+                    if R.call(P["is_err"], v_res) then
+                        do local unused = R.call(_fn217, v_sp, v_dp) end
+                    else
+                        do local unused = R.call(P["unwrap"], R.call(P["write_file"], v_dp, R.call(P["unwrap"], v_res))) end
+                    end
+                end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_copy_tree")
+end)
+    _mod7["proj_copy_tree"] = _fn217
+_fn218 = R.fn("proj_pair_find", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"pairs", "key"},false,false) then
+            local v_pairs = R.patternArg(A,K,0, "pairs")
+            local v_key = R.patternArg(A,K,1, "key")
+            for _item in R.iter(v_pairs) do
+                local v_pair = _item
+                if R.bin("==", R.get(v_pair, R.num("0")), v_key) then
+                    do return R.get(v_pair, R.num("1")) end
+                end
+            end
+            do return "" end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_pair_find")
+end)
+    _mod7["proj_pair_find"] = _fn218
+_fn219 = R.fn("proj_hash_find", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"hashes", "repo", "version"},false,false) then
+            local v_hashes = R.patternArg(A,K,0, "hashes")
+            local v_repo = R.patternArg(A,K,1, "repo")
+            local v_version = R.patternArg(A,K,2, "version")
+            for _item in R.iter(v_hashes) do
+                local v_entry = _item
+                if R.bin("==", R.get(v_entry, R.num("0")), v_repo) then
+                    for _item in R.iter(R.get(v_entry, R.num("1"))) do
+                        local v_pair = _item
+                        if R.bin("==", R.get(v_pair, R.num("0")), v_version) then
+                            do return R.get(v_pair, R.num("1")) end
+                        end
+                    end
+                end
+            end
+            do return "" end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_hash_find")
+end)
+    _mod7["proj_hash_find"] = _fn219
+_fn220 = R.fn("proj_collect_deps", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "manifest", "local_dirs", "selected", "hashes"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_manifest = R.patternArg(A,K,1, "manifest")
+            local v_local_dirs = R.patternArg(A,K,2, "local_dirs")
+            local v_selected = R.patternArg(A,K,3, "selected")
+            local v_hashes = R.patternArg(A,K,4, "hashes")
+            local v_pending = R.list()
+            for _item in R.iter(R.get(v_manifest, R.num("1"))) do
+                local v_dep = _item
+                do local unused = R.call(P["push_back"], v_pending, v_dep) end
+            end
+            local v_seen = R.list()
+            local v_i = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_pending)) do
+                local v_dep = R.get(v_pending, v_i)
+                local v_alias = R.get(v_dep, R.num("0"))
+                local v_repo = R.get(v_dep, R.num("1"))
+                local v_version = R.get(v_dep, R.num("2"))
+                local v_kind = R.get(v_dep, R.num("3"))
+                if R.bin("==", v_repo, "") then
+                    do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", R.bin("+", "dependency ", v_alias), " has no git repository")) end
+                end
+                if R.bin("==", v_version, "") then
+                    do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", R.bin("+", "dependency ", v_alias), " has no version")) end
+                end
+                local v_key = R.bin("+", R.bin("+", v_repo, "@"), v_version)
+                if R.bin("==", R.call(_fn218, v_seen, v_key), "") then
+                    do local unused = R.call(P["push_back"], v_seen, R.list(v_key, "1")) end
+                    local v_dir = R.call(_fn207, v_local_dirs, v_repo)
+                    if R.bin("==", v_dir, "") then
+                        do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", R.bin("+", "dependency ", v_repo), " is not available locally")) end
+                    end
+                    local v_old = R.call(_fn218, v_selected, v_repo)
+                    if R.bin("==", v_old, "") then
+                        do local unused = R.call(P["push_back"], v_selected, R.list(v_repo, v_version)) end
+                    elseif R.bin(">", v_version, v_old) then
+                        for _item in R.iter(v_selected) do
+                            local v_pair = _item
+                            if R.bin("==", R.get(v_pair, R.num("0")), v_repo) then
+                                R.set(v_pair, R.num("1"), v_version)
+                            end
+                        end
+                    end
+                    local v_h = R.call(_fn215, v_dir)
+                    local v_repo_hashes = R.list()
+                    for _item in R.iter(v_hashes) do
+                        local v_entry = _item
+                        if R.bin("==", R.get(v_entry, R.num("0")), v_repo) then
+                            v_repo_hashes = R.get(v_entry, R.num("1"))
+                        end
+                    end
+                    if R.bin("==", R.call(_fn218, v_repo_hashes, v_version), "") then
+                        do local unused = R.call(P["push_back"], v_repo_hashes, R.list(v_version, v_h)) end
+                    end
+                    local v_has_hash = false
+                    for _item in R.iter(v_hashes) do
+                        local v_entry = _item
+                        if R.bin("==", R.get(v_entry, R.num("0")), v_repo) then
+                            R.set(v_entry, R.num("1"), v_repo_hashes)
+                            v_has_hash = true
+                        end
+                    end
+                    if (not v_has_hash) then
+                        do local unused = R.call(P["push_back"], v_hashes, R.list(v_repo, v_repo_hashes)) end
+                    end
+                    if (R.bin("!=", v_kind, "lua") and R.bin("!=", v_kind, "c")) then
+                        local v_child_manifest = R.call(_fn204, v_dir)
+                        for _item in R.iter(R.get(v_child_manifest, R.num("1"))) do
+                            local v_child = _item
+                            do local unused = R.call(P["push_back"], v_pending, v_child) end
+                        end
+                    end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return R.list(v_selected, v_hashes) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_collect_deps")
+end)
+    _mod7["proj_collect_deps"] = _fn220
+_fn221 = R.fn("proj_lock_has_all", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"text", "selected"},false,false) then
+            local v_text = R.patternArg(A,K,0, "text")
+            local v_selected = R.patternArg(A,K,1, "selected")
+            for _item in R.iter(v_selected) do
+                local v_pair = _item
+                if (R.bin("<", R.call(_fn199, v_text, R.bin("+", R.bin("+", "\"", R.get(v_pair, R.num("0"))), "\"")), R.num("0")) or R.bin("<", R.call(_fn199, v_text, R.bin("+", R.bin("+", "\"", R.get(v_pair, R.num("1"))), "\"")), R.num("0"))) then
+                    do return false end
+                end
+            end
+            do return true end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_lock_has_all")
+end)
+    _mod7["proj_lock_has_all"] = _fn221
+_fn222 = R.fn("project_sync", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "locked"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_locked = R.patternArg(A,K,1, "locked")
+            local v_manifest = R.call(_fn204, v_root)
+            if R.bin("==", R.call(P["len"], v_manifest), R.num("0")) then
+                do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "not a Simp project: ", v_root)) end
+            end
+            local v_local_dirs = R.call(_fn209, v_root, v_manifest)
+            local v_selected = R.list()
+            local v_hashes = R.list()
+            local v_collected = R.call(_fn220, v_root, v_manifest, v_local_dirs, v_selected, v_hashes)
+            v_selected = R.get(v_collected, R.num("0"))
+            v_hashes = R.get(v_collected, R.num("1"))
+            local v_repos = R.list()
+            for _item in R.iter(v_selected) do
+                local v_pair = _item
+                do local unused = R.call(P["push_back"], v_repos, R.get(v_pair, R.num("0"))) end
+            end
+            v_repos = R.call(_fn213, v_repos)
+            local v_lock_path = R.bin("+", v_root, "/simp.lock")
+            local v_lock_res = R.call(P["read_file"], v_lock_path)
+            local v_existing = ""
+            if (not R.call(P["is_err"], v_lock_res)) then
+                v_existing = R.call(P["unwrap"], v_lock_res)
+            end
+            if v_locked then
+                if R.bin("==", v_existing, "") then
+                    do local unused = R.call(R.field(_mod2, "fail"), "simp.lock is missing") end
+                end
+                if R.bin("<", R.call(_fn199, v_existing, "\"format\": 1"), R.num("0")) then
+                    do local unused = R.call(R.field(_mod2, "fail"), "invalid simp.lock format") end
+                end
+                if (not R.call(_fn221, v_existing, v_selected)) then
+                    do local unused = R.call(R.field(_mod2, "fail"), "simp.lock is out of date") end
+                end
+                do return R.None end
+            end
+            if (R.bin("!=", v_existing, "") and R.call(_fn221, v_existing, v_selected)) then
+                do return R.None end
+            end
+            local v_manifest_res = R.call(P["read_file"], R.bin("+", v_root, "/simp.toml"))
+            local v_root_hash = ""
+            if (not R.call(P["is_err"], v_manifest_res)) then
+                v_root_hash = R.call(_fn212, R.call(P["unwrap"], v_manifest_res))
+            end
+            local v_lines = R.list("{", "  \"format\": 1,", R.bin("+", R.bin("+", "  \"root\": \"", v_root_hash), "\","), "  \"selected\": {")
+            for _item in R.iter(v_repos) do
+                local v_repo = _item
+                local v_comma = ","
+                if R.bin("==", v_repo, R.get(v_repos, R.bin("-", R.call(P["len"], v_repos), R.num("1")))) then
+                    v_comma = ""
+                end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "    \"", v_repo), "\": \""), R.call(_fn218, v_selected, v_repo)), "\""), v_comma)) end
+            end
+            do local unused = R.call(P["push_back"], v_lines, "  },") end
+            do local unused = R.call(P["push_back"], v_lines, "  \"hashes\": {") end
+            for _item in R.iter(v_repos) do
+                local v_repo = _item
+                local v_version = R.call(_fn218, v_selected, v_repo)
+                local v_h = R.call(_fn219, v_hashes, v_repo, v_version)
+                local v_comma = ","
+                if R.bin("==", v_repo, R.get(v_repos, R.bin("-", R.call(P["len"], v_repos), R.num("1")))) then
+                    v_comma = ""
+                end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    \"", v_repo), "\": {")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "      \"", v_version), "\": \""), v_h), "\"")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", "    }", v_comma)) end
+            end
+            do local unused = R.call(P["push_back"], v_lines, "  }") end
+            do local unused = R.call(P["push_back"], v_lines, "}") end
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], v_lock_path, R.bin("+", R.call(P["join"], v_lines, "\n"), "\n"))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_sync")
+end)
+    _mod7["project_sync"] = _fn222
+_fn223 = R.fn("project_init", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "module"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_module = R.patternArg(A,K,1, "module")
+            if R.call(R["path_exists"], R.bin("+", v_root, "/simp.toml")) then
+                do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "simp.toml already exists in ", v_root)) end
+            end
+            if R.bin("==", v_module, "") then
+                do local unused = R.call(R.field(_mod2, "fail"), "module path must not be empty") end
+            end
+            do local unused = R.call(R["make_dir"], v_root) end
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], R.bin("+", v_root, "/simp.toml"), R.bin("+", R.bin("+", "module = \"", v_module), "\"\ntarget = \"luajit\"\n"))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_init")
+end)
+    _mod7["project_init"] = _fn223
+_fn224 = R.fn("proj_dep_line", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"alias", "repo", "version", "kind", "entry"},false,false) then
+            local v_alias = R.patternArg(A,K,0, "alias")
+            local v_repo = R.patternArg(A,K,1, "repo")
+            local v_version = R.patternArg(A,K,2, "version")
+            local v_kind = R.patternArg(A,K,3, "kind")
+            local v_entry = R.patternArg(A,K,4, "entry")
+            local v_line = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_alias, " = { git = \""), v_repo), "\", version = \""), v_version), "\"")
+            if R.bin("!=", v_kind, "") then
+                v_line = R.bin("+", R.bin("+", R.bin("+", v_line, ", kind = \""), v_kind), "\"")
+            end
+            if R.bin("!=", v_entry, "") then
+                v_line = R.bin("+", R.bin("+", R.bin("+", v_line, ", entry = \""), v_entry), "\"")
+            end
+            do return R.bin("+", v_line, " }") end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_dep_line")
+end)
+    _mod7["proj_dep_line"] = _fn224
+_fn225 = R.fn("project_add_dependency", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "alias", "repo", "version", "kind", "entry"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_alias = R.patternArg(A,K,1, "alias")
+            local v_repo = R.patternArg(A,K,2, "repo")
+            local v_version = R.patternArg(A,K,3, "version")
+            local v_kind = R.patternArg(A,K,4, "kind")
+            local v_entry = R.patternArg(A,K,5, "entry")
+            local v_path = R.bin("+", v_root, "/simp.toml")
+            local v_res = R.call(P["read_file"], v_path)
+            if R.call(P["is_err"], v_res) then
+                do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "not a Simp project: ", v_root)) end
+            end
+            local v_lines = R.call(_fn197, R.call(P["unwrap"], v_res))
+            local v_new_line = R.call(_fn224, v_alias, v_repo, v_version, v_kind, v_entry)
+            local v_dep_start = R.neg(R.num("1"))
+            local v_dep_end = R.call(P["len"], v_lines)
+            local v_i = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_lines)) do
+                local v_trimmed = R.call(_fn196, R.get(v_lines, v_i))
+                if (R.bin(">", R.call(P["len"], v_trimmed), R.num("0")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_trimmed, R.num("1"), R.num("1")), "[")) then
+                    local v_close_at = R.call(_fn198, v_trimmed, R.num("93"), R.num("2"))
+                    local v_section = ""
+                    if R.bin(">", v_close_at, R.num("0")) then
+                        v_section = R.call(_fn196, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_trimmed, R.num("2"), R.bin("-", v_close_at, R.num("1"))))
+                    end
+                    if (R.bin(">=", v_dep_start, R.num("0")) and R.bin("==", v_dep_end, R.call(P["len"], v_lines))) then
+                        v_dep_end = v_i
+                    end
+                    if R.bin("==", v_section, "dependencies") then
+                        v_dep_start = v_i
+                    end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            if R.bin("<", v_dep_start, R.num("0")) then
+                local v_out = R.list()
+                for _item in R.iter(v_lines) do
+                    local v_line = _item
+                    do local unused = R.call(P["push_back"], v_out, v_line) end
+                end
+                if (R.bin(">", R.call(P["len"], v_out), R.num("0")) and R.bin("!=", R.call(_fn196, R.get(v_out, R.bin("-", R.call(P["len"], v_out), R.num("1")))), "")) then
+                    do local unused = R.call(P["push_back"], v_out, "") end
+                end
+                do local unused = R.call(P["push_back"], v_out, "[dependencies]") end
+                do local unused = R.call(P["push_back"], v_out, v_new_line) end
+                do local unused = R.call(P["unwrap"], R.call(P["write_file"], v_path, R.bin("+", R.call(P["join"], v_out, "\n"), "\n"))) end
+                do return R.None end
+            end
+            local v_existing = R.neg(R.num("1"))
+            local v_j = R.bin("+", v_dep_start, R.num("1"))
+            while (R.bin("<", v_j, v_dep_end) and R.bin("<", v_existing, R.num("0"))) do
+                local v_trimmed = R.call(_fn196, R.get(v_lines, v_j))
+                if (R.bin(">", R.call(P["len"], v_trimmed), R.num("0")) and R.bin("!=", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_trimmed, R.num("1"), R.num("1")), "#")) then
+                    local v_eq = R.call(_fn198, v_trimmed, R.num("61"), R.num("1"))
+                    if (R.bin(">", v_eq, R.num("0")) and R.bin("==", R.call(_fn196, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_trimmed, R.num("1"), R.bin("-", v_eq, R.num("1")))), v_alias)) then
+                        v_existing = v_j
+                    end
+                end
+                v_j = R.bin("+", v_j, R.num("1"))
+            end
+            local v_out = R.list()
+            v_i = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_lines)) do
+                if (R.bin("<", v_existing, R.num("0")) and R.bin("==", v_i, v_dep_end)) then
+                    do local unused = R.call(P["push_back"], v_out, v_new_line) end
+                end
+                if R.bin("==", v_i, v_existing) then
+                    do local unused = R.call(P["push_back"], v_out, v_new_line) end
+                else
+                    do local unused = R.call(P["push_back"], v_out, R.get(v_lines, v_i)) end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            if (R.bin("<", v_existing, R.num("0")) and R.bin("==", v_dep_end, R.call(P["len"], v_lines))) then
+                do local unused = R.call(P["push_back"], v_out, v_new_line) end
+            end
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], v_path, R.bin("+", R.call(P["join"], v_out, "\n"), "\n"))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_add_dependency")
+end)
+    _mod7["project_add_dependency"] = _fn225
+_fn226 = R.fn("proj_collect_use_roots", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"dir", "used"},false,false) then
+            local v_dir = R.patternArg(A,K,0, "dir")
+            local v_used = R.patternArg(A,K,1, "used")
+            for _item in R.iter(R.call(R["list_dir"], v_dir)) do
+                local v_name = _item
+                local v_path = R.bin("+", R.bin("+", v_dir, "/"), v_name)
+                local v_res = R.call(P["read_file"], v_path)
+                if R.call(P["is_err"], v_res) then
+                    do local unused = R.call(_fn226, v_path, v_used) end
+                elseif ((R.call(_fn194, v_name, "") and R.bin(">=", R.call(P["len"], v_name), R.num("5"))) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_name, R.bin("-", R.call(P["len"], v_name), R.num("4")), R.call(P["len"], v_name)), ".simp")) then
+                    for _item in R.iter(R.call(_fn197, R.call(P["unwrap"], v_res))) do
+                        local v_raw = _item
+                        local v_line = R.call(_fn196, v_raw)
+                        if R.call(_fn194, v_line, "use ") then
+                            local v_rest = R.call(_fn196, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("5"), R.call(P["len"], v_line)))
+                            local v_j = R.num("1")
+                            while (R.bin("<=", v_j, R.call(P["len"], v_rest)) and ((((R.bin(">=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_rest, v_j), R.num("48")) and R.bin("<=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_rest, v_j), R.num("57"))) or (R.bin(">=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_rest, v_j), R.num("65")) and R.bin("<=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_rest, v_j), R.num("90")))) or (R.bin(">=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_rest, v_j), R.num("97")) and R.bin("<=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_rest, v_j), R.num("122")))) or R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_rest, v_j), R.num("95")))) do
+                                v_j = R.bin("+", v_j, R.num("1"))
+                            end
+                            local v_root = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_rest, R.num("1"), R.bin("-", v_j, R.num("1")))
+                            if (R.bin("!=", v_root, "") and (not R.call(_fn195, v_used, v_root))) then
+                                do local unused = R.call(P["push_back"], v_used, v_root) end
+                            end
+                        end
+                    end
+                end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_collect_use_roots")
+end)
+    _mod7["proj_collect_use_roots"] = _fn226
+_fn227 = R.fn("project_tidy", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_manifest = R.call(_fn204, v_root)
+            if R.bin("==", R.call(P["len"], v_manifest), R.num("0")) then
+                do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "not a Simp project: ", v_root)) end
+            end
+            local v_used = R.list()
+            do local unused = R.call(_fn226, R.bin("+", v_root, "/src"), v_used) end
+            local v_manifest_path = R.bin("+", v_root, "/simp.toml")
+            local v_res = R.call(P["read_file"], v_manifest_path)
+            if R.call(P["is_err"], v_res) then
+                do return R.None end
+            end
+            local v_lines = R.call(_fn197, R.call(P["unwrap"], v_res))
+            local v_out = R.list()
+            local v_in_deps = false
+            for _item in R.iter(v_lines) do
+                local v_line = _item
+                local v_trimmed = R.call(_fn196, v_line)
+                if (R.bin(">", R.call(P["len"], v_trimmed), R.num("0")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_trimmed, R.num("1"), R.num("1")), "[")) then
+                    local v_close_at = R.call(_fn198, v_trimmed, R.num("93"), R.num("2"))
+                    local v_next_section = ""
+                    if R.bin(">", v_close_at, R.num("0")) then
+                        v_next_section = R.call(_fn196, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_trimmed, R.num("2"), R.bin("-", v_close_at, R.num("1"))))
+                    end
+                    v_in_deps = R.bin("==", v_next_section, "dependencies")
+                    do local unused = R.call(P["push_back"], v_out, v_line) end
+                elseif ((v_in_deps and R.bin(">", R.call(P["len"], v_trimmed), R.num("0"))) and R.bin("!=", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_trimmed, R.num("1"), R.num("1")), "#")) then
+                    local v_eq = R.call(_fn198, v_trimmed, R.num("61"), R.num("1"))
+                    if R.bin(">", v_eq, R.num("0")) then
+                        local v_alias = R.call(_fn196, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_trimmed, R.num("1"), R.bin("-", v_eq, R.num("1"))))
+                        if R.call(_fn195, v_used, v_alias) then
+                            do local unused = R.call(P["push_back"], v_out, v_line) end
+                        end
+                    else
+                        do local unused = R.None end
+                    end
+                else
+                    do local unused = R.call(P["push_back"], v_out, v_line) end
+                end
+            end
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], v_manifest_path, R.bin("+", R.call(P["join"], v_out, "\n"), "\n"))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_tidy")
+end)
+    _mod7["project_tidy"] = _fn227
+_fn228 = R.fn("project_vendor", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            do local unused = R.call(_fn222, v_root, true) end
+            local v_manifest = R.call(_fn204, v_root)
+            local v_local_dirs = R.call(_fn209, v_root, v_manifest)
+            local v_selected = R.list()
+            local v_hashes = R.list()
+            local v_collected = R.call(_fn220, v_root, v_manifest, v_local_dirs, v_selected, v_hashes)
+            v_selected = R.get(v_collected, R.num("0"))
+            local v_vendor_dir = R.bin("+", v_root, "/vendor")
+            if R.call(R["path_exists"], v_vendor_dir) then
+                do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "refusing to overwrite existing ", v_vendor_dir)) end
+            end
+            do local unused = R.call(R["make_dir"], v_vendor_dir) end
+            local v_lines = R.list("[packages]")
+            for _item in R.iter(v_selected) do
+                local v_pair = _item
+                local v_repo = R.get(v_pair, R.num("0"))
+                local v_version = R.get(v_pair, R.num("1"))
+                local v_dir = R.call(_fn207, v_local_dirs, v_repo)
+                local v_name = R.call(_fn212, v_repo)
+                do local unused = R.call(_fn217, v_dir, R.bin("+", R.bin("+", v_vendor_dir, "/"), v_name)) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "[packages.\"", v_repo), "\"]")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "dir = \"", v_name), "\"")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "version = \"", v_version), "\"")) end
+            end
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], R.bin("+", v_vendor_dir, "/index.toml"), R.bin("+", R.call(P["join"], v_lines, "\n"), "\n"))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_vendor")
+end)
+    _mod7["project_vendor"] = _fn228
 end
 simp_new_ctx = R.fn("new_ctx", function(...) local A,K=R.args(...)
     do
@@ -8894,6 +9824,58 @@ simp_new_ctx = R.fn("new_ctx", function(...) local A,K=R.args(...)
         end
     end
     error("no matching clause for new_ctx")
+end)
+simp_ctx_digest = R.fn("ctx_digest", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"src", "ctx"},false,false) then
+            local v_src = R.patternArg(A,K,0, "src")
+            local v_ctx = R.patternArg(A,K,1, "ctx")
+            local v_parts = R.list(v_src)
+            for _item in R.iter(R.get(v_ctx, R.num("3"))) do
+                local v_unit = _item
+                if R.bin(">", R.call(P["len"], v_unit), R.num("2")) then
+                    do local unused = R.call(P["push_back"], v_parts, R.get(v_unit, R.num("2"))) end
+                end
+            end
+            do return R.call(R.field(_mod7, "proj_hash_text"), R.call(P["join"], v_parts, "\n")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for ctx_digest")
+end)
+simp_build_cache_read = R.fn("build_cache_read", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "output", "digest"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_output = R.patternArg(A,K,1, "output")
+            local v_digest = R.patternArg(A,K,2, "digest")
+            local v_res = R.call(P["read_file"], R.bin("+", v_root, "/.simp/cache/build.json"))
+            if R.call(P["is_err"], v_res) then
+                do return false end
+            end
+            local v_expected = R.bin("+", R.bin("+", R.bin("+", v_digest, "\n"), v_output), "\n")
+            do return (R.bin("==", R.call(P["unwrap"], v_res), v_expected) and R.call(R["path_exists"], v_output)) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for build_cache_read")
+end)
+simp_build_cache_write = R.fn("build_cache_write", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "output", "digest"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_output = R.patternArg(A,K,1, "output")
+            local v_digest = R.patternArg(A,K,2, "digest")
+            do local unused = R.call(R["make_dir"], R.bin("+", v_root, "/.simp/cache")) end
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], R.bin("+", v_root, "/.simp/cache/build.json"), R.bin("+", R.bin("+", R.bin("+", v_digest, "\n"), v_output), "\n"))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for build_cache_write")
 end)
 simp_compile_file = R.fn("compile_file", function(...) local A,K=R.args(...)
     do
@@ -8906,6 +9888,8 @@ simp_compile_file = R.fn("compile_file", function(...) local A,K=R.args(...)
                 do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", R.bin("+", R.bin("+", "cannot read ", v_input), ": "), R.call(R["str"], R.call(P["unwrap_err"], v_res)))) end
             end
             local v_src = R.call(P["unwrap"], v_res)
+            do local unused = R.call(R.field(_mod1, "set_lex_file"), v_input) end
+            do local unused = R.call(R.field(_mod2, "set_source_file"), v_input) end
             local v_toks = R.call(R.field(_mod1, "lex"), v_src)
             local v_ps = R.list(v_toks, R.num("0"), false, R.list())
             local v_stmts = R.call(R.field(_mod2, "parse_program"), v_ps)
@@ -8930,14 +9914,25 @@ simp_compile_project = R.fn("compile_project", function(...) local A,K=R.args(..
                 do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "not a Simp project: ", v_root)) end
             end
             local v_src = R.call(R.field(_mod7, "project_entry_source"), v_root)
+            local v_entry_file = R.bin("+", v_root, "/src/main.simp")
+            if (not R.call(R["path_exists"], v_entry_file)) then
+                v_entry_file = R.bin("+", v_root, "/src/lib.simp")
+            end
+            do local unused = R.call(R.field(_mod1, "set_lex_file"), v_entry_file) end
+            do local unused = R.call(R.field(_mod2, "set_source_file"), v_entry_file) end
             local v_toks = R.call(R.field(_mod1, "lex"), v_src)
             local v_ps = R.list(v_toks, R.num("0"), false, R.list())
             local v_stmts = R.call(R.field(_mod2, "parse_program"), v_ps)
             local v_ctx = R.call(simp_new_ctx)
             do local unused = R.call(R.field(_mod7, "project_load_packages"), v_root, v_manifest, v_ctx) end
             do local unused = R.call(R.field(_mod3, "resolve_uses"), v_stmts, R.bin("+", v_root, "/src"), v_ctx) end
+            local v_digest = R.call(simp_ctx_digest, v_src, v_ctx)
+            if R.call(simp_build_cache_read, v_root, v_output, v_digest) then
+                do return R.None end
+            end
             local v_code = R.call(R.field(_mod5, "gen_program"), v_stmts, v_ctx)
             do local unused = R.call(P["unwrap"], R.call(P["write_file"], v_output, R.bin("+", R.bin("+", R.bin("+", R.call(R.field(_mod6, "runtime_bundle")), "\n"), v_code), "\n"))) end
+            do local unused = R.call(simp_build_cache_write, v_root, v_output, v_digest) end
             do return R.None end
             do return R.None end
         end
@@ -8986,6 +9981,12 @@ simp_check_input = R.fn("check_input", function(...) local A,K=R.args(...)
             if R.call(R.field(_mod7, "project_is_dir"), v_input) then
                 local v_manifest = R.call(R.field(_mod7, "project_manifest"), v_input)
                 local v_src = R.call(R.field(_mod7, "project_entry_source"), v_input)
+                local v_entry_file = R.bin("+", v_input, "/src/main.simp")
+                if (not R.call(R["path_exists"], v_entry_file)) then
+                    v_entry_file = R.bin("+", v_input, "/src/lib.simp")
+                end
+                do local unused = R.call(R.field(_mod1, "set_lex_file"), v_entry_file) end
+                do local unused = R.call(R.field(_mod2, "set_source_file"), v_entry_file) end
                 local v_toks = R.call(R.field(_mod1, "lex"), v_src)
                 local v_ps = R.list(v_toks, R.num("0"), false, R.list())
                 local v_stmts = R.call(R.field(_mod2, "parse_program"), v_ps)
@@ -8998,6 +9999,8 @@ simp_check_input = R.fn("check_input", function(...) local A,K=R.args(...)
                 if R.call(P["is_err"], v_res) then
                     do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", R.bin("+", R.bin("+", "cannot read ", v_input), ": "), R.call(R["str"], R.call(P["unwrap_err"], v_res)))) end
                 end
+                do local unused = R.call(R.field(_mod1, "set_lex_file"), v_input) end
+                do local unused = R.call(R.field(_mod2, "set_source_file"), v_input) end
                 local v_toks = R.call(R.field(_mod1, "lex"), R.call(P["unwrap"], v_res))
                 local v_ps = R.list(v_toks, R.num("0"), false, R.list())
                 local v_stmts = R.call(R.field(_mod2, "parse_program"), v_ps)
@@ -9053,13 +10056,102 @@ simp_run_build_cli = R.fn("run_build_cli", function(...) local A,K=R.args(...)
     end
     error("no matching clause for run_build_cli")
 end)
+simp_split_at_version = R.fn("split_at_version", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"spec"},false,false) then
+            local v_spec = R.patternArg(A,K,0, "spec")
+            local v_i = R.call(P["len"], v_spec)
+            while (R.bin(">=", v_i, R.num("1")) and R.bin("!=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_spec, v_i), R.num("64"))) do
+                v_i = R.bin("-", v_i, R.num("1"))
+            end
+            if (R.bin("<=", v_i, R.num("1")) or R.bin("==", v_i, R.call(P["len"], v_spec))) then
+                do local unused = R.call(R.field(_mod2, "fail"), "expected REPO@v1.2.3") end
+            end
+            do return R.list(R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_spec, R.num("1"), R.bin("-", v_i, R.num("1"))), R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_spec, R.bin("+", v_i, R.num("1")), R.call(P["len"], v_spec))) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for split_at_version")
+end)
+simp_repo_alias = R.fn("repo_alias", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"repo"},false,false) then
+            local v_repo = R.patternArg(A,K,0, "repo")
+            local v_i = R.call(P["len"], v_repo)
+            while (R.bin(">=", v_i, R.num("1")) and R.bin("!=", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_repo, v_i), R.num("47"))) do
+                v_i = R.bin("-", v_i, R.num("1"))
+            end
+            local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_repo, R.bin("+", v_i, R.num("1")), R.call(P["len"], v_repo))
+            if (R.bin(">=", R.call(P["len"], v_name), R.num("4")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_name, R.bin("-", R.call(P["len"], v_name), R.num("3")), R.call(P["len"], v_name)), ".git")) then
+                v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_name, R.num("1"), R.bin("-", R.call(P["len"], v_name), R.num("4")))
+            end
+            if R.bin("==", R.call(P["len"], v_name), R.num("0")) then
+                do local unused = R.call(R.field(_mod2, "fail"), "cannot derive dependency alias") end
+            end
+            local v_first = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_name, R.num("1"))
+            if (R.bin(">=", v_first, R.num("97")) and R.bin("<=", v_first, R.num("122"))) then
+                v_name = R.bin("+", R.dot(R.field(R["Lua"], "string"), "char", v_char, R.bin("-", v_first, R.num("32"))), R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_name, R.num("2"), R.call(P["len"], v_name)))
+            end
+            do return v_name end
+            do return R.None end
+        end
+    end
+    error("no matching clause for repo_alias")
+end)
+simp_run_add_cli = R.fn("run_add_cli", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"args"},false,false) then
+            local v_args = R.patternArg(A,K,0, "args")
+            local v_alias = ""
+            local v_kind = ""
+            local v_entry = ""
+            local v_positional = R.list()
+            local v_i = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_args)) do
+                local v_a = R.get(v_args, v_i)
+                if (R.bin("==", v_a, "--kind") or R.bin("==", v_a, "--entry")) then
+                    if R.bin(">=", R.bin("+", v_i, R.num("1")), R.call(P["len"], v_args)) then
+                        do local unused = R.call(R.field(_mod2, "fail"), R.bin("+", "missing value after ", v_a)) end
+                    end
+                    if R.bin("==", v_a, "--kind") then
+                        v_kind = R.get(v_args, R.bin("+", v_i, R.num("1")))
+                    else
+                        v_entry = R.get(v_args, R.bin("+", v_i, R.num("1")))
+                    end
+                    v_i = R.bin("+", v_i, R.num("2"))
+                elseif (R.bin(">", R.call(P["len"], v_a), R.num("1")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("1"), R.num("2")), "--")) then
+                    v_i = R.bin("+", v_i, R.num("1"))
+                else
+                    do local unused = R.call(P["push_back"], v_positional, v_a) end
+                    v_i = R.bin("+", v_i, R.num("1"))
+                end
+            end
+            if R.bin("==", R.call(P["len"], v_positional), R.num("1")) then
+                local v_spec = R.call(simp_split_at_version, R.get(v_positional, R.num("0")))
+                v_alias = R.call(simp_repo_alias, R.get(v_spec, R.num("0")))
+                do local unused = R.call(R.field(_mod7, "project_add_dependency"), ".", v_alias, R.get(v_spec, R.num("0")), R.get(v_spec, R.num("1")), v_kind, v_entry) end
+            elseif R.bin("==", R.call(P["len"], v_positional), R.num("2")) then
+                local v_spec = R.call(simp_split_at_version, R.get(v_positional, R.num("1")))
+                do local unused = R.call(R.field(_mod7, "project_add_dependency"), ".", R.get(v_positional, R.num("0")), R.get(v_spec, R.num("0")), R.get(v_spec, R.num("1")), v_kind, v_entry) end
+            else
+                do local unused = R.call(R.field(_mod2, "fail"), "usage: simpc add [--kind KIND] [--entry FILE] [Alias] REPO@v1.2.3") end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for run_add_cli")
+end)
 simp_main = R.fn("main", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
             local v_args = R.call(P["cli_args"])
             if R.bin("==", R.call(P["len"], v_args), R.num("0")) then
-                do local unused = R.call(R["print"], "usage: simpc INPUT.simp OUTPUT.lua | simpc build [-o OUTPUT] [INPUT] | simpc check [INPUT]") end
+                do local unused = R.call(R["print"], "usage: simpc INPUT.simp OUTPUT.lua | simpc build [-o OUTPUT] [INPUT] | simpc check [INPUT] | simpc init/sync/tidy/add/vendor") end
                 do local unused = R.call(P["exit"], R.num("1")) end
                 do return R.None end
             end
@@ -9073,6 +10165,33 @@ simp_main = R.fn("main", function(...) local A,K=R.args(...)
                     v_input = R.get(v_args, R.num("1"))
                 end
                 do local unused = R.call(simp_check_input, v_input) end
+                do return R.None end
+            end
+            if R.bin("==", R.get(v_args, R.num("0")), "init") then
+                if R.bin("!=", R.call(P["len"], v_args), R.num("2")) then
+                    do local unused = R.call(R.field(_mod2, "fail"), "usage: simpc init MODULE") end
+                end
+                do local unused = R.call(R.field(_mod7, "project_init"), ".", R.get(v_args, R.num("1"))) end
+                do return R.None end
+            end
+            if R.bin("==", R.get(v_args, R.num("0")), "sync") then
+                local v_locked = false
+                if (R.bin(">", R.call(P["len"], v_args), R.num("1")) and R.bin("==", R.get(v_args, R.num("1")), "--locked")) then
+                    v_locked = true
+                end
+                do local unused = R.call(R.field(_mod7, "project_sync"), ".", v_locked) end
+                do return R.None end
+            end
+            if R.bin("==", R.get(v_args, R.num("0")), "tidy") then
+                do local unused = R.call(R.field(_mod7, "project_tidy"), ".") end
+                do return R.None end
+            end
+            if R.bin("==", R.get(v_args, R.num("0")), "add") then
+                do local unused = R.call(simp_run_add_cli, R.dot(v_args, "slice", P["slice"], R.num("1"), R.call(P["len"], v_args))) end
+                do return R.None end
+            end
+            if R.bin("==", R.get(v_args, R.num("0")), "vendor") then
+                do local unused = R.call(R.field(_mod7, "project_vendor"), ".") end
                 do return R.None end
             end
             if R.bin("==", R.get(v_args, R.num("0")), "-o") then

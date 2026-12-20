@@ -1,5 +1,10 @@
 // Lexical scanner for the bootstrap Simp compiler.
 use Macros.expand_macros
+$lex_file := ""
+
+fun set_lex_file(name)=
+    $lex_file = name
+    return None
 
 fun is_letter(c)=
     return (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95
@@ -17,6 +22,52 @@ fun newline_len(src, i, n)=
     if i <= n and Lua.string.byte(src, i) == 13 and i + 1 <= n and Lua.string.byte(src, i + 1) == 10:
         return 2
     return 1
+
+fun lex_line_starts(src)=
+    starts := [1]
+    i := 1
+    n := len(src)
+    while i <= n:
+        if Lua.string.byte(src, i) == 10:
+            push_back(starts, i + 1)
+        i = i + 1
+    return starts
+
+fun lex_line_col(st, pos)=
+    starts := st[7]
+    lo := 0
+    hi := len(starts) - 1
+    while lo < hi:
+        mid := (lo + hi + 1) / 2
+        mid = mid - mid % 1
+        if starts[mid] <= pos:
+            lo = mid
+        else:
+            hi = mid - 1
+    return [lo + 1, pos - starts[lo] + 1]
+
+fun push_token(st, kind, text, pos)=
+    lc := lex_line_col(st, pos)
+    push_back(st[5], [kind, text, lc[0], lc[1]])
+    return None
+
+fun lex_fail(src, pos, msg)=
+    line := 1
+    col := 1
+    i := 1
+    while i < pos and i <= len(src):
+        if Lua.string.byte(src, i) == 10:
+            line = line + 1
+            col = 1
+        else:
+            col = col + 1
+        i = i + 1
+    if $lex_file != "":
+        print("simpc: " + $lex_file + ":" + str(line) + ":" + str(col) + ": " + msg)
+    else:
+        print("simpc: " + str(line) + ":" + str(col) + ": " + msg)
+    exit(1)
+    return None
 
 fun lex_at_line_start(st)=
     if not st[3] or st[4] != 0:
@@ -56,11 +107,11 @@ fun lex_at_line_start(st)=
             st[3] = false
             return true
         push_back(indents, width)
-        push_back(st[5], ["indent", ""])
+        push_token(st, "indent", "", i)
     elif width < top:
         while len(indents) > 1 and width < indents[len(indents) - 1]:
             remove(indents, len(indents) - 1)
-            push_back(st[5], ["dedent", ""])
+            push_token(st, "dedent", "", i)
     st[1] = i
     st[3] = false
     return true
@@ -75,7 +126,7 @@ fun scan_one(st)=
         return None
     if is_newline(c):
         if st[4] == 0:
-            push_back(st[5], ["nl", "\n"])
+            push_token(st, "nl", "\n", i)
             st[3] = true
         st[1] = i + newline_len(src, i, n)
         return None
@@ -89,48 +140,62 @@ fun scan_one(st)=
         j := i + 2
         while j + 1 <= n and not (Lua.string.byte(src, j) == 42 and Lua.string.byte(src, j + 1) == 47):
             j = j + 1
+        if j + 1 > n:
+            lex_fail(src, i, "unterminated block comment")
         st[1] = j + 2
         return None
     if c == 40 and i + 2 <= n and Lua.string.byte(src, i + 1) == 42 and (Lua.string.byte(src, i + 2) == 32 or Lua.string.byte(src, i + 2) == 9 or Lua.string.byte(src, i + 2) == 10 or Lua.string.byte(src, i + 2) == 13):
         j := i + 2
         while j + 1 <= n and not (Lua.string.byte(src, j) == 42 and Lua.string.byte(src, j + 1) == 41):
             j = j + 1
-        push_back(st[5], ["doc", Lua.string.sub(src, i + 2, j - 1)])
+        if j + 1 > n:
+            lex_fail(src, i, "unterminated doc comment")
+        push_token(st, "doc", Lua.string.sub(src, i + 2, j - 1), i)
         st[1] = j + 2
         return None
     if c == 34 and i + 2 <= n and Lua.string.byte(src, i + 1) == 34 and Lua.string.byte(src, i + 2) == 34:
         j := i + 3
+        closed := false
         while j + 2 <= n:
             if Lua.string.byte(src, j) == 92:
                 j = j + 2
             elif Lua.string.byte(src, j) == 34 and Lua.string.byte(src, j + 1) == 34 and Lua.string.byte(src, j + 2) == 34:
                 j = j + 3
+                closed = true
                 break
             else:
                 j = j + 1
-        push_back(st[5], ["str", Lua.string.sub(src, i, j - 1)])
+        if not closed:
+            lex_fail(src, i, "unterminated multiline string")
+        push_token(st, "str", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
     if c == 34:
         j := i + 1
+        closed := false
         while j <= n:
             b := Lua.string.byte(src, j)
             if b == 92:
                 j = j + 2
             elif b == 34:
                 j = j + 1
+                closed = true
                 break
             else:
                 j = j + 1
-        push_back(st[5], ["str", Lua.string.sub(src, i, j - 1)])
+        if not closed:
+            lex_fail(src, i, "unterminated string")
+        push_token(st, "str", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
     if c == 96:
         j := i + 1
         while j <= n and Lua.string.byte(src, j) != 96:
             j = j + 1
+        if j > n:
+            lex_fail(src, i, "unterminated raw string")
         j = j + 1
-        push_back(st[5], ["str", Lua.string.sub(src, i, j - 1)])
+        push_token(st, "str", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
     if is_digit(c):
@@ -149,42 +214,42 @@ fun scan_one(st)=
                 j = k
                 while j <= n and is_digit(Lua.string.byte(src, j)):
                     j = j + 1
-        push_back(st[5], ["num", Lua.string.sub(src, i, j - 1)])
+        push_token(st, "num", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
     if c == 64 and i + 1 <= n and is_letter(Lua.string.byte(src, i + 1)):
         j := i + 1
         while j <= n and (is_letter(Lua.string.byte(src, j)) or is_digit(Lua.string.byte(src, j))):
             j = j + 1
-        push_back(st[5], ["atom", Lua.string.sub(src, i, j - 1)])
+        push_token(st, "atom", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
     if c == 36 and i + 1 <= n and is_letter(Lua.string.byte(src, i + 1)):
         j := i + 1
         while j <= n and (is_letter(Lua.string.byte(src, j)) or is_digit(Lua.string.byte(src, j))):
             j = j + 1
-        push_back(st[5], ["name", Lua.string.sub(src, i, j - 1)])
+        push_token(st, "name", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
     if is_letter(c):
         j := i
         while j <= n and (is_letter(Lua.string.byte(src, j)) or is_digit(Lua.string.byte(src, j))):
             j = j + 1
-        push_back(st[5], ["name", Lua.string.sub(src, i, j - 1)])
+        push_token(st, "name", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
     three := ""
     if i + 2 <= n:
         three = Lua.string.sub(src, i, i + 2)
     if three == "...":
-        push_back(st[5], ["op", three])
+        push_token(st, "op", three, i)
         st[1] = i + 3
         return None
     two := ""
     if i + 1 <= n:
         two = Lua.string.sub(src, i, i + 1)
     if two == ":=" or two == "=>" or two == "==" or two == "!=" or two == ">=" or two == "<=" or two == "&&" or two == "||" or two == "->" or two == "<-" or two == ".." or two == "**" or two == "<>" or two == "::" or two == `\\`:
-        push_back(st[5], ["op", two])
+        push_token(st, "op", two, i)
         st[1] = i + 2
         return None
     one := Lua.string.sub(src, i, i)
@@ -192,25 +257,25 @@ fun scan_one(st)=
         st[4] = st[4] + 1
     elif one == ")" or one == "]" or one == `}`:
         st[4] = st[4] - 1
-    push_back(st[5], ["op", one])
+    push_token(st, "op", one, i)
     st[1] = i + 1
     return None
 
 fun lex(src)=
     src = expand_macros(src)
-    st := [src, 1, len(src), true, 0, [], [0]]
+    st := [src, 1, len(src), true, 0, [], [0], lex_line_starts(src)]
     while st[1] <= st[2]:
         ready := lex_at_line_start(st)
         if ready and st[1] <= st[2]:
             scan_one(st)
     toks := st[5]
     if len(toks) == 0 or toks[len(toks) - 1][0] != "nl":
-        push_back(toks, ["nl", "\n"])
+        push_token(st, "nl", "\n", st[2] + 1)
     indents := st[6]
     while len(indents) > 1:
         remove(indents, len(indents) - 1)
-        push_back(toks, ["dedent", ""])
-    push_back(toks, ["eof", ""])
+        push_token(st, "dedent", "", st[2] + 1)
+    push_token(st, "eof", "", st[2] + 1)
     return toks
 
 // ---- parser ----

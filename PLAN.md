@@ -87,7 +87,7 @@ selfhost/
 - [x] 字符串模板宏展开（`macro`、`{{...}}`、`{% if %}`/`{% else %}`/`{% for %}`、可变参数）
 - [x] 通道、`send`/`recv`/`select`/`go`/`spawn`/`join`、生成器与 `yield`
 - [x] 运算符重载 `op`、三引号多行字符串、字段/索引链赋值、C FFI 常用函数声明
-- [ ] 更完整的诊断与错误恢复
+- [x] 诊断定位（`file:line:column`、未终止字符串/注释检查、词法/解析错误消息）与 `simpc check`；完整错误恢复仍由宿主 Go 工具链提供
 
 ## 阶段 3：构建工具链
 
@@ -101,8 +101,8 @@ selfhost/
 
 - [x] 多文件 `use` / 模块/项目编译（嵌套模块、模块表、工作区/替换依赖解析）
 - [x] `simpc build` 项目入口与 `simpc check` 基础检查
-- [ ] 包管理命令（`init`/`sync`/`tidy`/`vendor`）与 `simp.lock` 生成/校验
-- [ ] 增量/缓存
+- [x] 包管理命令（`init`/`add`/`sync --locked`/`tidy`/`vendor`）与 `simp.lock` 生成/校验
+- [x] 增量/缓存：项目 `.simp/cache/build.json` 记录源码摘要与输出路径，未变化时跳过重复生成
 
 ## 阶段 4：固定点维护
 

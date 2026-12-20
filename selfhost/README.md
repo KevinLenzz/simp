@@ -50,6 +50,9 @@ luajit bootstrap/simpc_stage2.lua check selfhost
 - `simpc INPUT.simp OUTPUT.lua`：单文件/同目录模块编译
 - `simpc build [--bundle] [-o OUTPUT] [项目目录|文件]`：项目或文件编译；支持 `simp.toml`、`src/main.simp`、`src/lib.simp`、`[workspace]`、`[replace]` 和本地工作表包
 - `simpc check [项目目录|文件]`：解析模块并生成代码以验证基础错误
+- `simpc init MODULE`、`simpc add [--kind KIND] [--entry FILE] [Alias] REPO@v1.2.3`、`simpc sync [--locked]`、`simpc tidy`、`simpc vendor`：本地工作区/替换依赖的清单维护、锁文件与 vendor 快照
+- 项目构建会写入 `.simp/cache/build.json`，源码与模块摘要未变化时复用已有输出
+- 错误诊断包含 `文件:行:列`；词法器检查未终止字符串、原始字符串、多行字符串和注释
 
 `selfhost/runtime.lua` 是 Go 版 `compiler.WithRuntime("", "")` 生成的引导运行时包，已通过 `selfhost/gen_runtime_bundle.py` 内嵌到 `selfhost/src/Runtime.simp` 的 `runtime_bundle()` 函数中，因此生成的 `simpc.lua` 可脱离仓库路径独立运行。
 
