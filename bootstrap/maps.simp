@@ -1,0 +1,10 @@
+u := User%{name:"Ada", role:@admin, active:true}
+v := {"x": 2, y: 3, [1]: "one"}
+print(u.name, u[@role], v["x"], v.y, v[1])
+fun describe(User%{role:@admin, name:name})=
+    return "admin:" + name
+fun describe(User%{name:name})=
+    return "user:" + name
+fun describe(_)=
+    return "other"
+print(describe(u), describe(User%{name:"Lin"}), describe({name:"Nope"}))

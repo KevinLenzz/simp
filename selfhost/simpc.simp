@@ -2019,7 +2019,7 @@ fun scan_one(st)=
     two := ""
     if i + 1 <= n:
         two = Lua.string.sub(src, i, i + 1)
-    if two == ":=" or two == "==" or two == "!=" or two == ">=" or two == "<=" or two == "&&" or two == "||" or two == "->":
+    if two == ":=" or two == "==" or two == "!=" or two == ">=" or two == "<=" or two == "&&" or two == "||" or two == "->" or two == `\\`:
         push_back(st[5], ["op", two])
         st[1] = i + 2
         return None
@@ -2074,6 +2074,13 @@ fun next_tt(ps)=
     if p < len(toks):
         return toks[p][1]
     return ""
+
+fun tok_at(ps, offset)=
+    toks := ps[0]
+    p := ps[1] + offset
+    if p < len(toks):
+        return toks[p]
+    return ["eof", ""]
 
 fun adv(ps)=
     ps[1] = ps[1] + 1
@@ -2167,10 +2174,61 @@ fun parse_for(ps)=
     body := parse_block(ps)
     return ["for", name, iter, body]
 
+fun parse_map_pattern(ps, typ)=
+    keys := []
+    pats := []
+    if not eat(ps, `}`):
+        while true:
+            t := tk(ps)
+            kind := t[0]
+            text := t[1]
+            if kind == "atom":
+                adv(ps)
+                name := Lua.string.sub(text, 2, len(text))
+                push_back(keys, ["atom", name])
+                if eat(ps, ":"):
+                    push_back(pats, parse_pattern(ps))
+                else:
+                    push_back(pats, ["pvar", name])
+            elif kind == "str":
+                adv(ps)
+                push_back(keys, ["str", text])
+                need(ps, ":")
+                push_back(pats, parse_pattern(ps))
+            elif text == "[":
+                adv(ps)
+                k := parse_expr(ps)
+                need(ps, "]")
+                need(ps, ":")
+                push_back(keys, k)
+                push_back(pats, parse_pattern(ps))
+            elif kind == "name":
+                adv(ps)
+                push_back(keys, ["atom", text])
+                if eat(ps, ":"):
+                    push_back(pats, parse_pattern(ps))
+                else:
+                    push_back(pats, ["pvar", text])
+            else:
+                fail("bad map pattern key " + text)
+                break
+            if not eat(ps, ","):
+                need(ps, `}`)
+                break
+    return ["pmap", typ, keys, pats]
+
 fun parse_pattern(ps)=
     t := tk(ps)
     kind := t[0]
     text := t[1]
+    if text == `{`:
+        adv(ps)
+        return parse_map_pattern(ps, "")
+    if kind == "name" and next_tt(ps) == "%" and tok_at(ps, 2)[1] == `{`:
+        adv(ps)
+        adv(ps)
+        adv(ps)
+        return parse_map_pattern(ps, text)
     if text == "_":
         adv(ps)
         return ["pwild"]
@@ -2193,13 +2251,18 @@ fun parse_pattern(ps)=
     if text == "[":
         adv(ps)
         items := []
+        rest := []
         if not eat(ps, "]"):
             while true:
                 push_back(items, parse_pattern(ps))
+                if eat(ps, "|"):
+                    rest = [parse_pattern(ps)]
+                    need(ps, "]")
+                    break
                 if not eat(ps, ","):
                     need(ps, "]")
                     break
-        return ["plist", items]
+        return ["plist", items, rest]
     if text == "(":
         adv(ps)
         items := []
@@ -2229,16 +2292,21 @@ fun parse_pattern(ps)=
 fun parse_params(ps)=
     need(ps, "(")
     params := []
+    defaults := []
     if not eat(ps, ")"):
         while true:
             push_back(params, parse_pattern(ps))
             if eat(ps, ":"):
-                while tt(ps) != "," and tt(ps) != ")" and tt(ps) != "":
+                while tt(ps) != "," and tt(ps) != ")" and tt(ps) != "" and tt(ps) != `\\`:
                     adv(ps)
+            if eat(ps, `\\`):
+                push_back(defaults, [parse_expr(ps)])
+            else:
+                push_back(defaults, [])
             if not eat(ps, ","):
                 need(ps, ")")
                 break
-    return params
+    return [params, defaults]
 
 fun parse_function(ps)=
     adv(ps)
@@ -2247,7 +2315,9 @@ fun parse_function(ps)=
     clauses := []
     while true:
         if tt(ps) == "(":
-            params := parse_params(ps)
+            parsed := parse_params(ps)
+            params := parsed[0]
+            defaults := parsed[1]
             guard := []
             if eat(ps, "when"):
                 guard = [parse_expr(ps)]
@@ -2256,7 +2326,7 @@ fun parse_function(ps)=
                     adv(ps)
             need(ps, "=")
             body := parse_block(ps)
-            push_back(clauses, [params, guard, body])
+            push_back(clauses, [params, defaults, guard, body])
         else:
             fail("expected function parameters")
             break
@@ -2354,10 +2424,62 @@ fun parse_postfix(ps)=
             break
     return e
 
+fun parse_map_entries(ps, keys, vals)=
+    while not eat(ps, `}`):
+        t := tk(ps)
+        kind := t[0]
+        text := t[1]
+        if kind == "atom":
+            adv(ps)
+            name := Lua.string.sub(text, 2, len(text))
+            push_back(keys, ["atom", name])
+            if eat(ps, ":"):
+                push_back(vals, parse_expr(ps))
+            else:
+                push_back(vals, ["var", name])
+        elif kind == "str":
+            adv(ps)
+            push_back(keys, ["str", text])
+            need(ps, ":")
+            push_back(vals, parse_expr(ps))
+        elif text == "[":
+            adv(ps)
+            k := parse_expr(ps)
+            need(ps, "]")
+            need(ps, ":")
+            push_back(keys, k)
+            push_back(vals, parse_expr(ps))
+        elif kind == "name":
+            adv(ps)
+            push_back(keys, ["atom", text])
+            need(ps, ":")
+            push_back(vals, parse_expr(ps))
+        else:
+            fail("bad map key " + text)
+            break
+        if not eat(ps, ","):
+            need(ps, `}`)
+            break
+    return None
+
 fun parse_primary(ps)=
     t := tk(ps)
     kind := t[0]
     text := t[1]
+    if text == `{`:
+        adv(ps)
+        keys := []
+        vals := []
+        parse_map_entries(ps, keys, vals)
+        return ["maplit", "", keys, vals]
+    if kind == "name" and next_tt(ps) == "%" and tok_at(ps, 2)[1] == `{`:
+        adv(ps)
+        adv(ps)
+        adv(ps)
+        keys := []
+        vals := []
+        parse_map_entries(ps, keys, vals)
+        return ["maplit", text, keys, vals]
     if text == "(":
         adv(ps)
         e := parse_expr(ps)
@@ -2487,7 +2609,7 @@ fun cg_expr(node)=
             push_back(parts, cg_expr(x))
         return "R.list(" + join(parts, ", ") + ")"
     if tag == "field":
-        return cg_expr(node[1]) + "[" + lua_quote(node[2]) + "]"
+        return "R.field(" + cg_expr(node[1]) + ", " + lua_quote(node[2]) + ")"
     if tag == "index":
         return "R.get(" + cg_expr(node[1]) + ", " + cg_expr(node[2]) + ")"
     if tag == "call":
@@ -2498,6 +2620,17 @@ fun cg_expr(node)=
         for p in params:
             push_back(pnames, "v_" + p)
         return "(function(" + join(pnames, ", ") + ") do return " + cg_expr(node[2]) + " end end)"
+    if tag == "maplit":
+        typ := node[1]
+        keys := node[2]
+        vals := node[3]
+        flat := []
+        i := 0
+        while i < len(keys):
+            push_back(flat, cg_expr(keys[i]))
+            push_back(flat, cg_expr(vals[i]))
+            i = i + 1
+        return "R.map(" + lua_quote(typ) + `,{` + join(flat, ",") + `})`
     if tag == "unary":
         oper := node[1]
         x := cg_expr(node[2])
@@ -2595,53 +2728,83 @@ fun pat_code(pat, val, seen)=
         return ["true", ["local v_" + name + " = " + val]]
     if tag == "plit":
         return ["R.eq(" + val + ", " + cg_expr(pat[1]) + ")", []]
-    if tag == "ptag" or tag == "plist" or tag == "ptuple":
-        name := ""
-        kind := "List"
-        is_tag := false
-        if tag == "ptag":
-            name = pat[1]
-            kind = name
-            is_tag = true
-        elif tag == "ptuple":
-            kind = "Tuple"
-        if tag == "ptag":
-            items := pat[2]
-            conds := []
-            binds := []
-            push_back(conds, "R.is(" + val + ", " + lua_quote(kind) + ", " + str(len(items)) + ")")
-            push_back(conds, "R.patternShape(" + val + ", true)")
-            i := 0
-            for item in items:
-                child := "R.get(" + val + ", " + str(i) + ")"
-                res := pat_code(item, child, seen)
-                if res[0] != "true":
-                    push_back(conds, res[0])
-                for b in res[1]:
-                    push_back(binds, b)
-                i = i + 1
-            return [join(conds, " and "), binds]
+    if tag == "plist":
         items := pat[1]
-        conds2 := []
-        binds2 := []
-        push_back(conds2, "R.is(" + val + ", " + lua_quote(kind) + ", " + str(len(items)) + ")")
-        push_back(conds2, "R.patternShape(" + val + ", false)")
-        j := 0
+        rest := pat[2]
+        conds := []
+        binds := []
+        if len(rest) > 0:
+            push_back(conds, "R.patternList(" + val + ", " + str(len(items)) + ")")
+        else:
+            push_back(conds, "R.is(" + val + ", " + lua_quote("List") + ", " + str(len(items)) + ")")
+        push_back(conds, "R.patternShape(" + val + ", false)")
+        i := 0
         for item in items:
-            child := "R.get(" + val + ", " + str(j) + ")"
+            child := "R.get(" + val + ", " + str(i) + ")"
             res := pat_code(item, child, seen)
             if res[0] != "true":
-                push_back(conds2, res[0])
+                push_back(conds, res[0])
             for b in res[1]:
-                push_back(binds2, b)
-            j = j + 1
-        return [join(conds2, " and "), binds2]
+                push_back(binds, b)
+            i = i + 1
+        if len(rest) > 0:
+            child := "R.patternRest(" + val + ", " + str(len(items)) + ")"
+            res := pat_code(rest[0], child, seen)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+        return [join(conds, " and "), binds]
+    if tag == "ptag" or tag == "ptuple":
+        kind := "Tuple"
+        is_tag := false
+        if tag == "ptag":
+            kind = pat[1]
+            is_tag = true
+        items := pat[1]
+        if tag == "ptag":
+            items = pat[2]
+        conds := []
+        binds := []
+        push_back(conds, "R.is(" + val + ", " + lua_quote(kind) + ", " + str(len(items)) + ")")
+        if is_tag:
+            push_back(conds, "R.patternShape(" + val + ", true)")
+        else:
+            push_back(conds, "R.patternShape(" + val + ", false)")
+        i := 0
+        for item in items:
+            child := "R.get(" + val + ", " + str(i) + ")"
+            res := pat_code(item, child, seen)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+            i = i + 1
+        return [join(conds, " and "), binds]
+    if tag == "pmap":
+        typ := pat[1]
+        keys := pat[2]
+        pats := pat[3]
+        conds := []
+        binds := []
+        push_back(conds, "R.patternMap(" + val + ", " + lua_quote(typ) + ")")
+        i := 0
+        while i < len(keys):
+            field := "R.get(" + val + ", " + cg_expr(keys[i]) + ")"
+            push_back(conds, field + " ~= nil")
+            res := pat_code(pats[i], field, seen)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+            i = i + 1
+        return [join(conds, " and "), binds]
     return ["true", []]
 
 fun cg_clause(lines, clause, level)=
     params := clause[0]
-    guard := clause[1]
-    body := clause[2]
+    guard := clause[2]
+    body := clause[3]
     names := []
     for p in params:
         push_back(names, pat_arg_name(p))
@@ -2680,12 +2843,82 @@ fun cg_clause(lines, clause, level)=
     push_back(lines, p1 + "end")
     return None
 
+fun cg_wrappers(lines, name, clause, level)=
+    params := clause[0]
+    defaults := clause[1]
+    n := len(params)
+    first := -1
+    i := 0
+    while i < n:
+        if len(defaults[i]) > 0 and first < 0:
+            first = i
+        i = i + 1
+    if first < 0:
+        return None
+    k := first
+    while k < n:
+        names := []
+        idx := 0
+        while idx < k:
+            push_back(names, pat_arg_name(params[idx]))
+            idx = idx + 1
+        spec := `{` + join(names, ", ") + `}`
+        conds := []
+        binds := []
+        seen := []
+        push_back(conds, "R.patternArgs(A,K," + spec + ",false,false)")
+        idx = 0
+        while idx < k:
+            pname := pat_arg_name(params[idx])
+            val := "R.patternArg(A,K," + str(idx) + ", " + pname + ")"
+            res := pat_code(params[idx], val, seen)
+            if res[0] != "true":
+                push_back(conds, res[0])
+            for b in res[1]:
+                push_back(binds, b)
+            idx = idx + 1
+        p1 := spaces(level)
+        p2 := spaces(level + 1)
+        p3 := spaces(level + 2)
+        push_back(lines, p1 + "do")
+        push_back(lines, p2 + `local G={}`)
+        push_back(lines, p2 + "if " + join(conds, " and ") + " then")
+        for b in binds:
+            push_back(lines, p3 + b)
+        args := []
+        idx = 0
+        while idx < k:
+            pname := pat_arg_name(params[idx])
+            push_back(args, "R.patternArg(A,K," + str(idx) + ", " + pname + ")")
+            idx = idx + 1
+        j := k
+        while j < n:
+            pat := params[j]
+            if pat[0] != "pvar":
+                fail("default parameter must be a simple name")
+            pname2 := pat[1]
+            val2 := cg_expr(defaults[j][0])
+            push_back(lines, p3 + "local v_" + pname2 + " = " + val2)
+            push_back(args, "v_" + pname2)
+            j = j + 1
+        call := "R.call(simp_" + name
+        if len(args) > 0:
+            call = call + ", " + join(args, ", ")
+        call = call + ")"
+        push_back(lines, p3 + "do return " + call + " end")
+        push_back(lines, p2 + "end")
+        push_back(lines, p1 + "end")
+        k = k + 1
+    return None
+
 fun cg_fun(lines, node)=
     name := node[1]
     clauses := node[2]
     push_back(lines, "function simp_" + name + "(...) local A,K=R.args(...)")
     for cl in clauses:
         cg_clause(lines, cl, 1)
+    for cl in clauses:
+        cg_wrappers(lines, name, cl, 1)
     push_back(lines, "    error(" + lua_quote("no matching clause for " + name) + ")")
     push_back(lines, "end")
     return None

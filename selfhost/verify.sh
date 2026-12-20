@@ -20,4 +20,10 @@ test "$(luajit "$tmp/patterns.lua")" = "zero one none some:5 err pair:5 negative
 luajit bootstrap/simpc_stage2.lua bootstrap/closures.simp "$tmp/closures.lua"
 test "$(luajit "$tmp/closures.lua")" = "$(printf '10\n5\n13')"
 
+luajit bootstrap/simpc_stage2.lua bootstrap/defaults_lists.simp "$tmp/defaults_lists.lua"
+test "$(luajit "$tmp/defaults_lists.lua")" = "6 Hello, Ada Hi, Ada 15 17 17"
+
+luajit bootstrap/simpc_stage2.lua bootstrap/maps.simp "$tmp/maps.lua"
+test "$(luajit "$tmp/maps.lua")" = "$(printf 'Ada @admin 2 3 one\nadmin:Ada user:Lin other')"
+
 printf 'bootstrap fixed point and sample checks OK\n'

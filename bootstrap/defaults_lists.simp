@@ -1,0 +1,9 @@
+fun sum([])=
+    return 0
+fun sum([head | tail])=
+    return head + sum(tail)
+fun greet(name, greeting \\ "Hello")=
+    return greeting + ", " + name
+fun ladder(a, b \\ 2, c \\ b + 1)=
+    return a + b + c
+print(sum([1, 2, 3]), greet("Ada"), greet("Ada", "Hi"), ladder(10), ladder(10, 3), ladder(10, 3, 4))
