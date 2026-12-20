@@ -47,11 +47,11 @@ selfhost/
 
 验证标准：
 
-1. 现有 Go 版 `simp` 编译 `selfhost/simpc.simp` 得到 `bootstrap/simpc_stage1.lua`。
-2. 用 LuaJIT 运行 stage1，编译 `selfhost/simpc.simp` 得到 stage2。
-3. 用 stage2 再编译 `selfhost/simpc.simp` 得到 stage3。
-4. `stage2` 与 `stage3` 内容一致（固定点）。
-5. stage2 能编译并正确运行基础示例。
+1. 现有 Go 版 `simp build --bundle -o bootstrap/simpc_stage1.lua selfhost` 编译自举项目得到 stage1。
+2. 用 LuaJIT 运行 stage1，编译 `selfhost/src/main.simp` 得到 stage2。
+3. 用 stage2 再编译 `selfhost/src/main.simp` 得到 stage3。
+4. `stage2` 与 `stage3` 内容一致（固定点），且与冻结 seed 一致。
+5. stage2 能编译并正确运行基础、模式、类型、宏、并发与项目示例。
 
 ### 阶段 1 进展
 
