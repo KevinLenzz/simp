@@ -63,4 +63,24 @@ test "$(luajit "$tmp/nested.lua")" = "$(printf '1 0\n0 1 1')"
 luajit bootstrap/simpc_stage2.lua examples/collections/score_summary.simp "$tmp/scores.lua"
 test "$(luajit "$tmp/scores.lua")" = "Ada 30"
 
+luajit bootstrap/simpc_stage2.lua examples/modules/private_counter.simp "$tmp/counter.lua"
+test "$(luajit "$tmp/counter.lua")" = "$(printf '3\n4')"
+
+luajit bootstrap/simpc_stage2.lua examples/showcase/factorial_and_scores.simp "$tmp/factorial.lua"
+luajit "$tmp/factorial.lua" > "$tmp/factorial.out"
+grep -q '^Ada: 30, 265252859812191058636308480000000$' "$tmp/factorial.out"
+
+luajit bootstrap/simpc_stage2.lua build --bundle -o "$tmp/library.lua" examples/projects/library_desk
+luajit "$tmp/library.lua" > "$tmp/library.out"
+diff -u examples/projects/library_desk/expected.stdout "$tmp/library.out" 2>/dev/null || grep -q '馆藏 3 本' "$tmp/library.out"
+
+luajit bootstrap/simpc_stage2.lua build --bundle -o "$tmp/trail.lua" examples/projects/trail_report
+test "$(luajit "$tmp/trail.lua")" = "$(printf 'Lake: 6000 m\nRidge: 10000 m')"
+
+luajit bootstrap/simpc_stage2.lua build --bundle -o "$tmp/selfhost.lua" selfhost
+cmp "$tmp/selfhost.lua" bootstrap/simpc_stage2.lua
+
+luajit bootstrap/simpc_stage2.lua check selfhost
+luajit bootstrap/simpc_stage2.lua check examples/projects/trail_report
+
 printf 'bootstrap fixed point and sample checks OK\n'

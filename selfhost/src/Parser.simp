@@ -206,11 +206,19 @@ fun parse_pattern(ps)=
     if kind == "num":
         adv(ps)
         return ["plit", ["num", text]]
-    if text == "^" or text == "$":
+    if text == "^":
         adv(ps)
         name := tt(ps)
         adv(ps)
         return ["plit", ["var", name]]
+    if text == "$":
+        adv(ps)
+        name := tt(ps)
+        adv(ps)
+        return ["plit", ["var", name]]
+    if kind == "name" and Lua.string.sub(text, 1, 1) == "$" and len(text) > 1:
+        adv(ps)
+        return ["plit", ["var", Lua.string.sub(text, 2, len(text))]]
     if kind == "str":
         adv(ps)
         if tt(ps) == "<>" or tt(ps) == "+" or tt(ps) == "..":
@@ -371,19 +379,21 @@ fun parse_typedef(ps)=
 
 fun parse_use(ps)=
     adv(ps)
-    root := tt(ps)
+    segs := [["name", tt(ps)]]
     adv(ps)
-    mode := "module"
-    parts := []
-    if tt(ps) == "...":
-        adv(ps)
-        mode = "all"
-    elif eat(ps, "."):
+    while true:
         if tt(ps) == "...":
             adv(ps)
-            mode = "all"
-        elif eat(ps, `{`):
-            mode = "group"
+            push_back(segs, ["all"])
+            break
+        if not eat(ps, "."):
+            break
+        if tt(ps) == "...":
+            adv(ps)
+            push_back(segs, ["all"])
+            break
+        if eat(ps, `{`):
+            parts := []
             if not eat(ps, `}`):
                 while true:
                     push_back(parts, tt(ps))
@@ -391,12 +401,20 @@ fun parse_use(ps)=
                     if not eat(ps, ","):
                         need(ps, `}`)
                         break
-        else:
-            mode = "member"
-            push_back(parts, tt(ps))
-            adv(ps)
+            push_back(segs, ["group", parts])
+            break
+        push_back(segs, ["name", tt(ps)])
+        adv(ps)
     end_statement(ps)
-    return ["use", root, mode, parts]
+    return ["use", segs]
+
+fun parse_mod(ps)=
+    adv(ps)
+    name := tt(ps)
+    adv(ps)
+    need(ps, ":")
+    body := parse_block(ps)
+    return ["mod", name, body]
 
 fun label_active(ps, name)=
     if len(ps) < 4:
@@ -432,6 +450,8 @@ fun parse_statement(ps)=
         return parse_use(ps)
     if text == "typedef":
         return parse_typedef(ps)
+    if text == "mod":
+        return parse_mod(ps)
     if text == "fun":
         return parse_function(ps)
     if (t[0] == "name" or text == "block") and next_tt(ps) == ":" and tok_at(ps, 2)[0] == "nl":
@@ -536,7 +556,10 @@ fun parse_postfix(ps)=
             if not eat(ps, ")"):
                 while true:
                     push_back(args, parse_expr(ps))
-                    if not eat(ps, ","):
+                    if eat(ps, ","):
+                        if eat(ps, ")"):
+                            break
+                    else:
                         need(ps, ")")
                         break
             e = ["call", e, args]
@@ -751,12 +774,16 @@ fun parse_primary(ps)=
             return first
         need(ps, ",")
         items := [first]
-        if not eat(ps, ")"):
-            while true:
-                push_back(items, parse_expr(ps))
-                if not eat(ps, ","):
-                    need(ps, ")")
+        while true:
+            if eat(ps, ")"):
+                break
+            push_back(items, parse_expr(ps))
+            if eat(ps, ","):
+                if eat(ps, ")"):
                     break
+            else:
+                need(ps, ")")
+                break
         return ["tuple", items]
     if text == "[":
         adv(ps)
@@ -764,7 +791,10 @@ fun parse_primary(ps)=
         if not eat(ps, "]"):
             while true:
                 push_back(items, parse_expr(ps))
-                if not eat(ps, ","):
+                if eat(ps, ","):
+                    if eat(ps, "]"):
+                        break
+                else:
                     need(ps, "]")
                     break
         return ["list", items]

@@ -63,7 +63,8 @@ selfhost/
 - [x] 标签块与带标签 `break`
 - [x] 类型标注解析、泛型参数、`typedef` 别名展开、运行期 `R.typed`/`R.patternTyped` 检查（`ListTypes`/`Types` 模块）
 - [x] 带类型变量声明与记录字面量简写 `u:User = {...}`
-- [ ] 支持嵌套模块路径、模块内顶层变量/类型别名与项目根目录解析
+- [x] 嵌套 `mod` 模块、私有模块/变量 `$name`、`use` 多级路径、`use Module.{...}`、多文件模块表与模块间依赖
+- [x] 项目目录构建（`simp.toml`、`src/main.simp`/`src/lib.simp`、`[workspace]`、`[replace]`、本地工作表包）、`build`/`check` 自举 CLI
 - [ ] 完善自举编译器诊断信息（错误定位、类型错误与错误恢复）
 
 ## 阶段 2：完整表达式与模式
@@ -93,6 +94,13 @@ selfhost/
 - `simp check`
 - 增量/缓存
 - 可选：LSP 继续由宿主工具负责，不强制自举
+
+### 阶段 3 进展
+
+- [x] 多文件 `use` / 模块/项目编译（嵌套模块、模块表、工作区/替换依赖解析）
+- [x] `simpc build` 项目入口与 `simpc check` 基础检查
+- [ ] 包管理命令（`init`/`sync`/`tidy`/`vendor`）与 `simp.lock` 生成/校验
+- [ ] 增量/缓存
 
 ## 阶段 4：固定点维护
 

@@ -1,24 +1,133 @@
 // Entry point for the bootstrap Simp compiler project.
 use Lexer.lex
-use Parser.parse_program
+use Parser.{parse_program, fail}
 use Modules.resolve_uses
 use Codegen.gen_program
 use Runtime.runtime_bundle
+use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages}
+
+fun new_ctx()=
+    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], []]
+
+fun compile_file(input, output)=
+    res := read_file(input)
+    if is_err(res):
+        fail("cannot read " + input + ": " + str(unwrap_err(res)))
+    src := unwrap(res)
+    toks := lex(src)
+    ps := [toks, 0, false, []]
+    stmts := parse_program(ps)
+    ctx := new_ctx()
+    resolve_uses(stmts, path_dirname(input), ctx)
+    code := gen_program(stmts, ctx)
+    unwrap(write_file(output, runtime_bundle() + "\n" + code + "\n"))
+    return None
+
+fun compile_project(root, output)=
+    manifest := project_manifest(root)
+    if len(manifest) == 0:
+        fail("not a Simp project: " + root)
+    src := project_entry_source(root)
+    toks := lex(src)
+    ps := [toks, 0, false, []]
+    stmts := parse_program(ps)
+    ctx := new_ctx()
+    project_load_packages(root, manifest, ctx)
+    resolve_uses(stmts, root + "/src", ctx)
+    code := gen_program(stmts, ctx)
+    unwrap(write_file(output, runtime_bundle() + "\n" + code + "\n"))
+    return None
+
+fun compile_input(input, output)=
+    if project_is_dir(input):
+        compile_project(input, output)
+    else:
+        compile_file(input, output)
+    return None
+
+fun output_name(input)=
+    if len(input) >= 5 and Lua.string.sub(input, len(input) - 4, len(input)) == ".simp":
+        return Lua.string.sub(input, 1, len(input) - 5) + ".lua"
+    if project_is_dir(input):
+        return input + "/main.lua"
+    return input + ".lua"
+
+fun check_input(input)=
+    if project_is_dir(input):
+        manifest := project_manifest(input)
+        src := project_entry_source(input)
+        toks := lex(src)
+        ps := [toks, 0, false, []]
+        stmts := parse_program(ps)
+        ctx := new_ctx()
+        project_load_packages(input, manifest, ctx)
+        resolve_uses(stmts, input + "/src", ctx)
+        gen_program(stmts, ctx)
+    else:
+        res := read_file(input)
+        if is_err(res):
+            fail("cannot read " + input + ": " + str(unwrap_err(res)))
+        toks := lex(unwrap(res))
+        ps := [toks, 0, false, []]
+        stmts := parse_program(ps)
+        ctx := new_ctx()
+        resolve_uses(stmts, path_dirname(input), ctx)
+        gen_program(stmts, ctx)
+    return None
+
+fun run_build_cli(args)=
+    output := ""
+    positional := []
+    i := 0
+    while i < len(args):
+        a := args[i]
+        if a == "-o" or a == "--output":
+            if i + 1 >= len(args):
+                fail("missing output path after " + a)
+            output = args[i + 1]
+            i = i + 2
+        elif a == "--bundle" or a == "--locked":
+            i = i + 1
+        elif len(a) > 1 and Lua.string.sub(a, 1, 2) == "--":
+            i = i + 1
+        else:
+            push_back(positional, a)
+            i = i + 1
+    input := "."
+    if len(positional) > 1:
+        fail("usage: simpc build [--bundle] [-o OUTPUT] [INPUT]")
+    if len(positional) == 1:
+        input = positional[0]
+    if output == "":
+        output = output_name(input)
+    compile_input(input, output)
+    return None
 
 fun main()=
     args := cli_args()
+    if len(args) == 0:
+        print("usage: simpc INPUT.simp OUTPUT.lua | simpc build [-o OUTPUT] [INPUT] | simpc check [INPUT]")
+        exit(1)
+        return None
+    if args[0] == "build":
+        run_build_cli(args.slice(1, len(args)))
+        return None
+    if args[0] == "check":
+        input := "."
+        if len(args) > 1:
+            input = args[1]
+        check_input(input)
+        return None
+    if args[0] == "-o":
+        if len(args) < 3:
+            fail("usage: simpc -o OUTPUT INPUT")
+        compile_input(args[2], args[1])
+        return None
     if len(args) < 2:
         print("usage: simpc INPUT.simp OUTPUT.lua")
         exit(1)
         return None
-    src := unwrap(read_file(args[0]))
-    toks := lex(src)
-    ps := [toks, 0, false, []]
-    stmts := parse_program(ps)
-    ctx := [[], [], [], [], [], [], [], [], [], []]
-    resolve_uses(stmts, path_dirname(args[0]), ctx)
-    code := gen_program(stmts, ctx)
-    unwrap(write_file(args[1], runtime_bundle() + "\n" + code + "\n"))
+    compile_input(args[0], args[1])
     return None
 
 main()

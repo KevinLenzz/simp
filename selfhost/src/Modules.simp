@@ -1,7 +1,6 @@
 // Module loader for the bootstrap Simp compiler.
 use Lexer.lex
 use Parser.{parse_program, fail}
-use Codegen.in_list
 
 fun module_loaded(root, ctx)=
     for unit in ctx[3]:
@@ -9,49 +8,68 @@ fun module_loaded(root, ctx)=
             return true
     return false
 
-fun module_function_names(root, ctx)=
-    for pair in ctx[2]:
-        if pair[0] == root:
-            return pair[1]
-    return []
+fun module_loading(root, ctx)=
+    for name in ctx[13]:
+        if name == root:
+            return true
+    return false
 
-fun add_import(root, member, ctx)=
-    fnames := module_function_names(root, ctx)
-    if not in_list(fnames, member):
-        fail("unknown module member " + root + "." + member)
-    push_back(ctx[1], [member, "simp_" + root + "__" + member])
+fun read_module_source(root, dir)=
+    res := read_file(dir + "/" + root + ".simp")
+    if not is_err(res):
+        return unwrap(res)
+    alt := read_file(dir + "/" + root + "/mod.simp")
+    if is_err(alt):
+        fail("missing module " + root + ": " + str(unwrap_err(alt)))
+    return unwrap(alt)
+
+fun collect_inline_mods(stmts, out)=
+    for st in stmts:
+        if st[0] == "mod":
+            push_back(out, st[1])
+            collect_inline_mods(st[2], out)
     return None
+
+fun name_in_list(items, want)=
+    for item in items:
+        if item == want:
+            return true
+    return false
 
 fun load_module(root, dir, ctx)=
     if module_loaded(root, ctx):
         return None
-    path := dir + "/" + root + ".simp"
-    src := unwrap(read_file(path))
+    if module_loading(root, ctx):
+        fail("import cycle at module " + root)
+    push_back(ctx[13], root)
+    src := read_module_source(root, dir)
     toks := lex(src)
     ps := [toks, 0, false, []]
     mstmts := parse_program(ps)
-    fnames := []
-    for st in mstmts:
-        if st[0] == "fun":
-            push_back(fnames, st[1])
-    push_back(ctx[3], [root, mstmts])
-    push_back(ctx[2], [root, fnames])
     resolve_uses(mstmts, dir, ctx)
+    remove(ctx[13], len(ctx[13]) - 1)
+    push_back(ctx[3], [root, mstmts])
+    return None
+
+fun package_root(root, ctx)=
+    if len(ctx) <= 14:
+        return false
+    return name_in_list(ctx[14], root)
+
+fun resolve_uses_with(stmts, dir, ctx, inline_names)=
+    for st in stmts:
+        if st[0] == "use":
+            segs := st[1]
+            if len(segs) > 0:
+                root := segs[0][1]
+                if root != "FunTools" and not name_in_list(inline_names, root) and not package_root(root, ctx):
+                    load_module(root, dir, ctx)
+        elif st[0] == "mod":
+            resolve_uses_with(st[2], dir, ctx, inline_names)
     return None
 
 fun resolve_uses(stmts, dir, ctx)=
-    for st in stmts:
-        if st[0] == "use":
-            root := st[1]
-            mode := st[2]
-            parts := st[3]
-            load_module(root, dir, ctx)
-            if mode == "all":
-                fnames := module_function_names(root, ctx)
-                for fname in fnames:
-                    push_back(ctx[1], [fname, "simp_" + root + "__" + fname])
-            elif mode == "group" or mode == "member":
-                for part in parts:
-                    add_import(root, part, ctx)
+    inline_names := []
+    collect_inline_mods(stmts, inline_names)
+    resolve_uses_with(stmts, dir, ctx, inline_names)
     return None
-

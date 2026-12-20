@@ -153,18 +153,59 @@ fun ctx_extra(ctx, idx)=
         return ctx[idx]
     return []
 
+fun var_name(name)=
+    if len(name) > 0 and Lua.string.sub(name, 1, 1) == "$":
+        return "priv_" + Lua.string.sub(name, 2, len(name))
+    return name
+
+fun is_private_name(name)=
+    return len(name) > 0 and Lua.string.sub(name, 1, 1) == "$"
+
+fun lookup_binding(ctx, name)=
+    if len(ctx) <= 10:
+        return ""
+    items := ctx[10]
+    i := len(items) - 1
+    while i >= 0:
+        if items[i][0] == name:
+            return items[i][1]
+        i = i - 1
+    return ""
+
+fun add_binding(ctx, name, expr)=
+    push_back(ctx[10], [name, expr])
+    return None
+
+fun prealloc_get(ctx, name)=
+    if len(ctx) <= 12:
+        return ""
+    for pair in ctx[12]:
+        if pair[0] == name:
+            return pair[1]
+    return ""
+
+fun prealloc_add(ctx, name, expr)=
+    push_back(ctx[12], [name, expr])
+    return None
+
+fun fresh_name(ctx, prefix)=
+    counter := ctx[11]
+    id := counter[0]
+    counter[0] = id + 1
+    return "_" + prefix + str(id)
+
 fun child_ctx(ctx, extra)=
     names := copy_list(ctx_extra(ctx, 5))
     for n in extra:
         add_local_name(names, n)
     labels := copy_list(ctx_extra(ctx, 6))
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9))]
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12))]
 
 fun child_label_ctx(ctx, label)=
     labels := copy_list(ctx_extra(ctx, 6))
     push_back(labels, label)
     names := copy_list(ctx_extra(ctx, 5))
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9))]
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12))]
 
 fun label_present(ctx, label)=
     if len(ctx) <= 6:
@@ -391,7 +432,10 @@ fun cg_expr(node, ctx)=
     if tag == "var":
         name := node[1]
         if len(ctx) > 5 and in_list(ctx[5], name):
-            return "v_" + name
+            return "v_" + var_name(name)
+        bound := lookup_binding(ctx, name)
+        if bound != "":
+            return bound
         alias := alias_target(name, ctx)
         if alias != "":
             return alias
@@ -399,7 +443,7 @@ fun cg_expr(node, ctx)=
             return "simp_" + name
         if is_builtin(name):
             return builtin_ref(name)
-        return "v_" + name
+        return "v_" + var_name(name)
     if tag == "list":
         items := node[1]
         parts := []
@@ -432,17 +476,21 @@ fun cg_expr(node, ctx)=
                 target := module_field_target(base[1], fname, ctx)
                 if target != "":
                     return "R.call(" + target + cg_args(node[2], ctx) + ")"
-            fallback := "v_" + fname
+            fallback := "v_" + var_name(fname)
             if len(ctx) > 5 and in_list(ctx[5], fname):
-                fallback = "v_" + fname
+                fallback = "v_" + var_name(fname)
             else:
-                alias := alias_target(fname, ctx)
-                if alias != "":
-                    fallback = alias
-                elif is_user_fn(fname, ctx):
-                    fallback = "simp_" + fname
-                elif is_builtin(fname):
-                    fallback = builtin_ref(fname)
+                bound := lookup_binding(ctx, fname)
+                if bound != "":
+                    fallback = bound
+                else:
+                    alias := alias_target(fname, ctx)
+                    if alias != "":
+                        fallback = alias
+                    elif is_user_fn(fname, ctx):
+                        fallback = "simp_" + fname
+                    elif is_builtin(fname):
+                        fallback = builtin_ref(fname)
             return "R.dot(" + cg_expr(base, ctx) + ", " + lua_quote(fname) + ", " + fallback + cg_args(node[2], ctx) + ")"
         return "R.call(" + cg_expr(fn, ctx) + cg_args(node[2], ctx) + ")"
     if tag == "closure":
@@ -493,17 +541,17 @@ fun cg_stmt(lines, node, level, ctx)=
     tag := node[0]
     if tag == "decl":
         if level == 0:
-            push_back(lines, pad + "v_" + node[1] + " = " + cg_expr(node[2], ctx))
+            push_back(lines, pad + "v_" + var_name(node[1]) + " = " + cg_expr(node[2], ctx))
         else:
-            push_back(lines, pad + "local v_" + node[1] + " = " + cg_expr(node[2], ctx))
+            push_back(lines, pad + "local v_" + var_name(node[1]) + " = " + cg_expr(node[2], ctx))
     elif tag == "decl_typed":
         enc := type_encode(node[2], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
         disp := type_display(node[2], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
         val := "R.typed(" + cg_expr(node[3], ctx) + "," + lua_quote(enc) + ",nil," + lua_quote(disp) + ")"
         if level == 0:
-            push_back(lines, pad + "v_" + node[1] + " = " + val)
+            push_back(lines, pad + "v_" + var_name(node[1]) + " = " + val)
         else:
-            push_back(lines, pad + "local v_" + node[1] + " = " + val)
+            push_back(lines, pad + "local v_" + var_name(node[1]) + " = " + val)
     elif tag == "destructure":
         push_back(lines, pad + "local _destructure = " + cg_expr(node[2], ctx))
         seen := []
@@ -527,7 +575,7 @@ fun cg_stmt(lines, node, level, ctx)=
     elif tag == "assign":
         target := node[1]
         if target[0] == "var":
-            push_back(lines, pad + "v_" + target[1] + " = " + cg_expr(node[2], ctx))
+            push_back(lines, pad + "v_" + var_name(target[1]) + " = " + cg_expr(node[2], ctx))
         elif target[0] == "index":
             push_back(lines, pad + "R.set(" + cg_expr(target[1], ctx) + ", " + cg_expr(target[2], ctx) + ", " + cg_expr(node[2], ctx) + ")")
         else:
@@ -582,9 +630,25 @@ fun cg_stmt(lines, node, level, ctx)=
                 push_back(lines, pad + "    " + b)
             cg_body(lines, node[3], level + 1, ctx)
         push_back(lines, pad + "end")
+    elif tag == "mod":
+        table_var := prealloc_get(ctx, node[1])
+        if table_var == "":
+            table_var = fresh_name(ctx, "mod")
+            push_back(lines, pad + "local " + table_var)
+        add_binding(ctx, node[1], table_var)
+        push_back(lines, pad + "do")
+        push_back(lines, pad + "    " + table_var + ` = {__module=true}`)
+        extra := []
+        collect_stmt_locals(node[2], extra)
+        mctx := child_ctx(ctx, extra)
+        mctx[12] = []
+        cg_module_body(lines, table_var, node[2], level + 1, mctx)
+        push_back(lines, pad + "end")
+    elif tag == "use":
+        resolve_use_segments(node[1], ctx)
     elif tag == "fun":
         return None
-    elif tag == "use":
+    elif tag == "use_legacy":
         return None
     elif tag == "typedef":
         return None
@@ -728,7 +792,7 @@ fun pat_code(pat, val, seen, ctx)=
         if prev != "":
             return ["R.eq(" + val + ", " + prev + ")", []]
         push_back(seen, [name, val])
-        return ["true", ["local v_" + name + " = " + val]]
+        return ["true", ["local v_" + var_name(name) + " = " + val]]
     if tag == "plit":
         return ["R.eq(" + val + ", " + cg_expr(pat[1], ctx) + ")", []]
     if tag == "pprefix":
@@ -908,8 +972,8 @@ fun cg_wrappers(lines, name, clause, level, ctx)=
                 fail("default parameter must be a simple name")
             pname2 := pat[1]
             val2 := cg_expr(defaults[j][0], ctx)
-            push_back(lines, p3 + "local v_" + pname2 + " = " + val2)
-            push_back(args, "v_" + pname2)
+            push_back(lines, p3 + "local v_" + var_name(pname2) + " = " + val2)
+            push_back(args, "v_" + var_name(pname2))
             j = j + 1
         call := "R.call(" + name
         if len(args) > 0:
@@ -947,10 +1011,88 @@ fun clause_ctx(ctx, clause)=
         cctx[8] = []
     return cctx
 
-fun cg_fun(lines, node, prefix, ctx)=
+fun resolve_use_segments(segments, ctx)=
+    if len(segments) == 0:
+        return None
+    root := segments[0][1]
+    base := ""
+    if root == "FunTools":
+        base = `R["FunTools"]`
+    else:
+        base = lookup_binding(ctx, root)
+        if base == "":
+            fail("unknown module " + root)
+    if len(segments) == 1 and root != "FunTools":
+        return None
+    i := 1
+    while i < len(segments):
+        seg := segments[i]
+        kind := seg[0]
+        if kind == "name":
+            if i == len(segments) - 1:
+                add_binding(ctx, seg[1], "R.field(" + base + ", " + lua_quote(seg[1]) + ")")
+            else:
+                base = "R.field(" + base + ", " + lua_quote(seg[1]) + ")"
+        elif kind == "group":
+            for member in seg[1]:
+                add_binding(ctx, member, "R.field(" + base + ", " + lua_quote(member) + ")")
+        elif kind == "all":
+            fail("use ... is not supported for module " + root)
+        i = i + 1
+    return None
+
+fun cg_module_body(lines, table_var, body, level, ctx)=
+    pad := spaces(level)
+    pre_lines := []
+    for st in body:
+        if st[0] == "fun":
+            target := fresh_name(ctx, "fn")
+            add_binding(ctx, st[1], target)
+            push_back(pre_lines, "local " + target)
+        elif st[0] == "mod":
+            mvar := fresh_name(ctx, "mod")
+            add_binding(ctx, st[1], mvar)
+            prealloc_add(ctx, st[1], mvar)
+            push_back(pre_lines, "local " + mvar)
+    aliases := copy_list(ctx_extra(ctx, 9))
+    for alias in collect_aliases(body):
+        push_back(aliases, alias)
+    ctx[9] = aliases
+    for st in body:
+        if st[0] == "use":
+            resolve_use_segments(st[1], ctx)
+    for line in pre_lines:
+        push_back(lines, pad + line)
+    for st in body:
+        tag := st[0]
+        if tag == "fun":
+            target := lookup_binding(ctx, st[1])
+            cg_fun_target(lines, st, target, ctx)
+            if not is_private_name(st[1]):
+                push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = " + target)
+        elif tag == "mod":
+            cg_stmt(lines, st, level, ctx)
+            child_var := lookup_binding(ctx, st[1])
+            if not is_private_name(st[1]):
+                push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = " + child_var)
+        elif tag == "use" or tag == "typedef":
+            None
+        elif tag == "decl" or tag == "decl_typed":
+            cg_stmt(lines, st, level, ctx)
+            if not is_private_name(st[1]):
+                push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = v_" + var_name(st[1]))
+        elif tag == "assign":
+            cg_stmt(lines, st, level, ctx)
+            if st[1][0] == "var" and not is_private_name(st[1][1]):
+                push_back(lines, pad + table_var + "[" + lua_quote(st[1][1]) + "] = v_" + var_name(st[1][1]))
+        else:
+            cg_stmt(lines, st, level, ctx)
+    return None
+
+fun cg_fun_target(lines, node, target, ctx)=
     name := node[1]
     clauses := node[2]
-    full := prefix + name
+    full := target
     push_back(lines, full + " = R.fn(" + lua_quote(name) + ", function(...) local A,K=R.args(...)")
     for cl in clauses:
         cctx := clause_ctx(ctx, cl)
@@ -962,12 +1104,30 @@ fun cg_fun(lines, node, prefix, ctx)=
     push_back(lines, "end)")
     return None
 
+fun cg_fun(lines, node, prefix, ctx)=
+    cg_fun_target(lines, node, prefix + node[1], ctx)
+    return None
+
 fun gen_program(stmts, ctx)=
     ctx[0] = []
     for st in stmts:
         if st[0] == "fun":
             push_back(ctx[0], st[1])
+    ctx[4] = []
+    ctx[5] = []
+    ctx[7] = []
+    ctx[8] = []
+    ctx[9] = []
     lines := []
+    file_mods := []
+    for unit in ctx[3]:
+        push_back(file_mods, ["mod", unit[0], unit[1]])
+        var := fresh_name(ctx, "mod")
+        prealloc_add(ctx, unit[0], var)
+        add_binding(ctx, unit[0], var)
+        push_back(lines, "local " + var)
+    for fm in file_mods:
+        cg_stmt(lines, fm, 0, ctx)
     predecl := []
     for st in stmts:
         if st[0] == "decl" or st[0] == "decl_typed":
@@ -975,33 +1135,26 @@ fun gen_program(stmts, ctx)=
         elif st[0] == "destructure":
             collect_pat_locals(st[1], predecl)
     for name in predecl:
-        push_back(lines, "local v_" + name)
-    for unit in ctx[3]:
-        root := unit[0]
-        mstmts := unit[1]
-        ctx[4] = []
-        ctx[5] = []
-        ctx[7] = []
-        ctx[8] = []
-        ctx[9] = collect_aliases(mstmts)
-        collect_stmt_locals(mstmts, ctx[5])
-        for st in mstmts:
-            if st[0] == "fun":
-                push_back(ctx[4], [st[1], "simp_" + root + "__" + st[1]])
-        for st in mstmts:
-            if st[0] == "fun":
-                cg_fun(lines, st, "simp_" + root + "__", ctx)
-        ctx[4] = []
-    ctx[4] = []
-    ctx[5] = []
-    ctx[7] = []
-    ctx[8] = []
+        push_back(lines, "local v_" + var_name(name))
+    for st in stmts:
+        if st[0] == "mod" and prealloc_get(ctx, st[1]) == "":
+            var2 := fresh_name(ctx, "mod")
+            prealloc_add(ctx, st[1], var2)
+            add_binding(ctx, st[1], var2)
+            push_back(lines, "local " + var2)
     ctx[9] = collect_aliases(stmts)
+    ctx[5] = []
     collect_stmt_locals(stmts, ctx[5])
+    for name in predecl:
+        add_local_name(ctx[5], name)
+    for st in stmts:
+        if st[0] == "use":
+            resolve_use_segments(st[1], ctx)
     for st in stmts:
         if st[0] == "fun":
             cg_fun(lines, st, "simp_", ctx)
-        else:
+    for st in stmts:
+        if st[0] != "fun":
             cg_stmt(lines, st, 0, ctx)
     return join(lines, "\n")
 

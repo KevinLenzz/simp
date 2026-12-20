@@ -1,0 +1,195 @@
+// Project manifest parsing and workspace/dependency resolution for simpc.
+use Lexer.lex
+use Parser.{parse_program, fail}
+use Modules.resolve_uses
+
+fun proj_starts_with(s, prefix)=
+    return len(s) >= len(prefix) and Lua.string.sub(s, 1, len(prefix)) == prefix
+
+fun proj_trim(s)=
+    a := 1
+    b := len(s)
+    while a <= b and (Lua.string.byte(s, a) == 32 or Lua.string.byte(s, a) == 9 or Lua.string.byte(s, a) == 13):
+        a = a + 1
+    while b >= a and (Lua.string.byte(s, b) == 32 or Lua.string.byte(s, b) == 9 or Lua.string.byte(s, b) == 13):
+        b = b - 1
+    if b < a:
+        return ""
+    return Lua.string.sub(s, a, b)
+
+fun proj_split_lines(src)=
+    lines := []
+    start := 1
+    i := 1
+    n := len(src)
+    while i <= n:
+        c := Lua.string.byte(src, i)
+        if c == 10 or c == 13:
+            push_back(lines, Lua.string.sub(src, start, i - 1))
+            if c == 13 and i + 1 <= n and Lua.string.byte(src, i + 1) == 10:
+                i = i + 1
+            start = i + 1
+        i = i + 1
+    if start <= n:
+        push_back(lines, Lua.string.sub(src, start, n))
+    return lines
+
+fun proj_find_byte(s, target, from)=
+    i := from
+    n := len(s)
+    while i <= n:
+        if Lua.string.byte(s, i) == target:
+            return i
+        i = i + 1
+    return -1
+
+fun proj_find_sub(s, needle)=
+    n := len(s)
+    m := len(needle)
+    if m == 0:
+        return 1
+    i := 1
+    while i + m - 1 <= n:
+        if Lua.string.sub(s, i, i + m - 1) == needle:
+            return i
+        i = i + 1
+    return -1
+
+fun proj_quoted(s)=
+    open_at := proj_find_byte(s, 34, 1)
+    if open_at < 0:
+        return ""
+    close_at := proj_find_byte(s, 34, open_at + 1)
+    if close_at < 0:
+        return ""
+    return Lua.string.sub(s, open_at + 1, close_at - 1)
+
+fun proj_all_quoted(s)=
+    out := []
+    i := 1
+    n := len(s)
+    while i <= n:
+        if Lua.string.byte(s, i) == 34:
+            close_at := proj_find_byte(s, 34, i + 1)
+            if close_at < 0:
+                return out
+            push_back(out, Lua.string.sub(s, i + 1, close_at - 1))
+            i = close_at + 1
+        else:
+            i = i + 1
+    return out
+
+fun proj_attr(rest, key)=
+    pos := proj_find_sub(rest, key)
+    if pos < 0:
+        return ""
+    tail := Lua.string.sub(rest, pos + len(key), len(rest))
+    eq := proj_find_byte(tail, 61, 1)
+    if eq < 0:
+        return ""
+    return proj_quoted(Lua.string.sub(tail, eq + 1, len(tail)))
+
+fun parse_manifest(src)=
+    module_name := ""
+    deps := []
+    replaces := []
+    members := []
+    section := ""
+    for raw in proj_split_lines(src):
+        line := proj_trim(raw)
+        if len(line) == 0:
+            None
+        elif Lua.string.sub(line, 1, 1) == "#":
+            None
+        elif Lua.string.sub(line, 1, 1) == "[":
+            close_at := proj_find_byte(line, 93, 2)
+            if close_at > 0:
+                section = proj_trim(Lua.string.sub(line, 2, close_at - 1))
+        elif proj_starts_with(line, "module"):
+            eq := proj_find_byte(line, 61, 1)
+            if eq > 0:
+                module_name = proj_quoted(Lua.string.sub(line, eq + 1, len(line)))
+        elif section == "dependencies":
+            eq := proj_find_byte(line, 61, 1)
+            if eq > 0:
+                alias := proj_trim(Lua.string.sub(line, 1, eq - 1))
+                rest := Lua.string.sub(line, eq + 1, len(line))
+                push_back(deps, [alias, proj_attr(rest, "git"), proj_attr(rest, "version"), proj_attr(rest, "kind"), proj_attr(rest, "entry")])
+        elif section == "replace":
+            eq := proj_find_byte(line, 61, 1)
+            if eq > 0:
+                repo := proj_quoted(Lua.string.sub(line, 1, eq - 1))
+                local_path := proj_quoted(Lua.string.sub(line, eq + 1, len(line)))
+                push_back(replaces, [repo, local_path])
+        elif section == "workspace":
+            if proj_starts_with(line, "members"):
+                eq := proj_find_byte(line, 61, 1)
+                if eq > 0:
+                    for member in proj_all_quoted(Lua.string.sub(line, eq + 1, len(line))):
+                        push_back(members, member)
+    return [module_name, deps, replaces, members]
+
+fun project_manifest(root)=
+    res := read_file(root + "/simp.toml")
+    if is_err(res):
+        return []
+    return parse_manifest(unwrap(res))
+
+fun project_is_dir(path)=
+    return not is_err(read_file(path + "/simp.toml"))
+
+fun project_entry_source(root)=
+    main_res := read_file(root + "/src/main.simp")
+    lib_res := read_file(root + "/src/lib.simp")
+    if not is_err(main_res):
+        if not is_err(lib_res):
+            return unwrap(lib_res) + "\n" + unwrap(main_res)
+        return unwrap(main_res)
+    if not is_err(lib_res):
+        return unwrap(lib_res)
+    fail("project has neither src/main.simp nor src/lib.simp")
+    return ""
+
+fun project_lookup_local(local_dirs, repo)=
+    i := len(local_dirs) - 1
+    while i >= 0:
+        if local_dirs[i][0] == repo:
+            return local_dirs[i][1]
+        i = i - 1
+    return ""
+
+fun project_parse_units(src, dir, ctx)=
+    toks := lex(src)
+    ps := [toks, 0, false, []]
+    stmts := parse_program(ps)
+    resolve_uses(stmts, dir, ctx)
+    return stmts
+
+fun project_load_packages(root, manifest, ctx)=
+    local_dirs := []
+    for member in manifest[3]:
+        mdir := root + "/" + member
+        mm := project_manifest(mdir)
+        if len(mm) > 0 and mm[0] != "":
+            push_back(local_dirs, [mm[0], mdir])
+    for pair in manifest[2]:
+        push_back(local_dirs, [pair[0], root + "/" + pair[1]])
+    pkg_units := []
+    for dep in manifest[1]:
+        alias := dep[0]
+        repo := dep[1]
+        kind := dep[3]
+        if kind == "lua" or kind == "c":
+            fail("dependency " + alias + " requires foreign build support")
+        dir := project_lookup_local(local_dirs, repo)
+        if dir == "":
+            fail("dependency " + repo + " is not available locally")
+        lib_res := read_file(dir + "/src/lib.simp")
+        if is_err(lib_res):
+            fail("missing package source " + dir + "/src/lib.simp")
+        push_back(ctx[14], alias)
+        push_back(pkg_units, [alias, dir + "/src", unwrap(lib_res)])
+    for pkg in pkg_units:
+        stmts := project_parse_units(pkg[2], pkg[1], ctx)
+        push_back(ctx[3], [pkg[0], stmts])
+    return None

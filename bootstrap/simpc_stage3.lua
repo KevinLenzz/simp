@@ -1882,7 +1882,24 @@ P["path_ext"] = R.fn("path_ext",assert(R["path_ext"]),"Return the final extensio
 
 
 
-simp_Lexer__is_letter = R.fn("is_letter", function(...) local A,K=R.args(...)
+local _mod0
+local _mod1
+local _mod2
+local _mod3
+local _mod4
+local _mod5
+local _mod6
+do
+    _mod0 = {__module=true}
+    local _fn7
+    local _fn8
+    local _fn9
+    local _fn10
+    local _fn11
+    local _fn12
+    local _fn13
+    local _fn14
+_fn7 = R.fn("is_letter", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -1893,7 +1910,8 @@ simp_Lexer__is_letter = R.fn("is_letter", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_letter")
 end)
-simp_Lexer__is_digit = R.fn("is_digit", function(...) local A,K=R.args(...)
+    _mod0["is_letter"] = _fn7
+_fn8 = R.fn("is_digit", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -1904,7 +1922,8 @@ simp_Lexer__is_digit = R.fn("is_digit", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_digit")
 end)
-simp_Lexer__is_space = R.fn("is_space", function(...) local A,K=R.args(...)
+    _mod0["is_digit"] = _fn8
+_fn9 = R.fn("is_space", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -1915,7 +1934,8 @@ simp_Lexer__is_space = R.fn("is_space", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_space")
 end)
-simp_Lexer__is_newline = R.fn("is_newline", function(...) local A,K=R.args(...)
+    _mod0["is_space"] = _fn9
+_fn10 = R.fn("is_newline", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"c"},false,false) then
@@ -1926,7 +1946,8 @@ simp_Lexer__is_newline = R.fn("is_newline", function(...) local A,K=R.args(...)
     end
     error("no matching clause for is_newline")
 end)
-simp_Lexer__newline_len = R.fn("newline_len", function(...) local A,K=R.args(...)
+    _mod0["is_newline"] = _fn10
+_fn11 = R.fn("newline_len", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src", "i", "n"},false,false) then
@@ -1942,7 +1963,8 @@ simp_Lexer__newline_len = R.fn("newline_len", function(...) local A,K=R.args(...
     end
     error("no matching clause for newline_len")
 end)
-simp_Lexer__lex_at_line_start = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
+    _mod0["newline_len"] = _fn11
+_fn12 = R.fn("lex_at_line_start", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"st"},false,false) then
@@ -1954,7 +1976,7 @@ simp_Lexer__lex_at_line_start = R.fn("lex_at_line_start", function(...) local A,
             local v_n = R.get(v_st, R.num("2"))
             local v_i = R.get(v_st, R.num("1"))
             local v_width = R.num("0")
-            while (R.bin("<=", v_i, v_n) and R.call(simp_Lexer__is_space, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i))) do
+            while (R.bin("<=", v_i, v_n) and R.call(_fn9, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i))) do
                 if R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i), R.num("9")) then
                     v_width = R.bin("+", v_width, R.num("4"))
                 else
@@ -1967,13 +1989,13 @@ simp_Lexer__lex_at_line_start = R.fn("lex_at_line_start", function(...) local A,
                 do return false end
             end
             local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)
-            if R.call(simp_Lexer__is_newline, v_c) then
-                v_i = R.bin("+", v_i, R.call(simp_Lexer__newline_len, v_src, v_i, v_n))
+            if R.call(_fn10, v_c) then
+                v_i = R.bin("+", v_i, R.call(_fn11, v_src, v_i, v_n))
                 R.set(v_st, R.num("1"), v_i)
                 do return false end
             end
             if ((R.bin("==", v_c, R.num("47")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))), R.num("47"))) then
-                while (R.bin("<=", v_i, v_n) and (not R.call(simp_Lexer__is_newline, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)))) do
+                while (R.bin("<=", v_i, v_n) and (not R.call(_fn10, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)))) do
                     v_i = R.bin("+", v_i, R.num("1"))
                 end
                 R.set(v_st, R.num("1"), v_i)
@@ -1998,7 +2020,8 @@ simp_Lexer__lex_at_line_start = R.fn("lex_at_line_start", function(...) local A,
     end
     error("no matching clause for lex_at_line_start")
 end)
-simp_Lexer__scan_one = R.fn("scan_one", function(...) local A,K=R.args(...)
+    _mod0["lex_at_line_start"] = _fn12
+_fn13 = R.fn("scan_one", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"st"},false,false) then
@@ -2007,21 +2030,21 @@ simp_Lexer__scan_one = R.fn("scan_one", function(...) local A,K=R.args(...)
             local v_n = R.get(v_st, R.num("2"))
             local v_i = R.get(v_st, R.num("1"))
             local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)
-            if R.call(simp_Lexer__is_space, v_c) then
+            if R.call(_fn9, v_c) then
                 R.set(v_st, R.num("1"), R.bin("+", v_i, R.num("1")))
                 do return R.None end
             end
-            if R.call(simp_Lexer__is_newline, v_c) then
+            if R.call(_fn10, v_c) then
                 if R.bin("==", R.get(v_st, R.num("4")), R.num("0")) then
                     do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("nl", "\n")) end
                     R.set(v_st, R.num("3"), true)
                 end
-                R.set(v_st, R.num("1"), R.bin("+", v_i, R.call(simp_Lexer__newline_len, v_src, v_i, v_n)))
+                R.set(v_st, R.num("1"), R.bin("+", v_i, R.call(_fn11, v_src, v_i, v_n)))
                 do return R.None end
             end
             if ((R.bin("==", v_c, R.num("47")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))), R.num("47"))) then
                 local v_j = v_i
-                while (R.bin("<=", v_j, v_n) and (not R.call(simp_Lexer__is_newline, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
+                while (R.bin("<=", v_j, v_n) and (not R.call(_fn10, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
                 R.set(v_st, R.num("1"), v_j)
@@ -2030,6 +2053,14 @@ simp_Lexer__scan_one = R.fn("scan_one", function(...) local A,K=R.args(...)
             if ((R.bin("==", v_c, R.num("47")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))), R.num("42"))) then
                 local v_j = R.bin("+", v_i, R.num("2"))
                 while (R.bin("<=", R.bin("+", v_j, R.num("1")), v_n) and (not (R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("42")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))), R.num("47"))))) do
+                    v_j = R.bin("+", v_j, R.num("1"))
+                end
+                R.set(v_st, R.num("1"), R.bin("+", v_j, R.num("2")))
+                do return R.None end
+            end
+            if ((R.bin("==", v_c, R.num("40")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))), R.num("42"))) then
+                local v_j = R.bin("+", v_i, R.num("2"))
+                while (R.bin("<=", R.bin("+", v_j, R.num("1")), v_n) and (not (R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("42")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))), R.num("41"))))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
                 R.set(v_st, R.num("1"), R.bin("+", v_j, R.num("2")))
@@ -2062,14 +2093,14 @@ simp_Lexer__scan_one = R.fn("scan_one", function(...) local A,K=R.args(...)
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
-            if R.call(simp_Lexer__is_digit, v_c) then
+            if R.call(_fn8, v_c) then
                 local v_j = v_i
-                while (R.bin("<=", v_j, v_n) and R.call(simp_Lexer__is_digit, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
+                while (R.bin("<=", v_j, v_n) and R.call(_fn8, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
-                if ((R.bin("<=", R.bin("+", v_j, R.num("1")), v_n) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("46"))) and R.call(simp_Lexer__is_digit, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))))) then
+                if ((R.bin("<=", R.bin("+", v_j, R.num("1")), v_n) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j), R.num("46"))) and R.call(_fn8, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_j, R.num("1"))))) then
                     v_j = R.bin("+", v_j, R.num("1"))
-                    while (R.bin("<=", v_j, v_n) and R.call(simp_Lexer__is_digit, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
+                    while (R.bin("<=", v_j, v_n) and R.call(_fn8, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
                         v_j = R.bin("+", v_j, R.num("1"))
                     end
                 end
@@ -2078,9 +2109,9 @@ simp_Lexer__scan_one = R.fn("scan_one", function(...) local A,K=R.args(...)
                     if (R.bin("<=", v_k, v_n) and (R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_k), R.num("43")) or R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_k), R.num("45")))) then
                         v_k = R.bin("+", v_k, R.num("1"))
                     end
-                    if (R.bin("<=", v_k, v_n) and R.call(simp_Lexer__is_digit, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_k))) then
+                    if (R.bin("<=", v_k, v_n) and R.call(_fn8, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_k))) then
                         v_j = v_k
-                        while (R.bin("<=", v_j, v_n) and R.call(simp_Lexer__is_digit, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
+                        while (R.bin("<=", v_j, v_n) and R.call(_fn8, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j))) do
                             v_j = R.bin("+", v_j, R.num("1"))
                         end
                     end
@@ -2089,18 +2120,27 @@ simp_Lexer__scan_one = R.fn("scan_one", function(...) local A,K=R.args(...)
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
-            if ((R.bin("==", v_c, R.num("64")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.call(simp_Lexer__is_letter, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))))) then
+            if ((R.bin("==", v_c, R.num("64")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.call(_fn7, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))))) then
                 local v_j = R.bin("+", v_i, R.num("1"))
-                while (R.bin("<=", v_j, v_n) and (R.call(simp_Lexer__is_letter, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(simp_Lexer__is_digit, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
+                while (R.bin("<=", v_j, v_n) and (R.call(_fn7, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn8, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
                 do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("atom", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
                 R.set(v_st, R.num("1"), v_j)
                 do return R.None end
             end
-            if R.call(simp_Lexer__is_letter, v_c) then
+            if ((R.bin("==", v_c, R.num("36")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.call(_fn7, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))))) then
+                local v_j = R.bin("+", v_i, R.num("1"))
+                while (R.bin("<=", v_j, v_n) and (R.call(_fn7, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn8, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
+                    v_j = R.bin("+", v_j, R.num("1"))
+                end
+                do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("name", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
+                R.set(v_st, R.num("1"), v_j)
+                do return R.None end
+            end
+            if R.call(_fn7, v_c) then
                 local v_j = v_i
-                while (R.bin("<=", v_j, v_n) and (R.call(simp_Lexer__is_letter, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(simp_Lexer__is_digit, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
+                while (R.bin("<=", v_j, v_n) and (R.call(_fn7, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)) or R.call(_fn8, R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_j)))) do
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
                 do local unused = R.call(P["push_back"], R.get(v_st, R.num("5")), R.list("name", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_i, R.bin("-", v_j, R.num("1"))))) end
@@ -2139,16 +2179,17 @@ simp_Lexer__scan_one = R.fn("scan_one", function(...) local A,K=R.args(...)
     end
     error("no matching clause for scan_one")
 end)
-simp_Lexer__lex = R.fn("lex", function(...) local A,K=R.args(...)
+    _mod0["scan_one"] = _fn13
+_fn14 = R.fn("lex", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"src"},false,false) then
             local v_src = R.patternArg(A,K,0, "src")
             local v_st = R.list(v_src, R.num("1"), R.call(P["len"], v_src), true, R.num("0"), R.list(), R.list(R.num("0")))
             while R.bin("<=", R.get(v_st, R.num("1")), R.get(v_st, R.num("2"))) do
-                local v_ready = R.call(simp_Lexer__lex_at_line_start, v_st)
+                local v_ready = R.call(_fn12, v_st)
                 if (v_ready and R.bin("<=", R.get(v_st, R.num("1")), R.get(v_st, R.num("2")))) then
-                    do local unused = R.call(simp_Lexer__scan_one, v_st) end
+                    do local unused = R.call(_fn13, v_st) end
                 end
             end
             local v_toks = R.get(v_st, R.num("5"))
@@ -2167,7 +2208,52 @@ simp_Lexer__lex = R.fn("lex", function(...) local A,K=R.args(...)
     end
     error("no matching clause for lex")
 end)
-simp_Parser__fail = R.fn("fail", function(...) local A,K=R.args(...)
+    _mod0["lex"] = _fn14
+end
+do
+    _mod1 = {__module=true}
+    local _fn15
+    local _fn16
+    local _fn17
+    local _fn18
+    local _fn19
+    local _fn20
+    local _fn21
+    local _fn22
+    local _fn23
+    local _fn24
+    local _fn25
+    local _fn26
+    local _fn27
+    local _fn28
+    local _fn29
+    local _fn30
+    local _fn31
+    local _fn32
+    local _fn33
+    local _fn34
+    local _fn35
+    local _fn36
+    local _fn37
+    local _fn38
+    local _fn39
+    local _fn40
+    local _fn41
+    local _fn42
+    local _fn43
+    local _fn44
+    local _fn45
+    local _fn46
+    local _fn47
+    local _fn48
+    local _fn49
+    local _fn50
+    local _fn51
+    local _fn52
+    local _fn53
+    local _fn54
+    local _fn55
+_fn15 = R.fn("fail", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"msg"},false,false) then
@@ -2180,7 +2266,8 @@ simp_Parser__fail = R.fn("fail", function(...) local A,K=R.args(...)
     end
     error("no matching clause for fail")
 end)
-simp_Parser__tk = R.fn("tk", function(...) local A,K=R.args(...)
+    _mod1["fail"] = _fn15
+_fn16 = R.fn("tk", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2196,29 +2283,32 @@ simp_Parser__tk = R.fn("tk", function(...) local A,K=R.args(...)
     end
     error("no matching clause for tk")
 end)
-simp_Parser__tt = R.fn("tt", function(...) local A,K=R.args(...)
+    _mod1["tk"] = _fn16
+_fn17 = R.fn("tt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do return R.get(R.call(simp_Parser__tk, v_ps), R.num("1")) end
+            do return R.get(R.call(_fn16, v_ps), R.num("1")) end
             do return R.None end
         end
     end
     error("no matching clause for tt")
 end)
-simp_Parser__tk_kind = R.fn("tk_kind", function(...) local A,K=R.args(...)
+    _mod1["tt"] = _fn17
+_fn18 = R.fn("tk_kind", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do return R.get(R.call(simp_Parser__tk, v_ps), R.num("0")) end
+            do return R.get(R.call(_fn16, v_ps), R.num("0")) end
             do return R.None end
         end
     end
     error("no matching clause for tk_kind")
 end)
-simp_Parser__next_tt = R.fn("next_tt", function(...) local A,K=R.args(...)
+    _mod1["tk_kind"] = _fn18
+_fn19 = R.fn("next_tt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2234,7 +2324,8 @@ simp_Parser__next_tt = R.fn("next_tt", function(...) local A,K=R.args(...)
     end
     error("no matching clause for next_tt")
 end)
-simp_Parser__tok_at = R.fn("tok_at", function(...) local A,K=R.args(...)
+    _mod1["next_tt"] = _fn19
+_fn20 = R.fn("tok_at", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "offset"},false,false) then
@@ -2251,7 +2342,8 @@ simp_Parser__tok_at = R.fn("tok_at", function(...) local A,K=R.args(...)
     end
     error("no matching clause for tok_at")
 end)
-simp_Parser__adv = R.fn("adv", function(...) local A,K=R.args(...)
+    _mod1["tok_at"] = _fn20
+_fn21 = R.fn("adv", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
@@ -2263,14 +2355,15 @@ simp_Parser__adv = R.fn("adv", function(...) local A,K=R.args(...)
     end
     error("no matching clause for adv")
 end)
-simp_Parser__eat = R.fn("eat", function(...) local A,K=R.args(...)
+    _mod1["adv"] = _fn21
+_fn22 = R.fn("eat", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "text"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_text = R.patternArg(A,K,1, "text")
-            if R.bin("==", R.call(simp_Parser__tt, v_ps), v_text) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+            if R.bin("==", R.call(_fn17, v_ps), v_text) then
+                do local unused = R.call(_fn21, v_ps) end
                 do return true end
             end
             do return false end
@@ -2279,14 +2372,15 @@ simp_Parser__eat = R.fn("eat", function(...) local A,K=R.args(...)
     end
     error("no matching clause for eat")
 end)
-simp_Parser__need = R.fn("need", function(...) local A,K=R.args(...)
+    _mod1["eat"] = _fn22
+_fn23 = R.fn("need", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "text"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_text = R.patternArg(A,K,1, "text")
-            if (not R.call(simp_Parser__eat, v_ps, v_text)) then
-                do local unused = R.call(simp_Parser__fail, R.bin("+", R.bin("+", R.bin("+", "expected ", v_text), " got "), R.call(simp_Parser__tt, v_ps))) end
+            if (not R.call(_fn22, v_ps, v_text)) then
+                do local unused = R.call(_fn15, R.bin("+", R.bin("+", R.bin("+", "expected ", v_text), " got "), R.call(_fn17, v_ps))) end
             end
             do return R.None end
             do return R.None end
@@ -2294,33 +2388,35 @@ simp_Parser__need = R.fn("need", function(...) local A,K=R.args(...)
     end
     error("no matching clause for need")
 end)
-simp_Parser__need_kind = R.fn("need_kind", function(...) local A,K=R.args(...)
+    _mod1["need"] = _fn23
+_fn24 = R.fn("need_kind", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_kind = R.patternArg(A,K,1, "kind")
-            if R.bin("!=", R.call(simp_Parser__tk_kind, v_ps), v_kind) then
-                do local unused = R.call(simp_Parser__fail, R.bin("+", R.bin("+", R.bin("+", "expected ", v_kind), " token got "), R.call(simp_Parser__tk_kind, v_ps))) end
+            if R.bin("!=", R.call(_fn18, v_ps), v_kind) then
+                do local unused = R.call(_fn15, R.bin("+", R.bin("+", R.bin("+", "expected ", v_kind), " token got "), R.call(_fn18, v_ps))) end
             end
-            do local unused = R.call(simp_Parser__adv, v_ps) end
+            do local unused = R.call(_fn21, v_ps) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for need_kind")
 end)
-simp_Parser__end_statement = R.fn("end_statement", function(...) local A,K=R.args(...)
+    _mod1["need_kind"] = _fn24
+_fn25 = R.fn("end_statement", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            if R.bin("==", R.call(simp_Parser__tk_kind, v_ps), "nl") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+            if R.bin("==", R.call(_fn18, v_ps), "nl") then
+                do local unused = R.call(_fn21, v_ps) end
             elseif (R.bin(">", R.call(P["len"], v_ps), R.num("2")) and R.get(v_ps, R.num("2"))) then
                 R.set(v_ps, R.num("2"), false)
             else
-                do local unused = R.call(simp_Parser__need_kind, v_ps, "nl") end
+                do local unused = R.call(_fn24, v_ps, "nl") end
             end
             do return R.None end
             do return R.None end
@@ -2328,7 +2424,8 @@ simp_Parser__end_statement = R.fn("end_statement", function(...) local A,K=R.arg
     end
     error("no matching clause for end_statement")
 end)
-simp_Parser__prec = R.fn("prec", function(...) local A,K=R.args(...)
+    _mod1["end_statement"] = _fn25
+_fn26 = R.fn("prec", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"oper"},false,false) then
@@ -2354,17 +2451,18 @@ simp_Parser__prec = R.fn("prec", function(...) local A,K=R.args(...)
     end
     error("no matching clause for prec")
 end)
-simp_Parser__parse_program = R.fn("parse_program", function(...) local A,K=R.args(...)
+    _mod1["prec"] = _fn26
+_fn27 = R.fn("parse_program", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_stmts = R.list()
-            while R.bin("!=", R.call(simp_Parser__tk_kind, v_ps), "eof") do
-                if R.bin("==", R.call(simp_Parser__tk_kind, v_ps), "nl") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+            while R.bin("!=", R.call(_fn18, v_ps), "eof") do
+                if R.bin("==", R.call(_fn18, v_ps), "nl") then
+                    do local unused = R.call(_fn21, v_ps) end
                 else
-                    do local unused = R.call(P["push_back"], v_stmts, R.call(simp_Parser__parse_statement, v_ps)) end
+                    do local unused = R.call(P["push_back"], v_stmts, R.call(_fn44, v_ps)) end
                 end
             end
             do return v_stmts end
@@ -2373,51 +2471,53 @@ simp_Parser__parse_program = R.fn("parse_program", function(...) local A,K=R.arg
     end
     error("no matching clause for parse_program")
 end)
-simp_Parser__parse_block = R.fn("parse_block", function(...) local A,K=R.args(...)
+    _mod1["parse_program"] = _fn27
+_fn28 = R.fn("parse_block", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(simp_Parser__need_kind, v_ps, "nl") end
-            do local unused = R.call(simp_Parser__need_kind, v_ps, "indent") end
+            do local unused = R.call(_fn24, v_ps, "nl") end
+            do local unused = R.call(_fn24, v_ps, "indent") end
             local v_stmts = R.list()
-            while (R.bin("!=", R.call(simp_Parser__tk_kind, v_ps), "dedent") and R.bin("!=", R.call(simp_Parser__tk_kind, v_ps), "eof")) do
-                if R.bin("==", R.call(simp_Parser__tk_kind, v_ps), "nl") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+            while (R.bin("!=", R.call(_fn18, v_ps), "dedent") and R.bin("!=", R.call(_fn18, v_ps), "eof")) do
+                if R.bin("==", R.call(_fn18, v_ps), "nl") then
+                    do local unused = R.call(_fn21, v_ps) end
                 else
-                    do local unused = R.call(P["push_back"], v_stmts, R.call(simp_Parser__parse_statement, v_ps)) end
+                    do local unused = R.call(P["push_back"], v_stmts, R.call(_fn44, v_ps)) end
                 end
             end
-            do local unused = R.call(simp_Parser__need_kind, v_ps, "dedent") end
+            do local unused = R.call(_fn24, v_ps, "dedent") end
             do return v_stmts end
             do return R.None end
         end
     end
     error("no matching clause for parse_block")
 end)
-simp_Parser__parse_if = R.fn("parse_if", function(...) local A,K=R.args(...)
+    _mod1["parse_block"] = _fn28
+_fn29 = R.fn("parse_if", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
+            do local unused = R.call(_fn21, v_ps) end
             local v_branches = R.list()
-            local v_cond = R.call(simp_Parser__parse_expr, v_ps)
-            do local unused = R.call(simp_Parser__need, v_ps, ":") end
-            local v_body = R.call(simp_Parser__parse_block, v_ps)
+            local v_cond = R.call(_fn45, v_ps)
+            do local unused = R.call(_fn23, v_ps, ":") end
+            local v_body = R.call(_fn28, v_ps)
             do local unused = R.call(P["push_back"], v_branches, R.list(v_cond, v_body)) end
-            while R.bin("==", R.call(simp_Parser__tt, v_ps), "elif") do
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                local v_c = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                local v_b = R.call(simp_Parser__parse_block, v_ps)
+            while R.bin("==", R.call(_fn17, v_ps), "elif") do
+                do local unused = R.call(_fn21, v_ps) end
+                local v_c = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn23, v_ps, ":") end
+                local v_b = R.call(_fn28, v_ps)
                 do local unused = R.call(P["push_back"], v_branches, R.list(v_c, v_b)) end
             end
             local v_else_body = R.list()
-            if R.bin("==", R.call(simp_Parser__tt, v_ps), "else") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                v_else_body = R.call(simp_Parser__parse_block, v_ps)
+            if R.bin("==", R.call(_fn17, v_ps), "else") then
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn23, v_ps, ":") end
+                v_else_body = R.call(_fn28, v_ps)
             end
             do return R.list("if", v_branches, v_else_body) end
             do return R.None end
@@ -2425,34 +2525,36 @@ simp_Parser__parse_if = R.fn("parse_if", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_if")
 end)
-simp_Parser__parse_while = R.fn("parse_while", function(...) local A,K=R.args(...)
+    _mod1["parse_if"] = _fn29
+_fn30 = R.fn("parse_while", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
-            local v_cond = R.call(simp_Parser__parse_expr, v_ps)
-            do local unused = R.call(simp_Parser__need, v_ps, ":") end
-            local v_body = R.call(simp_Parser__parse_block, v_ps)
+            do local unused = R.call(_fn21, v_ps) end
+            local v_cond = R.call(_fn45, v_ps)
+            do local unused = R.call(_fn23, v_ps, ":") end
+            local v_body = R.call(_fn28, v_ps)
             do return R.list("while", v_cond, v_body) end
             do return R.None end
         end
     end
     error("no matching clause for parse_while")
 end)
-simp_Parser__parse_pattern_multi = R.fn("parse_pattern_multi", function(...) local A,K=R.args(...)
+    _mod1["parse_while"] = _fn30
+_fn31 = R.fn("parse_pattern_multi", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_first = R.call(simp_Parser__parse_pattern, v_ps)
-            if (not R.call(simp_Parser__eat, v_ps, ",")) then
+            local v_first = R.call(_fn34, v_ps)
+            if (not R.call(_fn22, v_ps, ",")) then
                 do return v_first end
             end
             local v_items = R.list(v_first)
             while true do
-                do local unused = R.call(P["push_back"], v_items, R.call(simp_Parser__parse_pattern, v_ps)) end
-                if (not R.call(simp_Parser__eat, v_ps, ",")) then
+                do local unused = R.call(P["push_back"], v_items, R.call(_fn34, v_ps)) end
+                if (not R.call(_fn22, v_ps, ",")) then
                     do break end
                 end
             end
@@ -2462,18 +2564,19 @@ simp_Parser__parse_pattern_multi = R.fn("parse_pattern_multi", function(...) loc
     end
     error("no matching clause for parse_pattern_multi")
 end)
-simp_Parser__parse_for = R.fn("parse_for", function(...) local A,K=R.args(...)
+    _mod1["parse_pattern_multi"] = _fn31
+_fn32 = R.fn("parse_for", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_kind = R.patternArg(A,K,1, "kind")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
-            local v_pat = R.call(simp_Parser__parse_pattern_multi, v_ps)
-            do local unused = R.call(simp_Parser__need, v_ps, "in") end
-            local v_iter = R.call(simp_Parser__parse_expr, v_ps)
-            do local unused = R.call(simp_Parser__need, v_ps, ":") end
-            local v_body = R.call(simp_Parser__parse_block, v_ps)
+            do local unused = R.call(_fn21, v_ps) end
+            local v_pat = R.call(_fn31, v_ps)
+            do local unused = R.call(_fn23, v_ps, "in") end
+            local v_iter = R.call(_fn45, v_ps)
+            do local unused = R.call(_fn23, v_ps, ":") end
+            local v_body = R.call(_fn28, v_ps)
             if R.bin("==", v_kind, "efor") then
                 do return R.list("for", v_pat, v_iter, v_body, true) end
             end
@@ -2483,7 +2586,8 @@ simp_Parser__parse_for = R.fn("parse_for", function(...) local A,K=R.args(...)
     end
     error("no matching clause for parse_for")
 end)
-simp_Parser__parse_map_pattern = R.fn("parse_map_pattern", function(...) local A,K=R.args(...)
+    _mod1["parse_for"] = _fn32
+_fn33 = R.fn("parse_map_pattern", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "typ"},false,false) then
@@ -2491,46 +2595,46 @@ simp_Parser__parse_map_pattern = R.fn("parse_map_pattern", function(...) local A
             local v_typ = R.patternArg(A,K,1, "typ")
             local v_map_keys = R.list()
             local v_pats = R.list()
-            if (not R.call(simp_Parser__eat, v_ps, "}")) then
+            if (not R.call(_fn22, v_ps, "}")) then
                 while true do
-                    local v_t = R.call(simp_Parser__tk, v_ps)
+                    local v_t = R.call(_fn16, v_ps)
                     local v_kind = R.get(v_t, R.num("0"))
                     local v_text = R.get(v_t, R.num("1"))
                     if R.bin("==", v_kind, "atom") then
-                        do local unused = R.call(simp_Parser__adv, v_ps) end
+                        do local unused = R.call(_fn21, v_ps) end
                         local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("2"), R.call(P["len"], v_text))
                         do local unused = R.call(P["push_back"], v_map_keys, R.list("atom", v_name)) end
-                        if R.call(simp_Parser__eat, v_ps, ":") then
-                            do local unused = R.call(P["push_back"], v_pats, R.call(simp_Parser__parse_pattern, v_ps)) end
+                        if R.call(_fn22, v_ps, ":") then
+                            do local unused = R.call(P["push_back"], v_pats, R.call(_fn34, v_ps)) end
                         else
                             do local unused = R.call(P["push_back"], v_pats, R.list("pvar", v_name)) end
                         end
                     elseif R.bin("==", v_kind, "str") then
-                        do local unused = R.call(simp_Parser__adv, v_ps) end
+                        do local unused = R.call(_fn21, v_ps) end
                         do local unused = R.call(P["push_back"], v_map_keys, R.list("str", v_text)) end
-                        do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                        do local unused = R.call(P["push_back"], v_pats, R.call(simp_Parser__parse_pattern, v_ps)) end
+                        do local unused = R.call(_fn23, v_ps, ":") end
+                        do local unused = R.call(P["push_back"], v_pats, R.call(_fn34, v_ps)) end
                     elseif R.bin("==", v_text, "[") then
-                        do local unused = R.call(simp_Parser__adv, v_ps) end
-                        local v_k = R.call(simp_Parser__parse_expr, v_ps)
-                        do local unused = R.call(simp_Parser__need, v_ps, "]") end
-                        do local unused = R.call(simp_Parser__need, v_ps, ":") end
+                        do local unused = R.call(_fn21, v_ps) end
+                        local v_k = R.call(_fn45, v_ps)
+                        do local unused = R.call(_fn23, v_ps, "]") end
+                        do local unused = R.call(_fn23, v_ps, ":") end
                         do local unused = R.call(P["push_back"], v_map_keys, v_k) end
-                        do local unused = R.call(P["push_back"], v_pats, R.call(simp_Parser__parse_pattern, v_ps)) end
+                        do local unused = R.call(P["push_back"], v_pats, R.call(_fn34, v_ps)) end
                     elseif R.bin("==", v_kind, "name") then
-                        do local unused = R.call(simp_Parser__adv, v_ps) end
+                        do local unused = R.call(_fn21, v_ps) end
                         do local unused = R.call(P["push_back"], v_map_keys, R.list("atom", v_text)) end
-                        if R.call(simp_Parser__eat, v_ps, ":") then
-                            do local unused = R.call(P["push_back"], v_pats, R.call(simp_Parser__parse_pattern, v_ps)) end
+                        if R.call(_fn22, v_ps, ":") then
+                            do local unused = R.call(P["push_back"], v_pats, R.call(_fn34, v_ps)) end
                         else
                             do local unused = R.call(P["push_back"], v_pats, R.list("pvar", v_text)) end
                         end
                     else
-                        do local unused = R.call(simp_Parser__fail, R.bin("+", "bad map pattern key ", v_text)) end
+                        do local unused = R.call(_fn15, R.bin("+", "bad map pattern key ", v_text)) end
                         do break end
                     end
-                    if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                        do local unused = R.call(simp_Parser__need, v_ps, "}") end
+                    if (not R.call(_fn22, v_ps, ",")) then
+                        do local unused = R.call(_fn23, v_ps, "}") end
                         do break end
                     end
                 end
@@ -2541,73 +2645,84 @@ simp_Parser__parse_map_pattern = R.fn("parse_map_pattern", function(...) local A
     end
     error("no matching clause for parse_map_pattern")
 end)
-simp_Parser__parse_pattern = R.fn("parse_pattern", function(...) local A,K=R.args(...)
+    _mod1["parse_map_pattern"] = _fn33
+_fn34 = R.fn("parse_pattern", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(simp_Parser__tk, v_ps)
+            local v_t = R.call(_fn16, v_ps)
             local v_kind = R.get(v_t, R.num("0"))
             local v_text = R.get(v_t, R.num("1"))
             if R.bin("==", v_text, "{") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do return R.call(simp_Parser__parse_map_pattern, v_ps, "") end
+                do local unused = R.call(_fn21, v_ps) end
+                do return R.call(_fn33, v_ps, "") end
             end
-            if ((R.bin("==", v_kind, "name") and R.bin("==", R.call(simp_Parser__next_tt, v_ps), "%")) and R.bin("==", R.get(R.call(simp_Parser__tok_at, v_ps, R.num("2")), R.num("1")), "{")) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do return R.call(simp_Parser__parse_map_pattern, v_ps, v_text) end
+            if ((R.bin("==", v_kind, "name") and R.bin("==", R.call(_fn19, v_ps), "%")) and R.bin("==", R.get(R.call(_fn20, v_ps, R.num("2")), R.num("1")), "{")) then
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
+                do return R.call(_fn33, v_ps, v_text) end
             end
             if R.bin("==", v_text, "_") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 do return R.list("pwild") end
             end
             if R.bin("==", v_kind, "num") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 do return R.list("plit", R.list("num", v_text)) end
             end
-            if (R.bin("==", v_text, "^") or R.bin("==", v_text, "$")) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                local v_name = R.call(simp_Parser__tt, v_ps)
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+            if R.bin("==", v_text, "^") then
+                do local unused = R.call(_fn21, v_ps) end
+                local v_name = R.call(_fn17, v_ps)
+                do local unused = R.call(_fn21, v_ps) end
                 do return R.list("plit", R.list("var", v_name)) end
             end
+            if R.bin("==", v_text, "$") then
+                do local unused = R.call(_fn21, v_ps) end
+                local v_name = R.call(_fn17, v_ps)
+                do local unused = R.call(_fn21, v_ps) end
+                do return R.list("plit", R.list("var", v_name)) end
+            end
+            if ((R.bin("==", v_kind, "name") and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("1"), R.num("1")), "$")) and R.bin(">", R.call(P["len"], v_text), R.num("1"))) then
+                do local unused = R.call(_fn21, v_ps) end
+                do return R.list("plit", R.list("var", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("2"), R.call(P["len"], v_text)))) end
+            end
             if R.bin("==", v_kind, "str") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                if ((R.bin("==", R.call(simp_Parser__tt, v_ps), "<>") or R.bin("==", R.call(simp_Parser__tt, v_ps), "+")) or R.bin("==", R.call(simp_Parser__tt, v_ps), "..")) then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    do return R.list("pprefix", R.list("str", v_text), R.call(simp_Parser__parse_pattern, v_ps)) end
+                do local unused = R.call(_fn21, v_ps) end
+                if ((R.bin("==", R.call(_fn17, v_ps), "<>") or R.bin("==", R.call(_fn17, v_ps), "+")) or R.bin("==", R.call(_fn17, v_ps), "..")) then
+                    do local unused = R.call(_fn21, v_ps) end
+                    do return R.list("pprefix", R.list("str", v_text), R.call(_fn34, v_ps)) end
                 end
                 do return R.list("plit", R.list("str", v_text)) end
             end
             if R.bin("==", v_kind, "atom") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("2"), R.call(P["len"], v_text))
                 do return R.list("plit", R.list("atom", v_name)) end
             end
             if (R.bin("==", v_text, "true") or R.bin("==", v_text, "false")) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 do return R.list("plit", R.list("bool", v_text)) end
             end
             if R.bin("==", v_text, "None") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 do return R.list("plit", R.list("none")) end
             end
             if R.bin("==", v_text, "[") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 local v_items = R.list()
                 local v_rest = R.list()
-                if (not R.call(simp_Parser__eat, v_ps, "]")) then
+                if (not R.call(_fn22, v_ps, "]")) then
                     while true do
-                        do local unused = R.call(P["push_back"], v_items, R.call(simp_Parser__parse_pattern, v_ps)) end
-                        if R.call(simp_Parser__eat, v_ps, "|") then
-                            v_rest = R.list(R.call(simp_Parser__parse_pattern, v_ps))
-                            do local unused = R.call(simp_Parser__need, v_ps, "]") end
+                        do local unused = R.call(P["push_back"], v_items, R.call(_fn34, v_ps)) end
+                        if R.call(_fn22, v_ps, "|") then
+                            v_rest = R.list(R.call(_fn34, v_ps))
+                            do local unused = R.call(_fn23, v_ps, "]") end
                             do break end
                         end
-                        if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                            do local unused = R.call(simp_Parser__need, v_ps, "]") end
+                        if (not R.call(_fn22, v_ps, ",")) then
+                            do local unused = R.call(_fn23, v_ps, "]") end
                             do break end
                         end
                     end
@@ -2615,13 +2730,13 @@ simp_Parser__parse_pattern = R.fn("parse_pattern", function(...) local A,K=R.arg
                 do return R.list("plist", v_items, v_rest) end
             end
             if R.bin("==", v_text, "(") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 local v_items = R.list()
-                if (not R.call(simp_Parser__eat, v_ps, ")")) then
+                if (not R.call(_fn22, v_ps, ")")) then
                     while true do
-                        do local unused = R.call(P["push_back"], v_items, R.call(simp_Parser__parse_pattern, v_ps)) end
-                        if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                            do local unused = R.call(simp_Parser__need, v_ps, ")") end
+                        do local unused = R.call(P["push_back"], v_items, R.call(_fn34, v_ps)) end
+                        if (not R.call(_fn22, v_ps, ",")) then
+                            do local unused = R.call(_fn23, v_ps, ")") end
                             do break end
                         end
                     end
@@ -2629,15 +2744,15 @@ simp_Parser__parse_pattern = R.fn("parse_pattern", function(...) local A,K=R.arg
                 do return R.list("ptuple", v_items) end
             end
             if R.bin("==", v_kind, "name") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                if R.bin("==", R.call(simp_Parser__tt, v_ps), "(") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
+                if R.bin("==", R.call(_fn17, v_ps), "(") then
+                    do local unused = R.call(_fn21, v_ps) end
                     local v_items = R.list()
-                    if (not R.call(simp_Parser__eat, v_ps, ")")) then
+                    if (not R.call(_fn22, v_ps, ")")) then
                         while true do
-                            do local unused = R.call(P["push_back"], v_items, R.call(simp_Parser__parse_pattern, v_ps)) end
-                            if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                                do local unused = R.call(simp_Parser__need, v_ps, ")") end
+                            do local unused = R.call(P["push_back"], v_items, R.call(_fn34, v_ps)) end
+                            if (not R.call(_fn22, v_ps, ",")) then
+                                do local unused = R.call(_fn23, v_ps, ")") end
                                 do break end
                             end
                         end
@@ -2646,14 +2761,15 @@ simp_Parser__parse_pattern = R.fn("parse_pattern", function(...) local A,K=R.arg
                 end
                 do return R.list("pvar", v_text) end
             end
-            do local unused = R.call(simp_Parser__fail, R.bin("+", "bad pattern token ", v_text)) end
+            do local unused = R.call(_fn15, R.bin("+", "bad pattern token ", v_text)) end
             do return R.list("pwild") end
             do return R.None end
         end
     end
     error("no matching clause for parse_pattern")
 end)
-simp_Parser__read_annotation = R.fn("read_annotation", function(...) local A,K=R.args(...)
+    _mod1["parse_pattern"] = _fn34
+_fn35 = R.fn("read_annotation", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "mode"},false,false) then
@@ -2662,7 +2778,7 @@ simp_Parser__read_annotation = R.fn("read_annotation", function(...) local A,K=R
             local v_toks = R.list()
             local v_depth = R.num("0")
             while true do
-                local v_t = R.call(simp_Parser__tk, v_ps)
+                local v_t = R.call(_fn16, v_ps)
                 local v_kind = R.get(v_t, R.num("0"))
                 local v_text = R.get(v_t, R.num("1"))
                 if (((R.bin("==", v_kind, "eof") or R.bin("==", v_kind, "nl")) or R.bin("==", v_kind, "indent")) or R.bin("==", v_kind, "dedent")) then
@@ -2688,7 +2804,7 @@ simp_Parser__read_annotation = R.fn("read_annotation", function(...) local A,K=R
                     v_depth = R.bin("-", v_depth, R.num("1"))
                 end
                 do local unused = R.call(P["push_back"], v_toks, v_text) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
             end
             do return v_toks end
             do return R.None end
@@ -2696,22 +2812,23 @@ simp_Parser__read_annotation = R.fn("read_annotation", function(...) local A,K=R
     end
     error("no matching clause for read_annotation")
 end)
-simp_Parser__parse_params = R.fn("parse_params", function(...) local A,K=R.args(...)
+    _mod1["read_annotation"] = _fn35
+_fn36 = R.fn("parse_params", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "closing"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_closing = R.patternArg(A,K,1, "closing")
-            do local unused = R.call(simp_Parser__need, v_ps, "(") end
+            do local unused = R.call(_fn23, v_ps, "(") end
             local v_params = R.list()
             local v_defaults = R.list()
             local v_shared = R.num("0")
-            if (not R.call(simp_Parser__eat, v_ps, ")")) then
+            if (not R.call(_fn22, v_ps, ")")) then
                 while true do
-                    do local unused = R.call(P["push_back"], v_params, R.call(simp_Parser__parse_pattern, v_ps)) end
+                    do local unused = R.call(P["push_back"], v_params, R.call(_fn34, v_ps)) end
                     do local unused = R.call(P["push_back"], v_defaults, R.list()) end
-                    if R.call(simp_Parser__eat, v_ps, ":") then
-                        local v_toks = R.call(simp_Parser__read_annotation, v_ps, "param")
+                    if R.call(_fn22, v_ps, ":") then
+                        local v_toks = R.call(_fn35, v_ps, "param")
                         local v_j = v_shared
                         while R.bin("<", v_j, R.call(P["len"], v_params)) do
                             R.set(v_params, v_j, R.list("pann", R.get(v_params, v_j), v_toks))
@@ -2719,11 +2836,11 @@ simp_Parser__parse_params = R.fn("parse_params", function(...) local A,K=R.args(
                         end
                         v_shared = R.call(P["len"], v_params)
                     end
-                    if R.call(simp_Parser__eat, v_ps, "\\\\") then
-                        R.set(v_defaults, R.bin("-", R.call(P["len"], v_defaults), R.num("1")), R.list(R.call(simp_Parser__parse_expr, v_ps)))
+                    if R.call(_fn22, v_ps, "\\\\") then
+                        R.set(v_defaults, R.bin("-", R.call(P["len"], v_defaults), R.num("1")), R.list(R.call(_fn45, v_ps)))
                     end
-                    if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                        do local unused = R.call(simp_Parser__need, v_ps, v_closing) end
+                    if (not R.call(_fn22, v_ps, ",")) then
+                        do local unused = R.call(_fn23, v_ps, v_closing) end
                         do break end
                     end
                 end
@@ -2734,16 +2851,17 @@ simp_Parser__parse_params = R.fn("parse_params", function(...) local A,K=R.args(
     end
     error("no matching clause for parse_params")
 end)
-simp_Parser__parse_clause_generics = R.fn("parse_clause_generics", function(...) local A,K=R.args(...)
+    _mod1["parse_params"] = _fn36
+_fn37 = R.fn("parse_clause_generics", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_gens = R.list()
-            while R.bin("==", R.call(simp_Parser__tt, v_ps), "'") do
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                local v_name = R.call(simp_Parser__tt, v_ps)
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+            while R.bin("==", R.call(_fn17, v_ps), "'") do
+                do local unused = R.call(_fn21, v_ps) end
+                local v_name = R.call(_fn17, v_ps)
+                do local unused = R.call(_fn21, v_ps) end
                 do local unused = R.call(P["push_back"], v_gens, R.bin("+", "'", v_name)) end
             end
             do return v_gens end
@@ -2752,38 +2870,39 @@ simp_Parser__parse_clause_generics = R.fn("parse_clause_generics", function(...)
     end
     error("no matching clause for parse_clause_generics")
 end)
-simp_Parser__parse_function = R.fn("parse_function", function(...) local A,K=R.args(...)
+    _mod1["parse_clause_generics"] = _fn37
+_fn38 = R.fn("parse_function", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
-            local v_name = R.call(simp_Parser__tt, v_ps)
-            do local unused = R.call(simp_Parser__adv, v_ps) end
+            do local unused = R.call(_fn21, v_ps) end
+            local v_name = R.call(_fn17, v_ps)
+            do local unused = R.call(_fn21, v_ps) end
             local v_clauses = R.list()
             while true do
-                local v_gens = R.call(simp_Parser__parse_clause_generics, v_ps)
-                if R.bin("!=", R.call(simp_Parser__tt, v_ps), "(") then
-                    do local unused = R.call(simp_Parser__fail, "expected function parameters") end
+                local v_gens = R.call(_fn37, v_ps)
+                if R.bin("!=", R.call(_fn17, v_ps), "(") then
+                    do local unused = R.call(_fn15, "expected function parameters") end
                     do break end
                 end
-                local v_parsed = R.call(simp_Parser__parse_params, v_ps, ")")
+                local v_parsed = R.call(_fn36, v_ps, ")")
                 local v_params = R.get(v_parsed, R.num("0"))
                 local v_defaults = R.get(v_parsed, R.num("1"))
                 local v_result_tokens = R.list()
-                if R.call(simp_Parser__eat, v_ps, ":") then
-                    v_result_tokens = R.call(simp_Parser__read_annotation, v_ps, "return")
+                if R.call(_fn22, v_ps, ":") then
+                    v_result_tokens = R.call(_fn35, v_ps, "return")
                 end
                 local v_guard = R.list()
-                if R.call(simp_Parser__eat, v_ps, "when") then
-                    v_guard = R.list(R.call(simp_Parser__parse_expr, v_ps))
+                if R.call(_fn22, v_ps, "when") then
+                    v_guard = R.list(R.call(_fn45, v_ps))
                 end
-                do local unused = R.call(simp_Parser__need, v_ps, "=") end
-                local v_body = R.call(simp_Parser__parse_block, v_ps)
+                do local unused = R.call(_fn23, v_ps, "=") end
+                local v_body = R.call(_fn28, v_ps)
                 do local unused = R.call(P["push_back"], v_clauses, R.list(v_params, v_defaults, v_guard, v_body, v_result_tokens, v_gens)) end
-                if (R.bin("==", R.call(simp_Parser__tt, v_ps), "fun") and R.bin("==", R.call(simp_Parser__next_tt, v_ps), v_name)) then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                if (R.bin("==", R.call(_fn17, v_ps), "fun") and R.bin("==", R.call(_fn19, v_ps), v_name)) then
+                    do local unused = R.call(_fn21, v_ps) end
+                    do local unused = R.call(_fn21, v_ps) end
                 else
                     do break end
                 end
@@ -2794,72 +2913,97 @@ simp_Parser__parse_function = R.fn("parse_function", function(...) local A,K=R.a
     end
     error("no matching clause for parse_function")
 end)
-simp_Parser__parse_typedef = R.fn("parse_typedef", function(...) local A,K=R.args(...)
+    _mod1["parse_function"] = _fn38
+_fn39 = R.fn("parse_typedef", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
-            local v_name = R.call(simp_Parser__tt, v_ps)
-            do local unused = R.call(simp_Parser__adv, v_ps) end
+            do local unused = R.call(_fn21, v_ps) end
+            local v_name = R.call(_fn17, v_ps)
+            do local unused = R.call(_fn21, v_ps) end
             local v_params = R.list()
-            while R.bin("==", R.call(simp_Parser__tt, v_ps), "'") do
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(P["push_back"], v_params, R.bin("+", "'", R.call(simp_Parser__tt, v_ps))) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+            while R.bin("==", R.call(_fn17, v_ps), "'") do
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(P["push_back"], v_params, R.bin("+", "'", R.call(_fn17, v_ps))) end
+                do local unused = R.call(_fn21, v_ps) end
             end
-            do local unused = R.call(simp_Parser__need, v_ps, "=") end
-            local v_toks = R.call(simp_Parser__read_annotation, v_ps, "typedef")
-            do local unused = R.call(simp_Parser__end_statement, v_ps) end
+            do local unused = R.call(_fn23, v_ps, "=") end
+            local v_toks = R.call(_fn35, v_ps, "typedef")
+            do local unused = R.call(_fn25, v_ps) end
             do return R.list("typedef", v_name, v_params, v_toks) end
             do return R.None end
         end
     end
     error("no matching clause for parse_typedef")
 end)
-simp_Parser__parse_use = R.fn("parse_use", function(...) local A,K=R.args(...)
+    _mod1["parse_typedef"] = _fn39
+_fn40 = R.fn("parse_use", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
-            local v_root = R.call(simp_Parser__tt, v_ps)
-            do local unused = R.call(simp_Parser__adv, v_ps) end
-            local v_mode = "module"
-            local v_parts = R.list()
-            if R.bin("==", R.call(simp_Parser__tt, v_ps), "...") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                v_mode = "all"
-            elseif R.call(simp_Parser__eat, v_ps, ".") then
-                if R.bin("==", R.call(simp_Parser__tt, v_ps), "...") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    v_mode = "all"
-                elseif R.call(simp_Parser__eat, v_ps, "{") then
-                    v_mode = "group"
-                    if (not R.call(simp_Parser__eat, v_ps, "}")) then
+            do local unused = R.call(_fn21, v_ps) end
+            local v_segs = R.list(R.list("name", R.call(_fn17, v_ps)))
+            do local unused = R.call(_fn21, v_ps) end
+            while true do
+                if R.bin("==", R.call(_fn17, v_ps), "...") then
+                    do local unused = R.call(_fn21, v_ps) end
+                    do local unused = R.call(P["push_back"], v_segs, R.list("all")) end
+                    do break end
+                end
+                if (not R.call(_fn22, v_ps, ".")) then
+                    do break end
+                end
+                if R.bin("==", R.call(_fn17, v_ps), "...") then
+                    do local unused = R.call(_fn21, v_ps) end
+                    do local unused = R.call(P["push_back"], v_segs, R.list("all")) end
+                    do break end
+                end
+                if R.call(_fn22, v_ps, "{") then
+                    local v_parts = R.list()
+                    if (not R.call(_fn22, v_ps, "}")) then
                         while true do
-                            do local unused = R.call(P["push_back"], v_parts, R.call(simp_Parser__tt, v_ps)) end
-                            do local unused = R.call(simp_Parser__adv, v_ps) end
-                            if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                                do local unused = R.call(simp_Parser__need, v_ps, "}") end
+                            do local unused = R.call(P["push_back"], v_parts, R.call(_fn17, v_ps)) end
+                            do local unused = R.call(_fn21, v_ps) end
+                            if (not R.call(_fn22, v_ps, ",")) then
+                                do local unused = R.call(_fn23, v_ps, "}") end
                                 do break end
                             end
                         end
                     end
-                else
-                    v_mode = "member"
-                    do local unused = R.call(P["push_back"], v_parts, R.call(simp_Parser__tt, v_ps)) end
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                    do local unused = R.call(P["push_back"], v_segs, R.list("group", v_parts)) end
+                    do break end
                 end
+                do local unused = R.call(P["push_back"], v_segs, R.list("name", R.call(_fn17, v_ps))) end
+                do local unused = R.call(_fn21, v_ps) end
             end
-            do local unused = R.call(simp_Parser__end_statement, v_ps) end
-            do return R.list("use", v_root, v_mode, v_parts) end
+            do local unused = R.call(_fn25, v_ps) end
+            do return R.list("use", v_segs) end
             do return R.None end
         end
     end
     error("no matching clause for parse_use")
 end)
-simp_Parser__label_active = R.fn("label_active", function(...) local A,K=R.args(...)
+    _mod1["parse_use"] = _fn40
+_fn41 = R.fn("parse_mod", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ps"},false,false) then
+            local v_ps = R.patternArg(A,K,0, "ps")
+            do local unused = R.call(_fn21, v_ps) end
+            local v_name = R.call(_fn17, v_ps)
+            do local unused = R.call(_fn21, v_ps) end
+            do local unused = R.call(_fn23, v_ps, ":") end
+            local v_body = R.call(_fn28, v_ps)
+            do return R.list("mod", v_name, v_body) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for parse_mod")
+end)
+    _mod1["parse_mod"] = _fn41
+_fn42 = R.fn("label_active", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "name"},false,false) then
@@ -2880,7 +3024,8 @@ simp_Parser__label_active = R.fn("label_active", function(...) local A,K=R.args(
     end
     error("no matching clause for label_active")
 end)
-simp_Parser__scan_top_assign = R.fn("scan_top_assign", function(...) local A,K=R.args(...)
+    _mod1["label_active"] = _fn42
+_fn43 = R.fn("scan_top_assign", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "want"},false,false) then
@@ -2912,140 +3057,146 @@ simp_Parser__scan_top_assign = R.fn("scan_top_assign", function(...) local A,K=R
     end
     error("no matching clause for scan_top_assign")
 end)
-simp_Parser__parse_statement = R.fn("parse_statement", function(...) local A,K=R.args(...)
+    _mod1["scan_top_assign"] = _fn43
+_fn44 = R.fn("parse_statement", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(simp_Parser__tk, v_ps)
+            local v_t = R.call(_fn16, v_ps)
             local v_text = R.get(v_t, R.num("1"))
             if R.bin("==", v_text, "use") then
-                do return R.call(simp_Parser__parse_use, v_ps) end
+                do return R.call(_fn40, v_ps) end
             end
             if R.bin("==", v_text, "typedef") then
-                do return R.call(simp_Parser__parse_typedef, v_ps) end
+                do return R.call(_fn39, v_ps) end
+            end
+            if R.bin("==", v_text, "mod") then
+                do return R.call(_fn41, v_ps) end
             end
             if R.bin("==", v_text, "fun") then
-                do return R.call(simp_Parser__parse_function, v_ps) end
+                do return R.call(_fn38, v_ps) end
             end
-            if (((R.bin("==", R.get(v_t, R.num("0")), "name") or R.bin("==", v_text, "block")) and R.bin("==", R.call(simp_Parser__next_tt, v_ps), ":")) and R.bin("==", R.get(R.call(simp_Parser__tok_at, v_ps, R.num("2")), R.num("0")), "nl")) then
+            if (((R.bin("==", R.get(v_t, R.num("0")), "name") or R.bin("==", v_text, "block")) and R.bin("==", R.call(_fn19, v_ps), ":")) and R.bin("==", R.get(R.call(_fn20, v_ps, R.num("2")), R.num("0")), "nl")) then
                 local v_label = v_text
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 if R.bin("<", R.call(P["len"], v_ps), R.num("4")) then
                     do local unused = R.call(P["push_back"], v_ps, R.list()) end
                 end
                 do local unused = R.call(P["push_back"], R.get(v_ps, R.num("3")), v_label) end
-                local v_body = R.call(simp_Parser__parse_block, v_ps)
+                local v_body = R.call(_fn28, v_ps)
                 do local unused = R.call(P["remove"], R.get(v_ps, R.num("3")), R.bin("-", R.call(P["len"], R.get(v_ps, R.num("3"))), R.num("1"))) end
                 do return R.list("labeled", v_label, v_body) end
             end
             if R.bin("==", v_text, "if") then
-                do return R.call(simp_Parser__parse_if, v_ps) end
+                do return R.call(_fn29, v_ps) end
             end
             if R.bin("==", v_text, "while") then
-                do return R.call(simp_Parser__parse_while, v_ps) end
+                do return R.call(_fn30, v_ps) end
             end
             if (R.bin("==", v_text, "for") or R.bin("==", v_text, "efor")) then
-                do return R.call(simp_Parser__parse_for, v_ps, v_text) end
+                do return R.call(_fn32, v_ps, v_text) end
             end
             if R.bin("==", v_text, "return") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                if R.bin("==", R.call(simp_Parser__tk_kind, v_ps), "nl") then
-                    do local unused = R.call(simp_Parser__need_kind, v_ps, "nl") end
+                do local unused = R.call(_fn21, v_ps) end
+                if R.bin("==", R.call(_fn18, v_ps), "nl") then
+                    do local unused = R.call(_fn24, v_ps, "nl") end
                     do return R.list("return", R.list("none")) end
                 end
-                local v_e = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__end_statement, v_ps) end
+                local v_e = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn25, v_ps) end
                 do return R.list("return", v_e) end
             end
             if R.bin("==", v_text, "break") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                if R.bin("==", R.call(simp_Parser__tk_kind, v_ps), "nl") then
-                    do local unused = R.call(simp_Parser__need_kind, v_ps, "nl") end
+                do local unused = R.call(_fn21, v_ps) end
+                if R.bin("==", R.call(_fn18, v_ps), "nl") then
+                    do local unused = R.call(_fn24, v_ps, "nl") end
                     do return R.list("break") end
                 end
-                local v_nxt = R.call(simp_Parser__tk, v_ps)
-                if ((R.bin("==", R.get(v_nxt, R.num("0")), "name") and R.bin("==", R.get(R.call(simp_Parser__tok_at, v_ps, R.num("1")), R.num("0")), "nl")) and R.call(simp_Parser__label_active, v_ps, R.get(v_nxt, R.num("1")))) then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    do local unused = R.call(simp_Parser__end_statement, v_ps) end
+                local v_nxt = R.call(_fn16, v_ps)
+                if ((R.bin("==", R.get(v_nxt, R.num("0")), "name") and R.bin("==", R.get(R.call(_fn20, v_ps, R.num("1")), R.num("0")), "nl")) and R.call(_fn42, v_ps, R.get(v_nxt, R.num("1")))) then
+                    do local unused = R.call(_fn21, v_ps) end
+                    do local unused = R.call(_fn25, v_ps) end
                     do return R.list("break_label", R.get(v_nxt, R.num("1"))) end
                 end
-                local v_e = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__end_statement, v_ps) end
+                local v_e = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn25, v_ps) end
                 do return R.list("break_value", v_e) end
             end
-            if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(simp_Parser__next_tt, v_ps), ":=")) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                local v_e = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__end_statement, v_ps) end
+            if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn19, v_ps), ":=")) then
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
+                local v_e = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn25, v_ps) end
                 do return R.list("decl", v_text, v_e) end
             end
-            if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(simp_Parser__next_tt, v_ps), ":")) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                local v_toks = R.call(simp_Parser__read_annotation, v_ps, "decl")
+            if (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn19, v_ps), ":")) then
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
+                local v_toks = R.call(_fn35, v_ps, "decl")
                 if R.bin("==", R.call(P["len"], v_toks), R.num("0")) then
-                    do local unused = R.call(simp_Parser__fail, "empty type annotation") end
+                    do local unused = R.call(_fn15, "empty type annotation") end
                 end
-                if ((not R.call(simp_Parser__eat, v_ps, "=")) and (not R.call(simp_Parser__eat, v_ps, ":="))) then
-                    do local unused = R.call(simp_Parser__fail, "expected = after type annotation") end
+                if ((not R.call(_fn22, v_ps, "=")) and (not R.call(_fn22, v_ps, ":="))) then
+                    do local unused = R.call(_fn15, "expected = after type annotation") end
                 end
-                local v_e = R.call(simp_Parser__parse_expr, v_ps)
+                local v_e = R.call(_fn45, v_ps)
                 if ((R.bin(">", R.call(P["len"], v_toks), R.num("0")) and R.bin("==", R.get(v_e, R.num("0")), "maplit")) and R.bin("==", R.get(v_e, R.num("1")), "")) then
                     R.set(v_e, R.num("1"), R.get(v_toks, R.num("0")))
                 end
-                do local unused = R.call(simp_Parser__end_statement, v_ps) end
+                do local unused = R.call(_fn25, v_ps) end
                 do return R.list("decl_typed", v_text, v_toks, v_e) end
             end
-            if R.call(simp_Parser__scan_top_assign, v_ps, ":=") then
-                local v_pat = R.call(simp_Parser__parse_pattern_multi, v_ps)
-                do local unused = R.call(simp_Parser__need, v_ps, ":=") end
-                local v_e = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__end_statement, v_ps) end
+            if R.call(_fn43, v_ps, ":=") then
+                local v_pat = R.call(_fn31, v_ps)
+                do local unused = R.call(_fn23, v_ps, ":=") end
+                local v_e = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn25, v_ps) end
                 do return R.list("destructure", v_pat, v_e) end
             end
-            local v_e = R.call(simp_Parser__parse_expr, v_ps)
-            if R.bin("==", R.call(simp_Parser__tt, v_ps), "=") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                local v_val = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__end_statement, v_ps) end
+            local v_e = R.call(_fn45, v_ps)
+            if R.bin("==", R.call(_fn17, v_ps), "=") then
+                do local unused = R.call(_fn21, v_ps) end
+                local v_val = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn25, v_ps) end
                 do return R.list("assign", v_e, v_val) end
             end
-            do local unused = R.call(simp_Parser__end_statement, v_ps) end
+            do local unused = R.call(_fn25, v_ps) end
             do return R.list("expr", v_e) end
             do return R.None end
         end
     end
     error("no matching clause for parse_statement")
 end)
-simp_Parser__parse_expr = R.fn("parse_expr", function(...) local A,K=R.args(...)
+    _mod1["parse_statement"] = _fn44
+_fn45 = R.fn("parse_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do return R.call(simp_Parser__parse_binary, v_ps, R.num("1")) end
+            do return R.call(_fn46, v_ps, R.num("1")) end
             do return R.None end
         end
     end
     error("no matching clause for parse_expr")
 end)
-simp_Parser__parse_binary = R.fn("parse_binary", function(...) local A,K=R.args(...)
+    _mod1["parse_expr"] = _fn45
+_fn46 = R.fn("parse_binary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "minp"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_minp = R.patternArg(A,K,1, "minp")
-            local v_left = R.call(simp_Parser__parse_unary, v_ps)
+            local v_left = R.call(_fn47, v_ps)
             while true do
-                local v_oper = R.call(simp_Parser__tt, v_ps)
-                local v_p = R.call(simp_Parser__prec, v_oper)
+                local v_oper = R.call(_fn17, v_ps)
+                local v_p = R.call(_fn26, v_oper)
                 if (R.bin("==", v_p, R.num("0")) or R.bin("<", v_p, v_minp)) then
                     do break end
                 end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                local v_right = R.call(simp_Parser__parse_binary, v_ps, R.bin("+", v_p, R.num("1")))
+                do local unused = R.call(_fn21, v_ps) end
+                local v_right = R.call(_fn46, v_ps, R.bin("+", v_p, R.num("1")))
                 v_left = R.list("binary", v_oper, v_left, v_right)
             end
             do return v_left end
@@ -3054,54 +3205,60 @@ simp_Parser__parse_binary = R.fn("parse_binary", function(...) local A,K=R.args(
     end
     error("no matching clause for parse_binary")
 end)
-simp_Parser__parse_unary = R.fn("parse_unary", function(...) local A,K=R.args(...)
+    _mod1["parse_binary"] = _fn46
+_fn47 = R.fn("parse_unary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(simp_Parser__tt, v_ps)
+            local v_t = R.call(_fn17, v_ps)
             if ((R.bin("==", v_t, "-") or R.bin("==", v_t, "not")) or R.bin("==", v_t, "!")) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do return R.list("unary", v_t, R.call(simp_Parser__parse_unary, v_ps)) end
+                do local unused = R.call(_fn21, v_ps) end
+                do return R.list("unary", v_t, R.call(_fn47, v_ps)) end
             end
-            do return R.call(simp_Parser__parse_postfix, v_ps) end
+            do return R.call(_fn48, v_ps) end
             do return R.None end
         end
     end
     error("no matching clause for parse_unary")
 end)
-simp_Parser__parse_postfix = R.fn("parse_postfix", function(...) local A,K=R.args(...)
+    _mod1["parse_unary"] = _fn47
+_fn48 = R.fn("parse_postfix", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_e = R.call(simp_Parser__parse_primary, v_ps)
+            local v_e = R.call(_fn55, v_ps)
             while true do
-                if R.bin("==", R.call(simp_Parser__tt, v_ps), "(") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                if R.bin("==", R.call(_fn17, v_ps), "(") then
+                    do local unused = R.call(_fn21, v_ps) end
                     local v_args = R.list()
-                    if (not R.call(simp_Parser__eat, v_ps, ")")) then
+                    if (not R.call(_fn22, v_ps, ")")) then
                         while true do
-                            do local unused = R.call(P["push_back"], v_args, R.call(simp_Parser__parse_expr, v_ps)) end
-                            if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                                do local unused = R.call(simp_Parser__need, v_ps, ")") end
+                            do local unused = R.call(P["push_back"], v_args, R.call(_fn45, v_ps)) end
+                            if R.call(_fn22, v_ps, ",") then
+                                if R.call(_fn22, v_ps, ")") then
+                                    do break end
+                                end
+                            else
+                                do local unused = R.call(_fn23, v_ps, ")") end
                                 do break end
                             end
                         end
                     end
                     v_e = R.list("call", v_e, v_args)
-                elseif R.bin("==", R.call(simp_Parser__tt, v_ps), ".") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    local v_name = R.call(simp_Parser__tt, v_ps)
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                elseif R.bin("==", R.call(_fn17, v_ps), ".") then
+                    do local unused = R.call(_fn21, v_ps) end
+                    local v_name = R.call(_fn17, v_ps)
+                    do local unused = R.call(_fn21, v_ps) end
                     v_e = R.list("field", v_e, v_name)
-                elseif R.bin("==", R.call(simp_Parser__tt, v_ps), "[") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    local v_key = R.call(simp_Parser__parse_expr, v_ps)
-                    do local unused = R.call(simp_Parser__need, v_ps, "]") end
+                elseif R.bin("==", R.call(_fn17, v_ps), "[") then
+                    do local unused = R.call(_fn21, v_ps) end
+                    local v_key = R.call(_fn45, v_ps)
+                    do local unused = R.call(_fn23, v_ps, "]") end
                     v_e = R.list("index", v_e, v_key)
-                elseif R.bin("==", R.call(simp_Parser__tt, v_ps), "?") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                elseif R.bin("==", R.call(_fn17, v_ps), "?") then
+                    do local unused = R.call(_fn21, v_ps) end
                     v_e = R.list("propagate", v_e)
                 else
                     do break end
@@ -3113,49 +3270,50 @@ simp_Parser__parse_postfix = R.fn("parse_postfix", function(...) local A,K=R.arg
     end
     error("no matching clause for parse_postfix")
 end)
-simp_Parser__parse_map_entries = R.fn("parse_map_entries", function(...) local A,K=R.args(...)
+    _mod1["parse_postfix"] = _fn48
+_fn49 = R.fn("parse_map_entries", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "map_keys", "vals"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_map_keys = R.patternArg(A,K,1, "map_keys")
             local v_vals = R.patternArg(A,K,2, "vals")
-            while (not R.call(simp_Parser__eat, v_ps, "}")) do
-                local v_t = R.call(simp_Parser__tk, v_ps)
+            while (not R.call(_fn22, v_ps, "}")) do
+                local v_t = R.call(_fn16, v_ps)
                 local v_kind = R.get(v_t, R.num("0"))
                 local v_text = R.get(v_t, R.num("1"))
                 if R.bin("==", v_kind, "atom") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                    do local unused = R.call(_fn21, v_ps) end
                     local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_text, R.num("2"), R.call(P["len"], v_text))
                     do local unused = R.call(P["push_back"], v_map_keys, R.list("atom", v_name)) end
-                    if R.call(simp_Parser__eat, v_ps, ":") then
-                        do local unused = R.call(P["push_back"], v_vals, R.call(simp_Parser__parse_expr, v_ps)) end
+                    if R.call(_fn22, v_ps, ":") then
+                        do local unused = R.call(P["push_back"], v_vals, R.call(_fn45, v_ps)) end
                     else
                         do local unused = R.call(P["push_back"], v_vals, R.list("var", v_name)) end
                     end
                 elseif R.bin("==", v_kind, "str") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                    do local unused = R.call(_fn21, v_ps) end
                     do local unused = R.call(P["push_back"], v_map_keys, R.list("str", v_text)) end
-                    do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                    do local unused = R.call(P["push_back"], v_vals, R.call(simp_Parser__parse_expr, v_ps)) end
+                    do local unused = R.call(_fn23, v_ps, ":") end
+                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn45, v_ps)) end
                 elseif R.bin("==", v_text, "[") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    local v_k = R.call(simp_Parser__parse_expr, v_ps)
-                    do local unused = R.call(simp_Parser__need, v_ps, "]") end
-                    do local unused = R.call(simp_Parser__need, v_ps, ":") end
+                    do local unused = R.call(_fn21, v_ps) end
+                    local v_k = R.call(_fn45, v_ps)
+                    do local unused = R.call(_fn23, v_ps, "]") end
+                    do local unused = R.call(_fn23, v_ps, ":") end
                     do local unused = R.call(P["push_back"], v_map_keys, v_k) end
-                    do local unused = R.call(P["push_back"], v_vals, R.call(simp_Parser__parse_expr, v_ps)) end
+                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn45, v_ps)) end
                 elseif R.bin("==", v_kind, "name") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+                    do local unused = R.call(_fn21, v_ps) end
                     do local unused = R.call(P["push_back"], v_map_keys, R.list("atom", v_text)) end
-                    do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                    do local unused = R.call(P["push_back"], v_vals, R.call(simp_Parser__parse_expr, v_ps)) end
+                    do local unused = R.call(_fn23, v_ps, ":") end
+                    do local unused = R.call(P["push_back"], v_vals, R.call(_fn45, v_ps)) end
                 else
-                    do local unused = R.call(simp_Parser__fail, R.bin("+", "bad map key ", v_text)) end
+                    do local unused = R.call(_fn15, R.bin("+", "bad map key ", v_text)) end
                     do break end
                 end
-                if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                    do local unused = R.call(simp_Parser__need, v_ps, "}") end
+                if (not R.call(_fn22, v_ps, ",")) then
+                    do local unused = R.call(_fn23, v_ps, "}") end
                     do break end
                 end
             end
@@ -3165,46 +3323,48 @@ simp_Parser__parse_map_entries = R.fn("parse_map_entries", function(...) local A
     end
     error("no matching clause for parse_map_entries")
 end)
-simp_Parser__parse_branch_body = R.fn("parse_branch_body", function(...) local A,K=R.args(...)
+    _mod1["parse_map_entries"] = _fn49
+_fn50 = R.fn("parse_branch_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            if R.bin("==", R.call(simp_Parser__tk_kind, v_ps), "nl") then
-                do return R.list(R.call(simp_Parser__parse_block, v_ps), true) end
+            if R.bin("==", R.call(_fn18, v_ps), "nl") then
+                do return R.list(R.call(_fn28, v_ps), true) end
             end
-            local v_e = R.call(simp_Parser__parse_expr, v_ps)
+            local v_e = R.call(_fn45, v_ps)
             do return R.list(R.list(R.list("expr", v_e)), false) end
             do return R.None end
         end
     end
     error("no matching clause for parse_branch_body")
 end)
-simp_Parser__parse_if_expr = R.fn("parse_if_expr", function(...) local A,K=R.args(...)
+    _mod1["parse_branch_body"] = _fn50
+_fn51 = R.fn("parse_if_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
+            do local unused = R.call(_fn21, v_ps) end
             local v_branches = R.list()
-            local v_cond = R.call(simp_Parser__parse_expr, v_ps)
-            do local unused = R.call(simp_Parser__need, v_ps, ":") end
-            local v_br = R.call(simp_Parser__parse_branch_body, v_ps)
+            local v_cond = R.call(_fn45, v_ps)
+            do local unused = R.call(_fn23, v_ps, ":") end
+            local v_br = R.call(_fn50, v_ps)
             do local unused = R.call(P["push_back"], v_branches, R.list(v_cond, R.get(v_br, R.num("0")))) end
             local v_last_block = R.get(v_br, R.num("1"))
-            while R.bin("==", R.call(simp_Parser__tt, v_ps), "elif") do
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                local v_c = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                local v_b = R.call(simp_Parser__parse_branch_body, v_ps)
+            while R.bin("==", R.call(_fn17, v_ps), "elif") do
+                do local unused = R.call(_fn21, v_ps) end
+                local v_c = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn23, v_ps, ":") end
+                local v_b = R.call(_fn50, v_ps)
                 do local unused = R.call(P["push_back"], v_branches, R.list(v_c, R.get(v_b, R.num("0")))) end
                 v_last_block = R.get(v_b, R.num("1"))
             end
             local v_else_body = R.list()
-            if R.bin("==", R.call(simp_Parser__tt, v_ps), "else") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                local v_b = R.call(simp_Parser__parse_branch_body, v_ps)
+            if R.bin("==", R.call(_fn17, v_ps), "else") then
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn23, v_ps, ":") end
+                local v_b = R.call(_fn50, v_ps)
                 v_else_body = R.get(v_b, R.num("0"))
                 v_last_block = R.get(v_b, R.num("1"))
             end
@@ -3217,45 +3377,46 @@ simp_Parser__parse_if_expr = R.fn("parse_if_expr", function(...) local A,K=R.arg
     end
     error("no matching clause for parse_if_expr")
 end)
-simp_Parser__parse_match_expr = R.fn("parse_match_expr", function(...) local A,K=R.args(...)
+    _mod1["parse_if_expr"] = _fn51
+_fn52 = R.fn("parse_match_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
-            local v_subjects = R.list(R.call(simp_Parser__parse_expr, v_ps))
-            while R.call(simp_Parser__eat, v_ps, ",") do
-                do local unused = R.call(P["push_back"], v_subjects, R.call(simp_Parser__parse_expr, v_ps)) end
+            do local unused = R.call(_fn21, v_ps) end
+            local v_subjects = R.list(R.call(_fn45, v_ps))
+            while R.call(_fn22, v_ps, ",") do
+                do local unused = R.call(P["push_back"], v_subjects, R.call(_fn45, v_ps)) end
             end
-            do local unused = R.call(simp_Parser__need, v_ps, ":") end
-            do local unused = R.call(simp_Parser__need_kind, v_ps, "nl") end
-            do local unused = R.call(simp_Parser__need_kind, v_ps, "indent") end
+            do local unused = R.call(_fn23, v_ps, ":") end
+            do local unused = R.call(_fn24, v_ps, "nl") end
+            do local unused = R.call(_fn24, v_ps, "indent") end
             local v_arms = R.list()
-            while (R.bin("!=", R.call(simp_Parser__tk_kind, v_ps), "dedent") and R.bin("!=", R.call(simp_Parser__tk_kind, v_ps), "eof")) do
-                if R.bin("==", R.call(simp_Parser__tk_kind, v_ps), "nl") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
+            while (R.bin("!=", R.call(_fn18, v_ps), "dedent") and R.bin("!=", R.call(_fn18, v_ps), "eof")) do
+                if R.bin("==", R.call(_fn18, v_ps), "nl") then
+                    do local unused = R.call(_fn21, v_ps) end
                 else
-                    local v_pat = R.call(simp_Parser__parse_pattern_multi, v_ps)
+                    local v_pat = R.call(_fn31, v_ps)
                     local v_guard = R.list()
-                    if R.call(simp_Parser__eat, v_ps, "when") then
-                        v_guard = R.list(R.call(simp_Parser__parse_expr, v_ps))
+                    if R.call(_fn22, v_ps, "when") then
+                        v_guard = R.list(R.call(_fn45, v_ps))
                     end
-                    do local unused = R.call(simp_Parser__need, v_ps, "=>") end
+                    do local unused = R.call(_fn23, v_ps, "=>") end
                     local v_body = R.list()
-                    if R.bin("==", R.call(simp_Parser__tk_kind, v_ps), "nl") then
-                        v_body = R.call(simp_Parser__parse_block, v_ps)
-                    elseif (R.bin("==", R.call(simp_Parser__tt, v_ps), "_") and R.bin("==", R.call(simp_Parser__next_tt, v_ps), "")) then
-                        do local unused = R.call(simp_Parser__adv, v_ps) end
-                        do local unused = R.call(simp_Parser__need_kind, v_ps, "nl") end
+                    if R.bin("==", R.call(_fn18, v_ps), "nl") then
+                        v_body = R.call(_fn28, v_ps)
+                    elseif (R.bin("==", R.call(_fn17, v_ps), "_") and R.bin("==", R.call(_fn19, v_ps), "")) then
+                        do local unused = R.call(_fn21, v_ps) end
+                        do local unused = R.call(_fn24, v_ps, "nl") end
                     else
-                        local v_e = R.call(simp_Parser__parse_expr, v_ps)
+                        local v_e = R.call(_fn45, v_ps)
                         v_body = R.list(R.list("expr", v_e))
-                        do local unused = R.call(simp_Parser__end_statement, v_ps) end
+                        do local unused = R.call(_fn25, v_ps) end
                     end
                     do local unused = R.call(P["push_back"], v_arms, R.list(v_pat, v_guard, v_body)) end
                 end
             end
-            do local unused = R.call(simp_Parser__need_kind, v_ps, "dedent") end
+            do local unused = R.call(_fn24, v_ps, "dedent") end
             R.set(v_ps, R.num("2"), true)
             do return R.list("matchexpr", v_subjects, v_arms) end
             do return R.None end
@@ -3263,31 +3424,32 @@ simp_Parser__parse_match_expr = R.fn("parse_match_expr", function(...) local A,K
     end
     error("no matching clause for parse_match_expr")
 end)
-simp_Parser__parse_loop_expr = R.fn("parse_loop_expr", function(...) local A,K=R.args(...)
+    _mod1["parse_match_expr"] = _fn52
+_fn53 = R.fn("parse_loop_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps", "kind"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_kind = R.patternArg(A,K,1, "kind")
-            do local unused = R.call(simp_Parser__adv, v_ps) end
+            do local unused = R.call(_fn21, v_ps) end
             if R.bin("==", v_kind, "while") then
-                local v_cond = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                local v_body = R.call(simp_Parser__parse_block, v_ps)
+                local v_cond = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn23, v_ps, ":") end
+                local v_body = R.call(_fn28, v_ps)
                 R.set(v_ps, R.num("2"), true)
                 do return R.list("loopexpr", "while", v_cond, R.list(), R.list(), v_body) end
             end
             if (R.bin("==", v_kind, "for") or R.bin("==", v_kind, "efor")) then
-                local v_pat = R.call(simp_Parser__parse_pattern_multi, v_ps)
-                do local unused = R.call(simp_Parser__need, v_ps, "in") end
-                local v_iter = R.call(simp_Parser__parse_expr, v_ps)
-                do local unused = R.call(simp_Parser__need, v_ps, ":") end
-                local v_body = R.call(simp_Parser__parse_block, v_ps)
+                local v_pat = R.call(_fn31, v_ps)
+                do local unused = R.call(_fn23, v_ps, "in") end
+                local v_iter = R.call(_fn45, v_ps)
+                do local unused = R.call(_fn23, v_ps, ":") end
+                local v_body = R.call(_fn28, v_ps)
                 R.set(v_ps, R.num("2"), true)
                 do return R.list("loopexpr", v_kind, R.list("none"), v_pat, v_iter, v_body) end
             end
-            do local unused = R.call(simp_Parser__need, v_ps, ":") end
-            local v_body = R.call(simp_Parser__parse_block, v_ps)
+            do local unused = R.call(_fn23, v_ps, ":") end
+            local v_body = R.call(_fn28, v_ps)
             R.set(v_ps, R.num("2"), true)
             do return R.list("loopexpr", "loop", R.list("none"), R.list(), R.list(), v_body) end
             do return R.None end
@@ -3295,50 +3457,51 @@ simp_Parser__parse_loop_expr = R.fn("parse_loop_expr", function(...) local A,K=R
     end
     error("no matching clause for parse_loop_expr")
 end)
-simp_Parser__parse_closure_body = R.fn("parse_closure_body", function(...) local A,K=R.args(...)
+    _mod1["parse_loop_expr"] = _fn53
+_fn54 = R.fn("parse_closure_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
             local v_body = R.list()
-            if R.call(simp_Parser__eat, v_ps, "}") then
+            if R.call(_fn22, v_ps, "}") then
                 do return v_body end
             end
             while true do
-                local v_t = R.call(simp_Parser__tk, v_ps)
+                local v_t = R.call(_fn16, v_ps)
                 local v_text = R.get(v_t, R.num("1"))
                 if R.bin("==", v_text, "return") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    if (R.bin("==", R.call(simp_Parser__tt, v_ps), "}") or R.bin("==", R.call(simp_Parser__tt, v_ps), ";")) then
+                    do local unused = R.call(_fn21, v_ps) end
+                    if (R.bin("==", R.call(_fn17, v_ps), "}") or R.bin("==", R.call(_fn17, v_ps), ";")) then
                         do local unused = R.call(P["push_back"], v_body, R.list("return", R.list("none"))) end
                     else
-                        do local unused = R.call(P["push_back"], v_body, R.list("return", R.call(simp_Parser__parse_expr, v_ps))) end
+                        do local unused = R.call(P["push_back"], v_body, R.list("return", R.call(_fn45, v_ps))) end
                     end
                 elseif R.bin("==", v_text, "break") then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    if (R.bin("==", R.call(simp_Parser__tt, v_ps), "}") or R.bin("==", R.call(simp_Parser__tt, v_ps), ";")) then
+                    do local unused = R.call(_fn21, v_ps) end
+                    if (R.bin("==", R.call(_fn17, v_ps), "}") or R.bin("==", R.call(_fn17, v_ps), ";")) then
                         do local unused = R.call(P["push_back"], v_body, R.list("break")) end
                     else
-                        do local unused = R.call(P["push_back"], v_body, R.list("break_value", R.call(simp_Parser__parse_expr, v_ps))) end
+                        do local unused = R.call(P["push_back"], v_body, R.list("break_value", R.call(_fn45, v_ps))) end
                     end
-                elseif (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(simp_Parser__next_tt, v_ps), ":=")) then
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    do local unused = R.call(simp_Parser__adv, v_ps) end
-                    do local unused = R.call(P["push_back"], v_body, R.list("decl", v_text, R.call(simp_Parser__parse_expr, v_ps))) end
+                elseif (R.bin("==", R.get(v_t, R.num("0")), "name") and R.bin("==", R.call(_fn19, v_ps), ":=")) then
+                    do local unused = R.call(_fn21, v_ps) end
+                    do local unused = R.call(_fn21, v_ps) end
+                    do local unused = R.call(P["push_back"], v_body, R.list("decl", v_text, R.call(_fn45, v_ps))) end
                 else
-                    local v_e = R.call(simp_Parser__parse_expr, v_ps)
-                    if R.bin("==", R.call(simp_Parser__tt, v_ps), "=") then
-                        do local unused = R.call(simp_Parser__adv, v_ps) end
-                        do local unused = R.call(P["push_back"], v_body, R.list("assign", v_e, R.call(simp_Parser__parse_expr, v_ps))) end
+                    local v_e = R.call(_fn45, v_ps)
+                    if R.bin("==", R.call(_fn17, v_ps), "=") then
+                        do local unused = R.call(_fn21, v_ps) end
+                        do local unused = R.call(P["push_back"], v_body, R.list("assign", v_e, R.call(_fn45, v_ps))) end
                     else
                         do local unused = R.call(P["push_back"], v_body, R.list("expr", v_e)) end
                     end
                 end
-                if R.call(simp_Parser__eat, v_ps, "}") then
+                if R.call(_fn22, v_ps, "}") then
                     do break end
                 end
-                do local unused = R.call(simp_Parser__need, v_ps, ";") end
-                if R.call(simp_Parser__eat, v_ps, "}") then
+                do local unused = R.call(_fn23, v_ps, ";") end
+                if R.call(_fn22, v_ps, "}") then
                     do break end
                 end
             end
@@ -3348,69 +3511,79 @@ simp_Parser__parse_closure_body = R.fn("parse_closure_body", function(...) local
     end
     error("no matching clause for parse_closure_body")
 end)
-simp_Parser__parse_primary = R.fn("parse_primary", function(...) local A,K=R.args(...)
+    _mod1["parse_closure_body"] = _fn54
+_fn55 = R.fn("parse_primary", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ps"},false,false) then
             local v_ps = R.patternArg(A,K,0, "ps")
-            local v_t = R.call(simp_Parser__tk, v_ps)
+            local v_t = R.call(_fn16, v_ps)
             local v_kind = R.get(v_t, R.num("0"))
             local v_text = R.get(v_t, R.num("1"))
             if R.bin("==", v_text, "if") then
-                do return R.call(simp_Parser__parse_if_expr, v_ps) end
+                do return R.call(_fn51, v_ps) end
             end
             if R.bin("==", v_text, "match") then
-                do return R.call(simp_Parser__parse_match_expr, v_ps) end
+                do return R.call(_fn52, v_ps) end
             end
             if (((R.bin("==", v_text, "loop") or R.bin("==", v_text, "while")) or R.bin("==", v_text, "for")) or R.bin("==", v_text, "efor")) then
-                do return R.call(simp_Parser__parse_loop_expr, v_ps, v_text) end
+                do return R.call(_fn53, v_ps, v_text) end
             end
             if R.bin("==", v_text, "{") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 local v_map_keys = R.list()
                 local v_vals = R.list()
-                do local unused = R.call(simp_Parser__parse_map_entries, v_ps, v_map_keys, v_vals) end
+                do local unused = R.call(_fn49, v_ps, v_map_keys, v_vals) end
                 do return R.list("maplit", "", v_map_keys, v_vals) end
             end
-            if ((R.bin("==", v_kind, "name") and R.bin("==", R.call(simp_Parser__next_tt, v_ps), "%")) and R.bin("==", R.get(R.call(simp_Parser__tok_at, v_ps, R.num("2")), R.num("1")), "{")) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+            if ((R.bin("==", v_kind, "name") and R.bin("==", R.call(_fn19, v_ps), "%")) and R.bin("==", R.get(R.call(_fn20, v_ps, R.num("2")), R.num("1")), "{")) then
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 local v_map_keys = R.list()
                 local v_vals = R.list()
-                do local unused = R.call(simp_Parser__parse_map_entries, v_ps, v_map_keys, v_vals) end
+                do local unused = R.call(_fn49, v_ps, v_map_keys, v_vals) end
                 do return R.list("maplit", v_text, v_map_keys, v_vals) end
             end
             if R.bin("==", v_text, "(") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
-                if R.call(simp_Parser__eat, v_ps, ")") then
+                do local unused = R.call(_fn21, v_ps) end
+                if R.call(_fn22, v_ps, ")") then
                     do return R.list("tuple", R.list()) end
                 end
-                local v_first = R.call(simp_Parser__parse_expr, v_ps)
-                if R.call(simp_Parser__eat, v_ps, ")") then
+                local v_first = R.call(_fn45, v_ps)
+                if R.call(_fn22, v_ps, ")") then
                     do return v_first end
                 end
-                do local unused = R.call(simp_Parser__need, v_ps, ",") end
+                do local unused = R.call(_fn23, v_ps, ",") end
                 local v_items = R.list(v_first)
-                if (not R.call(simp_Parser__eat, v_ps, ")")) then
-                    while true do
-                        do local unused = R.call(P["push_back"], v_items, R.call(simp_Parser__parse_expr, v_ps)) end
-                        if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                            do local unused = R.call(simp_Parser__need, v_ps, ")") end
+                while true do
+                    if R.call(_fn22, v_ps, ")") then
+                        do break end
+                    end
+                    do local unused = R.call(P["push_back"], v_items, R.call(_fn45, v_ps)) end
+                    if R.call(_fn22, v_ps, ",") then
+                        if R.call(_fn22, v_ps, ")") then
                             do break end
                         end
+                    else
+                        do local unused = R.call(_fn23, v_ps, ")") end
+                        do break end
                     end
                 end
                 do return R.list("tuple", v_items) end
             end
             if R.bin("==", v_text, "[") then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 local v_items = R.list()
-                if (not R.call(simp_Parser__eat, v_ps, "]")) then
+                if (not R.call(_fn22, v_ps, "]")) then
                     while true do
-                        do local unused = R.call(P["push_back"], v_items, R.call(simp_Parser__parse_expr, v_ps)) end
-                        if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                            do local unused = R.call(simp_Parser__need, v_ps, "]") end
+                        do local unused = R.call(P["push_back"], v_items, R.call(_fn45, v_ps)) end
+                        if R.call(_fn22, v_ps, ",") then
+                            if R.call(_fn22, v_ps, "]") then
+                                do break end
+                            end
+                        else
+                            do local unused = R.call(_fn23, v_ps, "]") end
                             do break end
                         end
                     end
@@ -3418,27 +3591,27 @@ simp_Parser__parse_primary = R.fn("parse_primary", function(...) local A,K=R.arg
                 do return R.list("list", v_items) end
             end
             if (R.bin("==", v_text, "|") or R.bin("==", v_text, "||")) then
-                do local unused = R.call(simp_Parser__adv, v_ps) end
+                do local unused = R.call(_fn21, v_ps) end
                 local v_params = R.list()
-                if (R.bin("==", v_text, "|") and (not R.call(simp_Parser__eat, v_ps, "|"))) then
+                if (R.bin("==", v_text, "|") and (not R.call(_fn22, v_ps, "|"))) then
                     while true do
-                        do local unused = R.call(P["push_back"], v_params, R.call(simp_Parser__parse_pattern, v_ps)) end
-                        if R.call(simp_Parser__eat, v_ps, ":") then
-                            while ((R.bin("!=", R.call(simp_Parser__tt, v_ps), ",") and R.bin("!=", R.call(simp_Parser__tt, v_ps), "|")) and R.bin("!=", R.call(simp_Parser__tt, v_ps), "")) do
-                                do local unused = R.call(simp_Parser__adv, v_ps) end
+                        do local unused = R.call(P["push_back"], v_params, R.call(_fn34, v_ps)) end
+                        if R.call(_fn22, v_ps, ":") then
+                            while ((R.bin("!=", R.call(_fn17, v_ps), ",") and R.bin("!=", R.call(_fn17, v_ps), "|")) and R.bin("!=", R.call(_fn17, v_ps), "")) do
+                                do local unused = R.call(_fn21, v_ps) end
                             end
                         end
-                        if (not R.call(simp_Parser__eat, v_ps, ",")) then
-                            do local unused = R.call(simp_Parser__need, v_ps, "|") end
+                        if (not R.call(_fn22, v_ps, ",")) then
+                            do local unused = R.call(_fn23, v_ps, "|") end
                             do break end
                         end
                     end
                 end
-                do local unused = R.call(simp_Parser__need, v_ps, "{") end
-                local v_body = R.call(simp_Parser__parse_closure_body, v_ps)
+                do local unused = R.call(_fn23, v_ps, "{") end
+                local v_body = R.call(_fn54, v_ps)
                 do return R.list("closure", v_params, v_body) end
             end
-            do local unused = R.call(simp_Parser__adv, v_ps) end
+            do local unused = R.call(_fn21, v_ps) end
             if R.bin("==", v_kind, "num") then
                 do return R.list("num", v_text) end
             end
@@ -3458,14 +3631,27 @@ simp_Parser__parse_primary = R.fn("parse_primary", function(...) local A,K=R.arg
             if R.bin("==", v_kind, "name") then
                 do return R.list("var", v_text) end
             end
-            do local unused = R.call(simp_Parser__fail, R.bin("+", "unexpected token ", v_text)) end
+            do local unused = R.call(_fn15, R.bin("+", "unexpected token ", v_text)) end
             do return R.list("none") end
             do return R.None end
         end
     end
     error("no matching clause for parse_primary")
 end)
-simp_Modules__module_loaded = R.fn("module_loaded", function(...) local A,K=R.args(...)
+    _mod1["parse_primary"] = _fn55
+end
+do
+    _mod2 = {__module=true}
+    local _fn56
+    local _fn57
+    local _fn58
+    local _fn59
+    local _fn60
+    local _fn61
+    local _fn62
+    local _fn63
+    local _fn64
+_fn56 = R.fn("module_loaded", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "ctx"},false,false) then
@@ -3483,108 +3669,785 @@ simp_Modules__module_loaded = R.fn("module_loaded", function(...) local A,K=R.ar
     end
     error("no matching clause for module_loaded")
 end)
-simp_Modules__module_function_names = R.fn("module_function_names", function(...) local A,K=R.args(...)
+    _mod2["module_loaded"] = _fn56
+_fn57 = R.fn("module_loading", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "ctx"},false,false) then
             local v_root = R.patternArg(A,K,0, "root")
             local v_ctx = R.patternArg(A,K,1, "ctx")
-            for _item in R.iter(R.get(v_ctx, R.num("2"))) do
-                local v_pair = _item
-                if R.bin("==", R.get(v_pair, R.num("0")), v_root) then
-                    do return R.get(v_pair, R.num("1")) end
+            for _item in R.iter(R.get(v_ctx, R.num("13"))) do
+                local v_name = _item
+                if R.bin("==", v_name, v_root) then
+                    do return true end
                 end
             end
-            do return R.list() end
+            do return false end
             do return R.None end
         end
     end
-    error("no matching clause for module_function_names")
+    error("no matching clause for module_loading")
 end)
-simp_Modules__add_import = R.fn("add_import", function(...) local A,K=R.args(...)
+    _mod2["module_loading"] = _fn57
+_fn58 = R.fn("read_module_source", function(...) local A,K=R.args(...)
     do
         local G={}
-        if R.patternArgs(A,K,{"root", "member", "ctx"},false,false) then
+        if R.patternArgs(A,K,{"root", "dir"},false,false) then
             local v_root = R.patternArg(A,K,0, "root")
-            local v_member = R.patternArg(A,K,1, "member")
-            local v_ctx = R.patternArg(A,K,2, "ctx")
-            local v_fnames = R.call(simp_Modules__module_function_names, v_root, v_ctx)
-            if (not R.call(simp_Codegen__in_list, v_fnames, v_member)) then
-                do local unused = R.call(simp_Parser__fail, R.bin("+", R.bin("+", R.bin("+", "unknown module member ", v_root), "."), v_member)) end
+            local v_dir = R.patternArg(A,K,1, "dir")
+            local v_res = R.call(P["read_file"], R.bin("+", R.bin("+", R.bin("+", v_dir, "/"), v_root), ".simp"))
+            if (not R.call(P["is_err"], v_res)) then
+                do return R.call(P["unwrap"], v_res) end
             end
-            do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("1")), R.list(v_member, R.bin("+", R.bin("+", R.bin("+", "simp_", v_root), "__"), v_member))) end
+            local v_alt = R.call(P["read_file"], R.bin("+", R.bin("+", R.bin("+", v_dir, "/"), v_root), "/mod.simp"))
+            if R.call(P["is_err"], v_alt) then
+                do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", R.bin("+", R.bin("+", "missing module ", v_root), ": "), R.call(R["str"], R.call(P["unwrap_err"], v_alt)))) end
+            end
+            do return R.call(P["unwrap"], v_alt) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for read_module_source")
+end)
+    _mod2["read_module_source"] = _fn58
+_fn59 = R.fn("collect_inline_mods", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"stmts", "out"},false,false) then
+            local v_stmts = R.patternArg(A,K,0, "stmts")
+            local v_out = R.patternArg(A,K,1, "out")
+            for _item in R.iter(v_stmts) do
+                local v_st = _item
+                if R.bin("==", R.get(v_st, R.num("0")), "mod") then
+                    do local unused = R.call(P["push_back"], v_out, R.get(v_st, R.num("1"))) end
+                    do local unused = R.call(_fn59, R.get(v_st, R.num("2")), v_out) end
+                end
+            end
             do return R.None end
             do return R.None end
         end
     end
-    error("no matching clause for add_import")
+    error("no matching clause for collect_inline_mods")
 end)
-simp_Modules__load_module = R.fn("load_module", function(...) local A,K=R.args(...)
+    _mod2["collect_inline_mods"] = _fn59
+_fn60 = R.fn("name_in_list", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"items", "want"},false,false) then
+            local v_items = R.patternArg(A,K,0, "items")
+            local v_want = R.patternArg(A,K,1, "want")
+            for _item in R.iter(v_items) do
+                local v_item = _item
+                if R.bin("==", v_item, v_want) then
+                    do return true end
+                end
+            end
+            do return false end
+            do return R.None end
+        end
+    end
+    error("no matching clause for name_in_list")
+end)
+    _mod2["name_in_list"] = _fn60
+_fn61 = R.fn("load_module", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "dir", "ctx"},false,false) then
             local v_root = R.patternArg(A,K,0, "root")
             local v_dir = R.patternArg(A,K,1, "dir")
             local v_ctx = R.patternArg(A,K,2, "ctx")
-            if R.call(simp_Modules__module_loaded, v_root, v_ctx) then
+            if R.call(_fn56, v_root, v_ctx) then
                 do return R.None end
             end
-            local v_path = R.bin("+", R.bin("+", R.bin("+", v_dir, "/"), v_root), ".simp")
-            local v_src = R.call(P["unwrap"], R.call(P["read_file"], v_path))
-            local v_toks = R.call(simp_Lexer__lex, v_src)
-            local v_ps = R.list(v_toks, R.num("0"), false, R.list())
-            local v_mstmts = R.call(simp_Parser__parse_program, v_ps)
-            local v_fnames = R.list()
-            for _item in R.iter(v_mstmts) do
-                local v_st = _item
-                if R.bin("==", R.get(v_st, R.num("0")), "fun") then
-                    do local unused = R.call(P["push_back"], v_fnames, R.get(v_st, R.num("1"))) end
-                end
+            if R.call(_fn57, v_root, v_ctx) then
+                do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", "import cycle at module ", v_root)) end
             end
+            do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("13")), v_root) end
+            local v_src = R.call(_fn58, v_root, v_dir)
+            local v_toks = R.call(R.field(_mod0, "lex"), v_src)
+            local v_ps = R.list(v_toks, R.num("0"), false, R.list())
+            local v_mstmts = R.call(R.field(_mod1, "parse_program"), v_ps)
+            do local unused = R.call(_fn64, v_mstmts, v_dir, v_ctx) end
+            do local unused = R.call(P["remove"], R.get(v_ctx, R.num("13")), R.bin("-", R.call(P["len"], R.get(v_ctx, R.num("13"))), R.num("1"))) end
             do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("3")), R.list(v_root, v_mstmts)) end
-            do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("2")), R.list(v_root, v_fnames)) end
-            do local unused = R.call(simp_Modules__resolve_uses, v_mstmts, v_dir, v_ctx) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for load_module")
 end)
-simp_Modules__resolve_uses = R.fn("resolve_uses", function(...) local A,K=R.args(...)
+    _mod2["load_module"] = _fn61
+_fn62 = R.fn("package_root", function(...) local A,K=R.args(...)
     do
         local G={}
-        if R.patternArgs(A,K,{"stmts", "dir", "ctx"},false,false) then
+        if R.patternArgs(A,K,{"root", "ctx"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_ctx = R.patternArg(A,K,1, "ctx")
+            if R.bin("<=", R.call(P["len"], v_ctx), R.num("14")) then
+                do return false end
+            end
+            do return R.call(_fn60, R.get(v_ctx, R.num("14")), v_root) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for package_root")
+end)
+    _mod2["package_root"] = _fn62
+_fn63 = R.fn("resolve_uses_with", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"stmts", "dir", "ctx", "inline_names"},false,false) then
             local v_stmts = R.patternArg(A,K,0, "stmts")
             local v_dir = R.patternArg(A,K,1, "dir")
             local v_ctx = R.patternArg(A,K,2, "ctx")
+            local v_inline_names = R.patternArg(A,K,3, "inline_names")
             for _item in R.iter(v_stmts) do
                 local v_st = _item
                 if R.bin("==", R.get(v_st, R.num("0")), "use") then
-                    local v_root = R.get(v_st, R.num("1"))
-                    local v_mode = R.get(v_st, R.num("2"))
-                    local v_parts = R.get(v_st, R.num("3"))
-                    do local unused = R.call(simp_Modules__load_module, v_root, v_dir, v_ctx) end
-                    if R.bin("==", v_mode, "all") then
-                        local v_fnames = R.call(simp_Modules__module_function_names, v_root, v_ctx)
-                        for _item in R.iter(v_fnames) do
-                            local v_fname = _item
-                            do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("1")), R.list(v_fname, R.bin("+", R.bin("+", R.bin("+", "simp_", v_root), "__"), v_fname))) end
-                        end
-                    elseif (R.bin("==", v_mode, "group") or R.bin("==", v_mode, "member")) then
-                        for _item in R.iter(v_parts) do
-                            local v_part = _item
-                            do local unused = R.call(simp_Modules__add_import, v_root, v_part, v_ctx) end
+                    local v_segs = R.get(v_st, R.num("1"))
+                    if R.bin(">", R.call(P["len"], v_segs), R.num("0")) then
+                        local v_root = R.get(R.get(v_segs, R.num("0")), R.num("1"))
+                        if ((R.bin("!=", v_root, "FunTools") and (not R.call(_fn60, v_inline_names, v_root))) and (not R.call(_fn62, v_root, v_ctx))) then
+                            do local unused = R.call(_fn61, v_root, v_dir, v_ctx) end
                         end
                     end
+                elseif R.bin("==", R.get(v_st, R.num("0")), "mod") then
+                    do local unused = R.call(_fn63, R.get(v_st, R.num("2")), v_dir, v_ctx, v_inline_names) end
                 end
             end
             do return R.None end
             do return R.None end
         end
     end
+    error("no matching clause for resolve_uses_with")
+end)
+    _mod2["resolve_uses_with"] = _fn63
+_fn64 = R.fn("resolve_uses", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"stmts", "dir", "ctx"},false,false) then
+            local v_stmts = R.patternArg(A,K,0, "stmts")
+            local v_dir = R.patternArg(A,K,1, "dir")
+            local v_ctx = R.patternArg(A,K,2, "ctx")
+            local v_inline_names = R.list()
+            do local unused = R.call(_fn59, v_stmts, v_inline_names) end
+            do local unused = R.call(_fn63, v_stmts, v_dir, v_ctx, v_inline_names) end
+            do return R.None end
+            do return R.None end
+        end
+    end
     error("no matching clause for resolve_uses")
 end)
-simp_Codegen__builtin_list = R.fn("builtin_list", function(...) local A,K=R.args(...)
+    _mod2["resolve_uses"] = _fn64
+end
+do
+    _mod3 = {__module=true}
+    local _fn65
+    local _fn66
+    local _fn67
+    local _fn68
+    local _fn69
+    local _fn70
+    local _fn71
+    local _fn72
+    local _fn73
+    local _fn74
+    local _fn75
+    local _fn76
+    local _fn77
+    local _fn78
+    local _fn79
+    local _fn80
+    local _fn81
+    local _fn82
+    local _fn83
+_fn65 = R.fn("in_type_list", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"items", "want"},false,false) then
+            local v_items = R.patternArg(A,K,0, "items")
+            local v_want = R.patternArg(A,K,1, "want")
+            for _item in R.iter(v_items) do
+                local v_item = _item
+                if R.bin("==", v_item, v_want) then
+                    do return true end
+                end
+            end
+            do return false end
+            do return R.None end
+        end
+    end
+    error("no matching clause for in_type_list")
+end)
+    _mod3["in_type_list"] = _fn65
+_fn66 = R.fn("type_starts_quote", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            do return (R.bin(">", R.call(P["len"], v_s), R.num("0")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_s, R.num("1"), R.num("1")), "'")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for type_starts_quote")
+end)
+    _mod3["type_starts_quote"] = _fn66
+_fn67 = R.fn("type_text_slice", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"items", "start", "stop"},false,false) then
+            local v_items = R.patternArg(A,K,0, "items")
+            local v_start = R.patternArg(A,K,1, "start")
+            local v_stop = R.patternArg(A,K,2, "stop")
+            local v_out = R.list()
+            local v_i = v_start
+            while (R.bin("<", v_i, v_stop) and R.bin("<", v_i, R.call(P["len"], v_items))) do
+                do local unused = R.call(P["push_back"], v_out, R.get(v_items, v_i)) end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return v_out end
+            do return R.None end
+        end
+    end
+    error("no matching clause for type_text_slice")
+end)
+    _mod3["type_text_slice"] = _fn67
+_fn68 = R.fn("normalize_type_tokens", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"tokens"},false,false) then
+            local v_tokens = R.patternArg(A,K,0, "tokens")
+            local v_out = R.list()
+            local v_i = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_tokens)) do
+                local v_tok = R.get(v_tokens, v_i)
+                if ((R.bin("==", v_tok, "'") and R.bin("<", R.bin("+", v_i, R.num("1")), R.call(P["len"], v_tokens))) and R.bin("!=", R.get(v_tokens, R.bin("+", v_i, R.num("1"))), "(")) then
+                    do local unused = R.call(P["push_back"], v_out, R.bin("+", "'", R.get(v_tokens, R.bin("+", v_i, R.num("1"))))) end
+                    v_i = R.bin("+", v_i, R.num("2"))
+                else
+                    do local unused = R.call(P["push_back"], v_out, v_tok) end
+                    v_i = R.bin("+", v_i, R.num("1"))
+                end
+            end
+            do return v_out end
+            do return R.None end
+        end
+    end
+    error("no matching clause for normalize_type_tokens")
+end)
+    _mod3["normalize_type_tokens"] = _fn68
+_fn69 = R.fn("find_type_alias", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"aliases", "name"},false,false) then
+            local v_aliases = R.patternArg(A,K,0, "aliases")
+            local v_name = R.patternArg(A,K,1, "name")
+            for _item in R.iter(v_aliases) do
+                local v_alias = _item
+                if R.bin("==", R.get(v_alias, R.num("0")), v_name) then
+                    do return v_alias end
+                end
+            end
+            do return R.list() end
+            do return R.None end
+        end
+    end
+    error("no matching clause for find_type_alias")
+end)
+    _mod3["find_type_alias"] = _fn69
+_fn70 = R.fn("alias_param_index", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"params", "tok"},false,false) then
+            local v_params = R.patternArg(A,K,0, "params")
+            local v_tok = R.patternArg(A,K,1, "tok")
+            local v_i = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_params)) do
+                if R.bin("==", R.get(v_params, v_i), v_tok) then
+                    do return v_i end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return R.neg(R.num("1")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for alias_param_index")
+end)
+    _mod3["alias_param_index"] = _fn70
+_fn71 = R.fn("type_quote_arg", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"body"},false,false) then
+            local v_body = R.patternArg(A,K,0, "body")
+            if R.bin("==", R.call(P["len"], v_body), R.num("0")) then
+                do return R.list() end
+            end
+            local v_compound = false
+            local v_depth = R.num("0")
+            for _item in R.iter(v_body) do
+                local v_tok = _item
+                if (R.bin("==", v_tok, "(") or R.bin("==", v_tok, "[")) then
+                    v_depth = R.bin("+", v_depth, R.num("1"))
+                elseif (R.bin("==", v_tok, ")") or R.bin("==", v_tok, "]")) then
+                    v_depth = R.bin("-", v_depth, R.num("1"))
+                elseif (R.bin("==", v_tok, "|") and R.bin("==", v_depth, R.num("0"))) then
+                    v_compound = true
+                end
+            end
+            if (v_compound or R.bin("==", R.get(v_body, R.num("0")), "(")) then
+                local v_out = R.list("'", "(")
+                for _item in R.iter(v_body) do
+                    local v_tok = _item
+                    do local unused = R.call(P["push_back"], v_out, v_tok) end
+                end
+                do local unused = R.call(P["push_back"], v_out, ")") end
+                do return v_out end
+            end
+            if R.call(_fn66, R.get(v_body, R.num("0"))) then
+                do return v_body end
+            end
+            local v_out = R.list(R.bin("+", "'", R.get(v_body, R.num("0"))))
+            local v_i = R.num("1")
+            while R.bin("<", v_i, R.call(P["len"], v_body)) do
+                do local unused = R.call(P["push_back"], v_out, R.get(v_body, v_i)) end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return v_out end
+            do return R.None end
+        end
+    end
+    error("no matching clause for type_quote_arg")
+end)
+    _mod3["type_quote_arg"] = _fn71
+_fn72 = R.fn("type_group_end", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"tokens", "open_at"},false,false) then
+            local v_tokens = R.patternArg(A,K,0, "tokens")
+            local v_open_at = R.patternArg(A,K,1, "open_at")
+            local v_depth = R.num("0")
+            local v_i = v_open_at
+            while R.bin("<", v_i, R.call(P["len"], v_tokens)) do
+                if R.bin("==", R.get(v_tokens, v_i), "(") then
+                    v_depth = R.bin("+", v_depth, R.num("1"))
+                elseif R.bin("==", R.get(v_tokens, v_i), ")") then
+                    v_depth = R.bin("-", v_depth, R.num("1"))
+                    if R.bin("==", v_depth, R.num("0")) then
+                        do return v_i end
+                    end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return R.bin("-", R.call(P["len"], v_tokens), R.num("1")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for type_group_end")
+end)
+    _mod3["type_group_end"] = _fn72
+_fn73 = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"tokens", "aliases", "vars", "depth"},false,false) then
+            local v_tokens = R.patternArg(A,K,0, "tokens")
+            local v_aliases = R.patternArg(A,K,1, "aliases")
+            local v_vars = R.patternArg(A,K,2, "vars")
+            local v_depth = R.patternArg(A,K,3, "depth")
+            if (R.bin(">", v_depth, R.num("32")) or R.bin("==", R.call(P["len"], v_aliases), R.num("0"))) then
+                do return v_tokens end
+            end
+            local v_out = R.list()
+            local v_i = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_tokens)) do
+                local v_tok = R.get(v_tokens, v_i)
+                if ((R.bin("==", v_tok, "'") and R.bin("<", R.bin("+", v_i, R.num("1")), R.call(P["len"], v_tokens))) and R.bin("==", R.get(v_tokens, R.bin("+", v_i, R.num("1"))), "(")) then
+                    local v_end_at = R.call(_fn72, v_tokens, R.bin("+", v_i, R.num("1")))
+                    local v_inner = R.call(_fn67, v_tokens, R.bin("+", v_i, R.num("2")), v_end_at)
+                    do local unused = R.call(P["push_back"], v_out, "'") end
+                    do local unused = R.call(P["push_back"], v_out, "(") end
+                    for _item in R.iter(R.call(_fn73, v_inner, v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
+                        local v_x = _item
+                        do local unused = R.call(P["push_back"], v_out, v_x) end
+                    end
+                    do local unused = R.call(P["push_back"], v_out, ")") end
+                    v_i = R.bin("+", v_end_at, R.num("1"))
+                elseif (R.call(_fn66, v_tok) and R.bin(">", R.call(P["len"], v_tok), R.num("1"))) then
+                    local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_tok, R.num("2"), R.call(P["len"], v_tok))
+                    local v_alias = R.list()
+                    if (not R.call(_fn65, v_vars, v_name)) then
+                        v_alias = R.call(_fn69, v_aliases, v_name)
+                    end
+                    if (R.bin(">", R.call(P["len"], v_alias), R.num("0")) and R.bin("==", R.call(P["len"], R.get(v_alias, R.num("1"))), R.num("0"))) then
+                        local v_body = R.call(_fn73, R.get(v_alias, R.num("2")), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))
+                        for _item in R.iter(R.call(_fn71, v_body)) do
+                            local v_x = _item
+                            do local unused = R.call(P["push_back"], v_out, v_x) end
+                        end
+                        v_i = R.bin("+", v_i, R.num("1"))
+                    else
+                        do local unused = R.call(P["push_back"], v_out, v_tok) end
+                        v_i = R.bin("+", v_i, R.num("1"))
+                    end
+                else
+                    local v_alias = R.call(_fn69, v_aliases, v_tok)
+                    if R.bin("==", R.call(P["len"], v_alias), R.num("0")) then
+                        do local unused = R.call(P["push_back"], v_out, v_tok) end
+                        v_i = R.bin("+", v_i, R.num("1"))
+                    elseif R.bin("==", R.call(P["len"], R.get(v_alias, R.num("1"))), R.num("0")) then
+                        for _item in R.iter(R.call(_fn73, R.get(v_alias, R.num("2")), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
+                            local v_x = _item
+                            do local unused = R.call(P["push_back"], v_out, v_x) end
+                        end
+                        v_i = R.bin("+", v_i, R.num("1"))
+                    else
+                        local v_need_args = R.call(P["len"], R.get(v_alias, R.num("1")))
+                        local v_args = R.list()
+                        local v_j = R.bin("+", v_i, R.num("1"))
+                        while (R.bin("<", R.call(P["len"], v_args), v_need_args) and R.bin("<", v_j, R.call(P["len"], v_tokens))) do
+                            if ((R.bin("==", R.get(v_tokens, v_j), "'") and R.bin("<", R.bin("+", v_j, R.num("1")), R.call(P["len"], v_tokens))) and R.bin("==", R.get(v_tokens, R.bin("+", v_j, R.num("1"))), "(")) then
+                                local v_close_at = R.call(_fn72, v_tokens, R.bin("+", v_j, R.num("1")))
+                                do local unused = R.call(P["push_back"], v_args, R.call(_fn67, v_tokens, v_j, R.bin("+", v_close_at, R.num("1")))) end
+                                v_j = R.bin("+", v_close_at, R.num("1"))
+                            else
+                                do local unused = R.call(P["push_back"], v_args, R.list(R.get(v_tokens, v_j))) end
+                                v_j = R.bin("+", v_j, R.num("1"))
+                            end
+                        end
+                        if R.bin("==", R.call(P["len"], v_args), v_need_args) then
+                            local v_body = R.list()
+                            for _item in R.iter(R.get(v_alias, R.num("2"))) do
+                                local v_b = _item
+                                local v_idx = R.call(_fn70, R.get(v_alias, R.num("1")), v_b)
+                                if R.bin(">=", v_idx, R.num("0")) then
+                                    for _item in R.iter(R.call(_fn73, R.get(v_args, v_idx), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
+                                        local v_x = _item
+                                        do local unused = R.call(P["push_back"], v_body, v_x) end
+                                    end
+                                else
+                                    do local unused = R.call(P["push_back"], v_body, v_b) end
+                                end
+                            end
+                            for _item in R.iter(R.call(_fn73, v_body, v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
+                                local v_x = _item
+                                do local unused = R.call(P["push_back"], v_out, v_x) end
+                            end
+                            v_i = v_j
+                        else
+                            do local unused = R.call(P["push_back"], v_out, v_tok) end
+                            v_i = R.bin("+", v_i, R.num("1"))
+                        end
+                    end
+                end
+            end
+            do return v_out end
+            do return R.None end
+        end
+    end
+    error("no matching clause for expand_type_tokens")
+end)
+    _mod3["expand_type_tokens"] = _fn73
+_fn74 = R.fn("ts_peek", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ts"},false,false) then
+            local v_ts = R.patternArg(A,K,0, "ts")
+            local v_toks = R.get(v_ts, R.num("0"))
+            local v_p = R.get(v_ts, R.num("1"))
+            if R.bin("<", v_p, R.call(P["len"], v_toks)) then
+                do return R.get(v_toks, v_p) end
+            end
+            do return "" end
+            do return R.None end
+        end
+    end
+    error("no matching clause for ts_peek")
+end)
+    _mod3["ts_peek"] = _fn74
+_fn75 = R.fn("ts_next", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ts"},false,false) then
+            local v_ts = R.patternArg(A,K,0, "ts")
+            local v_tok = R.call(_fn74, v_ts)
+            R.set(v_ts, R.num("1"), R.bin("+", R.get(v_ts, R.num("1")), R.num("1")))
+            do return v_tok end
+            do return R.None end
+        end
+    end
+    error("no matching clause for ts_next")
+end)
+    _mod3["ts_next"] = _fn75
+_fn76 = R.fn("parse_type_union", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ts"},false,false) then
+            local v_ts = R.patternArg(A,K,0, "ts")
+            local v_parts = R.list(R.call(_fn77, v_ts, R.call(_fn75, v_ts)))
+            while R.bin("==", R.call(_fn74, v_ts), "|") do
+                do local unused = R.call(_fn75, v_ts) end
+                do local unused = R.call(P["push_back"], v_parts, R.call(_fn77, v_ts, R.call(_fn75, v_ts))) end
+            end
+            if R.bin("==", R.call(P["len"], v_parts), R.num("1")) then
+                do return R.get(v_parts, R.num("0")) end
+            end
+            do return R.list("type", "|", v_parts, R.list()) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for parse_type_union")
+end)
+    _mod3["parse_type_union"] = _fn76
+_fn77 = R.fn("parse_type_from", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ts", "first"},false,false) then
+            local v_ts = R.patternArg(A,K,0, "ts")
+            local v_first = R.patternArg(A,K,1, "first")
+            local v_args = R.list()
+            local v_map_keys = R.list()
+            local v_unary = (((R.bin("==", v_first, "List") or R.bin("==", v_first, "Option")) or R.bin("==", v_first, "Iterable")) or R.bin("==", v_first, "Iterator"))
+            while R.call(_fn66, R.call(_fn74, v_ts)) do
+                local v_a = R.call(_fn75, v_ts)
+                local v_child = R.list()
+                if (R.bin("==", v_a, "'") and R.bin("==", R.call(_fn74, v_ts), "(")) then
+                    do local unused = R.call(_fn75, v_ts) end
+                    v_child = R.call(_fn76, v_ts)
+                    if R.bin("==", R.call(_fn74, v_ts), ")") then
+                        do local unused = R.call(_fn75, v_ts) end
+                    end
+                elseif v_unary then
+                    v_child = R.call(_fn77, v_ts, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("2"), R.call(P["len"], v_a)))
+                else
+                    v_child = R.list("type", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("2"), R.call(P["len"], v_a)), R.list(), R.list())
+                end
+                do local unused = R.call(P["push_back"], v_args, v_child) end
+                if v_unary then
+                    do break end
+                end
+            end
+            if R.bin("==", R.call(_fn74, v_ts), "%") then
+                do local unused = R.call(_fn75, v_ts) end
+                if R.bin("==", R.call(_fn74, v_ts), "{") then
+                    do local unused = R.call(_fn75, v_ts) end
+                end
+                while (R.bin("!=", R.call(_fn74, v_ts), "}") and R.bin("!=", R.call(_fn74, v_ts), "")) do
+                    do local unused = R.call(P["push_back"], v_map_keys, R.call(_fn75, v_ts)) end
+                    if R.bin("==", R.call(_fn74, v_ts), ",") then
+                        do local unused = R.call(_fn75, v_ts) end
+                    end
+                end
+                if R.bin("==", R.call(_fn74, v_ts), "}") then
+                    do local unused = R.call(_fn75, v_ts) end
+                end
+            end
+            if R.bin("==", R.call(_fn74, v_ts), "?") then
+                do local unused = R.call(_fn75, v_ts) end
+                v_first = R.bin("+", v_first, "?")
+            end
+            do return R.list("type", v_first, v_args, v_map_keys) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for parse_type_from")
+end)
+    _mod3["parse_type_from"] = _fn77
+_fn78 = R.fn("hex_digit", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"n"},false,false) then
+            local v_n = R.patternArg(A,K,0, "n")
+            do return R.dot(R.field(R["Lua"], "string"), "sub", v_sub, "0123456789abcdef", R.bin("+", v_n, R.num("1")), R.bin("+", v_n, R.num("1"))) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for hex_digit")
+end)
+    _mod3["hex_digit"] = _fn78
+_fn79 = R.fn("encode_map_key", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"k"},false,false) then
+            local v_k = R.patternArg(A,K,0, "k")
+            if R.bin("!=", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_k, R.num("1"), R.num("1")), "\"") then
+                do return v_k end
+            end
+            local v_out = "s"
+            local v_i = R.num("2")
+            local v_last = R.bin("-", R.call(P["len"], v_k), R.num("1"))
+            while R.bin("<=", v_i, v_last) do
+                local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_k, v_i)
+                if (R.bin("==", v_c, R.num("92")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_last)) then
+                    v_i = R.bin("+", v_i, R.num("1"))
+                    v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_k, v_i)
+                    if R.bin("==", v_c, R.num("110")) then
+                        v_c = R.num("10")
+                    elseif R.bin("==", v_c, R.num("116")) then
+                        v_c = R.num("9")
+                    elseif R.bin("==", v_c, R.num("114")) then
+                        v_c = R.num("13")
+                    end
+                end
+                local v_hi = R.num("0")
+                local v_lo = v_c
+                while R.bin(">=", v_lo, R.num("16")) do
+                    v_lo = R.bin("-", v_lo, R.num("16"))
+                    v_hi = R.bin("+", v_hi, R.num("1"))
+                end
+                v_out = R.bin("+", R.bin("+", v_out, R.call(_fn78, v_hi)), R.call(_fn78, v_lo))
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return v_out end
+            do return R.None end
+        end
+    end
+    error("no matching clause for encode_map_key")
+end)
+    _mod3["encode_map_key"] = _fn79
+_fn80 = R.fn("encode_type_node", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"node", "vars", "is_arg"},false,false) then
+            local v_node = R.patternArg(A,K,0, "node")
+            local v_vars = R.patternArg(A,K,1, "vars")
+            local v_is_arg = R.patternArg(A,K,2, "is_arg")
+            local v_name = R.get(v_node, R.num("1"))
+            if (v_is_arg and R.call(_fn65, v_vars, R.bin("+", "'", v_name))) then
+                do return R.bin("+", "'", v_name) end
+            end
+            local v_args = R.get(v_node, R.num("2"))
+            local v_map_keys = R.get(v_node, R.num("3"))
+            if R.bin(">", R.call(P["len"], v_map_keys), R.num("0")) then
+                local v_parts = R.list()
+                for _item in R.iter(v_map_keys) do
+                    local v_k = _item
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn79, v_k)) end
+                end
+                do return R.bin("+", R.bin("+", R.bin("+", v_name, "%{"), R.call(P["join"], v_parts, ",")), "}") end
+            end
+            if R.bin("==", R.call(P["len"], v_args), R.num("0")) then
+                do return v_name end
+            end
+            local v_parts = R.list()
+            for _item in R.iter(v_args) do
+                local v_child = _item
+                do local unused = R.call(P["push_back"], v_parts, R.call(_fn80, v_child, v_vars, true)) end
+            end
+            if R.bin("==", v_name, "|") then
+                do return R.call(P["join"], v_parts, "|") end
+            end
+            do return R.bin("+", R.bin("+", R.bin("+", v_name, "["), R.call(P["join"], v_parts, ",")), "]") end
+            do return R.None end
+        end
+    end
+    error("no matching clause for encode_type_node")
+end)
+    _mod3["encode_type_node"] = _fn80
+_fn81 = R.fn("type_tokens", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
+            local v_tokens = R.patternArg(A,K,0, "tokens")
+            local v_aliases = R.patternArg(A,K,1, "aliases")
+            local v_vars = R.patternArg(A,K,2, "vars")
+            local v_norm = R.call(_fn68, v_tokens)
+            do return R.call(_fn73, v_norm, v_aliases, v_vars, R.num("0")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for type_tokens")
+end)
+    _mod3["type_tokens"] = _fn81
+_fn82 = R.fn("type_encode", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
+            local v_tokens = R.patternArg(A,K,0, "tokens")
+            local v_aliases = R.patternArg(A,K,1, "aliases")
+            local v_vars = R.patternArg(A,K,2, "vars")
+            local v_expanded = R.call(_fn81, v_tokens, v_aliases, v_vars)
+            if R.bin("==", R.call(P["len"], v_expanded), R.num("0")) then
+                do return "" end
+            end
+            local v_ts = R.list(v_expanded, R.num("0"))
+            local v_node = R.call(_fn76, v_ts)
+            do return R.call(_fn80, v_node, v_vars, false) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for type_encode")
+end)
+    _mod3["type_encode"] = _fn82
+_fn83 = R.fn("type_display", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
+            local v_tokens = R.patternArg(A,K,0, "tokens")
+            local v_aliases = R.patternArg(A,K,1, "aliases")
+            local v_vars = R.patternArg(A,K,2, "vars")
+            local v_expanded = R.call(_fn81, v_tokens, v_aliases, v_vars)
+            do return R.call(P["join"], v_expanded, "") end
+            do return R.None end
+        end
+    end
+    error("no matching clause for type_display")
+end)
+    _mod3["type_display"] = _fn83
+end
+do
+    _mod4 = {__module=true}
+    local _fn84
+    local _fn85
+    local _fn86
+    local _fn87
+    local _fn88
+    local _fn89
+    local _fn90
+    local _fn91
+    local _fn92
+    local _fn93
+    local _fn94
+    local _fn95
+    local _fn96
+    local _fn97
+    local _fn98
+    local _fn99
+    local _fn100
+    local _fn101
+    local _fn102
+    local _fn103
+    local _fn104
+    local _fn105
+    local _fn106
+    local _fn107
+    local _fn108
+    local _fn109
+    local _fn110
+    local _fn111
+    local _fn112
+    local _fn113
+    local _fn114
+    local _fn115
+    local _fn116
+    local _fn117
+    local _fn118
+    local _fn119
+    local _fn120
+    local _fn121
+    local _fn122
+    local _fn123
+    local _fn124
+    local _fn125
+    local _fn126
+    local _fn127
+    local _fn128
+    local _fn129
+    local _fn130
+    local _fn131
+    local _fn132
+    local _fn133
+    local _fn134
+_fn84 = R.fn("builtin_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
@@ -3594,7 +4457,8 @@ simp_Codegen__builtin_list = R.fn("builtin_list", function(...) local A,K=R.args
     end
     error("no matching clause for builtin_list")
 end)
-simp_Codegen__in_list = R.fn("in_list", function(...) local A,K=R.args(...)
+    _mod4["builtin_list"] = _fn84
+_fn85 = R.fn("in_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"items", "want"},false,false) then
@@ -3612,50 +4476,54 @@ simp_Codegen__in_list = R.fn("in_list", function(...) local A,K=R.args(...)
     end
     error("no matching clause for in_list")
 end)
-simp_Codegen__is_builtin = R.fn("is_builtin", function(...) local A,K=R.args(...)
+    _mod4["in_list"] = _fn85
+_fn86 = R.fn("is_builtin", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name"},false,false) then
             local v_name = R.patternArg(A,K,0, "name")
-            do return R.call(simp_Codegen__in_list, R.call(simp_Codegen__builtin_list), v_name) end
+            do return R.call(_fn85, R.call(_fn84), v_name) end
             do return R.None end
         end
     end
     error("no matching clause for is_builtin")
 end)
-simp_Codegen__builtin_ref = R.fn("builtin_ref", function(...) local A,K=R.args(...)
+    _mod4["is_builtin"] = _fn86
+_fn87 = R.fn("builtin_ref", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name"},false,false) then
             local v_name = R.patternArg(A,K,0, "name")
             if (((((R.bin("==", v_name, "Lua") or R.bin("==", v_name, "print")) or R.bin("==", v_name, "str")) or R.bin("==", v_name, "Some")) or R.bin("==", v_name, "Ok")) or R.bin("==", v_name, "Err")) then
-                do return R.bin("+", R.bin("+", "R[", R.call(simp_Codegen__lua_quote, v_name)), "]") end
+                do return R.bin("+", R.bin("+", "R[", R.call(_fn107, v_name)), "]") end
             end
-            do return R.bin("+", R.bin("+", "P[", R.call(simp_Codegen__lua_quote, v_name)), "]") end
+            do return R.bin("+", R.bin("+", "P[", R.call(_fn107, v_name)), "]") end
             do return R.None end
         end
     end
     error("no matching clause for builtin_ref")
 end)
-simp_Codegen__is_user_fn = R.fn("is_user_fn", function(...) local A,K=R.args(...)
+    _mod4["builtin_ref"] = _fn87
+_fn88 = R.fn("is_user_fn", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name", "ctx"},false,false) then
             local v_name = R.patternArg(A,K,0, "name")
             local v_ctx = R.patternArg(A,K,1, "ctx")
-            do return R.call(simp_Codegen__in_list, R.get(v_ctx, R.num("0")), v_name) end
+            do return R.call(_fn85, R.get(v_ctx, R.num("0")), v_name) end
             do return R.None end
         end
     end
     error("no matching clause for is_user_fn")
 end)
-simp_Codegen__add_local_name = R.fn("add_local_name", function(...) local A,K=R.args(...)
+    _mod4["is_user_fn"] = _fn88
+_fn89 = R.fn("add_local_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"out", "name"},false,false) then
             local v_out = R.patternArg(A,K,0, "out")
             local v_name = R.patternArg(A,K,1, "name")
-            if (not R.call(simp_Codegen__in_list, v_out, v_name)) then
+            if (not R.call(_fn85, v_out, v_name)) then
                 do local unused = R.call(P["push_back"], v_out, v_name) end
             end
             do return R.None end
@@ -3664,7 +4532,8 @@ simp_Codegen__add_local_name = R.fn("add_local_name", function(...) local A,K=R.
     end
     error("no matching clause for add_local_name")
 end)
-simp_Codegen__collect_pat_locals = R.fn("collect_pat_locals", function(...) local A,K=R.args(...)
+    _mod4["add_local_name"] = _fn89
+_fn90 = R.fn("collect_pat_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat", "out"},false,false) then
@@ -3672,36 +4541,36 @@ simp_Codegen__collect_pat_locals = R.fn("collect_pat_locals", function(...) loca
             local v_out = R.patternArg(A,K,1, "out")
             local v_tag = R.get(v_pat, R.num("0"))
             if R.bin("==", v_tag, "pann") then
-                do local unused = R.call(simp_Codegen__collect_pat_locals, R.get(v_pat, R.num("1")), v_out) end
+                do local unused = R.call(_fn90, R.get(v_pat, R.num("1")), v_out) end
             elseif R.bin("==", v_tag, "pvar") then
-                do local unused = R.call(simp_Codegen__add_local_name, v_out, R.get(v_pat, R.num("1"))) end
+                do local unused = R.call(_fn89, v_out, R.get(v_pat, R.num("1"))) end
             elseif R.bin("==", v_tag, "plist") then
                 for _item in R.iter(R.get(v_pat, R.num("1"))) do
                     local v_item = _item
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, v_item, v_out) end
+                    do local unused = R.call(_fn90, v_item, v_out) end
                 end
                 for _item in R.iter(R.get(v_pat, R.num("2"))) do
                     local v_rest = _item
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, v_rest, v_out) end
+                    do local unused = R.call(_fn90, v_rest, v_out) end
                 end
             elseif R.bin("==", v_tag, "ptag") then
                 for _item in R.iter(R.get(v_pat, R.num("2"))) do
                     local v_item = _item
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, v_item, v_out) end
+                    do local unused = R.call(_fn90, v_item, v_out) end
                 end
             elseif R.bin("==", v_tag, "ptuple") then
                 for _item in R.iter(R.get(v_pat, R.num("1"))) do
                     local v_item = _item
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, v_item, v_out) end
+                    do local unused = R.call(_fn90, v_item, v_out) end
                 end
             elseif R.bin("==", v_tag, "pmap") then
                 for _item in R.iter(R.get(v_pat, R.num("2"))) do
                     local v_key = _item
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, v_key, v_out) end
+                    do local unused = R.call(_fn91, v_key, v_out) end
                 end
                 for _item in R.iter(R.get(v_pat, R.num("3"))) do
                     local v_child = _item
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, v_child, v_out) end
+                    do local unused = R.call(_fn90, v_child, v_out) end
                 end
             end
             do return R.None end
@@ -3710,7 +4579,8 @@ simp_Codegen__collect_pat_locals = R.fn("collect_pat_locals", function(...) loca
     end
     error("no matching clause for collect_pat_locals")
 end)
-simp_Codegen__collect_expr_locals = R.fn("collect_expr_locals", function(...) local A,K=R.args(...)
+    _mod4["collect_pat_locals"] = _fn90
+_fn91 = R.fn("collect_expr_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "out"},false,false) then
@@ -3720,71 +4590,71 @@ simp_Codegen__collect_expr_locals = R.fn("collect_expr_locals", function(...) lo
             if R.bin("==", v_tag, "closure") then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_p = _item
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, v_p, v_out) end
+                    do local unused = R.call(_fn90, v_p, v_out) end
                 end
-                do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn92, R.get(v_node, R.num("2")), v_out) end
             elseif R.bin("==", v_tag, "ifexpr") then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_br = _item
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_br, R.num("0")), v_out) end
-                    do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_br, R.num("1")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_br, R.num("0")), v_out) end
+                    do local unused = R.call(_fn92, R.get(v_br, R.num("1")), v_out) end
                 end
-                do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn92, R.get(v_node, R.num("2")), v_out) end
             elseif R.bin("==", v_tag, "matchexpr") then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_sub = _item
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, v_sub, v_out) end
+                    do local unused = R.call(_fn91, v_sub, v_out) end
                 end
                 for _item in R.iter(R.get(v_node, R.num("2"))) do
                     local v_arm = _item
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, R.get(v_arm, R.num("0")), v_out) end
+                    do local unused = R.call(_fn90, R.get(v_arm, R.num("0")), v_out) end
                     for _item in R.iter(R.get(v_arm, R.num("1"))) do
                         local v_g = _item
-                        do local unused = R.call(simp_Codegen__collect_expr_locals, v_g, v_out) end
+                        do local unused = R.call(_fn91, v_g, v_out) end
                     end
-                    do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_arm, R.num("2")), v_out) end
+                    do local unused = R.call(_fn92, R.get(v_arm, R.num("2")), v_out) end
                 end
             elseif R.bin("==", v_tag, "loopexpr") then
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("2")), v_out) end
                 if R.bin(">", R.call(P["len"], R.get(v_node, R.num("3"))), R.num("0")) then
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, R.get(v_node, R.num("3")), v_out) end
+                    do local unused = R.call(_fn90, R.get(v_node, R.num("3")), v_out) end
                 end
                 if R.bin(">", R.call(P["len"], R.get(v_node, R.num("4"))), R.num("0")) then
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("4")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_node, R.num("4")), v_out) end
                 end
-                do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_node, R.num("5")), v_out) end
+                do local unused = R.call(_fn92, R.get(v_node, R.num("5")), v_out) end
             elseif R.bin("==", v_tag, "call") then
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("1")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("1")), v_out) end
                 for _item in R.iter(R.get(v_node, R.num("2"))) do
                     local v_a = _item
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, v_a, v_out) end
+                    do local unused = R.call(_fn91, v_a, v_out) end
                 end
             elseif R.bin("==", v_tag, "field") then
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("1")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("1")), v_out) end
             elseif R.bin("==", v_tag, "index") then
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("1")), v_out) end
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("1")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("2")), v_out) end
             elseif (R.bin("==", v_tag, "list") or R.bin("==", v_tag, "tuple")) then
                 for _item in R.iter(R.get(v_node, R.num("1"))) do
                     local v_x = _item
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, v_x, v_out) end
+                    do local unused = R.call(_fn91, v_x, v_out) end
                 end
             elseif R.bin("==", v_tag, "maplit") then
                 for _item in R.iter(R.get(v_node, R.num("2"))) do
                     local v_k = _item
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, v_k, v_out) end
+                    do local unused = R.call(_fn91, v_k, v_out) end
                 end
                 for _item in R.iter(R.get(v_node, R.num("3"))) do
                     local v_v = _item
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, v_v, v_out) end
+                    do local unused = R.call(_fn91, v_v, v_out) end
                 end
             elseif R.bin("==", v_tag, "unary") then
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("2")), v_out) end
             elseif R.bin("==", v_tag, "binary") then
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("2")), v_out) end
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("3")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("2")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("3")), v_out) end
             elseif R.bin("==", v_tag, "propagate") then
-                do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_node, R.num("1")), v_out) end
+                do local unused = R.call(_fn91, R.get(v_node, R.num("1")), v_out) end
             end
             do return R.None end
             do return R.None end
@@ -3792,7 +4662,8 @@ simp_Codegen__collect_expr_locals = R.fn("collect_expr_locals", function(...) lo
     end
     error("no matching clause for collect_expr_locals")
 end)
-simp_Codegen__collect_stmt_locals = R.fn("collect_stmt_locals", function(...) local A,K=R.args(...)
+    _mod4["collect_expr_locals"] = _fn91
+_fn92 = R.fn("collect_stmt_locals", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "out"},false,false) then
@@ -3802,41 +4673,41 @@ simp_Codegen__collect_stmt_locals = R.fn("collect_stmt_locals", function(...) lo
                 local v_st = _item
                 local v_tag = R.get(v_st, R.num("0"))
                 if R.bin("==", v_tag, "decl") then
-                    do local unused = R.call(simp_Codegen__add_local_name, v_out, R.get(v_st, R.num("1"))) end
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn89, v_out, R.get(v_st, R.num("1"))) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "decl_typed") then
-                    do local unused = R.call(simp_Codegen__add_local_name, v_out, R.get(v_st, R.num("1"))) end
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("3")), v_out) end
+                    do local unused = R.call(_fn89, v_out, R.get(v_st, R.num("1"))) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("3")), v_out) end
                 elseif R.bin("==", v_tag, "destructure") then
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, R.get(v_st, R.num("1")), v_out) end
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn90, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "labeled") then
-                    do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn92, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "assign") then
                     if R.bin("==", R.get(R.get(v_st, R.num("1")), R.num("0")), "var") then
-                        do local unused = R.call(simp_Codegen__add_local_name, v_out, R.get(R.get(v_st, R.num("1")), R.num("1"))) end
+                        do local unused = R.call(_fn89, v_out, R.get(R.get(v_st, R.num("1")), R.num("1"))) end
                     end
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "expr") then
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("1")), v_out) end
                 elseif R.bin("==", v_tag, "return") then
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("1")), v_out) end
                 elseif R.bin("==", v_tag, "break_value") then
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("1")), v_out) end
                 elseif R.bin("==", v_tag, "if") then
                     for _item in R.iter(R.get(v_st, R.num("1"))) do
                         local v_br = _item
-                        do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_br, R.num("0")), v_out) end
-                        do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_br, R.num("1")), v_out) end
+                        do local unused = R.call(_fn91, R.get(v_br, R.num("0")), v_out) end
+                        do local unused = R.call(_fn92, R.get(v_br, R.num("1")), v_out) end
                     end
-                    do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn92, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "while") then
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("1")), v_out) end
-                    do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn92, R.get(v_st, R.num("2")), v_out) end
                 elseif R.bin("==", v_tag, "for") then
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, R.get(v_st, R.num("1")), v_out) end
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_st, R.num("2")), v_out) end
-                    do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_st, R.num("3")), v_out) end
+                    do local unused = R.call(_fn90, R.get(v_st, R.num("1")), v_out) end
+                    do local unused = R.call(_fn91, R.get(v_st, R.num("2")), v_out) end
+                    do local unused = R.call(_fn92, R.get(v_st, R.num("3")), v_out) end
                 end
             end
             do return R.None end
@@ -3845,7 +4716,8 @@ simp_Codegen__collect_stmt_locals = R.fn("collect_stmt_locals", function(...) lo
     end
     error("no matching clause for collect_stmt_locals")
 end)
-simp_Codegen__copy_list = R.fn("copy_list", function(...) local A,K=R.args(...)
+    _mod4["collect_stmt_locals"] = _fn92
+_fn93 = R.fn("copy_list", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"items"},false,false) then
@@ -3861,7 +4733,8 @@ simp_Codegen__copy_list = R.fn("copy_list", function(...) local A,K=R.args(...)
     end
     error("no matching clause for copy_list")
 end)
-simp_Codegen__ctx_extra = R.fn("ctx_extra", function(...) local A,K=R.args(...)
+    _mod4["copy_list"] = _fn93
+_fn94 = R.fn("ctx_extra", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "idx"},false,false) then
@@ -3876,40 +4749,162 @@ simp_Codegen__ctx_extra = R.fn("ctx_extra", function(...) local A,K=R.args(...)
     end
     error("no matching clause for ctx_extra")
 end)
-simp_Codegen__child_ctx = R.fn("child_ctx", function(...) local A,K=R.args(...)
+    _mod4["ctx_extra"] = _fn94
+_fn95 = R.fn("var_name", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"name"},false,false) then
+            local v_name = R.patternArg(A,K,0, "name")
+            if (R.bin(">", R.call(P["len"], v_name), R.num("0")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_name, R.num("1"), R.num("1")), "$")) then
+                do return R.bin("+", "priv_", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_name, R.num("2"), R.call(P["len"], v_name))) end
+            end
+            do return v_name end
+            do return R.None end
+        end
+    end
+    error("no matching clause for var_name")
+end)
+    _mod4["var_name"] = _fn95
+_fn96 = R.fn("is_private_name", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"name"},false,false) then
+            local v_name = R.patternArg(A,K,0, "name")
+            do return (R.bin(">", R.call(P["len"], v_name), R.num("0")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_name, R.num("1"), R.num("1")), "$")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for is_private_name")
+end)
+    _mod4["is_private_name"] = _fn96
+_fn97 = R.fn("lookup_binding", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ctx", "name"},false,false) then
+            local v_ctx = R.patternArg(A,K,0, "ctx")
+            local v_name = R.patternArg(A,K,1, "name")
+            if R.bin("<=", R.call(P["len"], v_ctx), R.num("10")) then
+                do return "" end
+            end
+            local v_items = R.get(v_ctx, R.num("10"))
+            local v_i = R.bin("-", R.call(P["len"], v_items), R.num("1"))
+            while R.bin(">=", v_i, R.num("0")) do
+                if R.bin("==", R.get(R.get(v_items, v_i), R.num("0")), v_name) then
+                    do return R.get(R.get(v_items, v_i), R.num("1")) end
+                end
+                v_i = R.bin("-", v_i, R.num("1"))
+            end
+            do return "" end
+            do return R.None end
+        end
+    end
+    error("no matching clause for lookup_binding")
+end)
+    _mod4["lookup_binding"] = _fn97
+_fn98 = R.fn("add_binding", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ctx", "name", "expr"},false,false) then
+            local v_ctx = R.patternArg(A,K,0, "ctx")
+            local v_name = R.patternArg(A,K,1, "name")
+            local v_expr = R.patternArg(A,K,2, "expr")
+            do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("10")), R.list(v_name, v_expr)) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for add_binding")
+end)
+    _mod4["add_binding"] = _fn98
+_fn99 = R.fn("prealloc_get", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ctx", "name"},false,false) then
+            local v_ctx = R.patternArg(A,K,0, "ctx")
+            local v_name = R.patternArg(A,K,1, "name")
+            if R.bin("<=", R.call(P["len"], v_ctx), R.num("12")) then
+                do return "" end
+            end
+            for _item in R.iter(R.get(v_ctx, R.num("12"))) do
+                local v_pair = _item
+                if R.bin("==", R.get(v_pair, R.num("0")), v_name) then
+                    do return R.get(v_pair, R.num("1")) end
+                end
+            end
+            do return "" end
+            do return R.None end
+        end
+    end
+    error("no matching clause for prealloc_get")
+end)
+    _mod4["prealloc_get"] = _fn99
+_fn100 = R.fn("prealloc_add", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ctx", "name", "expr"},false,false) then
+            local v_ctx = R.patternArg(A,K,0, "ctx")
+            local v_name = R.patternArg(A,K,1, "name")
+            local v_expr = R.patternArg(A,K,2, "expr")
+            do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("12")), R.list(v_name, v_expr)) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for prealloc_add")
+end)
+    _mod4["prealloc_add"] = _fn100
+_fn101 = R.fn("fresh_name", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"ctx", "prefix"},false,false) then
+            local v_ctx = R.patternArg(A,K,0, "ctx")
+            local v_prefix = R.patternArg(A,K,1, "prefix")
+            local v_counter = R.get(v_ctx, R.num("11"))
+            local v_id = R.get(v_counter, R.num("0"))
+            R.set(v_counter, R.num("0"), R.bin("+", v_id, R.num("1")))
+            do return R.bin("+", R.bin("+", "_", v_prefix), R.call(R["str"], v_id)) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for fresh_name")
+end)
+    _mod4["fresh_name"] = _fn101
+_fn102 = R.fn("child_ctx", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "extra"},false,false) then
             local v_ctx = R.patternArg(A,K,0, "ctx")
             local v_extra = R.patternArg(A,K,1, "extra")
-            local v_names = R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("5")))
+            local v_names = R.call(_fn93, R.call(_fn94, v_ctx, R.num("5")))
             for _item in R.iter(v_extra) do
                 local v_n = _item
-                do local unused = R.call(simp_Codegen__add_local_name, v_names, v_n) end
+                do local unused = R.call(_fn89, v_names, v_n) end
             end
-            local v_labels = R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("6")))
-            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels, R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("7"))), R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("8"))), R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("9")))) end
+            local v_labels = R.call(_fn93, R.call(_fn94, v_ctx, R.num("6")))
+            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels, R.call(_fn93, R.call(_fn94, v_ctx, R.num("7"))), R.call(_fn93, R.call(_fn94, v_ctx, R.num("8"))), R.call(_fn93, R.call(_fn94, v_ctx, R.num("9"))), R.call(_fn93, R.call(_fn94, v_ctx, R.num("10"))), R.call(_fn94, v_ctx, R.num("11")), R.call(_fn93, R.call(_fn94, v_ctx, R.num("12")))) end
             do return R.None end
         end
     end
     error("no matching clause for child_ctx")
 end)
-simp_Codegen__child_label_ctx = R.fn("child_label_ctx", function(...) local A,K=R.args(...)
+    _mod4["child_ctx"] = _fn102
+_fn103 = R.fn("child_label_ctx", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "label"},false,false) then
             local v_ctx = R.patternArg(A,K,0, "ctx")
             local v_label = R.patternArg(A,K,1, "label")
-            local v_labels = R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("6")))
+            local v_labels = R.call(_fn93, R.call(_fn94, v_ctx, R.num("6")))
             do local unused = R.call(P["push_back"], v_labels, v_label) end
-            local v_names = R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("5")))
-            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels, R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("7"))), R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("8"))), R.call(simp_Codegen__copy_list, R.call(simp_Codegen__ctx_extra, v_ctx, R.num("9")))) end
+            local v_names = R.call(_fn93, R.call(_fn94, v_ctx, R.num("5")))
+            do return R.list(R.get(v_ctx, R.num("0")), R.get(v_ctx, R.num("1")), R.get(v_ctx, R.num("2")), R.get(v_ctx, R.num("3")), R.get(v_ctx, R.num("4")), v_names, v_labels, R.call(_fn93, R.call(_fn94, v_ctx, R.num("7"))), R.call(_fn93, R.call(_fn94, v_ctx, R.num("8"))), R.call(_fn93, R.call(_fn94, v_ctx, R.num("9"))), R.call(_fn93, R.call(_fn94, v_ctx, R.num("10"))), R.call(_fn94, v_ctx, R.num("11")), R.call(_fn93, R.call(_fn94, v_ctx, R.num("12")))) end
             do return R.None end
         end
     end
     error("no matching clause for child_label_ctx")
 end)
-simp_Codegen__label_present = R.fn("label_present", function(...) local A,K=R.args(...)
+    _mod4["child_label_ctx"] = _fn103
+_fn104 = R.fn("label_present", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "label"},false,false) then
@@ -3930,7 +4925,8 @@ simp_Codegen__label_present = R.fn("label_present", function(...) local A,K=R.ar
     end
     error("no matching clause for label_present")
 end)
-simp_Codegen__alias_target = R.fn("alias_target", function(...) local A,K=R.args(...)
+    _mod4["label_present"] = _fn104
+_fn105 = R.fn("alias_target", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"name", "ctx"},false,false) then
@@ -3954,7 +4950,8 @@ simp_Codegen__alias_target = R.fn("alias_target", function(...) local A,K=R.args
     end
     error("no matching clause for alias_target")
 end)
-simp_Codegen__module_field_target = R.fn("module_field_target", function(...) local A,K=R.args(...)
+    _mod4["alias_target"] = _fn105
+_fn106 = R.fn("module_field_target", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"root", "field", "ctx"},false,false) then
@@ -3964,7 +4961,7 @@ simp_Codegen__module_field_target = R.fn("module_field_target", function(...) lo
             for _item in R.iter(R.get(v_ctx, R.num("2"))) do
                 local v_pair = _item
                 if R.bin("==", R.get(v_pair, R.num("0")), v_root) then
-                    if R.call(simp_Codegen__in_list, R.get(v_pair, R.num("1")), v_field) then
+                    if R.call(_fn85, R.get(v_pair, R.num("1")), v_field) then
                         do return R.bin("+", R.bin("+", R.bin("+", "simp_", v_root), "__"), v_field) end
                     end
                 end
@@ -3975,7 +4972,8 @@ simp_Codegen__module_field_target = R.fn("module_field_target", function(...) lo
     end
     error("no matching clause for module_field_target")
 end)
-simp_Codegen__lua_quote = R.fn("lua_quote", function(...) local A,K=R.args(...)
+    _mod4["module_field_target"] = _fn106
+_fn107 = R.fn("lua_quote", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -4008,7 +5006,8 @@ simp_Codegen__lua_quote = R.fn("lua_quote", function(...) local A,K=R.args(...)
     end
     error("no matching clause for lua_quote")
 end)
-simp_Codegen__trim_text = R.fn("trim_text", function(...) local A,K=R.args(...)
+    _mod4["lua_quote"] = _fn107
+_fn108 = R.fn("trim_text", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
@@ -4030,7 +5029,8 @@ simp_Codegen__trim_text = R.fn("trim_text", function(...) local A,K=R.args(...)
     end
     error("no matching clause for trim_text")
 end)
-simp_Codegen__interpolation_end = R.fn("interpolation_end", function(...) local A,K=R.args(...)
+    _mod4["trim_text"] = _fn108
+_fn109 = R.fn("interpolation_end", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"raw", "open_at", "last"},false,false) then
@@ -4067,14 +5067,15 @@ simp_Codegen__interpolation_end = R.fn("interpolation_end", function(...) local 
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
             end
-            do local unused = R.call(simp_Parser__fail, "unterminated string interpolation") end
+            do local unused = R.call(R.field(_mod1, "fail"), "unterminated string interpolation") end
             do return v_last end
             do return R.None end
         end
     end
     error("no matching clause for interpolation_end")
 end)
-simp_Codegen__cg_string = R.fn("cg_string", function(...) local A,K=R.args(...)
+    _mod4["interpolation_end"] = _fn109
+_fn110 = R.fn("cg_string", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"raw", "ctx"},false,false) then
@@ -4088,7 +5089,7 @@ simp_Codegen__cg_string = R.fn("cg_string", function(...) local A,K=R.args(...)
                 local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_raw, v_i)
                 if R.bin("==", v_c, R.num("92")) then
                     if R.bin(">", R.bin("+", v_i, R.num("1")), v_last) then
-                        do local unused = R.call(simp_Parser__fail, "unterminated string escape") end
+                        do local unused = R.call(R.field(_mod1, "fail"), "unterminated string escape") end
                     end
                     local v_n = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_raw, R.bin("+", v_i, R.num("1")))
                     if R.bin("==", v_n, R.num("110")) then
@@ -4100,7 +5101,7 @@ simp_Codegen__cg_string = R.fn("cg_string", function(...) local A,K=R.args(...)
                     elseif ((((((R.bin("==", v_n, R.num("92")) or R.bin("==", v_n, R.num("34"))) or R.bin("==", v_n, R.num("39"))) or R.bin("==", v_n, R.num("123"))) or R.bin("==", v_n, R.num("125"))) or R.bin("==", v_n, R.num("36"))) or R.bin("==", v_n, R.num("35"))) then
                         do local unused = R.call(P["push_back"], v_buf, R.dot(R.field(R["Lua"], "string"), "char", v_char, v_n)) end
                     else
-                        do local unused = R.call(simp_Parser__fail, R.bin("+", "invalid string escape near ", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, v_i, R.bin("+", v_i, R.num("1"))))) end
+                        do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", "invalid string escape near ", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, v_i, R.bin("+", v_i, R.num("1"))))) end
                     end
                     v_i = R.bin("+", v_i, R.num("2"))
                 elseif (R.bin("==", v_c, R.num("123")) or (((R.bin("==", v_c, R.num("36")) or R.bin("==", v_c, R.num("35"))) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_last)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_raw, R.bin("+", v_i, R.num("1"))), R.num("123")))) then
@@ -4109,18 +5110,18 @@ simp_Codegen__cg_string = R.fn("cg_string", function(...) local A,K=R.args(...)
                         v_open_at = R.bin("+", v_i, R.num("1"))
                     end
                     if R.bin(">", R.call(P["len"], v_buf), R.num("0")) then
-                        do local unused = R.call(P["push_back"], v_parts, R.call(simp_Codegen__lua_quote, R.call(P["join"], v_buf, ""))) end
+                        do local unused = R.call(P["push_back"], v_parts, R.call(_fn107, R.call(P["join"], v_buf, ""))) end
                         v_buf = R.list()
                     end
-                    local v_close_at = R.call(simp_Codegen__interpolation_end, v_raw, v_open_at, v_last)
-                    local v_frag = R.call(simp_Codegen__trim_text, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.bin("+", v_open_at, R.num("1")), R.bin("-", v_close_at, R.num("1"))))
+                    local v_close_at = R.call(_fn109, v_raw, v_open_at, v_last)
+                    local v_frag = R.call(_fn108, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.bin("+", v_open_at, R.num("1")), R.bin("-", v_close_at, R.num("1"))))
                     if R.bin("==", v_frag, "") then
-                        do local unused = R.call(simp_Parser__fail, "empty string interpolation") end
+                        do local unused = R.call(R.field(_mod1, "fail"), "empty string interpolation") end
                     end
-                    local v_toks = R.call(simp_Lexer__lex, v_frag)
+                    local v_toks = R.call(R.field(_mod0, "lex"), v_frag)
                     local v_frag_ps = R.list(v_toks, R.num("0"), false, R.list())
-                    local v_expr_node = R.call(simp_Parser__parse_expr, v_frag_ps)
-                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.str(", R.call(simp_Codegen__cg_expr, v_expr_node, v_ctx)), ")")) end
+                    local v_expr_node = R.call(R.field(_mod1, "parse_expr"), v_frag_ps)
+                    do local unused = R.call(P["push_back"], v_parts, R.bin("+", R.bin("+", "R.str(", R.call(_fn115, v_expr_node, v_ctx)), ")")) end
                     v_i = R.bin("+", v_close_at, R.num("1"))
                 else
                     do local unused = R.call(P["push_back"], v_buf, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, v_i, v_i)) end
@@ -4128,7 +5129,7 @@ simp_Codegen__cg_string = R.fn("cg_string", function(...) local A,K=R.args(...)
                 end
             end
             if R.bin(">", R.call(P["len"], v_buf), R.num("0")) then
-                do local unused = R.call(P["push_back"], v_parts, R.call(simp_Codegen__lua_quote, R.call(P["join"], v_buf, ""))) end
+                do local unused = R.call(P["push_back"], v_parts, R.call(_fn107, R.call(P["join"], v_buf, ""))) end
             end
             if R.bin("==", R.call(P["len"], v_parts), R.num("0")) then
                 do return "\"\"" end
@@ -4142,7 +5143,8 @@ simp_Codegen__cg_string = R.fn("cg_string", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_string")
 end)
-simp_Codegen__spaces = R.fn("spaces", function(...) local A,K=R.args(...)
+    _mod4["cg_string"] = _fn110
+_fn111 = R.fn("spaces", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"level"},false,false) then
@@ -4159,7 +5161,8 @@ simp_Codegen__spaces = R.fn("spaces", function(...) local A,K=R.args(...)
     end
     error("no matching clause for spaces")
 end)
-simp_Codegen__cg_closure_body = R.fn("cg_closure_body", function(...) local A,K=R.args(...)
+    _mod4["spaces"] = _fn111
+_fn112 = R.fn("cg_closure_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "body", "level", "ctx"},false,false) then
@@ -4171,20 +5174,21 @@ simp_Codegen__cg_closure_body = R.fn("cg_closure_body", function(...) local A,K=
             while R.bin("<", v_i, R.call(P["len"], v_body)) do
                 local v_st = R.get(v_body, v_i)
                 if (R.bin("==", v_i, R.bin("-", R.call(P["len"], v_body), R.num("1"))) and R.bin("==", R.get(v_st, R.num("0")), "expr")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(simp_Codegen__spaces, v_level), "do return "), R.call(simp_Codegen__cg_expr, R.get(v_st, R.num("1")), v_ctx)), " end")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(_fn111, v_level), "do return "), R.call(_fn115, R.get(v_st, R.num("1")), v_ctx)), " end")) end
                 else
-                    do local unused = R.call(simp_Codegen__cg_stmt, v_lines, v_st, v_level, v_ctx) end
+                    do local unused = R.call(_fn117, v_lines, v_st, v_level, v_ctx) end
                 end
                 v_i = R.bin("+", v_i, R.num("1"))
             end
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(simp_Codegen__spaces, v_level), "do return R.None end")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn111, v_level), "do return R.None end")) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for cg_closure_body")
 end)
-simp_Codegen__cg_closure = R.fn("cg_closure", function(...) local A,K=R.args(...)
+    _mod4["cg_closure_body"] = _fn112
+_fn113 = R.fn("cg_closure", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4195,16 +5199,16 @@ simp_Codegen__cg_closure = R.fn("cg_closure", function(...) local A,K=R.args(...
             local v_extra = R.list()
             for _item in R.iter(v_params) do
                 local v_p = _item
-                do local unused = R.call(simp_Codegen__collect_pat_locals, v_p, v_extra) end
+                do local unused = R.call(_fn90, v_p, v_extra) end
             end
-            do local unused = R.call(simp_Codegen__collect_stmt_locals, v_body, v_extra) end
-            local v_cctx = R.call(simp_Codegen__child_ctx, v_ctx, v_extra)
+            do local unused = R.call(_fn92, v_body, v_extra) end
+            local v_cctx = R.call(_fn102, v_ctx, v_extra)
             R.set(v_cctx, R.num("7"), R.list())
             R.set(v_cctx, R.num("8"), R.list())
             local v_names = R.list()
             for _item in R.iter(v_params) do
                 local v_p = _item
-                do local unused = R.call(P["push_back"], v_names, R.call(simp_Codegen__pat_arg_name, v_p)) end
+                do local unused = R.call(P["push_back"], v_names, R.call(_fn124, v_p)) end
             end
             local v_spec = R.bin("+", R.bin("+", "{", R.call(P["join"], v_names, ", ")), "}")
             local v_conds = R.list()
@@ -4212,9 +5216,9 @@ simp_Codegen__cg_closure = R.fn("cg_closure", function(...) local A,K=R.args(...
             local v_seen = R.list()
             local v_i = R.num("0")
             while R.bin("<", v_i, R.call(P["len"], v_params)) do
-                local v_pname = R.call(simp_Codegen__pat_arg_name, R.get(v_params, v_i))
+                local v_pname = R.call(_fn124, R.get(v_params, v_i))
                 local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternArg(A,K,", R.call(R["str"], v_i)), ", "), v_pname), ")")
-                local v_res = R.call(simp_Codegen__pat_code, R.get(v_params, v_i), v_val, v_seen, v_cctx)
+                local v_res = R.call(_fn125, R.get(v_params, v_i), v_val, v_seen, v_cctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                 end
@@ -4228,16 +5232,16 @@ simp_Codegen__cg_closure = R.fn("cg_closure", function(...) local A,K=R.args(...
             if R.bin(">", R.call(P["len"], v_conds), R.num("0")) then
                 v_cond = R.bin("+", R.bin("+", v_cond, " and "), R.call(P["join"], v_conds, " and "))
             end
-            local v_lines = R.list(R.bin("+", R.bin("+", "R.fn(", R.call(simp_Codegen__lua_quote, "<closure>")), ",function(...) local A,K=R.args(...)"))
+            local v_lines = R.list(R.bin("+", R.bin("+", "R.fn(", R.call(_fn107, "<closure>")), ",function(...) local A,K=R.args(...)"))
             do local unused = R.call(P["push_back"], v_lines, "    local G={}") end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    if ", v_cond), " then")) end
             for _item in R.iter(v_binds) do
                 local v_b = _item
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", "        ", v_b)) end
             end
-            do local unused = R.call(simp_Codegen__cg_closure_body, v_lines, v_body, R.num("3"), v_cctx) end
+            do local unused = R.call(_fn112, v_lines, v_body, R.num("3"), v_cctx) end
             do local unused = R.call(P["push_back"], v_lines, "    end") end
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(simp_Codegen__lua_quote, "no matching clause for <closure>")), ")")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(_fn107, "no matching clause for <closure>")), ")")) end
             do local unused = R.call(P["push_back"], v_lines, "end)") end
             do return R.call(P["join"], v_lines, "\n") end
             do return R.None end
@@ -4245,7 +5249,8 @@ simp_Codegen__cg_closure = R.fn("cg_closure", function(...) local A,K=R.args(...
     end
     error("no matching clause for cg_closure")
 end)
-simp_Codegen__cg_args = R.fn("cg_args", function(...) local A,K=R.args(...)
+    _mod4["cg_closure"] = _fn113
+_fn114 = R.fn("cg_args", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"args", "ctx"},false,false) then
@@ -4257,7 +5262,7 @@ simp_Codegen__cg_args = R.fn("cg_args", function(...) local A,K=R.args(...)
             local v_parts = R.list()
             for _item in R.iter(v_args) do
                 local v_a = _item
-                do local unused = R.call(P["push_back"], v_parts, R.call(simp_Codegen__cg_expr, v_a, v_ctx)) end
+                do local unused = R.call(P["push_back"], v_parts, R.call(_fn115, v_a, v_ctx)) end
             end
             do return R.bin("+", ", ", R.call(P["join"], v_parts, ", ")) end
             do return R.None end
@@ -4265,7 +5270,8 @@ simp_Codegen__cg_args = R.fn("cg_args", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_args")
 end)
-simp_Codegen__cg_expr = R.fn("cg_expr", function(...) local A,K=R.args(...)
+    _mod4["cg_args"] = _fn114
+_fn115 = R.fn("cg_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4273,15 +5279,15 @@ simp_Codegen__cg_expr = R.fn("cg_expr", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,1, "ctx")
             local v_tag = R.get(v_node, R.num("0"))
             if R.bin("==", v_tag, "num") then
-                do return R.bin("+", R.bin("+", "R.num(", R.call(simp_Codegen__lua_quote, R.get(v_node, R.num("1")))), ")") end
+                do return R.bin("+", R.bin("+", "R.num(", R.call(_fn107, R.get(v_node, R.num("1")))), ")") end
             end
             if R.bin("==", v_tag, "str") then
                 local v_raw = R.get(v_node, R.num("1"))
                 if R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.num("1"), R.num("1")), "`") then
                     local v_inner = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_raw, R.num("2"), R.bin("-", R.call(P["len"], v_raw), R.num("1")))
-                    do return R.call(simp_Codegen__lua_quote, v_inner) end
+                    do return R.call(_fn107, v_inner) end
                 end
-                do return R.call(simp_Codegen__cg_string, v_raw, v_ctx) end
+                do return R.call(_fn110, v_raw, v_ctx) end
             end
             if R.bin("==", v_tag, "bool") then
                 do return R.get(v_node, R.num("1")) end
@@ -4290,31 +5296,35 @@ simp_Codegen__cg_expr = R.fn("cg_expr", function(...) local A,K=R.args(...)
                 do return "R.None" end
             end
             if R.bin("==", v_tag, "atom") then
-                do return R.bin("+", R.bin("+", "R.atom(", R.call(simp_Codegen__lua_quote, R.get(v_node, R.num("1")))), ")") end
+                do return R.bin("+", R.bin("+", "R.atom(", R.call(_fn107, R.get(v_node, R.num("1")))), ")") end
             end
             if R.bin("==", v_tag, "var") then
                 local v_name = R.get(v_node, R.num("1"))
-                if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(simp_Codegen__in_list, R.get(v_ctx, R.num("5")), v_name)) then
-                    do return R.bin("+", "v_", v_name) end
+                if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn85, R.get(v_ctx, R.num("5")), v_name)) then
+                    do return R.bin("+", "v_", R.call(_fn95, v_name)) end
                 end
-                local v_alias = R.call(simp_Codegen__alias_target, v_name, v_ctx)
+                local v_bound = R.call(_fn97, v_ctx, v_name)
+                if R.bin("!=", v_bound, "") then
+                    do return v_bound end
+                end
+                local v_alias = R.call(_fn105, v_name, v_ctx)
                 if R.bin("!=", v_alias, "") then
                     do return v_alias end
                 end
-                if R.call(simp_Codegen__is_user_fn, v_name, v_ctx) then
+                if R.call(_fn88, v_name, v_ctx) then
                     do return R.bin("+", "simp_", v_name) end
                 end
-                if R.call(simp_Codegen__is_builtin, v_name) then
-                    do return R.call(simp_Codegen__builtin_ref, v_name) end
+                if R.call(_fn86, v_name) then
+                    do return R.call(_fn87, v_name) end
                 end
-                do return R.bin("+", "v_", v_name) end
+                do return R.bin("+", "v_", R.call(_fn95, v_name)) end
             end
             if R.bin("==", v_tag, "list") then
                 local v_items = R.get(v_node, R.num("1"))
                 local v_parts = R.list()
                 for _item in R.iter(v_items) do
                     local v_x = _item
-                    do local unused = R.call(P["push_back"], v_parts, R.call(simp_Codegen__cg_expr, v_x, v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn115, v_x, v_ctx)) end
                 end
                 do return R.bin("+", R.bin("+", "R.list(", R.call(P["join"], v_parts, ", ")), ")") end
             end
@@ -4323,56 +5333,61 @@ simp_Codegen__cg_expr = R.fn("cg_expr", function(...) local A,K=R.args(...)
                 local v_parts = R.list()
                 for _item in R.iter(v_items) do
                     local v_x = _item
-                    do local unused = R.call(P["push_back"], v_parts, R.call(simp_Codegen__cg_expr, v_x, v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn115, v_x, v_ctx)) end
                 end
                 do return R.bin("+", R.bin("+", "R.tuple(", R.call(P["join"], v_parts, ", ")), ")") end
             end
             if R.bin("==", v_tag, "propagate") then
-                do return R.bin("+", R.bin("+", "R.propagate(", R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("1")), v_ctx)), ")") end
+                do return R.bin("+", R.bin("+", "R.propagate(", R.call(_fn115, R.get(v_node, R.num("1")), v_ctx)), ")") end
             end
             if R.bin("==", v_tag, "field") then
                 local v_base = R.get(v_node, R.num("1"))
-                if (R.bin("==", R.get(v_base, R.num("0")), "var") and (not (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(simp_Codegen__in_list, R.get(v_ctx, R.num("5")), R.get(v_base, R.num("1")))))) then
-                    local v_target = R.call(simp_Codegen__module_field_target, R.get(v_base, R.num("1")), R.get(v_node, R.num("2")), v_ctx)
+                if (R.bin("==", R.get(v_base, R.num("0")), "var") and (not (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn85, R.get(v_ctx, R.num("5")), R.get(v_base, R.num("1")))))) then
+                    local v_target = R.call(_fn106, R.get(v_base, R.num("1")), R.get(v_node, R.num("2")), v_ctx)
                     if R.bin("!=", v_target, "") then
                         do return v_target end
                     end
                 end
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(simp_Codegen__lua_quote, R.get(v_node, R.num("2")))), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", R.call(_fn115, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn107, R.get(v_node, R.num("2")))), ")") end
             end
             if R.bin("==", v_tag, "index") then
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", R.call(_fn115, R.get(v_node, R.num("1")), v_ctx)), ", "), R.call(_fn115, R.get(v_node, R.num("2")), v_ctx)), ")") end
             end
             if R.bin("==", v_tag, "call") then
                 local v_fn = R.get(v_node, R.num("1"))
                 if R.bin("==", R.get(v_fn, R.num("0")), "field") then
                     local v_base = R.get(v_fn, R.num("1"))
                     local v_fname = R.get(v_fn, R.num("2"))
-                    if (R.bin("==", R.get(v_base, R.num("0")), "var") and (not (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(simp_Codegen__in_list, R.get(v_ctx, R.num("5")), R.get(v_base, R.num("1")))))) then
-                        local v_target = R.call(simp_Codegen__module_field_target, R.get(v_base, R.num("1")), v_fname, v_ctx)
+                    if (R.bin("==", R.get(v_base, R.num("0")), "var") and (not (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn85, R.get(v_ctx, R.num("5")), R.get(v_base, R.num("1")))))) then
+                        local v_target = R.call(_fn106, R.get(v_base, R.num("1")), v_fname, v_ctx)
                         if R.bin("!=", v_target, "") then
-                            do return R.bin("+", R.bin("+", R.bin("+", "R.call(", v_target), R.call(simp_Codegen__cg_args, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                            do return R.bin("+", R.bin("+", R.bin("+", "R.call(", v_target), R.call(_fn114, R.get(v_node, R.num("2")), v_ctx)), ")") end
                         end
                     end
-                    local v_fallback = R.bin("+", "v_", v_fname)
-                    if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(simp_Codegen__in_list, R.get(v_ctx, R.num("5")), v_fname)) then
-                        v_fallback = R.bin("+", "v_", v_fname)
+                    local v_fallback = R.bin("+", "v_", R.call(_fn95, v_fname))
+                    if (R.bin(">", R.call(P["len"], v_ctx), R.num("5")) and R.call(_fn85, R.get(v_ctx, R.num("5")), v_fname)) then
+                        v_fallback = R.bin("+", "v_", R.call(_fn95, v_fname))
                     else
-                        local v_alias = R.call(simp_Codegen__alias_target, v_fname, v_ctx)
-                        if R.bin("!=", v_alias, "") then
-                            v_fallback = v_alias
-                        elseif R.call(simp_Codegen__is_user_fn, v_fname, v_ctx) then
-                            v_fallback = R.bin("+", "simp_", v_fname)
-                        elseif R.call(simp_Codegen__is_builtin, v_fname) then
-                            v_fallback = R.call(simp_Codegen__builtin_ref, v_fname)
+                        local v_bound = R.call(_fn97, v_ctx, v_fname)
+                        if R.bin("!=", v_bound, "") then
+                            v_fallback = v_bound
+                        else
+                            local v_alias = R.call(_fn105, v_fname, v_ctx)
+                            if R.bin("!=", v_alias, "") then
+                                v_fallback = v_alias
+                            elseif R.call(_fn88, v_fname, v_ctx) then
+                                v_fallback = R.bin("+", "simp_", v_fname)
+                            elseif R.call(_fn86, v_fname) then
+                                v_fallback = R.call(_fn87, v_fname)
+                            end
                         end
                     end
-                    do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.dot(", R.call(simp_Codegen__cg_expr, v_base, v_ctx)), ", "), R.call(simp_Codegen__lua_quote, v_fname)), ", "), v_fallback), R.call(simp_Codegen__cg_args, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                    do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.dot(", R.call(_fn115, v_base, v_ctx)), ", "), R.call(_fn107, v_fname)), ", "), v_fallback), R.call(_fn114, R.get(v_node, R.num("2")), v_ctx)), ")") end
                 end
-                do return R.bin("+", R.bin("+", R.bin("+", "R.call(", R.call(simp_Codegen__cg_expr, v_fn, v_ctx)), R.call(simp_Codegen__cg_args, R.get(v_node, R.num("2")), v_ctx)), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", "R.call(", R.call(_fn115, v_fn, v_ctx)), R.call(_fn114, R.get(v_node, R.num("2")), v_ctx)), ")") end
             end
             if R.bin("==", v_tag, "closure") then
-                do return R.call(simp_Codegen__cg_closure, v_node, v_ctx) end
+                do return R.call(_fn113, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "maplit") then
                 local v_typ = R.get(v_node, R.num("1"))
@@ -4381,24 +5396,24 @@ simp_Codegen__cg_expr = R.fn("cg_expr", function(...) local A,K=R.args(...)
                 local v_flat = R.list()
                 local v_i = R.num("0")
                 while R.bin("<", v_i, R.call(P["len"], v_map_keys)) do
-                    do local unused = R.call(P["push_back"], v_flat, R.call(simp_Codegen__cg_expr, R.get(v_map_keys, v_i), v_ctx)) end
-                    do local unused = R.call(P["push_back"], v_flat, R.call(simp_Codegen__cg_expr, R.get(v_vals, v_i), v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_flat, R.call(_fn115, R.get(v_map_keys, v_i), v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_flat, R.call(_fn115, R.get(v_vals, v_i), v_ctx)) end
                     v_i = R.bin("+", v_i, R.num("1"))
                 end
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.map(", R.call(simp_Codegen__lua_quote, v_typ)), ",{"), R.call(P["join"], v_flat, ",")), "})") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.map(", R.call(_fn107, v_typ)), ",{"), R.call(P["join"], v_flat, ",")), "})") end
             end
             if R.bin("==", v_tag, "ifexpr") then
-                do return R.call(simp_Codegen__cg_if_expr, v_node, v_ctx) end
+                do return R.call(_fn119, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "matchexpr") then
-                do return R.call(simp_Codegen__cg_match_expr, v_node, v_ctx) end
+                do return R.call(_fn120, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "loopexpr") then
-                do return R.call(simp_Codegen__cg_loop_expr, v_node, v_ctx) end
+                do return R.call(_fn121, v_node, v_ctx) end
             end
             if R.bin("==", v_tag, "unary") then
                 local v_oper = R.get(v_node, R.num("1"))
-                local v_x = R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx)
+                local v_x = R.call(_fn115, R.get(v_node, R.num("2")), v_ctx)
                 if (R.bin("==", v_oper, "not") or R.bin("==", v_oper, "!")) then
                     do return R.bin("+", R.bin("+", "(not ", v_x), ")") end
                 end
@@ -4409,15 +5424,15 @@ simp_Codegen__cg_expr = R.fn("cg_expr", function(...) local A,K=R.args(...)
             end
             if R.bin("==", v_tag, "binary") then
                 local v_oper = R.get(v_node, R.num("1"))
-                local v_l = R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx)
-                local v_r = R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("3")), v_ctx)
+                local v_l = R.call(_fn115, R.get(v_node, R.num("2")), v_ctx)
+                local v_r = R.call(_fn115, R.get(v_node, R.num("3")), v_ctx)
                 if (R.bin("==", v_oper, "and") or R.bin("==", v_oper, "&&")) then
                     do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "(", v_l), " and "), v_r), ")") end
                 end
                 if (R.bin("==", v_oper, "or") or R.bin("==", v_oper, "||")) then
                     do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", "(", v_l), " or "), v_r), ")") end
                 end
-                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.bin(", R.call(simp_Codegen__lua_quote, v_oper)), ", "), v_l), ", "), v_r), ")") end
+                do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.bin(", R.call(_fn107, v_oper)), ", "), v_l), ", "), v_r), ")") end
             end
             do return "R.None" end
             do return R.None end
@@ -4425,7 +5440,8 @@ simp_Codegen__cg_expr = R.fn("cg_expr", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_expr")
 end)
-simp_Codegen__cg_body = R.fn("cg_body", function(...) local A,K=R.args(...)
+    _mod4["cg_expr"] = _fn115
+_fn116 = R.fn("cg_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "stmts", "level", "ctx"},false,false) then
@@ -4435,7 +5451,7 @@ simp_Codegen__cg_body = R.fn("cg_body", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,3, "ctx")
             for _item in R.iter(v_stmts) do
                 local v_st = _item
-                do local unused = R.call(simp_Codegen__cg_stmt, v_lines, v_st, v_level, v_ctx) end
+                do local unused = R.call(_fn117, v_lines, v_st, v_level, v_ctx) end
             end
             do return R.None end
             do return R.None end
@@ -4443,7 +5459,8 @@ simp_Codegen__cg_body = R.fn("cg_body", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_body")
 end)
-simp_Codegen__cg_stmt = R.fn("cg_stmt", function(...) local A,K=R.args(...)
+    _mod4["cg_body"] = _fn116
+_fn117 = R.fn("cg_stmt", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "level", "ctx"},false,false) then
@@ -4451,29 +5468,29 @@ simp_Codegen__cg_stmt = R.fn("cg_stmt", function(...) local A,K=R.args(...)
             local v_node = R.patternArg(A,K,1, "node")
             local v_level = R.patternArg(A,K,2, "level")
             local v_ctx = R.patternArg(A,K,3, "ctx")
-            local v_pad = R.call(simp_Codegen__spaces, v_level)
+            local v_pad = R.call(_fn111, v_level)
             local v_tag = R.get(v_node, R.num("0"))
             if R.bin("==", v_tag, "decl") then
                 if R.bin("==", v_level, R.num("0")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.get(v_node, R.num("1"))), " = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx))) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn95, R.get(v_node, R.num("1")))), " = "), R.call(_fn115, R.get(v_node, R.num("2")), v_ctx))) end
                 else
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.get(v_node, R.num("1"))), " = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx))) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.call(_fn95, R.get(v_node, R.num("1")))), " = "), R.call(_fn115, R.get(v_node, R.num("2")), v_ctx))) end
                 end
             elseif R.bin("==", v_tag, "decl_typed") then
-                local v_enc = R.call(simp_Types__type_encode, R.get(v_node, R.num("2")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("9")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("7")))
-                local v_disp = R.call(simp_Types__type_display, R.get(v_node, R.num("2")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("9")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("7")))
-                local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.typed(", R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("3")), v_ctx)), ","), R.call(simp_Codegen__lua_quote, v_enc)), ",nil,"), R.call(simp_Codegen__lua_quote, v_disp)), ")")
+                local v_enc = R.call(R.field(_mod3, "type_encode"), R.get(v_node, R.num("2")), R.call(_fn94, v_ctx, R.num("9")), R.call(_fn94, v_ctx, R.num("7")))
+                local v_disp = R.call(R.field(_mod3, "type_display"), R.get(v_node, R.num("2")), R.call(_fn94, v_ctx, R.num("9")), R.call(_fn94, v_ctx, R.num("7")))
+                local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.typed(", R.call(_fn115, R.get(v_node, R.num("3")), v_ctx)), ","), R.call(_fn107, v_enc)), ",nil,"), R.call(_fn107, v_disp)), ")")
                 if R.bin("==", v_level, R.num("0")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.get(v_node, R.num("1"))), " = "), v_val)) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn95, R.get(v_node, R.num("1")))), " = "), v_val)) end
                 else
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.get(v_node, R.num("1"))), " = "), v_val)) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "local v_"), R.call(_fn95, R.get(v_node, R.num("1")))), " = "), v_val)) end
                 end
             elseif R.bin("==", v_tag, "destructure") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "local _destructure = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx))) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "local _destructure = "), R.call(_fn115, R.get(v_node, R.num("2")), v_ctx))) end
                 local v_seen = R.list()
-                local v_res = R.call(simp_Codegen__pat_code, R.get(v_node, R.num("1")), "_destructure", v_seen, v_ctx)
+                local v_res = R.call(_fn125, R.get(v_node, R.num("1")), "_destructure", v_seen, v_ctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "if not ("), R.get(v_res, R.num("0"))), ") then error("), R.call(simp_Codegen__lua_quote, "pattern match failed")), ") end")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "if not ("), R.get(v_res, R.num("0"))), ") then error("), R.call(_fn107, "pattern match failed")), ") end")) end
                 end
                 for _item in R.iter(R.get(v_res, R.num("1"))) do
                     local v_b = _item
@@ -4482,39 +5499,39 @@ simp_Codegen__cg_stmt = R.fn("cg_stmt", function(...) local A,K=R.args(...)
             elseif R.bin("==", v_tag, "labeled") then
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "    local unused = (function()")) end
-                local v_lctx = R.call(simp_Codegen__child_label_ctx, v_ctx, R.get(v_node, R.num("1")))
-                do local unused = R.call(simp_Codegen__cg_body, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("2")), v_lctx) end
+                local v_lctx = R.call(_fn103, v_ctx, R.get(v_node, R.num("1")))
+                do local unused = R.call(_fn116, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("2")), v_lctx) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "    end)()")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
             elseif R.bin("==", v_tag, "break_label") then
-                if R.call(simp_Codegen__label_present, v_ctx, R.get(v_node, R.num("1"))) then
+                if R.call(_fn104, v_ctx, R.get(v_node, R.num("1"))) then
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do return end")) end
                 else
-                    do local unused = R.call(simp_Parser__fail, R.bin("+", "unknown break label ", R.get(v_node, R.num("1")))) end
+                    do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", "unknown break label ", R.get(v_node, R.num("1")))) end
                 end
             elseif R.bin("==", v_tag, "assign") then
                 local v_target = R.get(v_node, R.num("1"))
                 if R.bin("==", R.get(v_target, R.num("0")), "var") then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.get(v_target, R.num("1"))), " = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx))) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "v_"), R.call(_fn95, R.get(v_target, R.num("1")))), " = "), R.call(_fn115, R.get(v_node, R.num("2")), v_ctx))) end
                 elseif R.bin("==", R.get(v_target, R.num("0")), "index") then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.set("), R.call(simp_Codegen__cg_expr, R.get(v_target, R.num("1")), v_ctx)), ", "), R.call(simp_Codegen__cg_expr, R.get(v_target, R.num("2")), v_ctx)), ", "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx)), ")")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, "R.set("), R.call(_fn115, R.get(v_target, R.num("1")), v_ctx)), ", "), R.call(_fn115, R.get(v_target, R.num("2")), v_ctx)), ", "), R.call(_fn115, R.get(v_node, R.num("2")), v_ctx)), ")")) end
                 else
-                    do local unused = R.call(simp_Parser__fail, "unsupported assignment target") end
+                    do local unused = R.call(R.field(_mod1, "fail"), "unsupported assignment target") end
                 end
             elseif R.bin("==", v_tag, "expr") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do local unused = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("1")), v_ctx)), " end")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do local unused = "), R.call(_fn115, R.get(v_node, R.num("1")), v_ctx)), " end")) end
             elseif R.bin("==", v_tag, "return") then
-                local v_val = R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("1")), v_ctx)
-                if R.bin(">", R.call(P["len"], R.call(simp_Codegen__ctx_extra, v_ctx, R.num("8"))), R.num("0")) then
-                    local v_enc = R.call(simp_Types__type_encode, R.get(v_ctx, R.num("8")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("9")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("7")))
-                    local v_disp = R.call(simp_Types__type_display, R.get(v_ctx, R.num("8")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("9")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("7")))
-                    v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.typed(", v_val), ","), R.call(simp_Codegen__lua_quote, v_enc)), ",G,"), R.call(simp_Codegen__lua_quote, v_disp)), ")")
+                local v_val = R.call(_fn115, R.get(v_node, R.num("1")), v_ctx)
+                if R.bin(">", R.call(P["len"], R.call(_fn94, v_ctx, R.num("8"))), R.num("0")) then
+                    local v_enc = R.call(R.field(_mod3, "type_encode"), R.get(v_ctx, R.num("8")), R.call(_fn94, v_ctx, R.num("9")), R.call(_fn94, v_ctx, R.num("7")))
+                    local v_disp = R.call(R.field(_mod3, "type_display"), R.get(v_ctx, R.num("8")), R.call(_fn94, v_ctx, R.num("9")), R.call(_fn94, v_ctx, R.num("7")))
+                    v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.typed(", v_val), ","), R.call(_fn107, v_enc)), ",G,"), R.call(_fn107, v_disp)), ")")
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do return "), v_val), " end")) end
             elseif R.bin("==", v_tag, "break") then
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do break end")) end
             elseif R.bin("==", v_tag, "break_value") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do _result = "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("1")), v_ctx)), "; break end")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "do _result = "), R.call(_fn115, R.get(v_node, R.num("1")), v_ctx)), "; break end")) end
             elseif R.bin("==", v_tag, "if") then
                 local v_branches = R.get(v_node, R.num("1"))
                 local v_else_body = R.get(v_node, R.num("2"))
@@ -4522,54 +5539,71 @@ simp_Codegen__cg_stmt = R.fn("cg_stmt", function(...) local A,K=R.args(...)
                 for _item in R.iter(v_branches) do
                     local v_br = _item
                     if v_first then
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "if "), R.call(simp_Codegen__cg_expr, R.get(v_br, R.num("0")), v_ctx)), " then")) end
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "if "), R.call(_fn115, R.get(v_br, R.num("0")), v_ctx)), " then")) end
                         v_first = false
                     else
-                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "elseif "), R.call(simp_Codegen__cg_expr, R.get(v_br, R.num("0")), v_ctx)), " then")) end
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "elseif "), R.call(_fn115, R.get(v_br, R.num("0")), v_ctx)), " then")) end
                     end
-                    do local unused = R.call(simp_Codegen__cg_body, v_lines, R.get(v_br, R.num("1")), R.bin("+", v_level, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn116, v_lines, R.get(v_br, R.num("1")), R.bin("+", v_level, R.num("1")), v_ctx) end
                 end
                 if R.bin(">", R.call(P["len"], v_else_body), R.num("0")) then
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "else")) end
-                    do local unused = R.call(simp_Codegen__cg_body, v_lines, v_else_body, R.bin("+", v_level, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn116, v_lines, v_else_body, R.bin("+", v_level, R.num("1")), v_ctx) end
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
             elseif R.bin("==", v_tag, "while") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "while "), R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("1")), v_ctx)), " do")) end
-                do local unused = R.call(simp_Codegen__cg_body, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("1")), v_ctx) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "while "), R.call(_fn115, R.get(v_node, R.num("1")), v_ctx)), " do")) end
+                do local unused = R.call(_fn116, v_lines, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("1")), v_ctx) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
             elseif R.bin("==", v_tag, "for") then
-                local v_iter_code = R.call(simp_Codegen__cg_expr, R.get(v_node, R.num("2")), v_ctx)
+                local v_iter_code = R.call(_fn115, R.get(v_node, R.num("2")), v_ctx)
                 if (R.bin(">", R.call(P["len"], v_node), R.num("4")) and R.get(v_node, R.num("4"))) then
                     v_iter_code = R.bin("+", R.bin("+", "R.call(P[\"enumerate\"],", v_iter_code), ")")
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "for _item in R.iter("), v_iter_code), ") do")) end
                 local v_seen = R.list()
-                local v_res = R.call(simp_Codegen__pat_code, R.get(v_node, R.num("1")), "_item", v_seen, v_ctx)
+                local v_res = R.call(_fn125, R.get(v_node, R.num("1")), "_item", v_seen, v_ctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "    if "), R.get(v_res, R.num("0"))), " then")) end
                     for _item in R.iter(R.get(v_res, R.num("1"))) do
                         local v_b = _item
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "        "), v_b)) end
                     end
-                    do local unused = R.call(simp_Codegen__cg_body, v_lines, R.get(v_node, R.num("3")), R.bin("+", v_level, R.num("2")), v_ctx) end
+                    do local unused = R.call(_fn116, v_lines, R.get(v_node, R.num("3")), R.bin("+", v_level, R.num("2")), v_ctx) end
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "    end")) end
                 else
                     for _item in R.iter(R.get(v_res, R.num("1"))) do
                         local v_b = _item
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "    "), v_b)) end
                     end
-                    do local unused = R.call(simp_Codegen__cg_body, v_lines, R.get(v_node, R.num("3")), R.bin("+", v_level, R.num("1")), v_ctx) end
+                    do local unused = R.call(_fn116, v_lines, R.get(v_node, R.num("3")), R.bin("+", v_level, R.num("1")), v_ctx) end
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
+            elseif R.bin("==", v_tag, "mod") then
+                local v_table_var = R.call(_fn99, v_ctx, R.get(v_node, R.num("1")))
+                if R.bin("==", v_table_var, "") then
+                    v_table_var = R.call(_fn101, v_ctx, "mod")
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", v_pad, "local "), v_table_var)) end
+                end
+                do local unused = R.call(_fn98, v_ctx, R.get(v_node, R.num("1")), v_table_var) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "do")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_pad, "    "), v_table_var), " = {__module=true}")) end
+                local v_extra = R.list()
+                do local unused = R.call(_fn92, R.get(v_node, R.num("2")), v_extra) end
+                local v_mctx = R.call(_fn102, v_ctx, v_extra)
+                R.set(v_mctx, R.num("12"), R.list())
+                do local unused = R.call(_fn131, v_lines, v_table_var, R.get(v_node, R.num("2")), R.bin("+", v_level, R.num("1")), v_mctx) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, "end")) end
+            elseif R.bin("==", v_tag, "use") then
+                do local unused = R.call(_fn130, R.get(v_node, R.num("1")), v_ctx) end
             elseif R.bin("==", v_tag, "fun") then
                 do return R.None end
-            elseif R.bin("==", v_tag, "use") then
+            elseif R.bin("==", v_tag, "use_legacy") then
                 do return R.None end
             elseif R.bin("==", v_tag, "typedef") then
                 do return R.None end
             else
-                do local unused = R.call(simp_Parser__fail, R.bin("+", "unsupported statement ", v_tag)) end
+                do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", "unsupported statement ", v_tag)) end
             end
             do return R.None end
             do return R.None end
@@ -4577,7 +5611,8 @@ simp_Codegen__cg_stmt = R.fn("cg_stmt", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_stmt")
 end)
-simp_Codegen__cg_branch_body = R.fn("cg_branch_body", function(...) local A,K=R.args(...)
+    _mod4["cg_stmt"] = _fn117
+_fn118 = R.fn("cg_branch_body", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "stmts", "level", "ctx"},false,false) then
@@ -4588,20 +5623,21 @@ simp_Codegen__cg_branch_body = R.fn("cg_branch_body", function(...) local A,K=R.
             local v_i = R.num("0")
             while R.bin("<", v_i, R.call(P["len"], v_stmts)) do
                 if (R.bin("==", v_i, R.bin("-", R.call(P["len"], v_stmts), R.num("1"))) and R.bin("==", R.get(R.get(v_stmts, v_i), R.num("0")), "expr")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(simp_Codegen__spaces, v_level), "do return "), R.call(simp_Codegen__cg_expr, R.get(R.get(v_stmts, v_i), R.num("1")), v_ctx)), " end")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.call(_fn111, v_level), "do return "), R.call(_fn115, R.get(R.get(v_stmts, v_i), R.num("1")), v_ctx)), " end")) end
                 else
-                    do local unused = R.call(simp_Codegen__cg_stmt, v_lines, R.get(v_stmts, v_i), v_level, v_ctx) end
+                    do local unused = R.call(_fn117, v_lines, R.get(v_stmts, v_i), v_level, v_ctx) end
                 end
                 v_i = R.bin("+", v_i, R.num("1"))
             end
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(simp_Codegen__spaces, v_level), "do return R.None end")) end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn111, v_level), "do return R.None end")) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for cg_branch_body")
 end)
-simp_Codegen__cg_if_expr = R.fn("cg_if_expr", function(...) local A,K=R.args(...)
+    _mod4["cg_branch_body"] = _fn118
+_fn119 = R.fn("cg_if_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4614,16 +5650,16 @@ simp_Codegen__cg_if_expr = R.fn("cg_if_expr", function(...) local A,K=R.args(...
             for _item in R.iter(v_branches) do
                 local v_br = _item
                 if v_first then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    if ", R.call(simp_Codegen__cg_expr, R.get(v_br, R.num("0")), v_ctx)), " then")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    if ", R.call(_fn115, R.get(v_br, R.num("0")), v_ctx)), " then")) end
                     v_first = false
                 else
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    elseif ", R.call(simp_Codegen__cg_expr, R.get(v_br, R.num("0")), v_ctx)), " then")) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    elseif ", R.call(_fn115, R.get(v_br, R.num("0")), v_ctx)), " then")) end
                 end
-                do local unused = R.call(simp_Codegen__cg_branch_body, v_lines, R.get(v_br, R.num("1")), R.num("2"), v_ctx) end
+                do local unused = R.call(_fn118, v_lines, R.get(v_br, R.num("1")), R.num("2"), v_ctx) end
             end
             if R.bin(">", R.call(P["len"], v_else_body), R.num("0")) then
                 do local unused = R.call(P["push_back"], v_lines, "    else") end
-                do local unused = R.call(simp_Codegen__cg_branch_body, v_lines, v_else_body, R.num("2"), v_ctx) end
+                do local unused = R.call(_fn118, v_lines, v_else_body, R.num("2"), v_ctx) end
             end
             do local unused = R.call(P["push_back"], v_lines, "    end") end
             do local unused = R.call(P["push_back"], v_lines, "    do return R.None end") end
@@ -4634,7 +5670,8 @@ simp_Codegen__cg_if_expr = R.fn("cg_if_expr", function(...) local A,K=R.args(...
     end
     error("no matching clause for cg_if_expr")
 end)
-simp_Codegen__cg_match_expr = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
+    _mod4["cg_if_expr"] = _fn119
+_fn120 = R.fn("cg_match_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4642,12 +5679,12 @@ simp_Codegen__cg_match_expr = R.fn("cg_match_expr", function(...) local A,K=R.ar
             local v_ctx = R.patternArg(A,K,1, "ctx")
             local v_lines = R.list("(function()")
             local v_subjects = R.get(v_node, R.num("1"))
-            local v_subj = R.call(simp_Codegen__cg_expr, R.get(v_subjects, R.num("0")), v_ctx)
+            local v_subj = R.call(_fn115, R.get(v_subjects, R.num("0")), v_ctx)
             if R.bin(">", R.call(P["len"], v_subjects), R.num("1")) then
                 local v_parts = R.list()
                 for _item in R.iter(v_subjects) do
                     local v_sub = _item
-                    do local unused = R.call(P["push_back"], v_parts, R.call(simp_Codegen__cg_expr, v_sub, v_ctx)) end
+                    do local unused = R.call(P["push_back"], v_parts, R.call(_fn115, v_sub, v_ctx)) end
                 end
                 v_subj = R.bin("+", R.bin("+", "R.tuple(", R.call(P["join"], v_parts, ", ")), ")")
             end
@@ -4658,7 +5695,7 @@ simp_Codegen__cg_match_expr = R.fn("cg_match_expr", function(...) local A,K=R.ar
                 local v_guard = R.get(v_arm, R.num("1"))
                 local v_body = R.get(v_arm, R.num("2"))
                 local v_seen = R.list()
-                local v_res = R.call(simp_Codegen__pat_code, v_pat, "_match_val", v_seen, v_ctx)
+                local v_res = R.call(_fn125, v_pat, "_match_val", v_seen, v_ctx)
                 local v_cond = R.get(v_res, R.num("0"))
                 local v_binds = R.get(v_res, R.num("1"))
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    if ", v_cond), " then")) end
@@ -4667,11 +5704,11 @@ simp_Codegen__cg_match_expr = R.fn("cg_match_expr", function(...) local A,K=R.ar
                     do local unused = R.call(P["push_back"], v_lines, R.bin("+", "        ", v_b)) end
                 end
                 if R.bin(">", R.call(P["len"], v_guard), R.num("0")) then
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "        if ", R.call(simp_Codegen__cg_expr, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
-                    do local unused = R.call(simp_Codegen__cg_branch_body, v_lines, v_body, R.num("3"), v_ctx) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "        if ", R.call(_fn115, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
+                    do local unused = R.call(_fn118, v_lines, v_body, R.num("3"), v_ctx) end
                     do local unused = R.call(P["push_back"], v_lines, "        end") end
                 else
-                    do local unused = R.call(simp_Codegen__cg_branch_body, v_lines, v_body, R.num("2"), v_ctx) end
+                    do local unused = R.call(_fn118, v_lines, v_body, R.num("2"), v_ctx) end
                 end
                 do local unused = R.call(P["push_back"], v_lines, "    end") end
             end
@@ -4683,7 +5720,8 @@ simp_Codegen__cg_match_expr = R.fn("cg_match_expr", function(...) local A,K=R.ar
     end
     error("no matching clause for cg_match_expr")
 end)
-simp_Codegen__cg_loop_expr = R.fn("cg_loop_expr", function(...) local A,K=R.args(...)
+    _mod4["cg_match_expr"] = _fn120
+_fn121 = R.fn("cg_loop_expr", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"node", "ctx"},false,false) then
@@ -4696,21 +5734,21 @@ simp_Codegen__cg_loop_expr = R.fn("cg_loop_expr", function(...) local A,K=R.args
             local v_iter = R.get(v_node, R.num("4"))
             local v_body = R.get(v_node, R.num("5"))
             if R.bin("==", v_kind, "while") then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    while ", R.call(simp_Codegen__cg_expr, v_cond, v_ctx)), " do")) end
-                do local unused = R.call(simp_Codegen__cg_body, v_lines, v_body, R.num("2"), v_ctx) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    while ", R.call(_fn115, v_cond, v_ctx)), " do")) end
+                do local unused = R.call(_fn116, v_lines, v_body, R.num("2"), v_ctx) end
                 do local unused = R.call(P["push_back"], v_lines, "    end") end
             elseif R.bin("==", v_kind, "loop") then
                 do local unused = R.call(P["push_back"], v_lines, "    while true do") end
-                do local unused = R.call(simp_Codegen__cg_body, v_lines, v_body, R.num("2"), v_ctx) end
+                do local unused = R.call(_fn116, v_lines, v_body, R.num("2"), v_ctx) end
                 do local unused = R.call(P["push_back"], v_lines, "    end") end
             else
-                local v_iter_code = R.call(simp_Codegen__cg_expr, v_iter, v_ctx)
+                local v_iter_code = R.call(_fn115, v_iter, v_ctx)
                 if R.bin("==", v_kind, "efor") then
                     v_iter_code = R.bin("+", R.bin("+", "R.call(P[\"enumerate\"],", v_iter_code), ")")
                 end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    for _item in R.iter(", v_iter_code), ") do")) end
                 local v_seen = R.list()
-                local v_res = R.call(simp_Codegen__pat_code, v_pat, "_item", v_seen, v_ctx)
+                local v_res = R.call(_fn125, v_pat, "_item", v_seen, v_ctx)
                 local v_pcond = R.get(v_res, R.num("0"))
                 local v_binds = R.get(v_res, R.num("1"))
                 if R.bin("!=", v_pcond, "true") then
@@ -4719,14 +5757,14 @@ simp_Codegen__cg_loop_expr = R.fn("cg_loop_expr", function(...) local A,K=R.args
                         local v_b = _item
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", "            ", v_b)) end
                     end
-                    do local unused = R.call(simp_Codegen__cg_body, v_lines, v_body, R.num("3"), v_ctx) end
+                    do local unused = R.call(_fn116, v_lines, v_body, R.num("3"), v_ctx) end
                     do local unused = R.call(P["push_back"], v_lines, "        end") end
                 else
                     for _item in R.iter(v_binds) do
                         local v_b = _item
                         do local unused = R.call(P["push_back"], v_lines, R.bin("+", "        ", v_b)) end
                     end
-                    do local unused = R.call(simp_Codegen__cg_body, v_lines, v_body, R.num("2"), v_ctx) end
+                    do local unused = R.call(_fn116, v_lines, v_body, R.num("2"), v_ctx) end
                 end
                 do local unused = R.call(P["push_back"], v_lines, "    end") end
             end
@@ -4738,7 +5776,8 @@ simp_Codegen__cg_loop_expr = R.fn("cg_loop_expr", function(...) local A,K=R.args
     end
     error("no matching clause for cg_loop_expr")
 end)
-simp_Codegen__seen_find = R.fn("seen_find", function(...) local A,K=R.args(...)
+    _mod4["cg_loop_expr"] = _fn121
+_fn122 = R.fn("seen_find", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"seen", "name"},false,false) then
@@ -4756,13 +5795,14 @@ simp_Codegen__seen_find = R.fn("seen_find", function(...) local A,K=R.args(...)
     end
     error("no matching clause for seen_find")
 end)
-simp_Codegen__unwrap_pattern = R.fn("unwrap_pattern", function(...) local A,K=R.args(...)
+    _mod4["seen_find"] = _fn122
+_fn123 = R.fn("unwrap_pattern", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat"},false,false) then
             local v_pat = R.patternArg(A,K,0, "pat")
             if R.bin("==", R.get(v_pat, R.num("0")), "pann") then
-                do return R.call(simp_Codegen__unwrap_pattern, R.get(v_pat, R.num("1"))) end
+                do return R.call(_fn123, R.get(v_pat, R.num("1"))) end
             end
             do return v_pat end
             do return R.None end
@@ -4770,14 +5810,15 @@ simp_Codegen__unwrap_pattern = R.fn("unwrap_pattern", function(...) local A,K=R.
     end
     error("no matching clause for unwrap_pattern")
 end)
-simp_Codegen__pat_arg_name = R.fn("pat_arg_name", function(...) local A,K=R.args(...)
+    _mod4["unwrap_pattern"] = _fn123
+_fn124 = R.fn("pat_arg_name", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat"},false,false) then
             local v_pat = R.patternArg(A,K,0, "pat")
-            local v_p = R.call(simp_Codegen__unwrap_pattern, v_pat)
+            local v_p = R.call(_fn123, v_pat)
             if R.bin("==", R.get(v_p, R.num("0")), "pvar") then
-                do return R.call(simp_Codegen__lua_quote, R.get(v_p, R.num("1"))) end
+                do return R.call(_fn107, R.get(v_p, R.num("1"))) end
             end
             do return "false" end
             do return R.None end
@@ -4785,7 +5826,8 @@ simp_Codegen__pat_arg_name = R.fn("pat_arg_name", function(...) local A,K=R.args
     end
     error("no matching clause for pat_arg_name")
 end)
-simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
+    _mod4["pat_arg_name"] = _fn124
+_fn125 = R.fn("pat_code", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"pat", "val", "seen", "ctx"},false,false) then
@@ -4795,9 +5837,9 @@ simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
             local v_ctx = R.patternArg(A,K,3, "ctx")
             local v_tag = R.get(v_pat, R.num("0"))
             if R.bin("==", v_tag, "pann") then
-                local v_enc = R.call(simp_Types__type_encode, R.get(v_pat, R.num("2")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("9")), R.call(simp_Codegen__ctx_extra, v_ctx, R.num("7")))
-                local v_res = R.call(simp_Codegen__pat_code, R.get(v_pat, R.num("1")), v_val, v_seen, v_ctx)
-                local v_cond = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternTyped(", v_val), ", "), R.call(simp_Codegen__lua_quote, v_enc)), ", G)")
+                local v_enc = R.call(R.field(_mod3, "type_encode"), R.get(v_pat, R.num("2")), R.call(_fn94, v_ctx, R.num("9")), R.call(_fn94, v_ctx, R.num("7")))
+                local v_res = R.call(_fn125, R.get(v_pat, R.num("1")), v_val, v_seen, v_ctx)
+                local v_cond = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternTyped(", v_val), ", "), R.call(_fn107, v_enc)), ", G)")
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     v_cond = R.bin("+", R.bin("+", v_cond, " and "), R.get(v_res, R.num("0")))
                 end
@@ -4808,19 +5850,19 @@ simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
             end
             if R.bin("==", v_tag, "pvar") then
                 local v_name = R.get(v_pat, R.num("1"))
-                local v_prev = R.call(simp_Codegen__seen_find, v_seen, v_name)
+                local v_prev = R.call(_fn122, v_seen, v_name)
                 if R.bin("!=", v_prev, "") then
                     do return R.list(R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.eq(", v_val), ", "), v_prev), ")"), R.list()) end
                 end
                 do local unused = R.call(P["push_back"], v_seen, R.list(v_name, v_val)) end
-                do return R.list("true", R.list(R.bin("+", R.bin("+", R.bin("+", "local v_", v_name), " = "), v_val))) end
+                do return R.list("true", R.list(R.bin("+", R.bin("+", R.bin("+", "local v_", R.call(_fn95, v_name)), " = "), v_val))) end
             end
             if R.bin("==", v_tag, "plit") then
-                do return R.list(R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.eq(", v_val), ", "), R.call(simp_Codegen__cg_expr, R.get(v_pat, R.num("1")), v_ctx)), ")"), R.list()) end
+                do return R.list(R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.eq(", v_val), ", "), R.call(_fn115, R.get(v_pat, R.num("1")), v_ctx)), ")"), R.list()) end
             end
             if R.bin("==", v_tag, "pprefix") then
-                local v_prefix = R.call(simp_Codegen__cg_expr, R.get(v_pat, R.num("1")), v_ctx)
-                local v_res = R.call(simp_Codegen__pat_code, R.get(v_pat, R.num("2")), R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternAfter(", v_val), ", "), v_prefix), ")"), v_seen, v_ctx)
+                local v_prefix = R.call(_fn115, R.get(v_pat, R.num("1")), v_ctx)
+                local v_res = R.call(_fn125, R.get(v_pat, R.num("2")), R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternAfter(", v_val), ", "), v_prefix), ")"), v_seen, v_ctx)
                 local v_cond = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternPrefix(", v_val), ", "), v_prefix), ")")
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     v_cond = R.bin("+", R.bin("+", v_cond, " and "), R.get(v_res, R.num("0")))
@@ -4835,14 +5877,14 @@ simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
                 if R.bin(">", R.call(P["len"], v_rest), R.num("0")) then
                     do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternList(", v_val), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
                 else
-                    do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.is(", v_val), ", "), R.call(simp_Codegen__lua_quote, "List")), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
+                    do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.is(", v_val), ", "), R.call(_fn107, "List")), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
                 end
                 do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", "R.patternShape(", v_val), ", false)")) end
                 local v_i = R.num("0")
                 for _item in R.iter(v_items) do
                     local v_item = _item
                     local v_child = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", v_val), ", "), R.call(R["str"], v_i)), ")")
-                    local v_res = R.call(simp_Codegen__pat_code, v_item, v_child, v_seen, v_ctx)
+                    local v_res = R.call(_fn125, v_item, v_child, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -4854,7 +5896,7 @@ simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
                 end
                 if R.bin(">", R.call(P["len"], v_rest), R.num("0")) then
                     local v_child = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternRest(", v_val), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")
-                    local v_res = R.call(simp_Codegen__pat_code, R.get(v_rest, R.num("0")), v_child, v_seen, v_ctx)
+                    local v_res = R.call(_fn125, R.get(v_rest, R.num("0")), v_child, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -4878,7 +5920,7 @@ simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
                 end
                 local v_conds = R.list()
                 local v_binds = R.list()
-                do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.is(", v_val), ", "), R.call(simp_Codegen__lua_quote, v_kind)), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
+                do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.is(", v_val), ", "), R.call(_fn107, v_kind)), ", "), R.call(R["str"], R.call(P["len"], v_items))), ")")) end
                 if v_is_tag then
                     do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", "R.patternShape(", v_val), ", true)")) end
                 else
@@ -4888,7 +5930,7 @@ simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
                 for _item in R.iter(v_items) do
                     local v_item = _item
                     local v_child = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", v_val), ", "), R.call(R["str"], v_i)), ")")
-                    local v_res = R.call(simp_Codegen__pat_code, v_item, v_child, v_seen, v_ctx)
+                    local v_res = R.call(_fn125, v_item, v_child, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -4906,12 +5948,12 @@ simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
                 local v_pats = R.get(v_pat, R.num("3"))
                 local v_conds = R.list()
                 local v_binds = R.list()
-                do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternMap(", v_val), ", "), R.call(simp_Codegen__lua_quote, v_typ)), ")")) end
+                do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternMap(", v_val), ", "), R.call(_fn107, v_typ)), ")")) end
                 local v_i = R.num("0")
                 while R.bin("<", v_i, R.call(P["len"], v_map_keys)) do
-                    local v_field = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", v_val), ", "), R.call(simp_Codegen__cg_expr, R.get(v_map_keys, v_i), v_ctx)), ")")
+                    local v_field = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.get(", v_val), ", "), R.call(_fn115, R.get(v_map_keys, v_i), v_ctx)), ")")
                     do local unused = R.call(P["push_back"], v_conds, R.bin("+", v_field, " ~= nil")) end
-                    local v_res = R.call(simp_Codegen__pat_code, R.get(v_pats, v_i), v_field, v_seen, v_ctx)
+                    local v_res = R.call(_fn125, R.get(v_pats, v_i), v_field, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -4929,7 +5971,8 @@ simp_Codegen__pat_code = R.fn("pat_code", function(...) local A,K=R.args(...)
     end
     error("no matching clause for pat_code")
 end)
-simp_Codegen__cg_clause = R.fn("cg_clause", function(...) local A,K=R.args(...)
+    _mod4["pat_code"] = _fn125
+_fn126 = R.fn("cg_clause", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "clause", "level", "ctx"},false,false) then
@@ -4943,7 +5986,7 @@ simp_Codegen__cg_clause = R.fn("cg_clause", function(...) local A,K=R.args(...)
             local v_names = R.list()
             for _item in R.iter(v_params) do
                 local v_p = _item
-                do local unused = R.call(P["push_back"], v_names, R.call(simp_Codegen__pat_arg_name, v_p)) end
+                do local unused = R.call(P["push_back"], v_names, R.call(_fn124, v_p)) end
             end
             local v_spec = R.bin("+", R.bin("+", "{", R.call(P["join"], v_names, ", ")), "}")
             local v_conds = R.list()
@@ -4953,9 +5996,9 @@ simp_Codegen__cg_clause = R.fn("cg_clause", function(...) local A,K=R.args(...)
             local v_i = R.num("0")
             for _item in R.iter(v_params) do
                 local v_p = _item
-                local v_pname = R.call(simp_Codegen__pat_arg_name, v_p)
+                local v_pname = R.call(_fn124, v_p)
                 local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternArg(A,K,", R.call(R["str"], v_i)), ", "), v_pname), ")")
-                local v_res = R.call(simp_Codegen__pat_code, v_p, v_val, v_seen, v_ctx)
+                local v_res = R.call(_fn125, v_p, v_val, v_seen, v_ctx)
                 if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                     do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                 end
@@ -4965,9 +6008,9 @@ simp_Codegen__cg_clause = R.fn("cg_clause", function(...) local A,K=R.args(...)
                 end
                 v_i = R.bin("+", v_i, R.num("1"))
             end
-            local v_p1 = R.call(simp_Codegen__spaces, v_level)
-            local v_p2 = R.call(simp_Codegen__spaces, R.bin("+", v_level, R.num("1")))
-            local v_p3 = R.call(simp_Codegen__spaces, R.bin("+", v_level, R.num("2")))
+            local v_p1 = R.call(_fn111, v_level)
+            local v_p2 = R.call(_fn111, R.bin("+", v_level, R.num("1")))
+            local v_p3 = R.call(_fn111, R.bin("+", v_level, R.num("2")))
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p1, "do")) end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p2, "local G={}")) end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p2, "if "), R.call(P["join"], v_conds, " and ")), " then")) end
@@ -4976,12 +6019,12 @@ simp_Codegen__cg_clause = R.fn("cg_clause", function(...) local A,K=R.args(...)
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, v_b)) end
             end
             if R.bin(">", R.call(P["len"], v_guard), R.num("0")) then
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p3, "if "), R.call(simp_Codegen__cg_expr, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
-                do local unused = R.call(simp_Codegen__cg_body, v_lines, v_body, R.bin("+", v_level, R.num("3")), v_ctx) end
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(simp_Codegen__spaces, R.bin("+", v_level, R.num("3"))), "do return R.None end")) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p3, "if "), R.call(_fn115, R.get(v_guard, R.num("0")), v_ctx)), " then")) end
+                do local unused = R.call(_fn116, v_lines, v_body, R.bin("+", v_level, R.num("3")), v_ctx) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.call(_fn111, R.bin("+", v_level, R.num("3"))), "do return R.None end")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, "end")) end
             else
-                do local unused = R.call(simp_Codegen__cg_body, v_lines, v_body, R.bin("+", v_level, R.num("2")), v_ctx) end
+                do local unused = R.call(_fn116, v_lines, v_body, R.bin("+", v_level, R.num("2")), v_ctx) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p3, "do return R.None end")) end
             end
             do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p2, "end")) end
@@ -4992,7 +6035,8 @@ simp_Codegen__cg_clause = R.fn("cg_clause", function(...) local A,K=R.args(...)
     end
     error("no matching clause for cg_clause")
 end)
-simp_Codegen__cg_wrappers = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
+    _mod4["cg_clause"] = _fn126
+_fn127 = R.fn("cg_wrappers", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "name", "clause", "level", "ctx"},false,false) then
@@ -5020,7 +6064,7 @@ simp_Codegen__cg_wrappers = R.fn("cg_wrappers", function(...) local A,K=R.args(.
                 local v_names = R.list()
                 local v_idx = R.num("0")
                 while R.bin("<", v_idx, v_k) do
-                    do local unused = R.call(P["push_back"], v_names, R.call(simp_Codegen__pat_arg_name, R.get(v_params, v_idx))) end
+                    do local unused = R.call(P["push_back"], v_names, R.call(_fn124, R.get(v_params, v_idx))) end
                     v_idx = R.bin("+", v_idx, R.num("1"))
                 end
                 local v_spec = R.bin("+", R.bin("+", "{", R.call(P["join"], v_names, ", ")), "}")
@@ -5030,9 +6074,9 @@ simp_Codegen__cg_wrappers = R.fn("cg_wrappers", function(...) local A,K=R.args(.
                 do local unused = R.call(P["push_back"], v_conds, R.bin("+", R.bin("+", "R.patternArgs(A,K,", v_spec), ",false,false)")) end
                 v_idx = R.num("0")
                 while R.bin("<", v_idx, v_k) do
-                    local v_pname = R.call(simp_Codegen__pat_arg_name, R.get(v_params, v_idx))
+                    local v_pname = R.call(_fn124, R.get(v_params, v_idx))
                     local v_val = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternArg(A,K,", R.call(R["str"], v_idx)), ", "), v_pname), ")")
-                    local v_res = R.call(simp_Codegen__pat_code, R.get(v_params, v_idx), v_val, v_seen, v_ctx)
+                    local v_res = R.call(_fn125, R.get(v_params, v_idx), v_val, v_seen, v_ctx)
                     if R.bin("!=", R.get(v_res, R.num("0")), "true") then
                         do local unused = R.call(P["push_back"], v_conds, R.get(v_res, R.num("0"))) end
                     end
@@ -5042,9 +6086,9 @@ simp_Codegen__cg_wrappers = R.fn("cg_wrappers", function(...) local A,K=R.args(.
                     end
                     v_idx = R.bin("+", v_idx, R.num("1"))
                 end
-                local v_p1 = R.call(simp_Codegen__spaces, v_level)
-                local v_p2 = R.call(simp_Codegen__spaces, R.bin("+", v_level, R.num("1")))
-                local v_p3 = R.call(simp_Codegen__spaces, R.bin("+", v_level, R.num("2")))
+                local v_p1 = R.call(_fn111, v_level)
+                local v_p2 = R.call(_fn111, R.bin("+", v_level, R.num("1")))
+                local v_p3 = R.call(_fn111, R.bin("+", v_level, R.num("2")))
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p1, "do")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_p2, "local G={}")) end
                 do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_p2, "if "), R.call(P["join"], v_conds, " and ")), " then")) end
@@ -5055,20 +6099,20 @@ simp_Codegen__cg_wrappers = R.fn("cg_wrappers", function(...) local A,K=R.args(.
                 local v_args = R.list()
                 v_idx = R.num("0")
                 while R.bin("<", v_idx, v_k) do
-                    local v_pname = R.call(simp_Codegen__pat_arg_name, R.get(v_params, v_idx))
+                    local v_pname = R.call(_fn124, R.get(v_params, v_idx))
                     do local unused = R.call(P["push_back"], v_args, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.patternArg(A,K,", R.call(R["str"], v_idx)), ", "), v_pname), ")")) end
                     v_idx = R.bin("+", v_idx, R.num("1"))
                 end
                 local v_j = v_k
                 while R.bin("<", v_j, v_n) do
-                    local v_pat = R.call(simp_Codegen__unwrap_pattern, R.get(v_params, v_j))
+                    local v_pat = R.call(_fn123, R.get(v_params, v_j))
                     if R.bin("!=", R.get(v_pat, R.num("0")), "pvar") then
-                        do local unused = R.call(simp_Parser__fail, "default parameter must be a simple name") end
+                        do local unused = R.call(R.field(_mod1, "fail"), "default parameter must be a simple name") end
                     end
                     local v_pname2 = R.get(v_pat, R.num("1"))
-                    local v_val2 = R.call(simp_Codegen__cg_expr, R.get(R.get(v_defaults, v_j), R.num("0")), v_ctx)
-                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_p3, "local v_"), v_pname2), " = "), v_val2)) end
-                    do local unused = R.call(P["push_back"], v_args, R.bin("+", "v_", v_pname2)) end
+                    local v_val2 = R.call(_fn115, R.get(R.get(v_defaults, v_j), R.num("0")), v_ctx)
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_p3, "local v_"), R.call(_fn95, v_pname2)), " = "), v_val2)) end
+                    do local unused = R.call(P["push_back"], v_args, R.bin("+", "v_", R.call(_fn95, v_pname2))) end
                     v_j = R.bin("+", v_j, R.num("1"))
                 end
                 local v_call = R.bin("+", "R.call(", v_name)
@@ -5087,7 +6131,8 @@ simp_Codegen__cg_wrappers = R.fn("cg_wrappers", function(...) local A,K=R.args(.
     end
     error("no matching clause for cg_wrappers")
 end)
-simp_Codegen__collect_aliases = R.fn("collect_aliases", function(...) local A,K=R.args(...)
+    _mod4["cg_wrappers"] = _fn127
+_fn128 = R.fn("collect_aliases", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts"},false,false) then
@@ -5096,7 +6141,7 @@ simp_Codegen__collect_aliases = R.fn("collect_aliases", function(...) local A,K=
             for _item in R.iter(v_stmts) do
                 local v_st = _item
                 if R.bin("==", R.get(v_st, R.num("0")), "typedef") then
-                    do local unused = R.call(P["push_back"], v_aliases, R.list(R.get(v_st, R.num("1")), R.get(v_st, R.num("2")), R.call(simp_Types__normalize_type_tokens, R.get(v_st, R.num("3"))))) end
+                    do local unused = R.call(P["push_back"], v_aliases, R.list(R.get(v_st, R.num("1")), R.get(v_st, R.num("2")), R.call(R.field(_mod3, "normalize_type_tokens"), R.get(v_st, R.num("3"))))) end
                 end
             end
             do return v_aliases end
@@ -5105,7 +6150,8 @@ simp_Codegen__collect_aliases = R.fn("collect_aliases", function(...) local A,K=
     end
     error("no matching clause for collect_aliases")
 end)
-simp_Codegen__clause_ctx = R.fn("clause_ctx", function(...) local A,K=R.args(...)
+    _mod4["collect_aliases"] = _fn128
+_fn129 = R.fn("clause_ctx", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"ctx", "clause"},false,false) then
@@ -5114,16 +6160,16 @@ simp_Codegen__clause_ctx = R.fn("clause_ctx", function(...) local A,K=R.args(...
             local v_extra = R.list()
             for _item in R.iter(R.get(v_clause, R.num("0"))) do
                 local v_p = _item
-                do local unused = R.call(simp_Codegen__collect_pat_locals, v_p, v_extra) end
+                do local unused = R.call(_fn90, v_p, v_extra) end
             end
             for _item in R.iter(R.get(v_clause, R.num("1"))) do
                 local v_d = _item
                 if R.bin(">", R.call(P["len"], v_d), R.num("0")) then
-                    do local unused = R.call(simp_Codegen__collect_expr_locals, R.get(v_d, R.num("0")), v_extra) end
+                    do local unused = R.call(_fn91, R.get(v_d, R.num("0")), v_extra) end
                 end
             end
-            do local unused = R.call(simp_Codegen__collect_stmt_locals, R.get(v_clause, R.num("3")), v_extra) end
-            local v_cctx = R.call(simp_Codegen__child_ctx, v_ctx, v_extra)
+            do local unused = R.call(_fn92, R.get(v_clause, R.num("3")), v_extra) end
+            local v_cctx = R.call(_fn102, v_ctx, v_extra)
             if R.bin(">", R.call(P["len"], v_clause), R.num("5")) then
                 R.set(v_cctx, R.num("7"), R.get(v_clause, R.num("5")))
             else
@@ -5140,7 +6186,166 @@ simp_Codegen__clause_ctx = R.fn("clause_ctx", function(...) local A,K=R.args(...
     end
     error("no matching clause for clause_ctx")
 end)
-simp_Codegen__cg_fun = R.fn("cg_fun", function(...) local A,K=R.args(...)
+    _mod4["clause_ctx"] = _fn129
+_fn130 = R.fn("resolve_use_segments", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"segments", "ctx"},false,false) then
+            local v_segments = R.patternArg(A,K,0, "segments")
+            local v_ctx = R.patternArg(A,K,1, "ctx")
+            if R.bin("==", R.call(P["len"], v_segments), R.num("0")) then
+                do return R.None end
+            end
+            local v_root = R.get(R.get(v_segments, R.num("0")), R.num("1"))
+            local v_base = ""
+            if R.bin("==", v_root, "FunTools") then
+                v_base = "R[\"FunTools\"]"
+            else
+                v_base = R.call(_fn97, v_ctx, v_root)
+                if R.bin("==", v_base, "") then
+                    do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", "unknown module ", v_root)) end
+                end
+            end
+            if (R.bin("==", R.call(P["len"], v_segments), R.num("1")) and R.bin("!=", v_root, "FunTools")) then
+                do return R.None end
+            end
+            local v_i = R.num("1")
+            while R.bin("<", v_i, R.call(P["len"], v_segments)) do
+                local v_seg = R.get(v_segments, v_i)
+                local v_kind = R.get(v_seg, R.num("0"))
+                if R.bin("==", v_kind, "name") then
+                    if R.bin("==", v_i, R.bin("-", R.call(P["len"], v_segments), R.num("1"))) then
+                        do local unused = R.call(_fn98, v_ctx, R.get(v_seg, R.num("1")), R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn107, R.get(v_seg, R.num("1")))), ")")) end
+                    else
+                        v_base = R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn107, R.get(v_seg, R.num("1")))), ")")
+                    end
+                elseif R.bin("==", v_kind, "group") then
+                    for _item in R.iter(R.get(v_seg, R.num("1"))) do
+                        local v_member = _item
+                        do local unused = R.call(_fn98, v_ctx, v_member, R.bin("+", R.bin("+", R.bin("+", R.bin("+", "R.field(", v_base), ", "), R.call(_fn107, v_member)), ")")) end
+                    end
+                elseif R.bin("==", v_kind, "all") then
+                    do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", "use ... is not supported for module ", v_root)) end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for resolve_use_segments")
+end)
+    _mod4["resolve_use_segments"] = _fn130
+_fn131 = R.fn("cg_module_body", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"lines", "table_var", "body", "level", "ctx"},false,false) then
+            local v_lines = R.patternArg(A,K,0, "lines")
+            local v_table_var = R.patternArg(A,K,1, "table_var")
+            local v_body = R.patternArg(A,K,2, "body")
+            local v_level = R.patternArg(A,K,3, "level")
+            local v_ctx = R.patternArg(A,K,4, "ctx")
+            local v_pad = R.call(_fn111, v_level)
+            local v_pre_lines = R.list()
+            for _item in R.iter(v_body) do
+                local v_st = _item
+                if R.bin("==", R.get(v_st, R.num("0")), "fun") then
+                    local v_target = R.call(_fn101, v_ctx, "fn")
+                    do local unused = R.call(_fn98, v_ctx, R.get(v_st, R.num("1")), v_target) end
+                    do local unused = R.call(P["push_back"], v_pre_lines, R.bin("+", "local ", v_target)) end
+                elseif R.bin("==", R.get(v_st, R.num("0")), "mod") then
+                    local v_mvar = R.call(_fn101, v_ctx, "mod")
+                    do local unused = R.call(_fn98, v_ctx, R.get(v_st, R.num("1")), v_mvar) end
+                    do local unused = R.call(_fn100, v_ctx, R.get(v_st, R.num("1")), v_mvar) end
+                    do local unused = R.call(P["push_back"], v_pre_lines, R.bin("+", "local ", v_mvar)) end
+                end
+            end
+            local v_aliases = R.call(_fn93, R.call(_fn94, v_ctx, R.num("9")))
+            for _item in R.iter(R.call(_fn128, v_body)) do
+                local v_alias = _item
+                do local unused = R.call(P["push_back"], v_aliases, v_alias) end
+            end
+            R.set(v_ctx, R.num("9"), v_aliases)
+            for _item in R.iter(v_body) do
+                local v_st = _item
+                if R.bin("==", R.get(v_st, R.num("0")), "use") then
+                    do local unused = R.call(_fn130, R.get(v_st, R.num("1")), v_ctx) end
+                end
+            end
+            for _item in R.iter(v_pre_lines) do
+                local v_line = _item
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", v_pad, v_line)) end
+            end
+            for _item in R.iter(v_body) do
+                local v_st = _item
+                local v_tag = R.get(v_st, R.num("0"))
+                if R.bin("==", v_tag, "fun") then
+                    local v_target = R.call(_fn97, v_ctx, R.get(v_st, R.num("1")))
+                    do local unused = R.call(_fn132, v_lines, v_st, v_target, v_ctx) end
+                    if (not R.call(_fn96, R.get(v_st, R.num("1")))) then
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn107, R.get(v_st, R.num("1")))), "] = "), v_target)) end
+                    end
+                elseif R.bin("==", v_tag, "mod") then
+                    do local unused = R.call(_fn117, v_lines, v_st, v_level, v_ctx) end
+                    local v_child_var = R.call(_fn97, v_ctx, R.get(v_st, R.num("1")))
+                    if (not R.call(_fn96, R.get(v_st, R.num("1")))) then
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn107, R.get(v_st, R.num("1")))), "] = "), v_child_var)) end
+                    end
+                elseif (R.bin("==", v_tag, "use") or R.bin("==", v_tag, "typedef")) then
+                    do local unused = R.None end
+                elseif (R.bin("==", v_tag, "decl") or R.bin("==", v_tag, "decl_typed")) then
+                    do local unused = R.call(_fn117, v_lines, v_st, v_level, v_ctx) end
+                    if (not R.call(_fn96, R.get(v_st, R.num("1")))) then
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn107, R.get(v_st, R.num("1")))), "] = v_"), R.call(_fn95, R.get(v_st, R.num("1"))))) end
+                    end
+                elseif R.bin("==", v_tag, "assign") then
+                    do local unused = R.call(_fn117, v_lines, v_st, v_level, v_ctx) end
+                    if (R.bin("==", R.get(R.get(v_st, R.num("1")), R.num("0")), "var") and (not R.call(_fn96, R.get(R.get(v_st, R.num("1")), R.num("1"))))) then
+                        do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", v_pad, v_table_var), "["), R.call(_fn107, R.get(R.get(v_st, R.num("1")), R.num("1")))), "] = v_"), R.call(_fn95, R.get(R.get(v_st, R.num("1")), R.num("1"))))) end
+                    end
+                else
+                    do local unused = R.call(_fn117, v_lines, v_st, v_level, v_ctx) end
+                end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for cg_module_body")
+end)
+    _mod4["cg_module_body"] = _fn131
+_fn132 = R.fn("cg_fun_target", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"lines", "node", "target", "ctx"},false,false) then
+            local v_lines = R.patternArg(A,K,0, "lines")
+            local v_node = R.patternArg(A,K,1, "node")
+            local v_target = R.patternArg(A,K,2, "target")
+            local v_ctx = R.patternArg(A,K,3, "ctx")
+            local v_name = R.get(v_node, R.num("1"))
+            local v_clauses = R.get(v_node, R.num("2"))
+            local v_full = v_target
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_full, " = R.fn("), R.call(_fn107, v_name)), ", function(...) local A,K=R.args(...)")) end
+            for _item in R.iter(v_clauses) do
+                local v_cl = _item
+                local v_cctx = R.call(_fn129, v_ctx, v_cl)
+                do local unused = R.call(_fn126, v_lines, v_cl, R.num("1"), v_cctx) end
+            end
+            for _item in R.iter(v_clauses) do
+                local v_cl = _item
+                local v_cctx = R.call(_fn129, v_ctx, v_cl)
+                do local unused = R.call(_fn127, v_lines, v_full, v_cl, R.num("1"), v_cctx) end
+            end
+            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(_fn107, R.bin("+", "no matching clause for ", v_name))), ")")) end
+            do local unused = R.call(P["push_back"], v_lines, "end)") end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for cg_fun_target")
+end)
+    _mod4["cg_fun_target"] = _fn132
+_fn133 = R.fn("cg_fun", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"lines", "node", "prefix", "ctx"},false,false) then
@@ -5148,29 +6353,15 @@ simp_Codegen__cg_fun = R.fn("cg_fun", function(...) local A,K=R.args(...)
             local v_node = R.patternArg(A,K,1, "node")
             local v_prefix = R.patternArg(A,K,2, "prefix")
             local v_ctx = R.patternArg(A,K,3, "ctx")
-            local v_name = R.get(v_node, R.num("1"))
-            local v_clauses = R.get(v_node, R.num("2"))
-            local v_full = R.bin("+", v_prefix, v_name)
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", R.bin("+", v_full, " = R.fn("), R.call(simp_Codegen__lua_quote, v_name)), ", function(...) local A,K=R.args(...)")) end
-            for _item in R.iter(v_clauses) do
-                local v_cl = _item
-                local v_cctx = R.call(simp_Codegen__clause_ctx, v_ctx, v_cl)
-                do local unused = R.call(simp_Codegen__cg_clause, v_lines, v_cl, R.num("1"), v_cctx) end
-            end
-            for _item in R.iter(v_clauses) do
-                local v_cl = _item
-                local v_cctx = R.call(simp_Codegen__clause_ctx, v_ctx, v_cl)
-                do local unused = R.call(simp_Codegen__cg_wrappers, v_lines, v_full, v_cl, R.num("1"), v_cctx) end
-            end
-            do local unused = R.call(P["push_back"], v_lines, R.bin("+", R.bin("+", "    error(", R.call(simp_Codegen__lua_quote, R.bin("+", "no matching clause for ", v_name))), ")")) end
-            do local unused = R.call(P["push_back"], v_lines, "end)") end
+            do local unused = R.call(_fn132, v_lines, v_node, R.bin("+", v_prefix, R.get(v_node, R.num("1"))), v_ctx) end
             do return R.None end
             do return R.None end
         end
     end
     error("no matching clause for cg_fun")
 end)
-simp_Codegen__gen_program = R.fn("gen_program", function(...) local A,K=R.args(...)
+    _mod4["cg_fun"] = _fn133
+_fn134 = R.fn("gen_program", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{"stmts", "ctx"},false,false) then
@@ -5183,56 +6374,70 @@ simp_Codegen__gen_program = R.fn("gen_program", function(...) local A,K=R.args(.
                     do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("0")), R.get(v_st, R.num("1"))) end
                 end
             end
-            local v_lines = R.list()
-            local v_predecl = R.list()
-            for _item in R.iter(v_stmts) do
-                local v_st = _item
-                if (R.bin("==", R.get(v_st, R.num("0")), "decl") or R.bin("==", R.get(v_st, R.num("0")), "decl_typed")) then
-                    do local unused = R.call(simp_Codegen__add_local_name, v_predecl, R.get(v_st, R.num("1"))) end
-                elseif R.bin("==", R.get(v_st, R.num("0")), "destructure") then
-                    do local unused = R.call(simp_Codegen__collect_pat_locals, R.get(v_st, R.num("1")), v_predecl) end
-                end
-            end
-            for _item in R.iter(v_predecl) do
-                local v_name = _item
-                do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local v_", v_name)) end
-            end
-            for _item in R.iter(R.get(v_ctx, R.num("3"))) do
-                local v_unit = _item
-                local v_root = R.get(v_unit, R.num("0"))
-                local v_mstmts = R.get(v_unit, R.num("1"))
-                R.set(v_ctx, R.num("4"), R.list())
-                R.set(v_ctx, R.num("5"), R.list())
-                R.set(v_ctx, R.num("7"), R.list())
-                R.set(v_ctx, R.num("8"), R.list())
-                R.set(v_ctx, R.num("9"), R.call(simp_Codegen__collect_aliases, v_mstmts))
-                do local unused = R.call(simp_Codegen__collect_stmt_locals, v_mstmts, R.get(v_ctx, R.num("5"))) end
-                for _item in R.iter(v_mstmts) do
-                    local v_st = _item
-                    if R.bin("==", R.get(v_st, R.num("0")), "fun") then
-                        do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("4")), R.list(R.get(v_st, R.num("1")), R.bin("+", R.bin("+", R.bin("+", "simp_", v_root), "__"), R.get(v_st, R.num("1"))))) end
-                    end
-                end
-                for _item in R.iter(v_mstmts) do
-                    local v_st = _item
-                    if R.bin("==", R.get(v_st, R.num("0")), "fun") then
-                        do local unused = R.call(simp_Codegen__cg_fun, v_lines, v_st, R.bin("+", R.bin("+", "simp_", v_root), "__"), v_ctx) end
-                    end
-                end
-                R.set(v_ctx, R.num("4"), R.list())
-            end
             R.set(v_ctx, R.num("4"), R.list())
             R.set(v_ctx, R.num("5"), R.list())
             R.set(v_ctx, R.num("7"), R.list())
             R.set(v_ctx, R.num("8"), R.list())
-            R.set(v_ctx, R.num("9"), R.call(simp_Codegen__collect_aliases, v_stmts))
-            do local unused = R.call(simp_Codegen__collect_stmt_locals, v_stmts, R.get(v_ctx, R.num("5"))) end
+            R.set(v_ctx, R.num("9"), R.list())
+            local v_lines = R.list()
+            local v_file_mods = R.list()
+            for _item in R.iter(R.get(v_ctx, R.num("3"))) do
+                local v_unit = _item
+                do local unused = R.call(P["push_back"], v_file_mods, R.list("mod", R.get(v_unit, R.num("0")), R.get(v_unit, R.num("1")))) end
+                local v_var = R.call(_fn101, v_ctx, "mod")
+                do local unused = R.call(_fn100, v_ctx, R.get(v_unit, R.num("0")), v_var) end
+                do local unused = R.call(_fn98, v_ctx, R.get(v_unit, R.num("0")), v_var) end
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local ", v_var)) end
+            end
+            for _item in R.iter(v_file_mods) do
+                local v_fm = _item
+                do local unused = R.call(_fn117, v_lines, v_fm, R.num("0"), v_ctx) end
+            end
+            local v_predecl = R.list()
+            for _item in R.iter(v_stmts) do
+                local v_st = _item
+                if (R.bin("==", R.get(v_st, R.num("0")), "decl") or R.bin("==", R.get(v_st, R.num("0")), "decl_typed")) then
+                    do local unused = R.call(_fn89, v_predecl, R.get(v_st, R.num("1"))) end
+                elseif R.bin("==", R.get(v_st, R.num("0")), "destructure") then
+                    do local unused = R.call(_fn90, R.get(v_st, R.num("1")), v_predecl) end
+                end
+            end
+            for _item in R.iter(v_predecl) do
+                local v_name = _item
+                do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local v_", R.call(_fn95, v_name))) end
+            end
+            for _item in R.iter(v_stmts) do
+                local v_st = _item
+                if (R.bin("==", R.get(v_st, R.num("0")), "mod") and R.bin("==", R.call(_fn99, v_ctx, R.get(v_st, R.num("1"))), "")) then
+                    local v_var2 = R.call(_fn101, v_ctx, "mod")
+                    do local unused = R.call(_fn100, v_ctx, R.get(v_st, R.num("1")), v_var2) end
+                    do local unused = R.call(_fn98, v_ctx, R.get(v_st, R.num("1")), v_var2) end
+                    do local unused = R.call(P["push_back"], v_lines, R.bin("+", "local ", v_var2)) end
+                end
+            end
+            R.set(v_ctx, R.num("9"), R.call(_fn128, v_stmts))
+            R.set(v_ctx, R.num("5"), R.list())
+            do local unused = R.call(_fn92, v_stmts, R.get(v_ctx, R.num("5"))) end
+            for _item in R.iter(v_predecl) do
+                local v_name = _item
+                do local unused = R.call(_fn89, R.get(v_ctx, R.num("5")), v_name) end
+            end
+            for _item in R.iter(v_stmts) do
+                local v_st = _item
+                if R.bin("==", R.get(v_st, R.num("0")), "use") then
+                    do local unused = R.call(_fn130, R.get(v_st, R.num("1")), v_ctx) end
+                end
+            end
             for _item in R.iter(v_stmts) do
                 local v_st = _item
                 if R.bin("==", R.get(v_st, R.num("0")), "fun") then
-                    do local unused = R.call(simp_Codegen__cg_fun, v_lines, v_st, "simp_", v_ctx) end
-                else
-                    do local unused = R.call(simp_Codegen__cg_stmt, v_lines, v_st, R.num("0"), v_ctx) end
+                    do local unused = R.call(_fn133, v_lines, v_st, "simp_", v_ctx) end
+                end
+            end
+            for _item in R.iter(v_stmts) do
+                local v_st = _item
+                if R.bin("!=", R.get(v_st, R.num("0")), "fun") then
+                    do local unused = R.call(_fn117, v_lines, v_st, R.num("0"), v_ctx) end
                 end
             end
             do return R.call(P["join"], v_lines, "\n") end
@@ -5241,520 +6446,12 @@ simp_Codegen__gen_program = R.fn("gen_program", function(...) local A,K=R.args(.
     end
     error("no matching clause for gen_program")
 end)
-simp_Types__in_type_list = R.fn("in_type_list", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"items", "want"},false,false) then
-            local v_items = R.patternArg(A,K,0, "items")
-            local v_want = R.patternArg(A,K,1, "want")
-            for _item in R.iter(v_items) do
-                local v_item = _item
-                if R.bin("==", v_item, v_want) then
-                    do return true end
-                end
-            end
-            do return false end
-            do return R.None end
-        end
-    end
-    error("no matching clause for in_type_list")
-end)
-simp_Types__type_starts_quote = R.fn("type_starts_quote", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"s"},false,false) then
-            local v_s = R.patternArg(A,K,0, "s")
-            do return (R.bin(">", R.call(P["len"], v_s), R.num("0")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_s, R.num("1"), R.num("1")), "'")) end
-            do return R.None end
-        end
-    end
-    error("no matching clause for type_starts_quote")
-end)
-simp_Types__type_text_slice = R.fn("type_text_slice", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"items", "start", "stop"},false,false) then
-            local v_items = R.patternArg(A,K,0, "items")
-            local v_start = R.patternArg(A,K,1, "start")
-            local v_stop = R.patternArg(A,K,2, "stop")
-            local v_out = R.list()
-            local v_i = v_start
-            while (R.bin("<", v_i, v_stop) and R.bin("<", v_i, R.call(P["len"], v_items))) do
-                do local unused = R.call(P["push_back"], v_out, R.get(v_items, v_i)) end
-                v_i = R.bin("+", v_i, R.num("1"))
-            end
-            do return v_out end
-            do return R.None end
-        end
-    end
-    error("no matching clause for type_text_slice")
-end)
-simp_Types__normalize_type_tokens = R.fn("normalize_type_tokens", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"tokens"},false,false) then
-            local v_tokens = R.patternArg(A,K,0, "tokens")
-            local v_out = R.list()
-            local v_i = R.num("0")
-            while R.bin("<", v_i, R.call(P["len"], v_tokens)) do
-                local v_tok = R.get(v_tokens, v_i)
-                if ((R.bin("==", v_tok, "'") and R.bin("<", R.bin("+", v_i, R.num("1")), R.call(P["len"], v_tokens))) and R.bin("!=", R.get(v_tokens, R.bin("+", v_i, R.num("1"))), "(")) then
-                    do local unused = R.call(P["push_back"], v_out, R.bin("+", "'", R.get(v_tokens, R.bin("+", v_i, R.num("1"))))) end
-                    v_i = R.bin("+", v_i, R.num("2"))
-                else
-                    do local unused = R.call(P["push_back"], v_out, v_tok) end
-                    v_i = R.bin("+", v_i, R.num("1"))
-                end
-            end
-            do return v_out end
-            do return R.None end
-        end
-    end
-    error("no matching clause for normalize_type_tokens")
-end)
-simp_Types__find_type_alias = R.fn("find_type_alias", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"aliases", "name"},false,false) then
-            local v_aliases = R.patternArg(A,K,0, "aliases")
-            local v_name = R.patternArg(A,K,1, "name")
-            for _item in R.iter(v_aliases) do
-                local v_alias = _item
-                if R.bin("==", R.get(v_alias, R.num("0")), v_name) then
-                    do return v_alias end
-                end
-            end
-            do return R.list() end
-            do return R.None end
-        end
-    end
-    error("no matching clause for find_type_alias")
-end)
-simp_Types__alias_param_index = R.fn("alias_param_index", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"params", "tok"},false,false) then
-            local v_params = R.patternArg(A,K,0, "params")
-            local v_tok = R.patternArg(A,K,1, "tok")
-            local v_i = R.num("0")
-            while R.bin("<", v_i, R.call(P["len"], v_params)) do
-                if R.bin("==", R.get(v_params, v_i), v_tok) then
-                    do return v_i end
-                end
-                v_i = R.bin("+", v_i, R.num("1"))
-            end
-            do return R.neg(R.num("1")) end
-            do return R.None end
-        end
-    end
-    error("no matching clause for alias_param_index")
-end)
-simp_Types__type_quote_arg = R.fn("type_quote_arg", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"body"},false,false) then
-            local v_body = R.patternArg(A,K,0, "body")
-            if R.bin("==", R.call(P["len"], v_body), R.num("0")) then
-                do return R.list() end
-            end
-            local v_compound = false
-            local v_depth = R.num("0")
-            for _item in R.iter(v_body) do
-                local v_tok = _item
-                if (R.bin("==", v_tok, "(") or R.bin("==", v_tok, "[")) then
-                    v_depth = R.bin("+", v_depth, R.num("1"))
-                elseif (R.bin("==", v_tok, ")") or R.bin("==", v_tok, "]")) then
-                    v_depth = R.bin("-", v_depth, R.num("1"))
-                elseif (R.bin("==", v_tok, "|") and R.bin("==", v_depth, R.num("0"))) then
-                    v_compound = true
-                end
-            end
-            if (v_compound or R.bin("==", R.get(v_body, R.num("0")), "(")) then
-                local v_out = R.list("'", "(")
-                for _item in R.iter(v_body) do
-                    local v_tok = _item
-                    do local unused = R.call(P["push_back"], v_out, v_tok) end
-                end
-                do local unused = R.call(P["push_back"], v_out, ")") end
-                do return v_out end
-            end
-            if R.call(simp_Types__type_starts_quote, R.get(v_body, R.num("0"))) then
-                do return v_body end
-            end
-            local v_out = R.list(R.bin("+", "'", R.get(v_body, R.num("0"))))
-            local v_i = R.num("1")
-            while R.bin("<", v_i, R.call(P["len"], v_body)) do
-                do local unused = R.call(P["push_back"], v_out, R.get(v_body, v_i)) end
-                v_i = R.bin("+", v_i, R.num("1"))
-            end
-            do return v_out end
-            do return R.None end
-        end
-    end
-    error("no matching clause for type_quote_arg")
-end)
-simp_Types__type_group_end = R.fn("type_group_end", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"tokens", "open_at"},false,false) then
-            local v_tokens = R.patternArg(A,K,0, "tokens")
-            local v_open_at = R.patternArg(A,K,1, "open_at")
-            local v_depth = R.num("0")
-            local v_i = v_open_at
-            while R.bin("<", v_i, R.call(P["len"], v_tokens)) do
-                if R.bin("==", R.get(v_tokens, v_i), "(") then
-                    v_depth = R.bin("+", v_depth, R.num("1"))
-                elseif R.bin("==", R.get(v_tokens, v_i), ")") then
-                    v_depth = R.bin("-", v_depth, R.num("1"))
-                    if R.bin("==", v_depth, R.num("0")) then
-                        do return v_i end
-                    end
-                end
-                v_i = R.bin("+", v_i, R.num("1"))
-            end
-            do return R.bin("-", R.call(P["len"], v_tokens), R.num("1")) end
-            do return R.None end
-        end
-    end
-    error("no matching clause for type_group_end")
-end)
-simp_Types__expand_type_tokens = R.fn("expand_type_tokens", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"tokens", "aliases", "vars", "depth"},false,false) then
-            local v_tokens = R.patternArg(A,K,0, "tokens")
-            local v_aliases = R.patternArg(A,K,1, "aliases")
-            local v_vars = R.patternArg(A,K,2, "vars")
-            local v_depth = R.patternArg(A,K,3, "depth")
-            if (R.bin(">", v_depth, R.num("32")) or R.bin("==", R.call(P["len"], v_aliases), R.num("0"))) then
-                do return v_tokens end
-            end
-            local v_out = R.list()
-            local v_i = R.num("0")
-            while R.bin("<", v_i, R.call(P["len"], v_tokens)) do
-                local v_tok = R.get(v_tokens, v_i)
-                if ((R.bin("==", v_tok, "'") and R.bin("<", R.bin("+", v_i, R.num("1")), R.call(P["len"], v_tokens))) and R.bin("==", R.get(v_tokens, R.bin("+", v_i, R.num("1"))), "(")) then
-                    local v_end_at = R.call(simp_Types__type_group_end, v_tokens, R.bin("+", v_i, R.num("1")))
-                    local v_inner = R.call(simp_Types__type_text_slice, v_tokens, R.bin("+", v_i, R.num("2")), v_end_at)
-                    do local unused = R.call(P["push_back"], v_out, "'") end
-                    do local unused = R.call(P["push_back"], v_out, "(") end
-                    for _item in R.iter(R.call(simp_Types__expand_type_tokens, v_inner, v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
-                        local v_x = _item
-                        do local unused = R.call(P["push_back"], v_out, v_x) end
-                    end
-                    do local unused = R.call(P["push_back"], v_out, ")") end
-                    v_i = R.bin("+", v_end_at, R.num("1"))
-                elseif (R.call(simp_Types__type_starts_quote, v_tok) and R.bin(">", R.call(P["len"], v_tok), R.num("1"))) then
-                    local v_name = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_tok, R.num("2"), R.call(P["len"], v_tok))
-                    local v_alias = R.list()
-                    if (not R.call(simp_Types__in_type_list, v_vars, v_name)) then
-                        v_alias = R.call(simp_Types__find_type_alias, v_aliases, v_name)
-                    end
-                    if (R.bin(">", R.call(P["len"], v_alias), R.num("0")) and R.bin("==", R.call(P["len"], R.get(v_alias, R.num("1"))), R.num("0"))) then
-                        local v_body = R.call(simp_Types__expand_type_tokens, R.get(v_alias, R.num("2")), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))
-                        for _item in R.iter(R.call(simp_Types__type_quote_arg, v_body)) do
-                            local v_x = _item
-                            do local unused = R.call(P["push_back"], v_out, v_x) end
-                        end
-                        v_i = R.bin("+", v_i, R.num("1"))
-                    else
-                        do local unused = R.call(P["push_back"], v_out, v_tok) end
-                        v_i = R.bin("+", v_i, R.num("1"))
-                    end
-                else
-                    local v_alias = R.call(simp_Types__find_type_alias, v_aliases, v_tok)
-                    if R.bin("==", R.call(P["len"], v_alias), R.num("0")) then
-                        do local unused = R.call(P["push_back"], v_out, v_tok) end
-                        v_i = R.bin("+", v_i, R.num("1"))
-                    elseif R.bin("==", R.call(P["len"], R.get(v_alias, R.num("1"))), R.num("0")) then
-                        for _item in R.iter(R.call(simp_Types__expand_type_tokens, R.get(v_alias, R.num("2")), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
-                            local v_x = _item
-                            do local unused = R.call(P["push_back"], v_out, v_x) end
-                        end
-                        v_i = R.bin("+", v_i, R.num("1"))
-                    else
-                        local v_need_args = R.call(P["len"], R.get(v_alias, R.num("1")))
-                        local v_args = R.list()
-                        local v_j = R.bin("+", v_i, R.num("1"))
-                        while (R.bin("<", R.call(P["len"], v_args), v_need_args) and R.bin("<", v_j, R.call(P["len"], v_tokens))) do
-                            if ((R.bin("==", R.get(v_tokens, v_j), "'") and R.bin("<", R.bin("+", v_j, R.num("1")), R.call(P["len"], v_tokens))) and R.bin("==", R.get(v_tokens, R.bin("+", v_j, R.num("1"))), "(")) then
-                                local v_close_at = R.call(simp_Types__type_group_end, v_tokens, R.bin("+", v_j, R.num("1")))
-                                do local unused = R.call(P["push_back"], v_args, R.call(simp_Types__type_text_slice, v_tokens, v_j, R.bin("+", v_close_at, R.num("1")))) end
-                                v_j = R.bin("+", v_close_at, R.num("1"))
-                            else
-                                do local unused = R.call(P["push_back"], v_args, R.list(R.get(v_tokens, v_j))) end
-                                v_j = R.bin("+", v_j, R.num("1"))
-                            end
-                        end
-                        if R.bin("==", R.call(P["len"], v_args), v_need_args) then
-                            local v_body = R.list()
-                            for _item in R.iter(R.get(v_alias, R.num("2"))) do
-                                local v_b = _item
-                                local v_idx = R.call(simp_Types__alias_param_index, R.get(v_alias, R.num("1")), v_b)
-                                if R.bin(">=", v_idx, R.num("0")) then
-                                    for _item in R.iter(R.call(simp_Types__expand_type_tokens, R.get(v_args, v_idx), v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
-                                        local v_x = _item
-                                        do local unused = R.call(P["push_back"], v_body, v_x) end
-                                    end
-                                else
-                                    do local unused = R.call(P["push_back"], v_body, v_b) end
-                                end
-                            end
-                            for _item in R.iter(R.call(simp_Types__expand_type_tokens, v_body, v_aliases, v_vars, R.bin("+", v_depth, R.num("1")))) do
-                                local v_x = _item
-                                do local unused = R.call(P["push_back"], v_out, v_x) end
-                            end
-                            v_i = v_j
-                        else
-                            do local unused = R.call(P["push_back"], v_out, v_tok) end
-                            v_i = R.bin("+", v_i, R.num("1"))
-                        end
-                    end
-                end
-            end
-            do return v_out end
-            do return R.None end
-        end
-    end
-    error("no matching clause for expand_type_tokens")
-end)
-simp_Types__ts_peek = R.fn("ts_peek", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"ts"},false,false) then
-            local v_ts = R.patternArg(A,K,0, "ts")
-            local v_toks = R.get(v_ts, R.num("0"))
-            local v_p = R.get(v_ts, R.num("1"))
-            if R.bin("<", v_p, R.call(P["len"], v_toks)) then
-                do return R.get(v_toks, v_p) end
-            end
-            do return "" end
-            do return R.None end
-        end
-    end
-    error("no matching clause for ts_peek")
-end)
-simp_Types__ts_next = R.fn("ts_next", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"ts"},false,false) then
-            local v_ts = R.patternArg(A,K,0, "ts")
-            local v_tok = R.call(simp_Types__ts_peek, v_ts)
-            R.set(v_ts, R.num("1"), R.bin("+", R.get(v_ts, R.num("1")), R.num("1")))
-            do return v_tok end
-            do return R.None end
-        end
-    end
-    error("no matching clause for ts_next")
-end)
-simp_Types__parse_type_union = R.fn("parse_type_union", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"ts"},false,false) then
-            local v_ts = R.patternArg(A,K,0, "ts")
-            local v_parts = R.list(R.call(simp_Types__parse_type_from, v_ts, R.call(simp_Types__ts_next, v_ts)))
-            while R.bin("==", R.call(simp_Types__ts_peek, v_ts), "|") do
-                do local unused = R.call(simp_Types__ts_next, v_ts) end
-                do local unused = R.call(P["push_back"], v_parts, R.call(simp_Types__parse_type_from, v_ts, R.call(simp_Types__ts_next, v_ts))) end
-            end
-            if R.bin("==", R.call(P["len"], v_parts), R.num("1")) then
-                do return R.get(v_parts, R.num("0")) end
-            end
-            do return R.list("type", "|", v_parts, R.list()) end
-            do return R.None end
-        end
-    end
-    error("no matching clause for parse_type_union")
-end)
-simp_Types__parse_type_from = R.fn("parse_type_from", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"ts", "first"},false,false) then
-            local v_ts = R.patternArg(A,K,0, "ts")
-            local v_first = R.patternArg(A,K,1, "first")
-            local v_args = R.list()
-            local v_map_keys = R.list()
-            local v_unary = (((R.bin("==", v_first, "List") or R.bin("==", v_first, "Option")) or R.bin("==", v_first, "Iterable")) or R.bin("==", v_first, "Iterator"))
-            while R.call(simp_Types__type_starts_quote, R.call(simp_Types__ts_peek, v_ts)) do
-                local v_a = R.call(simp_Types__ts_next, v_ts)
-                local v_child = R.list()
-                if (R.bin("==", v_a, "'") and R.bin("==", R.call(simp_Types__ts_peek, v_ts), "(")) then
-                    do local unused = R.call(simp_Types__ts_next, v_ts) end
-                    v_child = R.call(simp_Types__parse_type_union, v_ts)
-                    if R.bin("==", R.call(simp_Types__ts_peek, v_ts), ")") then
-                        do local unused = R.call(simp_Types__ts_next, v_ts) end
-                    end
-                elseif v_unary then
-                    v_child = R.call(simp_Types__parse_type_from, v_ts, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("2"), R.call(P["len"], v_a)))
-                else
-                    v_child = R.list("type", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("2"), R.call(P["len"], v_a)), R.list(), R.list())
-                end
-                do local unused = R.call(P["push_back"], v_args, v_child) end
-                if v_unary then
-                    do break end
-                end
-            end
-            if R.bin("==", R.call(simp_Types__ts_peek, v_ts), "%") then
-                do local unused = R.call(simp_Types__ts_next, v_ts) end
-                if R.bin("==", R.call(simp_Types__ts_peek, v_ts), "{") then
-                    do local unused = R.call(simp_Types__ts_next, v_ts) end
-                end
-                while (R.bin("!=", R.call(simp_Types__ts_peek, v_ts), "}") and R.bin("!=", R.call(simp_Types__ts_peek, v_ts), "")) do
-                    do local unused = R.call(P["push_back"], v_map_keys, R.call(simp_Types__ts_next, v_ts)) end
-                    if R.bin("==", R.call(simp_Types__ts_peek, v_ts), ",") then
-                        do local unused = R.call(simp_Types__ts_next, v_ts) end
-                    end
-                end
-                if R.bin("==", R.call(simp_Types__ts_peek, v_ts), "}") then
-                    do local unused = R.call(simp_Types__ts_next, v_ts) end
-                end
-            end
-            if R.bin("==", R.call(simp_Types__ts_peek, v_ts), "?") then
-                do local unused = R.call(simp_Types__ts_next, v_ts) end
-                v_first = R.bin("+", v_first, "?")
-            end
-            do return R.list("type", v_first, v_args, v_map_keys) end
-            do return R.None end
-        end
-    end
-    error("no matching clause for parse_type_from")
-end)
-simp_Types__hex_digit = R.fn("hex_digit", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"n"},false,false) then
-            local v_n = R.patternArg(A,K,0, "n")
-            do return R.dot(R.field(R["Lua"], "string"), "sub", v_sub, "0123456789abcdef", R.bin("+", v_n, R.num("1")), R.bin("+", v_n, R.num("1"))) end
-            do return R.None end
-        end
-    end
-    error("no matching clause for hex_digit")
-end)
-simp_Types__encode_map_key = R.fn("encode_map_key", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"k"},false,false) then
-            local v_k = R.patternArg(A,K,0, "k")
-            if R.bin("!=", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_k, R.num("1"), R.num("1")), "\"") then
-                do return v_k end
-            end
-            local v_out = "s"
-            local v_i = R.num("2")
-            local v_last = R.bin("-", R.call(P["len"], v_k), R.num("1"))
-            while R.bin("<=", v_i, v_last) do
-                local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_k, v_i)
-                if (R.bin("==", v_c, R.num("92")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_last)) then
-                    v_i = R.bin("+", v_i, R.num("1"))
-                    v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_k, v_i)
-                    if R.bin("==", v_c, R.num("110")) then
-                        v_c = R.num("10")
-                    elseif R.bin("==", v_c, R.num("116")) then
-                        v_c = R.num("9")
-                    elseif R.bin("==", v_c, R.num("114")) then
-                        v_c = R.num("13")
-                    end
-                end
-                local v_hi = R.num("0")
-                local v_lo = v_c
-                while R.bin(">=", v_lo, R.num("16")) do
-                    v_lo = R.bin("-", v_lo, R.num("16"))
-                    v_hi = R.bin("+", v_hi, R.num("1"))
-                end
-                v_out = R.bin("+", R.bin("+", v_out, R.call(simp_Types__hex_digit, v_hi)), R.call(simp_Types__hex_digit, v_lo))
-                v_i = R.bin("+", v_i, R.num("1"))
-            end
-            do return v_out end
-            do return R.None end
-        end
-    end
-    error("no matching clause for encode_map_key")
-end)
-simp_Types__encode_type_node = R.fn("encode_type_node", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"node", "vars", "is_arg"},false,false) then
-            local v_node = R.patternArg(A,K,0, "node")
-            local v_vars = R.patternArg(A,K,1, "vars")
-            local v_is_arg = R.patternArg(A,K,2, "is_arg")
-            local v_name = R.get(v_node, R.num("1"))
-            if (v_is_arg and R.call(simp_Types__in_type_list, v_vars, R.bin("+", "'", v_name))) then
-                do return R.bin("+", "'", v_name) end
-            end
-            local v_args = R.get(v_node, R.num("2"))
-            local v_map_keys = R.get(v_node, R.num("3"))
-            if R.bin(">", R.call(P["len"], v_map_keys), R.num("0")) then
-                local v_parts = R.list()
-                for _item in R.iter(v_map_keys) do
-                    local v_k = _item
-                    do local unused = R.call(P["push_back"], v_parts, R.call(simp_Types__encode_map_key, v_k)) end
-                end
-                do return R.bin("+", R.bin("+", R.bin("+", v_name, "%{"), R.call(P["join"], v_parts, ",")), "}") end
-            end
-            if R.bin("==", R.call(P["len"], v_args), R.num("0")) then
-                do return v_name end
-            end
-            local v_parts = R.list()
-            for _item in R.iter(v_args) do
-                local v_child = _item
-                do local unused = R.call(P["push_back"], v_parts, R.call(simp_Types__encode_type_node, v_child, v_vars, true)) end
-            end
-            if R.bin("==", v_name, "|") then
-                do return R.call(P["join"], v_parts, "|") end
-            end
-            do return R.bin("+", R.bin("+", R.bin("+", v_name, "["), R.call(P["join"], v_parts, ",")), "]") end
-            do return R.None end
-        end
-    end
-    error("no matching clause for encode_type_node")
-end)
-simp_Types__type_tokens = R.fn("type_tokens", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
-            local v_tokens = R.patternArg(A,K,0, "tokens")
-            local v_aliases = R.patternArg(A,K,1, "aliases")
-            local v_vars = R.patternArg(A,K,2, "vars")
-            local v_norm = R.call(simp_Types__normalize_type_tokens, v_tokens)
-            do return R.call(simp_Types__expand_type_tokens, v_norm, v_aliases, v_vars, R.num("0")) end
-            do return R.None end
-        end
-    end
-    error("no matching clause for type_tokens")
-end)
-simp_Types__type_encode = R.fn("type_encode", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
-            local v_tokens = R.patternArg(A,K,0, "tokens")
-            local v_aliases = R.patternArg(A,K,1, "aliases")
-            local v_vars = R.patternArg(A,K,2, "vars")
-            local v_expanded = R.call(simp_Types__type_tokens, v_tokens, v_aliases, v_vars)
-            if R.bin("==", R.call(P["len"], v_expanded), R.num("0")) then
-                do return "" end
-            end
-            local v_ts = R.list(v_expanded, R.num("0"))
-            local v_node = R.call(simp_Types__parse_type_union, v_ts)
-            do return R.call(simp_Types__encode_type_node, v_node, v_vars, false) end
-            do return R.None end
-        end
-    end
-    error("no matching clause for type_encode")
-end)
-simp_Types__type_display = R.fn("type_display", function(...) local A,K=R.args(...)
-    do
-        local G={}
-        if R.patternArgs(A,K,{"tokens", "aliases", "vars"},false,false) then
-            local v_tokens = R.patternArg(A,K,0, "tokens")
-            local v_aliases = R.patternArg(A,K,1, "aliases")
-            local v_vars = R.patternArg(A,K,2, "vars")
-            local v_expanded = R.call(simp_Types__type_tokens, v_tokens, v_aliases, v_vars)
-            do return R.call(P["join"], v_expanded, "") end
-            do return R.None end
-        end
-    end
-    error("no matching clause for type_display")
-end)
-simp_Runtime__runtime_bundle = R.fn("runtime_bundle", function(...) local A,K=R.args(...)
+    _mod4["gen_program"] = _fn134
+end
+do
+    _mod5 = {__module=true}
+    local _fn135
+_fn135 = R.fn("runtime_bundle", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
@@ -5764,24 +6461,613 @@ simp_Runtime__runtime_bundle = R.fn("runtime_bundle", function(...) local A,K=R.
     end
     error("no matching clause for runtime_bundle")
 end)
+    _mod5["runtime_bundle"] = _fn135
+end
+do
+    _mod6 = {__module=true}
+    local _fn136
+    local _fn137
+    local _fn138
+    local _fn139
+    local _fn140
+    local _fn141
+    local _fn142
+    local _fn143
+    local _fn144
+    local _fn145
+    local _fn146
+    local _fn147
+    local _fn148
+    local _fn149
+    local _fn150
+_fn136 = R.fn("proj_starts_with", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s", "prefix"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            local v_prefix = R.patternArg(A,K,1, "prefix")
+            do return (R.bin(">=", R.call(P["len"], v_s), R.call(P["len"], v_prefix)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_s, R.num("1"), R.call(P["len"], v_prefix)), v_prefix)) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_starts_with")
+end)
+    _mod6["proj_starts_with"] = _fn136
+_fn137 = R.fn("proj_trim", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            local v_a = R.num("1")
+            local v_b = R.call(P["len"], v_s)
+            while (R.bin("<=", v_a, v_b) and ((R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_a), R.num("32")) or R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_a), R.num("9"))) or R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_a), R.num("13")))) do
+                v_a = R.bin("+", v_a, R.num("1"))
+            end
+            while (R.bin(">=", v_b, v_a) and ((R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_b), R.num("32")) or R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_b), R.num("9"))) or R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_b), R.num("13")))) do
+                v_b = R.bin("-", v_b, R.num("1"))
+            end
+            if R.bin("<", v_b, v_a) then
+                do return "" end
+            end
+            do return R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_s, v_a, v_b) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_trim")
+end)
+    _mod6["proj_trim"] = _fn137
+_fn138 = R.fn("proj_split_lines", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"src"},false,false) then
+            local v_src = R.patternArg(A,K,0, "src")
+            local v_lines = R.list()
+            local v_start = R.num("1")
+            local v_i = R.num("1")
+            local v_n = R.call(P["len"], v_src)
+            while R.bin("<=", v_i, v_n) do
+                local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, v_i)
+                if (R.bin("==", v_c, R.num("10")) or R.bin("==", v_c, R.num("13"))) then
+                    do local unused = R.call(P["push_back"], v_lines, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_start, R.bin("-", v_i, R.num("1")))) end
+                    if ((R.bin("==", v_c, R.num("13")) and R.bin("<=", R.bin("+", v_i, R.num("1")), v_n)) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_src, R.bin("+", v_i, R.num("1"))), R.num("10"))) then
+                        v_i = R.bin("+", v_i, R.num("1"))
+                    end
+                    v_start = R.bin("+", v_i, R.num("1"))
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            if R.bin("<=", v_start, v_n) then
+                do local unused = R.call(P["push_back"], v_lines, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_src, v_start, v_n)) end
+            end
+            do return v_lines end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_split_lines")
+end)
+    _mod6["proj_split_lines"] = _fn138
+_fn139 = R.fn("proj_find_byte", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s", "target", "from"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            local v_target = R.patternArg(A,K,1, "target")
+            local v_from = R.patternArg(A,K,2, "from")
+            local v_i = v_from
+            local v_n = R.call(P["len"], v_s)
+            while R.bin("<=", v_i, v_n) do
+                if R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_i), v_target) then
+                    do return v_i end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return R.neg(R.num("1")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_find_byte")
+end)
+    _mod6["proj_find_byte"] = _fn139
+_fn140 = R.fn("proj_find_sub", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s", "needle"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            local v_needle = R.patternArg(A,K,1, "needle")
+            local v_n = R.call(P["len"], v_s)
+            local v_m = R.call(P["len"], v_needle)
+            if R.bin("==", v_m, R.num("0")) then
+                do return R.num("1") end
+            end
+            local v_i = R.num("1")
+            while R.bin("<=", R.bin("-", R.bin("+", v_i, v_m), R.num("1")), v_n) do
+                if R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_s, v_i, R.bin("-", R.bin("+", v_i, v_m), R.num("1"))), v_needle) then
+                    do return v_i end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return R.neg(R.num("1")) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_find_sub")
+end)
+    _mod6["proj_find_sub"] = _fn140
+_fn141 = R.fn("proj_quoted", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            local v_open_at = R.call(_fn139, v_s, R.num("34"), R.num("1"))
+            if R.bin("<", v_open_at, R.num("0")) then
+                do return "" end
+            end
+            local v_close_at = R.call(_fn139, v_s, R.num("34"), R.bin("+", v_open_at, R.num("1")))
+            if R.bin("<", v_close_at, R.num("0")) then
+                do return "" end
+            end
+            do return R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_s, R.bin("+", v_open_at, R.num("1")), R.bin("-", v_close_at, R.num("1"))) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_quoted")
+end)
+    _mod6["proj_quoted"] = _fn141
+_fn142 = R.fn("proj_all_quoted", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            local v_out = R.list()
+            local v_i = R.num("1")
+            local v_n = R.call(P["len"], v_s)
+            while R.bin("<=", v_i, v_n) do
+                if R.bin("==", R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_i), R.num("34")) then
+                    local v_close_at = R.call(_fn139, v_s, R.num("34"), R.bin("+", v_i, R.num("1")))
+                    if R.bin("<", v_close_at, R.num("0")) then
+                        do return v_out end
+                    end
+                    do local unused = R.call(P["push_back"], v_out, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_s, R.bin("+", v_i, R.num("1")), R.bin("-", v_close_at, R.num("1")))) end
+                    v_i = R.bin("+", v_close_at, R.num("1"))
+                else
+                    v_i = R.bin("+", v_i, R.num("1"))
+                end
+            end
+            do return v_out end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_all_quoted")
+end)
+    _mod6["proj_all_quoted"] = _fn142
+_fn143 = R.fn("proj_attr", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"rest", "key"},false,false) then
+            local v_rest = R.patternArg(A,K,0, "rest")
+            local v_key = R.patternArg(A,K,1, "key")
+            local v_pos = R.call(_fn140, v_rest, v_key)
+            if R.bin("<", v_pos, R.num("0")) then
+                do return "" end
+            end
+            local v_tail = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_rest, R.bin("+", v_pos, R.call(P["len"], v_key)), R.call(P["len"], v_rest))
+            local v_eq = R.call(_fn139, v_tail, R.num("61"), R.num("1"))
+            if R.bin("<", v_eq, R.num("0")) then
+                do return "" end
+            end
+            do return R.call(_fn141, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_tail, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_tail))) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for proj_attr")
+end)
+    _mod6["proj_attr"] = _fn143
+_fn144 = R.fn("parse_manifest", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"src"},false,false) then
+            local v_src = R.patternArg(A,K,0, "src")
+            local v_module_name = ""
+            local v_deps = R.list()
+            local v_replaces = R.list()
+            local v_members = R.list()
+            local v_section = ""
+            for _item in R.iter(R.call(_fn138, v_src)) do
+                local v_raw = _item
+                local v_line = R.call(_fn137, v_raw)
+                if R.bin("==", R.call(P["len"], v_line), R.num("0")) then
+                    do local unused = R.None end
+                elseif R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.num("1")), "#") then
+                    do local unused = R.None end
+                elseif R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.num("1")), "[") then
+                    local v_close_at = R.call(_fn139, v_line, R.num("93"), R.num("2"))
+                    if R.bin(">", v_close_at, R.num("0")) then
+                        v_section = R.call(_fn137, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("2"), R.bin("-", v_close_at, R.num("1"))))
+                    end
+                elseif R.call(_fn136, v_line, "module") then
+                    local v_eq = R.call(_fn139, v_line, R.num("61"), R.num("1"))
+                    if R.bin(">", v_eq, R.num("0")) then
+                        v_module_name = R.call(_fn141, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))
+                    end
+                elseif R.bin("==", v_section, "dependencies") then
+                    local v_eq = R.call(_fn139, v_line, R.num("61"), R.num("1"))
+                    if R.bin(">", v_eq, R.num("0")) then
+                        local v_alias = R.call(_fn137, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.bin("-", v_eq, R.num("1"))))
+                        local v_rest = R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line))
+                        do local unused = R.call(P["push_back"], v_deps, R.list(v_alias, R.call(_fn143, v_rest, "git"), R.call(_fn143, v_rest, "version"), R.call(_fn143, v_rest, "kind"), R.call(_fn143, v_rest, "entry"))) end
+                    end
+                elseif R.bin("==", v_section, "replace") then
+                    local v_eq = R.call(_fn139, v_line, R.num("61"), R.num("1"))
+                    if R.bin(">", v_eq, R.num("0")) then
+                        local v_repo = R.call(_fn141, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.num("1"), R.bin("-", v_eq, R.num("1"))))
+                        local v_local_path = R.call(_fn141, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))
+                        do local unused = R.call(P["push_back"], v_replaces, R.list(v_repo, v_local_path)) end
+                    end
+                elseif R.bin("==", v_section, "workspace") then
+                    if R.call(_fn136, v_line, "members") then
+                        local v_eq = R.call(_fn139, v_line, R.num("61"), R.num("1"))
+                        if R.bin(">", v_eq, R.num("0")) then
+                            for _item in R.iter(R.call(_fn142, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_line, R.bin("+", v_eq, R.num("1")), R.call(P["len"], v_line)))) do
+                                local v_member = _item
+                                do local unused = R.call(P["push_back"], v_members, v_member) end
+                            end
+                        end
+                    end
+                end
+            end
+            do return R.list(v_module_name, v_deps, v_replaces, v_members) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for parse_manifest")
+end)
+    _mod6["parse_manifest"] = _fn144
+_fn145 = R.fn("project_manifest", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_res = R.call(P["read_file"], R.bin("+", v_root, "/simp.toml"))
+            if R.call(P["is_err"], v_res) then
+                do return R.list() end
+            end
+            do return R.call(_fn144, R.call(P["unwrap"], v_res)) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_manifest")
+end)
+    _mod6["project_manifest"] = _fn145
+_fn146 = R.fn("project_is_dir", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"path"},false,false) then
+            local v_path = R.patternArg(A,K,0, "path")
+            do return (not R.call(P["is_err"], R.call(P["read_file"], R.bin("+", v_path, "/simp.toml")))) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_is_dir")
+end)
+    _mod6["project_is_dir"] = _fn146
+_fn147 = R.fn("project_entry_source", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_main_res = R.call(P["read_file"], R.bin("+", v_root, "/src/main.simp"))
+            local v_lib_res = R.call(P["read_file"], R.bin("+", v_root, "/src/lib.simp"))
+            if (not R.call(P["is_err"], v_main_res)) then
+                if (not R.call(P["is_err"], v_lib_res)) then
+                    do return R.bin("+", R.bin("+", R.call(P["unwrap"], v_lib_res), "\n"), R.call(P["unwrap"], v_main_res)) end
+                end
+                do return R.call(P["unwrap"], v_main_res) end
+            end
+            if (not R.call(P["is_err"], v_lib_res)) then
+                do return R.call(P["unwrap"], v_lib_res) end
+            end
+            do local unused = R.call(R.field(_mod1, "fail"), "project has neither src/main.simp nor src/lib.simp") end
+            do return "" end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_entry_source")
+end)
+    _mod6["project_entry_source"] = _fn147
+_fn148 = R.fn("project_lookup_local", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"local_dirs", "repo"},false,false) then
+            local v_local_dirs = R.patternArg(A,K,0, "local_dirs")
+            local v_repo = R.patternArg(A,K,1, "repo")
+            local v_i = R.bin("-", R.call(P["len"], v_local_dirs), R.num("1"))
+            while R.bin(">=", v_i, R.num("0")) do
+                if R.bin("==", R.get(R.get(v_local_dirs, v_i), R.num("0")), v_repo) then
+                    do return R.get(R.get(v_local_dirs, v_i), R.num("1")) end
+                end
+                v_i = R.bin("-", v_i, R.num("1"))
+            end
+            do return "" end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_lookup_local")
+end)
+    _mod6["project_lookup_local"] = _fn148
+_fn149 = R.fn("project_parse_units", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"src", "dir", "ctx"},false,false) then
+            local v_src = R.patternArg(A,K,0, "src")
+            local v_dir = R.patternArg(A,K,1, "dir")
+            local v_ctx = R.patternArg(A,K,2, "ctx")
+            local v_toks = R.call(R.field(_mod0, "lex"), v_src)
+            local v_ps = R.list(v_toks, R.num("0"), false, R.list())
+            local v_stmts = R.call(R.field(_mod1, "parse_program"), v_ps)
+            do local unused = R.call(R.field(_mod2, "resolve_uses"), v_stmts, v_dir, v_ctx) end
+            do return v_stmts end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_parse_units")
+end)
+    _mod6["project_parse_units"] = _fn149
+_fn150 = R.fn("project_load_packages", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "manifest", "ctx"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_manifest = R.patternArg(A,K,1, "manifest")
+            local v_ctx = R.patternArg(A,K,2, "ctx")
+            local v_local_dirs = R.list()
+            for _item in R.iter(R.get(v_manifest, R.num("3"))) do
+                local v_member = _item
+                local v_mdir = R.bin("+", R.bin("+", v_root, "/"), v_member)
+                local v_mm = R.call(_fn145, v_mdir)
+                if (R.bin(">", R.call(P["len"], v_mm), R.num("0")) and R.bin("!=", R.get(v_mm, R.num("0")), "")) then
+                    do local unused = R.call(P["push_back"], v_local_dirs, R.list(R.get(v_mm, R.num("0")), v_mdir)) end
+                end
+            end
+            for _item in R.iter(R.get(v_manifest, R.num("2"))) do
+                local v_pair = _item
+                do local unused = R.call(P["push_back"], v_local_dirs, R.list(R.get(v_pair, R.num("0")), R.bin("+", R.bin("+", v_root, "/"), R.get(v_pair, R.num("1"))))) end
+            end
+            local v_pkg_units = R.list()
+            for _item in R.iter(R.get(v_manifest, R.num("1"))) do
+                local v_dep = _item
+                local v_alias = R.get(v_dep, R.num("0"))
+                local v_repo = R.get(v_dep, R.num("1"))
+                local v_kind = R.get(v_dep, R.num("3"))
+                if (R.bin("==", v_kind, "lua") or R.bin("==", v_kind, "c")) then
+                    do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", R.bin("+", "dependency ", v_alias), " requires foreign build support")) end
+                end
+                local v_dir = R.call(_fn148, v_local_dirs, v_repo)
+                if R.bin("==", v_dir, "") then
+                    do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", R.bin("+", "dependency ", v_repo), " is not available locally")) end
+                end
+                local v_lib_res = R.call(P["read_file"], R.bin("+", v_dir, "/src/lib.simp"))
+                if R.call(P["is_err"], v_lib_res) then
+                    do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", R.bin("+", "missing package source ", v_dir), "/src/lib.simp")) end
+                end
+                do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("14")), v_alias) end
+                do local unused = R.call(P["push_back"], v_pkg_units, R.list(v_alias, R.bin("+", v_dir, "/src"), R.call(P["unwrap"], v_lib_res))) end
+            end
+            for _item in R.iter(v_pkg_units) do
+                local v_pkg = _item
+                local v_stmts = R.call(_fn149, R.get(v_pkg, R.num("2")), R.get(v_pkg, R.num("1")), v_ctx)
+                do local unused = R.call(P["push_back"], R.get(v_ctx, R.num("3")), R.list(R.get(v_pkg, R.num("0")), v_stmts)) end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for project_load_packages")
+end)
+    _mod6["project_load_packages"] = _fn150
+end
+simp_new_ctx = R.fn("new_ctx", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{},false,false) then
+            do return R.list(R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(R.num("0")), R.list(), R.list(), R.list()) end
+            do return R.None end
+        end
+    end
+    error("no matching clause for new_ctx")
+end)
+simp_compile_file = R.fn("compile_file", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"input", "output"},false,false) then
+            local v_input = R.patternArg(A,K,0, "input")
+            local v_output = R.patternArg(A,K,1, "output")
+            local v_res = R.call(P["read_file"], v_input)
+            if R.call(P["is_err"], v_res) then
+                do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", R.bin("+", R.bin("+", "cannot read ", v_input), ": "), R.call(R["str"], R.call(P["unwrap_err"], v_res)))) end
+            end
+            local v_src = R.call(P["unwrap"], v_res)
+            local v_toks = R.call(R.field(_mod0, "lex"), v_src)
+            local v_ps = R.list(v_toks, R.num("0"), false, R.list())
+            local v_stmts = R.call(R.field(_mod1, "parse_program"), v_ps)
+            local v_ctx = R.call(simp_new_ctx)
+            do local unused = R.call(R.field(_mod2, "resolve_uses"), v_stmts, R.call(P["path_dirname"], v_input), v_ctx) end
+            local v_code = R.call(R.field(_mod4, "gen_program"), v_stmts, v_ctx)
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], v_output, R.bin("+", R.bin("+", R.bin("+", R.call(R.field(_mod5, "runtime_bundle")), "\n"), v_code), "\n"))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for compile_file")
+end)
+simp_compile_project = R.fn("compile_project", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"root", "output"},false,false) then
+            local v_root = R.patternArg(A,K,0, "root")
+            local v_output = R.patternArg(A,K,1, "output")
+            local v_manifest = R.call(R.field(_mod6, "project_manifest"), v_root)
+            if R.bin("==", R.call(P["len"], v_manifest), R.num("0")) then
+                do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", "not a Simp project: ", v_root)) end
+            end
+            local v_src = R.call(R.field(_mod6, "project_entry_source"), v_root)
+            local v_toks = R.call(R.field(_mod0, "lex"), v_src)
+            local v_ps = R.list(v_toks, R.num("0"), false, R.list())
+            local v_stmts = R.call(R.field(_mod1, "parse_program"), v_ps)
+            local v_ctx = R.call(simp_new_ctx)
+            do local unused = R.call(R.field(_mod6, "project_load_packages"), v_root, v_manifest, v_ctx) end
+            do local unused = R.call(R.field(_mod2, "resolve_uses"), v_stmts, R.bin("+", v_root, "/src"), v_ctx) end
+            local v_code = R.call(R.field(_mod4, "gen_program"), v_stmts, v_ctx)
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], v_output, R.bin("+", R.bin("+", R.bin("+", R.call(R.field(_mod5, "runtime_bundle")), "\n"), v_code), "\n"))) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for compile_project")
+end)
+simp_compile_input = R.fn("compile_input", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"input", "output"},false,false) then
+            local v_input = R.patternArg(A,K,0, "input")
+            local v_output = R.patternArg(A,K,1, "output")
+            if R.call(R.field(_mod6, "project_is_dir"), v_input) then
+                do local unused = R.call(simp_compile_project, v_input, v_output) end
+            else
+                do local unused = R.call(simp_compile_file, v_input, v_output) end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for compile_input")
+end)
+simp_output_name = R.fn("output_name", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"input"},false,false) then
+            local v_input = R.patternArg(A,K,0, "input")
+            if (R.bin(">=", R.call(P["len"], v_input), R.num("5")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_input, R.bin("-", R.call(P["len"], v_input), R.num("4")), R.call(P["len"], v_input)), ".simp")) then
+                do return R.bin("+", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_input, R.num("1"), R.bin("-", R.call(P["len"], v_input), R.num("5"))), ".lua") end
+            end
+            if R.call(R.field(_mod6, "project_is_dir"), v_input) then
+                do return R.bin("+", v_input, "/main.lua") end
+            end
+            do return R.bin("+", v_input, ".lua") end
+            do return R.None end
+        end
+    end
+    error("no matching clause for output_name")
+end)
+simp_check_input = R.fn("check_input", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"input"},false,false) then
+            local v_input = R.patternArg(A,K,0, "input")
+            if R.call(R.field(_mod6, "project_is_dir"), v_input) then
+                local v_manifest = R.call(R.field(_mod6, "project_manifest"), v_input)
+                local v_src = R.call(R.field(_mod6, "project_entry_source"), v_input)
+                local v_toks = R.call(R.field(_mod0, "lex"), v_src)
+                local v_ps = R.list(v_toks, R.num("0"), false, R.list())
+                local v_stmts = R.call(R.field(_mod1, "parse_program"), v_ps)
+                local v_ctx = R.call(simp_new_ctx)
+                do local unused = R.call(R.field(_mod6, "project_load_packages"), v_input, v_manifest, v_ctx) end
+                do local unused = R.call(R.field(_mod2, "resolve_uses"), v_stmts, R.bin("+", v_input, "/src"), v_ctx) end
+                do local unused = R.call(R.field(_mod4, "gen_program"), v_stmts, v_ctx) end
+            else
+                local v_res = R.call(P["read_file"], v_input)
+                if R.call(P["is_err"], v_res) then
+                    do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", R.bin("+", R.bin("+", "cannot read ", v_input), ": "), R.call(R["str"], R.call(P["unwrap_err"], v_res)))) end
+                end
+                local v_toks = R.call(R.field(_mod0, "lex"), R.call(P["unwrap"], v_res))
+                local v_ps = R.list(v_toks, R.num("0"), false, R.list())
+                local v_stmts = R.call(R.field(_mod1, "parse_program"), v_ps)
+                local v_ctx = R.call(simp_new_ctx)
+                do local unused = R.call(R.field(_mod2, "resolve_uses"), v_stmts, R.call(P["path_dirname"], v_input), v_ctx) end
+                do local unused = R.call(R.field(_mod4, "gen_program"), v_stmts, v_ctx) end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for check_input")
+end)
+simp_run_build_cli = R.fn("run_build_cli", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"args"},false,false) then
+            local v_args = R.patternArg(A,K,0, "args")
+            local v_output = ""
+            local v_positional = R.list()
+            local v_i = R.num("0")
+            while R.bin("<", v_i, R.call(P["len"], v_args)) do
+                local v_a = R.get(v_args, v_i)
+                if (R.bin("==", v_a, "-o") or R.bin("==", v_a, "--output")) then
+                    if R.bin(">=", R.bin("+", v_i, R.num("1")), R.call(P["len"], v_args)) then
+                        do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", "missing output path after ", v_a)) end
+                    end
+                    v_output = R.get(v_args, R.bin("+", v_i, R.num("1")))
+                    v_i = R.bin("+", v_i, R.num("2"))
+                elseif (R.bin("==", v_a, "--bundle") or R.bin("==", v_a, "--locked")) then
+                    v_i = R.bin("+", v_i, R.num("1"))
+                elseif (R.bin(">", R.call(P["len"], v_a), R.num("1")) and R.bin("==", R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_a, R.num("1"), R.num("2")), "--")) then
+                    v_i = R.bin("+", v_i, R.num("1"))
+                else
+                    do local unused = R.call(P["push_back"], v_positional, v_a) end
+                    v_i = R.bin("+", v_i, R.num("1"))
+                end
+            end
+            local v_input = "."
+            if R.bin(">", R.call(P["len"], v_positional), R.num("1")) then
+                do local unused = R.call(R.field(_mod1, "fail"), "usage: simpc build [--bundle] [-o OUTPUT] [INPUT]") end
+            end
+            if R.bin("==", R.call(P["len"], v_positional), R.num("1")) then
+                v_input = R.get(v_positional, R.num("0"))
+            end
+            if R.bin("==", v_output, "") then
+                v_output = R.call(simp_output_name, v_input)
+            end
+            do local unused = R.call(simp_compile_input, v_input, v_output) end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for run_build_cli")
+end)
 simp_main = R.fn("main", function(...) local A,K=R.args(...)
     do
         local G={}
         if R.patternArgs(A,K,{},false,false) then
             local v_args = R.call(P["cli_args"])
+            if R.bin("==", R.call(P["len"], v_args), R.num("0")) then
+                do local unused = R.call(R["print"], "usage: simpc INPUT.simp OUTPUT.lua | simpc build [-o OUTPUT] [INPUT] | simpc check [INPUT]") end
+                do local unused = R.call(P["exit"], R.num("1")) end
+                do return R.None end
+            end
+            if R.bin("==", R.get(v_args, R.num("0")), "build") then
+                do local unused = R.call(simp_run_build_cli, R.dot(v_args, "slice", P["slice"], R.num("1"), R.call(P["len"], v_args))) end
+                do return R.None end
+            end
+            if R.bin("==", R.get(v_args, R.num("0")), "check") then
+                local v_input = "."
+                if R.bin(">", R.call(P["len"], v_args), R.num("1")) then
+                    v_input = R.get(v_args, R.num("1"))
+                end
+                do local unused = R.call(simp_check_input, v_input) end
+                do return R.None end
+            end
+            if R.bin("==", R.get(v_args, R.num("0")), "-o") then
+                if R.bin("<", R.call(P["len"], v_args), R.num("3")) then
+                    do local unused = R.call(R.field(_mod1, "fail"), "usage: simpc -o OUTPUT INPUT") end
+                end
+                do local unused = R.call(simp_compile_input, R.get(v_args, R.num("2")), R.get(v_args, R.num("1"))) end
+                do return R.None end
+            end
             if R.bin("<", R.call(P["len"], v_args), R.num("2")) then
                 do local unused = R.call(R["print"], "usage: simpc INPUT.simp OUTPUT.lua") end
                 do local unused = R.call(P["exit"], R.num("1")) end
                 do return R.None end
             end
-            local v_src = R.call(P["unwrap"], R.call(P["read_file"], R.get(v_args, R.num("0"))))
-            local v_toks = R.call(simp_Lexer__lex, v_src)
-            local v_ps = R.list(v_toks, R.num("0"), false, R.list())
-            local v_stmts = R.call(simp_Parser__parse_program, v_ps)
-            local v_ctx = R.list(R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list(), R.list())
-            do local unused = R.call(simp_Modules__resolve_uses, v_stmts, R.call(P["path_dirname"], R.get(v_args, R.num("0"))), v_ctx) end
-            local v_code = R.call(simp_Codegen__gen_program, v_stmts, v_ctx)
-            do local unused = R.call(P["unwrap"], R.call(P["write_file"], R.get(v_args, R.num("1")), R.bin("+", R.bin("+", R.bin("+", R.call(simp_Runtime__runtime_bundle), "\n"), v_code), "\n"))) end
+            do local unused = R.call(simp_compile_input, R.get(v_args, R.num("0")), R.get(v_args, R.num("1"))) end
             do return R.None end
             do return R.None end
         end

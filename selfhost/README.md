@@ -11,7 +11,8 @@ selfhost/
     Parser.simp     递归下降 / Pratt 解析器
     Codegen.simp    Lua 代码生成、模式匹配和默认参数包装
     Types.simp      类型标注规范化、别名展开与运行期类型描述编码
-    Modules.simp    use 模块解析与加载
+    Modules.simp    use 模块依赖解析与加载
+    Project.simp    项目清单、工作区与本地依赖解析
     Runtime.simp    内嵌 Lua 运行时和 Prelude
 ```
 
@@ -35,9 +36,19 @@ luajit bootstrap/simpc_stage2.lua selfhost/src/main.simp bootstrap/simpc_stage3.
 # 4. 验证固定点
 cmp bootstrap/simpc_stage2.lua bootstrap/simpc_stage3.lua
 
+# 项目模式构建与检查
+luajit bootstrap/simpc_stage2.lua build --bundle -o /tmp/selfhost.lua selfhost
+luajit bootstrap/simpc_stage2.lua check selfhost
+
 # 或一键执行全部验证
 ./selfhost/verify.sh
 ```
+
+自举 CLI 支持：
+
+- `simpc INPUT.simp OUTPUT.lua`：单文件/同目录模块编译
+- `simpc build [--bundle] [-o OUTPUT] [项目目录|文件]`：项目或文件编译；支持 `simp.toml`、`src/main.simp`、`src/lib.simp`、`[workspace]`、`[replace]` 和本地工作表包
+- `simpc check [项目目录|文件]`：解析模块并生成代码以验证基础错误
 
 `selfhost/runtime.lua` 是 Go 版 `compiler.WithRuntime("", "")` 生成的引导运行时包，已通过 `selfhost/gen_runtime_bundle.py` 内嵌到 `selfhost/src/Runtime.simp` 的 `runtime_bundle()` 函数中，因此生成的 `simpc.lua` 可脱离仓库路径独立运行。
 

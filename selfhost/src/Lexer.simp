@@ -82,6 +82,12 @@ fun scan_one(st)=
             j = j + 1
         st[1] = j + 2
         return None
+    if c == 40 and i + 1 <= n and Lua.string.byte(src, i + 1) == 42:
+        j := i + 2
+        while j + 1 <= n and not (Lua.string.byte(src, j) == 42 and Lua.string.byte(src, j + 1) == 41):
+            j = j + 1
+        st[1] = j + 2
+        return None
     if c == 34:
         j := i + 1
         while j <= n:
@@ -128,6 +134,13 @@ fun scan_one(st)=
         while j <= n and (is_letter(Lua.string.byte(src, j)) or is_digit(Lua.string.byte(src, j))):
             j = j + 1
         push_back(st[5], ["atom", Lua.string.sub(src, i, j - 1)])
+        st[1] = j
+        return None
+    if c == 36 and i + 1 <= n and is_letter(Lua.string.byte(src, i + 1)):
+        j := i + 1
+        while j <= n and (is_letter(Lua.string.byte(src, j)) or is_digit(Lua.string.byte(src, j))):
+            j = j + 1
+        push_back(st[5], ["name", Lua.string.sub(src, i, j - 1)])
         st[1] = j
         return None
     if is_letter(c):
