@@ -1,6 +1,6 @@
 // Project manifest parsing and workspace/dependency resolution for simpc.
-use Lexer.{lex, set_lex_file}
-use Parser.{parse_program, fail, set_source_file}
+use Frontend.parse_source
+use Parser.fail
 use Modules.resolve_uses
 
 fun proj_starts_with(s, prefix)=
@@ -448,11 +448,7 @@ fun project_lookup_local(local_dirs, repo)=
     return ""
 
 fun project_parse_units(src, dir, ctx)=
-    set_lex_file(dir + "/lib.simp")
-    set_source_file(dir + "/lib.simp")
-    toks := lex(src)
-    ps := [toks, 0, false, []]
-    stmts := parse_program(ps)
+    stmts := parse_source(src, dir + "/lib.simp")
     resolve_uses(stmts, dir, ctx)
     return stmts
 

@@ -144,8 +144,6 @@ fun collect_stmt_locals(stmts, out)=
         elif tag == "labeled":
             collect_stmt_locals(st[2], out)
         elif tag == "assign":
-            if st[1][0] == "var":
-                add_local_name(out, st[1][1])
             collect_expr_locals(st[2], out)
         elif tag == "expr":
             collect_expr_locals(st[1], out)
@@ -187,8 +185,6 @@ fun collect_actor_stmt_locals(stmts, states, out)=
         elif tag == "labeled":
             collect_actor_stmt_locals(st[2], states, out)
         elif tag == "assign":
-            if st[1][0] == "var" and not in_list(states, st[1][1]):
-                add_local_name(out, st[1][1])
             collect_expr_locals(st[2], out)
         elif tag == "expr":
             collect_expr_locals(st[1], out)
@@ -272,6 +268,23 @@ fun ctx_exports(ctx)=
         return ctx[17]
     return {}
 
+fun ctx_top_names(ctx)=
+    if len(ctx) > 18:
+        return ctx[18]
+    return []
+
+fun ctx_top_bind(ctx)=
+    if len(ctx) > 19:
+        return ctx[19]
+    return false
+
+fun is_var_shadow(ctx, name)=
+    if len(ctx) > 5 and in_list(ctx[5], name):
+        return true
+    if in_list(ctx_top_names(ctx), name):
+        return true
+    return false
+
 fun child_ctx(ctx, extra)=
     names := copy_list(ctx_extra(ctx, 5))
     for n in extra:
@@ -280,7 +293,7 @@ fun child_ctx(ctx, extra)=
     states := []
     if len(ctx_extra(ctx, 16)) > 0:
         states = copy_list(ctx_extra(ctx, 16))
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12)), copy_list(ctx_extra(ctx, 13)), copy_list(ctx_extra(ctx, 14)), copy_list(ctx_extra(ctx, 15)), states, ctx_exports(ctx)]
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12)), copy_list(ctx_extra(ctx, 13)), copy_list(ctx_extra(ctx, 14)), copy_list(ctx_extra(ctx, 15)), states, ctx_exports(ctx), copy_list(ctx_top_names(ctx)), false]
 
 fun child_label_ctx(ctx, label)=
     labels := copy_list(ctx_extra(ctx, 6))
@@ -289,7 +302,7 @@ fun child_label_ctx(ctx, label)=
     states := []
     if len(ctx_extra(ctx, 16)) > 0:
         states = copy_list(ctx_extra(ctx, 16))
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12)), copy_list(ctx_extra(ctx, 13)), copy_list(ctx_extra(ctx, 14)), copy_list(ctx_extra(ctx, 15)), states, ctx_exports(ctx)]
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12)), copy_list(ctx_extra(ctx, 13)), copy_list(ctx_extra(ctx, 14)), copy_list(ctx_extra(ctx, 15)), states, ctx_exports(ctx), copy_list(ctx_top_names(ctx)), false]
 
 fun actor_state_read(name)=
     return "R.get(_state, R.atom(" + lua_quote(name) + "))"
@@ -517,7 +530,6 @@ fun cg_closure(node, ctx)=
         collect_pat_locals(rest, extra)
     if len(kw) > 0:
         collect_pat_locals(kw, extra)
-    collect_stmt_locals(body, extra)
     cctx := child_ctx(ctx, extra)
     cctx[7] = []
     cctx[8] = []
@@ -609,6 +621,12 @@ fun cg_expr(node, ctx)=
         name := node[1]
         if len(ctx) > 5 and in_list(ctx[5], name):
             return "v_" + var_name(name)
+        if actor_state_present(ctx, name):
+            state_bound := lookup_binding(ctx, name)
+            if state_bound != "":
+                return state_bound
+        if in_list(ctx_top_names(ctx), name):
+            return "g_" + var_name(name)
         bound := lookup_binding(ctx, name)
         if bound != "":
             return bound
@@ -621,6 +639,21 @@ fun cg_expr(node, ctx)=
             return builtin_ref(name)
         if in_list(["chan", "channel", "send", "recv", "receive", "close", "select", "go"], name):
             fail("old goroutine builtin removed: " + name)
+        return "v_" + var_name(name)
+    if tag == "hygienic_var":
+        name := node[1]
+        if is_builtin(name):
+            return builtin_ref(name)
+        if is_user_fn(name, ctx):
+            return "simp_" + var_name(name)
+        if in_list(ctx_top_names(ctx), name):
+            return "g_" + var_name(name)
+        bound := lookup_binding(ctx, name)
+        if bound != "":
+            return bound
+        alias := alias_target(name, ctx)
+        if alias != "":
+            return alias
         return "v_" + var_name(name)
     if tag == "list":
         items := node[1]
@@ -642,7 +675,7 @@ fun cg_expr(node, ctx)=
         return cg_handle_expr(node, ctx)
     if tag == "handle_multi":
         return cg_handle_multi_expr(node, ctx)
-    if tag == "handle_named":
+    if tag == "handle_named" or tag == "handle_named_hygienic":
         return cg_handle_named_expr(node, ctx)
     if tag == "spawn":
         target := node[1]
@@ -667,7 +700,7 @@ fun cg_expr(node, ctx)=
         return expr
     if tag == "field":
         base := node[1]
-        if base[0] == "var" and not (len(ctx) > 5 and in_list(ctx[5], base[1])):
+        if base[0] == "var" and not is_var_shadow(ctx, base[1]):
             target := module_field_target(base[1], node[2], ctx)
             if target != "":
                 return target
@@ -679,13 +712,15 @@ fun cg_expr(node, ctx)=
         if fn[0] == "field":
             base := fn[1]
             fname := fn[2]
-            if base[0] == "var" and not (len(ctx) > 5 and in_list(ctx[5], base[1])):
+            if base[0] == "var" and not is_var_shadow(ctx, base[1]):
                 target := module_field_target(base[1], fname, ctx)
                 if target != "":
                     return "R.call(" + target + cg_args(node[2], ctx) + ")"
             fallback := "v_" + var_name(fname)
             if len(ctx) > 5 and in_list(ctx[5], fname):
                 fallback = "v_" + var_name(fname)
+            elif in_list(ctx_top_names(ctx), fname):
+                fallback = "g_" + var_name(fname)
             else:
                 bound := lookup_binding(ctx, fname)
                 if bound != "":
@@ -737,6 +772,14 @@ fun cg_expr(node, ctx)=
             return "(" + l + " or " + r + ")"
         return "R.bin(" + lua_quote(oper) + ", " + l + ", " + r + ")"
     return "R.None"
+
+fun collect_block_names(stmts)=
+    names := []
+    collect_stmt_locals(stmts, names)
+    return names
+
+fun cg_block_ctx(ctx, stmts)=
+    return child_ctx(ctx, collect_block_names(stmts))
 
 fun cg_body(lines, stmts, level, ctx)=
     for st in stmts:
@@ -798,6 +841,7 @@ fun cg_actor(lines, node, level, ctx, target)=
     for b in binds:
         push_back(lines, p2 + b)
     push_back(lines, p2 + `local _state = R.map("",{})`)
+    pctx[16] = []
     for st in states:
         sname := st[0]
         typ := st[1]
@@ -808,19 +852,14 @@ fun cg_actor(lines, node, level, ctx, target)=
             val = "R.typed(" + val + ", " + lua_quote(enc) + ", nil, " + lua_quote(disp) + ")"
         push_back(lines, p2 + "R.set(_state, R.atom(" + lua_quote(sname) + "), " + val + ")")
         add_binding(pctx, sname, actor_state_read(sname))
+        push_back(pctx[16], sname)
     push_back(lines, p2 + "return _state")
     push_back(lines, p1 + "end")
     push_back(lines, p1 + "end")
     push_back(lines, p1 + "error(" + lua_quote("no matching actor constructor for " + name) + ")")
     push_back(lines, p0 + "end), R.fn(" + lua_quote(name + ".handler") + ", function(_state, _msg)")
     snames := actor_state_names(states)
-    extra := []
-    for h in handlers:
-        collect_pat_locals(h[0], extra)
-        if len(h[1]) > 0:
-            collect_expr_locals(h[1][0], extra)
-        collect_actor_stmt_locals(h[2], snames, extra)
-    hctx := child_ctx(ctx, extra)
+    hctx := child_ctx(ctx, [])
     hctx[16] = snames
     for sname in snames:
         add_binding(hctx, sname, actor_state_read(sname))
@@ -828,19 +867,21 @@ fun cg_actor(lines, node, level, ctx, target)=
         pat := h[0]
         guard := h[1]
         body := h[2]
+        hb := child_ctx(hctx, [])
+        collect_pat_locals(pat, hb[5])
         seen := []
-        pres := pat_code(pat, "_msg", seen, hctx)
+        pres := pat_code(pat, "_msg", seen, hb)
         push_back(lines, p1 + `do local G={}`)
         push_back(lines, p1 + "if " + pres[0] + " then")
         for b in pres[1]:
             push_back(lines, p2 + b)
         if len(guard) > 0:
-            push_back(lines, p2 + "if " + cg_expr(guard[0], hctx) + " then")
-            cg_body(lines, body, level + 3, hctx)
+            push_back(lines, p2 + "if " + cg_expr(guard[0], hb) + " then")
+            cg_body(lines, body, level + 3, hb)
             push_back(lines, p3 + "do return R.None end")
             push_back(lines, p2 + "end")
         else:
-            cg_body(lines, body, level + 2, hctx)
+            cg_body(lines, body, level + 2, hb)
             push_back(lines, p2 + "do return R.None end")
         push_back(lines, p1 + "end")
         push_back(lines, p1 + "end")
@@ -868,6 +909,11 @@ fun cg_clause_params(params, ctx)=
         i = i + 1
     return [join(conds, " and "), binds]
 
+fun cg_effect_base(name)=
+    if len(name) >= 20 and Lua.string.sub(name, 1, 19) == "__hygienic_effect__":
+        return Lua.string.sub(name, 20, len(name))
+    return name
+
 fun cg_handler_clause(effect, clause, ctx)=
     op_name := clause[0]
     params := clause[1]
@@ -877,9 +923,6 @@ fun cg_handler_clause(effect, clause, ctx)=
     extra := []
     for p in params:
         collect_pat_locals(p, extra)
-    if len(guard) > 0:
-        collect_expr_locals(guard[0], extra)
-    collect_actor_stmt_locals(body, states, extra)
     cctx := child_ctx(ctx, extra)
     parsed := cg_clause_params(params, cctx)
     cond := parsed[0]
@@ -902,17 +945,15 @@ fun cg_handler_clause(effect, clause, ctx)=
     return join(lines, "\n")
 
 fun cg_handle_expr(node, ctx)=
-    effect := node[1]
+    effect_raw := node[1]
+    effect := cg_effect_base(effect_raw)
     clauses := node[2]
     body := node[3]
     parts := []
     for cl in clauses:
         push_back(parts, "[" + lua_quote(cl[0]) + "]=" + cg_handler_clause(effect, cl, ctx))
     table_code := `{` + join(parts, ",") + `}`
-    states := ctx_extra(ctx, 16)
-    extra := []
-    collect_actor_stmt_locals(body, states, extra)
-    bctx := child_ctx(ctx, extra)
+    bctx := child_ctx(ctx, [])
     lines := []
     cg_branch_body(lines, body, 1, bctx)
     fn := "function()\n" + join(lines, "\n") + "\nend"
@@ -925,7 +966,7 @@ fun cg_handle_table(effect, clauses, ctx)=
         if len(cl) > 4 and cl[4] != "":
             cl_eff = cl[4]
         if cl_eff == effect:
-            push_back(parts, "[" + lua_quote(cl[0]) + "]=" + cg_handler_clause(effect, cl, ctx))
+            push_back(parts, "[" + lua_quote(cl[0]) + "]=" + cg_handler_clause(cg_effect_base(effect), cl, ctx))
     return `{` + join(parts, ",") + `}`
 
 fun cg_handler_chain(effects, clauses, ctx, body_var)=
@@ -937,9 +978,9 @@ fun cg_handler_chain(effects, clauses, ctx, body_var)=
         eff := effects[i]
         table_code := cg_handle_table(eff, clauses, ctx)
         if expr == "":
-            expr = "R.handle(" + lua_quote(eff) + ", " + table_code + ", " + body_var + ")"
+            expr = "R.handle(" + lua_quote(cg_effect_base(eff)) + ", " + table_code + ", " + body_var + ")"
         else:
-            expr = "R.handle(" + lua_quote(eff) + ", " + table_code + ", function() return " + expr + " end)"
+            expr = "R.handle(" + lua_quote(cg_effect_base(eff)) + ", " + table_code + ", function() return " + expr + " end)"
         i = i - 1
     return expr
 
@@ -947,10 +988,7 @@ fun cg_handle_multi_expr(node, ctx)=
     effects := node[1]
     clauses := node[2]
     body := node[3]
-    states := ctx_extra(ctx, 16)
-    extra := []
-    collect_actor_stmt_locals(body, states, extra)
-    bctx := child_ctx(ctx, extra)
+    bctx := child_ctx(ctx, [])
     lines := []
     cg_branch_body(lines, body, 1, bctx)
     body_fn := "function()\n" + join(lines, "\n") + "\nend"
@@ -959,9 +997,18 @@ fun cg_handle_multi_expr(node, ctx)=
 fun cg_handle_named_expr(node, ctx)=
     name := node[1]
     body := node[2]
-    target := lookup_binding(ctx, name)
-    if target == "" and is_user_fn(name, ctx):
-        target = "simp_" + var_name(name)
+    target := ""
+    if node[0] == "handle_named_hygienic":
+        if is_user_fn(name, ctx):
+            target = "simp_" + var_name(name)
+        elif in_list(ctx_top_names(ctx), name):
+            target = "g_" + var_name(name)
+        if target == "":
+            target = lookup_binding(ctx, name)
+    else:
+        target = lookup_binding(ctx, name)
+        if target == "" and is_user_fn(name, ctx):
+            target = "simp_" + var_name(name)
     if target == "":
         fail("unknown handler " + name)
     states := ctx_extra(ctx, 16)
@@ -1008,26 +1055,37 @@ fun cg_stmt(lines, node, level, ctx)=
         return None
     tag := node[0]
     if tag == "decl":
+        val := cg_expr(node[2], ctx)
         if level == 0:
-            push_back(lines, pad + "v_" + var_name(node[1]) + " = " + cg_expr(node[2], ctx))
+            push_back(lines, pad + "g_" + var_name(node[1]) + " = " + val)
         else:
-            push_back(lines, pad + "local v_" + var_name(node[1]) + " = " + cg_expr(node[2], ctx))
+            push_back(lines, pad + "local v_" + var_name(node[1]) + " = " + val)
+            add_local_name(ctx[5], node[1])
     elif tag == "decl_typed":
         enc := type_encode(node[2], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
         disp := type_display(node[2], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
         val := "R.typed(" + cg_expr(node[3], ctx) + "," + lua_quote(enc) + ",nil," + lua_quote(disp) + ")"
         if level == 0:
-            push_back(lines, pad + "v_" + var_name(node[1]) + " = " + val)
+            push_back(lines, pad + "g_" + var_name(node[1]) + " = " + val)
         else:
             push_back(lines, pad + "local v_" + var_name(node[1]) + " = " + val)
+            add_local_name(ctx[5], node[1])
     elif tag == "destructure":
-        push_back(lines, pad + "local _destructure = " + cg_expr(node[2], ctx))
+        dest_name := "_destructure"
+        val_expr := cg_expr(node[2], ctx)
+        push_back(lines, pad + "local " + dest_name + " = " + val_expr)
         seen := []
-        res := pat_code(node[1], "_destructure", seen, ctx)
+        if level == 0 and len(ctx) > 19:
+            ctx[19] = true
+        res := pat_code(node[1], dest_name, seen, ctx)
+        if level == 0 and len(ctx) > 19:
+            ctx[19] = false
         if res[0] != "true":
             push_back(lines, pad + "if not (" + res[0] + ") then error(" + lua_quote("pattern match failed") + ") end")
         for b in res[1]:
             push_back(lines, pad + b)
+        if level != 0:
+            collect_pat_locals(node[1], ctx[5])
     elif tag == "labeled":
         push_back(lines, pad + "do")
         push_back(lines, pad + "    local unused = (function()")
@@ -1046,12 +1104,15 @@ fun cg_stmt(lines, node, level, ctx)=
         if len(tinfo) > 0:
             push_back(lines, pad + cg_error_lua(tinfo[0], tinfo[1]))
             return None
-        if target[0] == "var":
+        if target[0] == "var" or target[0] == "hygienic_var":
             name := target[1]
-            if not (len(ctx) > 5 and in_list(ctx[5], name)) and actor_state_present(ctx, name):
+            if target[0] == "var" and not is_var_shadow(ctx, name) and actor_state_present(ctx, name):
                 push_back(lines, pad + "R.set(_state, R.atom(" + lua_quote(name) + "), " + cg_expr(node[2], ctx) + ")")
             else:
-                push_back(lines, pad + "v_" + var_name(name) + " = " + cg_expr(node[2], ctx))
+                lua_name := "v_" + var_name(name)
+                if not (len(ctx) > 5 and in_list(ctx[5], name)) and (target[0] == "hygienic_var" or in_list(ctx_top_names(ctx), name)):
+                    lua_name = "g_" + var_name(name)
+                push_back(lines, pad + lua_name + " = " + cg_expr(node[2], ctx))
         elif target[0] == "index":
             push_back(lines, pad + "R.set(" + cg_target_get(target[1], ctx) + ", " + cg_expr(target[2], ctx) + ", " + cg_expr(node[2], ctx) + ")")
         elif target[0] == "field":
@@ -1098,36 +1159,38 @@ fun cg_stmt(lines, node, level, ctx)=
                 first = false
             else:
                 push_back(lines, pad + "elseif " + cg_expr(br[0], ctx) + " then")
-            cg_body(lines, br[1], level + 1, ctx)
+            cg_body(lines, br[1], level + 1, child_ctx(ctx, []))
         if len(else_body) > 0:
             push_back(lines, pad + "else")
-            cg_body(lines, else_body, level + 1, ctx)
+            cg_body(lines, else_body, level + 1, child_ctx(ctx, []))
         push_back(lines, pad + "end")
     elif tag == "while":
         push_back(lines, pad + "while " + cg_expr(node[1], ctx) + " do")
-        cg_body(lines, node[2], level + 1, ctx)
+        cg_body(lines, node[2], level + 1, child_ctx(ctx, []))
         push_back(lines, pad + "end")
     elif tag == "loop":
         push_back(lines, pad + "while true do")
-        cg_body(lines, node[1], level + 1, ctx)
+        cg_body(lines, node[1], level + 1, child_ctx(ctx, []))
         push_back(lines, pad + "end")
     elif tag == "for":
         iter_code := cg_expr(node[2], ctx)
         if len(node) > 4 and node[4]:
             iter_code = `R.call(P["enumerate"],` + iter_code + ")"
+        bctx := child_ctx(ctx, [])
+        collect_pat_locals(node[1], bctx[5])
         push_back(lines, pad + "for _item in R.iter(" + iter_code + ") do")
         seen := []
-        res := pat_code(node[1], "_item", seen, ctx)
+        res := pat_code(node[1], "_item", seen, bctx)
         if res[0] != "true":
             push_back(lines, pad + "    if " + res[0] + " then")
             for b in res[1]:
                 push_back(lines, pad + "        " + b)
-            cg_body(lines, node[3], level + 2, ctx)
+            cg_body(lines, node[3], level + 2, bctx)
             push_back(lines, pad + "    end")
         else:
             for b in res[1]:
                 push_back(lines, pad + "    " + b)
-            cg_body(lines, node[3], level + 1, ctx)
+            cg_body(lines, node[3], level + 1, bctx)
         push_back(lines, pad + "end")
     elif tag == "fun" or tag == "op":
         if node[0] == "fun":
@@ -1143,9 +1206,7 @@ fun cg_stmt(lines, node, level, ctx)=
         add_binding(ctx, node[1], table_var)
         push_back(lines, pad + "do")
         push_back(lines, pad + "    " + table_var + ` = {__module=true}`)
-        extra := []
-        collect_stmt_locals(node[2], extra)
-        mctx := child_ctx(ctx, extra)
+        mctx := child_ctx(ctx, [])
         mctx[12] = []
         cg_module_body(lines, table_var, node[2], level + 1, mctx)
         push_back(lines, pad + "end")
@@ -1191,10 +1252,10 @@ fun cg_if_expr(node, ctx)=
             first = false
         else:
             push_back(lines, "    elseif " + cg_expr(br[0], ctx) + " then")
-        cg_branch_body(lines, br[1], 2, ctx)
+        cg_branch_body(lines, br[1], 2, child_ctx(ctx, []))
     if len(else_body) > 0:
         push_back(lines, "    else")
-        cg_branch_body(lines, else_body, 2, ctx)
+        cg_branch_body(lines, else_body, 2, child_ctx(ctx, []))
     push_back(lines, "    end")
     push_back(lines, "    do return R.None end")
     push_back(lines, "end)()")
@@ -1214,19 +1275,21 @@ fun cg_match_expr(node, ctx)=
         pat := arm[0]
         guard := arm[1]
         body := arm[2]
+        actx := child_ctx(ctx, [])
+        collect_pat_locals(pat, actx[5])
         seen := []
-        res := pat_code(pat, "_match_val", seen, ctx)
+        res := pat_code(pat, "_match_val", seen, actx)
         cond := res[0]
         binds := res[1]
         push_back(lines, "    if " + cond + " then")
         for b in binds:
             push_back(lines, "        " + b)
         if len(guard) > 0:
-            push_back(lines, "        if " + cg_expr(guard[0], ctx) + " then")
-            cg_branch_body(lines, body, 3, ctx)
+            push_back(lines, "        if " + cg_expr(guard[0], actx) + " then")
+            cg_branch_body(lines, body, 3, actx)
             push_back(lines, "        end")
         else:
-            cg_branch_body(lines, body, 2, ctx)
+            cg_branch_body(lines, body, 2, actx)
         push_back(lines, "    end")
     push_back(lines, "    do return R.None end")
     push_back(lines, "end)()")
@@ -1241,31 +1304,33 @@ fun cg_loop_expr(node, ctx)=
     body := node[5]
     if kind == "while":
         push_back(lines, "    while " + cg_expr(cond, ctx) + " do")
-        cg_body(lines, body, 2, ctx)
+        cg_body(lines, body, 2, child_ctx(ctx, []))
         push_back(lines, "    end")
     elif kind == "loop":
         push_back(lines, "    while true do")
-        cg_body(lines, body, 2, ctx)
+        cg_body(lines, body, 2, child_ctx(ctx, []))
         push_back(lines, "    end")
     else:
         iter_code := cg_expr(iter, ctx)
+        bctx := child_ctx(ctx, [])
+        collect_pat_locals(pat, bctx[5])
         if kind == "efor":
             iter_code = "R.call(P[\"enumerate\"]," + iter_code + ")"
         push_back(lines, "    for _item in R.iter(" + iter_code + ") do")
         seen := []
-        res := pat_code(pat, "_item", seen, ctx)
+        res := pat_code(pat, "_item", seen, bctx)
         pcond := res[0]
         binds := res[1]
         if pcond != "true":
             push_back(lines, "        if " + pcond + " then")
             for b in binds:
                 push_back(lines, "            " + b)
-            cg_body(lines, body, 3, ctx)
+            cg_body(lines, body, 3, bctx)
             push_back(lines, "        end")
         else:
             for b in binds:
                 push_back(lines, "        " + b)
-            cg_body(lines, body, 2, ctx)
+            cg_body(lines, body, 2, bctx)
         push_back(lines, "    end")
     push_back(lines, "    do return _result end")
     push_back(lines, "end)()")
@@ -1305,6 +1370,8 @@ fun pat_code(pat, val, seen, ctx)=
         if prev != "":
             return ["R.eq(" + val + ", " + prev + ")", []]
         push_back(seen, [name, val])
+        if ctx_top_bind(ctx) and in_list(ctx_top_names(ctx), name):
+            return ["true", ["g_" + var_name(name) + " = " + val]]
         return ["true", ["local v_" + var_name(name) + " = " + val]]
     if tag == "plit":
         return ["R.eq(" + val + ", " + cg_expr(pat[1], ctx) + ")", []]
@@ -1569,10 +1636,10 @@ fun clause_ctx(ctx, clause)=
     extra := []
     for p in clause[0]:
         collect_pat_locals(p, extra)
-    for d in clause[1]:
-        if len(d) > 0:
-            collect_expr_locals(d[0], extra)
-    collect_stmt_locals(clause[3], extra)
+    if len(clause) > 6 and len(clause[6]) > 0:
+        collect_pat_locals(clause[6], extra)
+    if len(clause) > 7 and len(clause[7]) > 0:
+        collect_pat_locals(clause[7], extra)
     cctx := child_ctx(ctx, extra)
     if len(clause) > 5:
         cctx[7] = clause[5]
@@ -1802,8 +1869,13 @@ fun gen_program(stmts, ctx)=
             add_local_name(predecl, st[1])
         elif st[0] == "destructure":
             collect_pat_locals(st[1], predecl)
+    while len(ctx) <= 19:
+        push_back(ctx, [])
+    if len(ctx) > 19:
+        ctx[19] = false
+    ctx[18] = copy_list(predecl)
     for name in predecl:
-        push_back(lines, "local v_" + var_name(name))
+        push_back(lines, "local g_" + var_name(name))
     for st in stmts:
         if st[0] == "mod" and prealloc_get(ctx, st[1]) == "":
             var2 := fresh_name(ctx, "mod")
@@ -1812,9 +1884,8 @@ fun gen_program(stmts, ctx)=
             push_back(lines, "local " + var2)
     ctx[9] = collect_aliases(stmts)
     ctx[5] = []
-    collect_stmt_locals(stmts, ctx[5])
     for name in predecl:
-        add_local_name(ctx[5], name)
+        add_local_name(ctx[18], name)
     for st in stmts:
         if st[0] == "use":
             resolve_use_segments(st[1], ctx)

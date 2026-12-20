@@ -7,13 +7,14 @@ selfhost/
   simp.toml
   src/
     main.simp       入口：命令行、默认输出布局、构建缓存、check/JSON 和包命令
-    Lexer.simp      词法分析（行列定位、字符串/注释检查、宏展开）
+    Frontend.simp   统一源码入口：收集宏、词法/语法解析并展开 AST 宏
+    Lexer.simp      词法分析（行列定位、字符串/注释检查）
     Parser.simp     递归下降 / Pratt 解析器、错误恢复、节点位置 side-table
     Check.simp      语义检查、穷举/不可达模式警告、错误节点映射
     Reach.simp      函数可达性分析（--stub-unused）
     Codegen.simp    Lua 代码生成、模式匹配、装饰器、Actor、代数效应、错误桩
     Types.simp      类型标注规范化、别名展开与运行期类型描述编码
-    Macros.simp     模板宏预处理
+    Macros.simp     卫生 AST 宏：模板求值、AST 参数插入、自动重命名与宏诊断
     Modules.simp    use 模块依赖解析与加载
     Project.simp    清单校验、工作区/依赖/锁文件、Lua/C 依赖与 vendor
     Runtime.simp    使用 Simp 文件 IO 加载 runtime.lua
@@ -27,7 +28,7 @@ selfhost/
 ## 语言与工具链支持
 
 - 多子句函数、完整模式匹配（字面量/Atom/变量/通配符/标签/列表与列表尾/元组/Map 与记录/Pin/字符串前缀/守卫）、默认参数、解构、`if`/`match`/循环表达式、标签与带值 `break`、`loop:`、闭包、模块与 `use`（含 `...` 通配和具名导入）。
-- 泛型 `'T`、类型标注、`typedef`、运行期类型检查、宏、装饰器、运算符重载、生成器 `yield`、字符串插值与原始/多行字符串。
+- 泛型 `'T`、类型标注、`typedef`、运行期类型检查、卫生 AST 宏（调用方参数、模板自由标识符卫生解析、编译期闭包与高阶辅助、缩进式 `{% if %}`/`{% for %}`/`{% let %}`）、装饰器、运算符重载、生成器 `yield`、字符串插值与原始/多行字符串。
 - 无共享 Actor：`actor`/`state`/`on`/`spawn ... as`/`pid <- msg`/`ask`/`whereis`/`monitor`/`@down`/`stop`/`crash`/`upgrade`；消息与回复按值复制并禁止发送函数。
 - 代数效应：`effect`、`handle Effect:`、`handle A, B:`（子句用 `Effect.op(...)` 限定）、具名可复用 `handler Name:` 与 `handle Name do:`、`<...>` 效应标注、`abort(value)`；`?`/Result/Option 统一到内置 `Fail` 效应。
 - 语义检查：作用域、模块私有与成员、大小写、控制流、类型参数、排序回调阻塞检查、C 字面量函数名、Actor/effect/handler 规则、重复定义；`match` 与多子句函数的穷尽性/不可达模式警告。
@@ -54,7 +55,7 @@ selfhost/
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `8`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `10`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `./selfhost/verify.sh` 与 `./selfhost/verify_seed.sh`。
 

@@ -77,7 +77,17 @@ log_calls:=|func|
 {{ ... }}：计算表达式，并将结果直接替换输出为 Crystal 代码。
 {% ... %}：控制流语句（如 if、for、begin），用于在编译期循环或判断，本身不直接输出代码。
 ”
-macro关键字定义宏
+macro关键字定义卫生模板宏；宏参数为AST节点，模板绑定自动重命名，自由标识符按定义处解析，语言不提供非卫生宏语法：
+    macro twice(x)=
+        ({{x}} + {{x}})
+    macro show(flag, *items)=
+    {% if flag %}
+        {% for item in items %}
+            print({{item}})
+    {% else %}
+        print("off")
+macro 表达式在编译期求值，支持字面量、数值/字符串运算、比较/逻辑、列表、闭包 |x|{...}、if 表达式，
+以及 len/str/quote/name/kind/is_*、AST 属性 .name/.kind/.args/.line 和 range/map/filter/fold 等辅助。
 支持通过借助lua的无缝c调用来无缝调用c函数，类型转换、参数传递你看着办。
 支持像python那样的生成器函数。
 并发使用无共享 Actor 模型：

@@ -37,13 +37,14 @@ luajit bootstrap/simpc_seed.lua -o pipeline.lua examples/showcase/decorated_pipe
 | 目录 / 文件 | 内容 |
 | ----------- | ---- |
 | `selfhost/src/main.simp` | 命令行入口，分发 build/check 和包管理命令，输出布局与构建缓存 |
-| `selfhost/src/Lexer.simp` | 词法器：字面量/注释、缩进、文档注释、位置 Token 与宏展开 |
+| `selfhost/src/Lexer.simp` | 词法器：字面量/注释、缩进、文档注释与位置 Token |
 | `selfhost/src/Parser.simp` | 递归下降 + Pratt 解析器，单文件多错误恢复与源码位置 side-table |
 | `selfhost/src/Check.simp` | 语义检查：作用域、模块/私有、控制流、Actor/效应、穷尽性警告、错误节点收集 |
 | `selfhost/src/Reach.simp` | 函数可达性分析，用于 `--stub-unused` |
 | `selfhost/src/Codegen.simp` | Lua 代码生成、模式匹配、装饰器、Actor、代数效应与错误桩 |
 | `selfhost/src/Types.simp` | 类型标注解析、别名展开与运行期类型描述编码 |
-| `selfhost/src/Macros.simp` | 模板宏预处理 |
+| `selfhost/src/Macros.simp` | 卫生 AST 宏：定义收集、模板求值、卫生重命名与错误诊断 |
+| `selfhost/src/Frontend.simp` | 统一源码入口：收集宏、词法/语法解析并展开宏 |
 | `selfhost/src/Modules.simp` | `use` 模块加载与诊断 |
 | `selfhost/src/Project.simp` | 清单校验、工作区/替换依赖、锁文件、Lua/C 依赖与 vendor |
 | `selfhost/src/Runtime.simp` | 通过 Simp 文件 IO 在编译期读取 `runtime.lua` |
@@ -448,9 +449,31 @@ do:
 
 旧的 `go`、`select`、`chan`/`channel`、`<-ch` 接收、`send`/`recv`/`close`、`spawn(fn, ...)`/`join(task)` 等 goroutine/通道语法已删除；`yield` 生成器保留。
 
+## 卫生宏
+
+宏在词法分析前从源码中收集定义并移除定义本身，在源码解析成 AST 后展开；宏调用既可用于表达式，也可在语句位置生成多条声明或语句。**所有宏都是卫生宏，语言不提供关闭卫生检查的语法。**
+
+```simp
+macro make_adder(x)=
+    |y|{tmp := {{x}}; tmp + y}
+
+tmp := 100
+add1 := make_adder(1)
+print(add1(10), tmp) // 11 100
+```
+
+- 宏参数是解析后的 AST 节点，通过 `{{ expr }}` 插入到模板中；参数中的调用方变量保持调用方绑定。
+- 模板自身引入的绑定（局部变量、参数、闭包变量、内部函数、模块、effect、handler、类型别名、标签等）会自动 alpha 重命名，既不会捕获调用方同名变量，也不会在多次展开间冲突。
+- 模板中的自由标识符在定义处解析（内建、顶层函数/变量/模块/effect/handler 等），会忽略调用方局部变量遮蔽。需要让宏操作调用方名字时，把它作为宏参数传入，例如 `define_fun(greeting, "hi")` 中的 `greeting`。
+- 模板支持缩进式指令 `{% if ... %}`, `{% elif ... %}`, `{% else %}`, `{% for x in list %}`, `{% let name = expr %}`, `{% raise expr %}`；块由缩进结束，不使用 `end` 关键字。
+- 宏表达式在编译期求值，支持字面量、数值/字符串运算、比较与逻辑运算、列表、闭包 `|x|{...}`、`if` 表达式；提供 `len`、`str`、`quote`、`name`、`kind`、`is_var`/`is_call`/`is_number` 等内建和 `.name`/`.kind`/`.args`/`.line`/`.stringify` 等 AST 属性，以及 `range`、`map`、`filter`、`fold`、`any`、`all` 等高阶辅助。
+- 宏错误定位到调用处并报告 `macro` 诊断；`use` 语句不能直接写在宏模板内，请直接调用 `Module.member` 或把模块/成员作为参数传入。
+
+完整示例：[examples/macros/hygienic_bindings.simp](examples/macros/hygienic_bindings.simp)、[examples/macros/comptime_helpers.simp](examples/macros/comptime_helpers.simp)、[examples/macros/debug_fields.simp](examples/macros/debug_fields.simp)。
+
 ## 自举编译器与固定点
 
-`selfhost/` 是一个标准 Simp 项目，使用 `simp.toml` 和 `src/` 模块管理自举编译器（Lexer、Parser、Check、Reach、Codegen、Types、Macros、Modules、Project、Runtime、main）。Lua 运行时保存在独立的 `selfhost/runtime.lua` 中以便高亮，自举编译器通过 Simp 文件 IO 在编译期读取它。构建与固定点验证：
+`selfhost/` 是一个标准 Simp 项目，使用 `simp.toml` 和 `src/` 模块管理自举编译器（Frontend、Lexer、Parser、Check、Reach、Codegen、Types、Macros、Modules、Project、Runtime、main）。Lua 运行时保存在独立的 `selfhost/runtime.lua` 中以便高亮，自举编译器通过 Simp 文件 IO 在编译期读取它。构建与固定点验证：
 
 ```bash
 ./selfhost/verify.sh
@@ -471,6 +494,6 @@ luajit bootstrap/simpc_seed.lua check selfhost
 
 - 类型标注用于运行时匹配与检查；命名 Map 按类型名区分，允许动态扩展。Char 使用单个 UTF-8 字符的字符串表示，字符串下标仍按字节。复合 Map 键按对象身份检索。
 - Int 和 Decimal 以十进制字符串进行大数计算。循环小数除法截取 34 位有效数字，幂仅支持整数指数。`?` 通过函数边界捕获实现提前返回；`yield` 与 `?` 混用时依赖目标 Lua 的跨 `pcall` 让出能力。
-- `macro` 是受限的源码模板，支持 `{{x}}` 和缩进式 `{% if ... %}`、`{% for ... %}`，不是完整的编译期 Simp 执行器。示例见 [examples/macros/debug_fields.simp](examples/macros/debug_fields.simp)。
+- 宏是卫生 AST 模板宏，不是完整的 Crystal 式类型反射系统：宏表达式支持闭包、编译期值与 AST 属性查询，模板指令按缩进分块；尚不支持宏级类型/方法表反射、声明钩子或在模板内生成 `use`。示例见 [examples/macros/comptime_helpers.simp](examples/macros/comptime_helpers.simp)。
 - Actor 与代数效应都运行在单线程协作式调度器上，不提供多核并行；Actor 消息按值复制并禁止发送函数/通道。`handle` 的续体是一次性的，不支持多次恢复；`abort` 退出最近一层 handler。生成器由 `yield` 构造，单次消费。
 - C 调用使用运行时内置的常用声明或手工 `cdef` 声明，C 源码包用 `cc` 编译共享库；不再自动扫描任意系统头文件。只运行可信源码，手工 `cdef` 必须与实际 ABI 相符。

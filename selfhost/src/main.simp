@@ -1,6 +1,6 @@
 // Entry point for the bootstrap Simp compiler project.
-use Lexer.{lex, set_lex_file}
-use Parser.{parse_program, fail, set_source_file, parser_clear, parser_error_count, parser_errors, parser_diagnostics_snapshot, print_parser_diagnostics, print_parser_diagnostic_list, diagnostics_have_errors}
+use Frontend.parse_source
+use Parser.{fail, parser_clear, parser_error_count, parser_errors, parser_diagnostics_snapshot, print_parser_diagnostics, print_parser_diagnostic_list, diagnostics_have_errors}
 use Modules.resolve_uses
 use Codegen.{gen_program, set_codegen_options}
 use Check.{check_loaded_program}
@@ -9,7 +9,7 @@ use Runtime.runtime_bundle
 use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages, project_sync, project_tidy, project_init, project_add_dependency, project_vendor, proj_hash_text}
 
 fun new_ctx()=
-    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], [], [], {}]
+    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], [], [], {}, [], false]
 
 fun ctx_digest(src, ctx, opts)=
     parts := [src, str(opts[0]), str(opts[1]), str(opts[3]), str(opts[4])]
@@ -114,11 +114,7 @@ fun compile_file(input, output, opts)=
     if is_err(res):
         fail("cannot read " + input + ": " + str(unwrap_err(res)))
     src := unwrap(res)
-    set_lex_file(input)
-    set_source_file(input)
-    toks := lex(src)
-    ps := [toks, 0, false, []]
-    stmts := parse_program(ps)
+    stmts := parse_source(src, input)
     if not ok_despite_errors(opts):
         abort_parse_errors()
     ctx := new_ctx()
@@ -142,11 +138,7 @@ fun compile_project(root, output, opts)=
     entry_file := root + "/src/main.simp"
     if not path_exists(entry_file):
         entry_file = root + "/src/lib.simp"
-    set_lex_file(entry_file)
-    set_source_file(entry_file)
-    toks := lex(src)
-    ps := [toks, 0, false, []]
-    stmts := parse_program(ps)
+    stmts := parse_source(src, entry_file)
     if not ok_despite_errors(opts):
         abort_parse_errors()
     ctx := new_ctx()
@@ -463,11 +455,7 @@ fun check_one_source(file, root, manifest, all_diags)=
     res := read_file(file)
     if is_err(res):
         fail("cannot read " + file + ": " + str(unwrap_err(res)))
-    set_lex_file(file)
-    set_source_file(file)
-    toks := lex(unwrap(res))
-    ps := [toks, 0, false, []]
-    stmts := parse_program(ps)
+    stmts := parse_source(unwrap(res), file)
     ctx := new_ctx()
     if root != "" and len(manifest) > 0:
         project_load_packages(root, manifest, ctx)

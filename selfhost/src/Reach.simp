@@ -114,7 +114,7 @@ fun reach_collect_node(node, in_func, state)=
             reach_collect_stmts(cl[3], in_func, state)
         reach_collect_stmts(node[3], in_func, state)
         return None
-    if tag == "handle_named":
+    if tag == "handle_named" or tag == "handle_named_hygienic":
         reach_collect_stmts(node[2], in_func, state)
         return None
     return None
@@ -193,7 +193,7 @@ fun reach_refs_node(node, out)=
     if len(node) == 0:
         return None
     tag := node[0]
-    if tag == "var":
+    if tag == "var" or tag == "hygienic_var":
         reach_add_name(out, node[1])
         return None
     if tag == "field":
@@ -284,7 +284,8 @@ fun reach_refs_node(node, out)=
             reach_refs_stmts(cl[3], out)
         reach_refs_stmts(node[3], out)
         return None
-    if tag == "handle_named":
+    if tag == "handle_named" or tag == "handle_named_hygienic":
+        reach_add_name(out, node[1])
         reach_refs_stmts(node[2], out)
         return None
     return None

@@ -1,8 +1,9 @@
 // Lexical scanner for the bootstrap Simp compiler.
-use Macros.expand_macros
 use Parser.add_diagnostic
 $lex_file := ""
 $lex_failed := false
+$lex_line_offset := 0
+$lex_col_offset := 0
 
 fun set_lex_file(name)=
     $lex_file = name
@@ -46,7 +47,10 @@ fun lex_line_col(st, pos)=
             lo = mid
         else:
             hi = mid - 1
-    return [lo + 1, pos - starts[lo] + 1]
+    col := pos - starts[lo] + 1
+    if lo == 0:
+        col = col + $lex_col_offset
+    return [lo + 1 + $lex_line_offset, col]
 
 fun push_token(st, kind, text, pos)=
     lc := lex_line_col(st, pos)
@@ -266,8 +270,12 @@ fun scan_one(st)=
     return None
 
 fun lex(src)=
+    return lex_with_origin(src, 1, 1)
+
+fun lex_with_origin(src, line, col)=
+    $lex_line_offset = line - 1
+    $lex_col_offset = col - 1
     $lex_failed = false
-    src = expand_macros(src)
     st := [src, 1, len(src), true, 0, [], [0], lex_line_starts(src)]
     while st[1] <= st[2] and not $lex_failed:
         ready := lex_at_line_start(st)

@@ -140,6 +140,19 @@ echo SENTINEL > "$tmp/cached.lua"
 luajit bootstrap/simpc_stage2.lua build --bundle -o "$tmp/cached.lua" "$tmp/trailproj"
 test "$(cat "$tmp/cached.lua")" = "SENTINEL"
 
+printf 'macro bad_use()=\n    use Lib.f\nbad_use()\n' > "$tmp/bad_macro.simp"
+if luajit bootstrap/simpc_stage2.lua check "$tmp/bad_macro.simp" > "$tmp/bad_macro.err" 2>&1; then
+  echo "expected macro hygiene error" >&2
+  exit 1
+fi
+grep -q 'use statements are not allowed inside macro templates' "$tmp/bad_macro.err"
+printf 'macro bad_count(a)=\n    {{a}}\nprint(bad_count(1, 2))\n' > "$tmp/bad_macro_count.simp"
+if luajit bootstrap/simpc_stage2.lua check "$tmp/bad_macro_count.simp" > "$tmp/bad_macro_count.err" 2>&1; then
+  echo "expected macro argument count error" >&2
+  exit 1
+fi
+grep -q 'wrong argument count for macro bad_count' "$tmp/bad_macro_count.err"
+
 printf 'x := 1\nfun broken(a)\n    return a\n' > "$tmp/bad.simp"
 if luajit bootstrap/simpc_stage2.lua "$tmp/bad.simp" "$tmp/bad.lua" > "$tmp/bad.err" 2>&1; then
   echo "expected diagnostic failure" >&2

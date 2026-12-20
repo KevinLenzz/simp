@@ -86,6 +86,26 @@ fun add_diagnostic(file, line, col, msg)=
     add_error(file, line, col, msg, "syntax")
     return None
 
+fun parser_diag_count()=
+    return len($diags)
+
+fun parser_truncate_diags(count)=
+    while len($diags) > count:
+        remove($diags, len($diags) - 1)
+    return None
+
+fun parser_reset_failed()=
+    $failed = false
+    $last_error_msg = ""
+    $last_error_code = "syntax"
+    return None
+
+fun record_node_at(node, file, line, col)=
+    if len(node) == 0:
+        return None
+    $node_pos[node] = [line, col, file]
+    return None
+
 fun parser_error_count()=
     count := 0
     for d in $diags:
@@ -1469,6 +1489,7 @@ fun parse_expr_inner(ps)=
     return parse_binary(ps, 1)
 
 fun parse_binary(ps, minp)=
+    start_tok := tk(ps)
     left := parse_unary(ps)
     while true:
         if $failed:
@@ -1480,19 +1501,24 @@ fun parse_binary(ps, minp)=
         adv(ps)
         right := parse_binary(ps, p + 1)
         left = ["binary", oper, left, right]
+        record_node(left, start_tok)
     return left
 
 fun parse_unary(ps)=
+    start_tok := tk(ps)
     t := tt(ps)
     if t == "-" or t == "not" or t == "!":
         adv(ps)
-        return ["unary", t, parse_unary(ps)]
+        node := ["unary", t, parse_unary(ps)]
+        record_node(node, start_tok)
+        return node
     if t == "<-":
         pfail("channel receive syntax `<-ch` was removed; use actor ask or message handlers")
         return ["none"]
     return parse_postfix(ps)
 
 fun parse_postfix(ps)=
+    start_tok := tk(ps)
     e := parse_primary(ps)
     while true:
         if $failed:
@@ -1501,19 +1527,23 @@ fun parse_postfix(ps)=
             adv(ps)
             args := parse_arg_list(ps)
             e = ["call", e, args]
+            record_node(e, start_tok)
         elif tt(ps) == ".":
             adv(ps)
             name := tt(ps)
             adv(ps)
             e = ["field", e, name]
+            record_node(e, start_tok)
         elif tt(ps) == "[":
             adv(ps)
             key := parse_expr(ps)
             need(ps, "]")
             e = ["index", e, key]
+            record_node(e, start_tok)
         elif tt(ps) == "?":
             adv(ps)
             e = ["propagate", e]
+            record_node(e, start_tok)
         else:
             break
     return e

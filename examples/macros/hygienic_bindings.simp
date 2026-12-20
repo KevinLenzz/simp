@@ -1,0 +1,68 @@
+// 卫生宏：模板引入的绑定自动重命名，调用方同名变量不受影响。
+macro make_adder(x)=
+    |y|{tmp := {{x}}; tmp + y}
+
+tmp := 100
+y := 500
+add1 := make_adder(1)
+add2 := make_adder(2)
+print(add1(10), add2(10), tmp, y)
+
+fun helper_fn(x)=
+    return x + 1
+
+macro call_helper(v)=
+    helper_fn({{v}})
+
+fun shadow_fn(helper_fn)=
+    return call_helper(10)
+print(shadow_fn(|x|{x * 100}))
+
+base := 10
+macro add_base(v)=
+    {{v}} + base
+
+fun shadow_base(base)=
+    return add_base(1)
+print(shadow_base(100))
+
+macro put(v)=
+    print({{v}})
+
+fun shadow_builtin(print)=
+    put(42)
+    return print
+fn := shadow_builtin(|x|{x + 1})
+print(fn(1))
+
+macro define_fun(name, value)=
+    fun {{name}}()=
+        return {{value}}
+define_fun(greeting, "hi")
+print(greeting())
+
+macro use_local()=
+    local_x := 40
+    print(local_x + 2)
+local_x := 99
+use_local()
+use_local()
+print(local_x)
+
+macro emit_module()=
+    mod InternalBox:
+        fun plus_one(x)=
+            return x + 1
+    print(InternalBox.plus_one(4))
+emit_module()
+emit_module()
+
+macro emit_effect()=
+    effect LocalAsk:
+        local_ask(): Int
+    handler LocalHandler:
+        LocalAsk.local_ask() => 6
+    value := handle LocalHandler do: local_ask()
+    print(value)
+emit_effect()
+emit_effect()

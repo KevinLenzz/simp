@@ -41,7 +41,7 @@ luajit /tmp/simp_meter/main.lua
 | `patterns`  | [嵌套解构](patterns/destructuring.simp) · [重复绑定与守卫](patterns/check_transfer.simp) · [Pin 与重新绑定](patterns/pin_and_rebind.simp) · [具名 Map 事件](patterns/route_inventory_events.simp) · [多子句运费计算](patterns/shipping_fee.simp)                       |
 | `generics`  | [恒等函数](generics/identity.simp) · [同型分派](generics/type_dispatch.simp) · [子句绑定](generics/clause_bindings.simp) · [嵌套容器](generics/nested_containers.simp) · [联合类型回退](generics/union_fallback.simp) · [类型别名与 Map 键](generics/type_alias_and_map_keys.simp) |
 | `effects`   | [代数效应与 handler](effects/algebraic_effects.simp) · [Fail 兼容 Result/Option](effects/fail_as_effect.simp) · [局部扩展 Actor 行为](effects/actor_extensions.simp) · [多效应 handler](effects/multi_effect_handler.simp) · [具名可复用 handler](effects/named_handler.simp) · [可选地址](effects/optional_address.simp) · [订单错误传播](effects/order_total.simp) · [表达式传播](effects/expression_propagation.simp) · [惰性分页生成器](effects/lazy_page_preview.simp) |
-| `macros`    | [编译期条件与遍历](macros/debug_fields.simp)                                                                                                                                                                          |
+| `macros`    | [编译期条件与遍历](macros/debug_fields.simp) · [卫生绑定与参数传名](macros/hygienic_bindings.simp) · [编译期闭包、AST 检查与代码生成](macros/comptime_helpers.simp) |
 
 ## 协作、模块与项目
 

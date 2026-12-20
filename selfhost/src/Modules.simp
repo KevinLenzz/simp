@@ -1,6 +1,6 @@
 // Module loader for the bootstrap Simp compiler.
-use Lexer.{lex, set_lex_file}
-use Parser.{parse_program, fail, set_source_file, add_error, node_line, node_col, node_file}
+use Frontend.parse_source
+use Parser.{fail, add_error, node_line, node_col, node_file}
 
 fun module_loaded(root, ctx)=
     for unit in ctx[3]:
@@ -55,11 +55,7 @@ fun load_module(root, dir, ctx, use_node)=
         return None
     push_back(ctx[13], root)
     src := loaded[0]
-    set_lex_file(loaded[1])
-    set_source_file(loaded[1])
-    toks := lex(src)
-    ps := [toks, 0, false, []]
-    mstmts := parse_program(ps)
+    mstmts := parse_source(src, loaded[1])
     resolve_uses(mstmts, dir, ctx)
     remove(ctx[13], len(ctx[13]) - 1)
     push_back(ctx[3], [root, mstmts, src])

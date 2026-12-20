@@ -110,6 +110,17 @@ fun ck_scope_lookup(name)=
         i = i - 1
     return []
 
+fun ck_lookup_global(name)=
+    if ck_map_has($ck_builtin_modules, name):
+        return $ck_builtin_modules[name]
+    if ck_map_has($ck_builtins, name):
+        return $ck_builtins[name]
+    if len($ck_scopes) > 0:
+        root := $ck_scopes[0]
+        if ck_map_has(root, name):
+            return root[name]
+    return []
+
 fun ck_lookup(name)=
     sym := ck_scope_lookup(name)
     if len(sym) > 0:
@@ -482,7 +493,7 @@ fun ck_blocking_scan(node)=
             if len(found) > 0:
                 return found
         return ck_blocking_stmts(node[3])
-    if tag == "handle_named":
+    if tag == "handle_named" or tag == "handle_named_hygienic":
         return ck_blocking_stmts(node[2])
     return []
 
@@ -577,6 +588,16 @@ fun ck_call(expr)=
                 ck_error(expr[2][0], "C expects a literal function name")
     return []
 
+fun ck_effect_base(name)=
+    if ck_starts_with(name, "__hygienic_effect__"):
+        return Lua.string.sub(name, 20, len(name))
+    return name
+
+fun ck_lookup_effect(name)=
+    if ck_starts_with(name, "__hygienic_effect__"):
+        return ck_lookup_global(ck_effect_base(name))
+    return ck_lookup(name)
+
 fun ck_path_name(node)=
     if len(node) == 0:
         return ""
@@ -611,6 +632,12 @@ fun ck_check_expr(expr)=
     if tag == "var":
         name := expr[1]
         sym := ck_lookup(name)
+        if len(sym) == 0:
+            ck_error_code(expr, "undefined-variable", "undefined variable \"" + name + "\"")
+        return sym
+    if tag == "hygienic_var":
+        name := expr[1]
+        sym := ck_lookup_global(name)
         if len(sym) == 0:
             ck_error_code(expr, "undefined-variable", "undefined variable \"" + name + "\"")
         return sym
@@ -725,9 +752,13 @@ fun ck_check_expr(expr)=
         ck_pop()
         ck_leave_function(saved)
         return []
-    if tag == "handle_named":
+    if tag == "handle_named" or tag == "handle_named_hygienic":
         name := expr[1]
-        sym := ck_lookup(name)
+        sym := []
+        if tag == "handle_named_hygienic":
+            sym = ck_lookup_global(name)
+        else:
+            sym = ck_lookup(name)
         if len(sym) == 0:
             ck_error_code(expr, "undefined-variable", "unknown handler \"" + name + "\"")
         elif sym[0] == "module":
@@ -747,12 +778,13 @@ fun ck_check_expr(expr)=
         effect_syms := {}
         for eff_name in effects:
             sym := []
-            if eff_name == "Fail":
+            base_eff := ck_effect_base(eff_name)
+            if base_eff == "Fail":
                 sym = $ck_builtin_modules["Fail"]
             else:
-                sym = ck_lookup(eff_name)
+                sym = ck_lookup_effect(eff_name)
             if len(sym) == 0 or sym[0] != "module":
-                ck_error_code(expr, "undefined-variable", "unknown effect \"" + eff_name + "\"")
+                ck_error_code(expr, "undefined-variable", "unknown effect \"" + base_eff + "\"")
                 sym = []
             effect_syms[eff_name] = sym
         for cl in expr[2]:
@@ -768,7 +800,7 @@ fun ck_check_expr(expr)=
                 sym := effect_syms[cl_eff]
                 if len(sym) > 0 and not sym[3]:
                     if not ck_map_has(sym[2], op_name):
-                        ck_error_code(cl, "unknown-member", "effect \"" + cl_eff + "\" has no operation \"" + op_name + "\"")
+                        ck_error_code(cl, "unknown-member", "effect \"" + ck_effect_base(cl_eff) + "\" has no operation \"" + op_name + "\"")
             saved := ck_enter_function()
             old_handler := $ck_handler
             $ck_handler = true
@@ -796,6 +828,11 @@ fun ck_check_target(target)=
     if tag == "var":
         name := target[1]
         if len(ck_lookup(name)) == 0:
+            ck_error_code(target, "undeclared-assignment", "undeclared variable \"" + name + "\"; declare with :=")
+        return None
+    if tag == "hygienic_var":
+        name := target[1]
+        if len(ck_lookup_global(name)) == 0:
             ck_error_code(target, "undeclared-assignment", "undeclared variable \"" + name + "\"; declare with :=")
         return None
     if tag == "field":
@@ -975,14 +1012,15 @@ fun ck_check_handler_decl(node)=
             ck_error_code(cl, "syntax", "handler clauses must name their effect, e.g. Effect.op(...)")
         else:
             sym := []
-            if cl_eff == "Fail":
+            base_eff := ck_effect_base(cl_eff)
+            if base_eff == "Fail":
                 sym = $ck_builtin_modules["Fail"]
             else:
-                sym = ck_lookup(cl_eff)
+                sym = ck_lookup_effect(cl_eff)
             if len(sym) == 0 or sym[0] != "module":
-                ck_error_code(cl, "undefined-variable", "unknown effect \"" + cl_eff + "\"")
+                ck_error_code(cl, "undefined-variable", "unknown effect \"" + base_eff + "\"")
             elif not sym[3] and not ck_map_has(sym[2], op_name):
-                ck_error_code(cl, "unknown-member", "effect \"" + cl_eff + "\" has no operation \"" + op_name + "\"")
+                ck_error_code(cl, "unknown-member", "effect \"" + base_eff + "\" has no operation \"" + op_name + "\"")
         saved := ck_enter_function()
         old_handler := $ck_handler
         $ck_handler = true
@@ -1207,7 +1245,7 @@ fun ck_pat_convert(pat, seen)=
         return ck_hp_wild()
     if tag == "plit":
         v := pat[1]
-        if v[0] == "var":
+        if v[0] == "var" or v[0] == "hygienic_var":
             if v[1] == "None":
                 return ck_hp_ctor("option:None", "option", [])
             return ck_hp_ctor("pin:" + v[1], "open", [])

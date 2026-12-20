@@ -1,0 +1,40 @@
+// 编译期表达式、闭包、高阶函数、AST 检查与具名代码生成。
+macro classify(n)=
+    {% if n > 10 %}
+        {{ quote("big") }}
+    {% elif n > 3 %}
+        {{ quote("medium") }}
+    {% else %}
+        {{ quote("small") }}
+
+print(classify(20), classify(5), classify(1))
+
+macro sum_even(limit)=
+    {% let nums = range(1, limit) %}
+    {% let evens = filter(nums, |n|{ n % 2 == 0 }) %}
+    {% let total = fold(evens, 0, |acc, n|{ acc + n }) %}
+    {{ total }}
+
+print(sum_even(10))
+
+macro describe_arg(expr)=
+    {% let k = kind(expr) %}
+    {% if is_ident(expr) %}
+        {{ quote("ident:" + name(expr)) }}
+    {% elif is_number(expr) %}
+        {{ quote("number:" + k) }}
+    {% else %}
+        {{ quote("other:" + k) }}
+
+value := 7
+print(describe_arg(value), describe_arg(12), describe_arg(value + 1))
+
+macro define_double(name)=
+    fun {{name}}(x)=
+        return x * 2
+define_double(twice)
+print(twice(21))
+
+macro banner(name)=
+    print("hello {{name}}")
+banner(world)
