@@ -45,8 +45,10 @@ selfhost/
 - [x] Go 编译器支持顶层函数前向引用（用于自举编译器和普通互相递归函数）
 - [x] stage1 -> stage2 -> stage3 固定点验证：stage2 与 stage3 字节一致
 - [x] stage2 编译并运行 `bootstrap/hello.simp`
-- [ ] 把 `selfhost/runtime.lua` 内嵌进自举编译器源码，脱离仓库路径独立运行
-- [ ] 扩大阶段 1 支持的语法和诊断范围
+- [x] 把 `selfhost/runtime.lua` 内嵌进自举编译器源码，脱离仓库路径独立运行
+- [x] 自举编译器已验证可编译并运行 `hello_world`、`loops_and_branches` 基础示例
+- [x] 添加 `selfhost/verify.sh` 一键固定点验证脚本
+- [ ] 扩大阶段 1 支持的语法和诊断范围（模式匹配、闭包、默认参数、模块等）
 
 ## 阶段 2：完整表达式与模式
 

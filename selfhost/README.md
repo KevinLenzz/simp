@@ -23,6 +23,15 @@ cmp bootstrap/simpc_stage2.lua bootstrap/simpc_stage3.lua
 # 5. 用自举编译器编译并运行示例
 luajit bootstrap/simpc_stage2.lua bootstrap/hello.simp bootstrap/hello.lua
 luajit bootstrap/hello.lua
+
+# 或一键执行全部验证
+./selfhost/verify.sh
 ```
 
-`selfhost/runtime.lua` 是 Go 版 `compiler.WithRuntime("", "")` 生成的引导运行时包，包含 `runtime.lua`、`numbers.lua`、`calls.lua`、`stdlib.lua`、模式匹配辅助函数以及 Prelude 的 Lua 转发定义。阶段 1 的自举编译器读取该文件并把它前置到生成的 Lua 输出中；后续阶段再把这个运行时包内嵌进自举编译器源码。
+`selfhost/runtime.lua` 是 Go 版 `compiler.WithRuntime("", "")` 生成的引导运行时包，包含 `runtime.lua`、`numbers.lua`、`calls.lua`、`stdlib.lua`、模式匹配辅助函数以及 Prelude 的 Lua 转发定义。它已通过 `selfhost/gen_runtime_bundle.py` 内嵌到 `selfhost/simpc.simp` 的 `runtime_bundle` 常量中，因此生成的 `simpc.lua` 可脱离仓库路径独立运行。
+
+修改运行时源码后重新生成内嵌数据：
+
+```bash
+python3 selfhost/gen_runtime_bundle.py
+```
