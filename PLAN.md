@@ -32,7 +32,7 @@ selfhost/
   runtime.lua             Lua 引导运行时与 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 10）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 11）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -142,7 +142,7 @@ selfhost/
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 10）；升级语法时需同步更新 seed、哈希与版本
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 11）；升级语法时需同步更新 seed、哈希与版本
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口切换为纯 Lua 自举 seed 与根目录 `simp` 启动脚本
 - [x] 自举编译器成为唯一编译器入口；Go 宿主编译器、原生 clx 与 LSP 工具链已删除
@@ -154,6 +154,9 @@ selfhost/
 
 - [x] 卫生宏核心：词法前收集/移除宏定义、解析后 AST 展开、AST 参数哨兵替换、模板绑定自动 alpha 重命名、定义处自由标识符解析、无关闭卫生的语法
 - [x] 宏模板接近 Crystal 体验：`{% if/elif/else/for/let/raise %}`、编译期表达式/闭包/高阶辅助、AST 属性检查、宏生成声明/表达式/语句、调用处诊断，并新增卫生绑定与编译期辅助示例回归
+
+- [x] 宏期声明符号表与 `finished` 钩子：`decls`/`declare_names`/`find_decl`/`module_members`/`effect_ops`/`actor_states`，符号属性与卫生符号引用，宏展开完成后自动运行钩子
+- [x] 宏参数体验：默认参数、命名实参、字符串字面量插值；卫生模块导入 `use Module.member` / `use Module.{a,b}` 改写为局部绑定，`use ...` 仍要求显式成员
 
 ## 工程约束
 

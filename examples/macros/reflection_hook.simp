@@ -1,0 +1,49 @@
+// 宏期声明符号表查询、finished 钩子、命名/默认参数与卫生模块导入。
+mod MathBox:
+    fun inc(x)=
+        return x + 1
+    fun dec(x)=
+        return x - 1
+
+macro greet(name, greeting = "hi", *rest)=
+    print({{greeting}}, {{name}})
+greet("Ada")
+greet("Ada", greeting="hello")
+greet(name="Lin", greeting="yo")
+
+macro use_group(v)=
+    use MathBox.{inc, dec}
+    print(inc({{v}}), dec({{v}}))
+use_group(7)
+
+macro use_one(v)=
+    use MathBox.inc
+    print(inc({{v}}))
+
+fun shadow_inc(inc)=
+    use_one(4)
+    return inc(1)
+print(shadow_inc(|x|{x * 100}))
+
+fun alpha()=
+    return 1
+
+actor Worker:
+    state count = 0
+    on @ping:
+        return count
+
+effect Ask:
+    ask(): Int
+
+macro finished()=
+    print("funs={{ len(decls("fun")) }}")
+    {% let worker = find_decl("Worker") %}
+    print("actor={{ worker.name }} states={{ join(worker.states, ",") }}")
+    {% let ask = find_decl("Ask") %}
+    print("effect={{ ask.name }} ops={{ join(ask.ops, ",") }}")
+    {% let util = find_decl("MathBox") %}
+    print("module={{ util.name }} members={{ len(util.members) }}")
+    print("has_alpha={{ has_decl("alpha") }} has_missing={{ has_decl("missing") }}")
+    {% let a = find_decl("alpha") %}
+    print("alpha_result=", {{ a }}())

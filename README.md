@@ -465,11 +465,15 @@ print(add1(10), tmp) // 11 100
 - 宏参数是解析后的 AST 节点，通过 `{{ expr }}` 插入到模板中；参数中的调用方变量保持调用方绑定。
 - 模板自身引入的绑定（局部变量、参数、闭包变量、内部函数、模块、effect、handler、类型别名、标签等）会自动 alpha 重命名，既不会捕获调用方同名变量，也不会在多次展开间冲突。
 - 模板中的自由标识符在定义处解析（内建、顶层函数/变量/模块/effect/handler 等），会忽略调用方局部变量遮蔽。需要让宏操作调用方名字时，把它作为宏参数传入，例如 `define_fun(greeting, "hi")` 中的 `greeting`。
-- 模板支持缩进式指令 `{% if ... %}`, `{% elif ... %}`, `{% else %}`, `{% for x in list %}`, `{% let name = expr %}`, `{% raise expr %}`；块由缩进结束，不使用 `end` 关键字。
+- 参数支持默认值和命名实参：`macro greet(name, greeting = "hi", *rest)=` 可用 `greet("Ada")`、`greet("Ada", greeting="hello")` 或 `greet(name="Lin")` 调用；默认表达式可引用前面的参数。
+- 模板支持缩进式指令 `{% if ... %}`, `{% elif ... %}`, `{% else %}`, `{% for x in list %}`, `{% let name = expr %}`, `{% raise expr %}`；块由缩进结束，不使用 `end` 关键字。字符串字面量内也可以使用 `{{ expr }}` 插值宏期文本。
 - 宏表达式在编译期求值，支持字面量、数值/字符串运算、比较与逻辑运算、列表、闭包 `|x|{...}`、`if` 表达式；提供 `len`、`str`、`quote`、`name`、`kind`、`is_var`/`is_call`/`is_number` 等内建和 `.name`/`.kind`/`.args`/`.line`/`.stringify` 等 AST 属性，以及 `range`、`map`、`filter`、`fold`、`any`、`all` 等高阶辅助。
-- 宏错误定位到调用处并报告 `macro` 诊断；`use` 语句不能直接写在宏模板内，请直接调用 `Module.member` 或把模块/成员作为参数传入。
+- **宏期声明符号表**：`decls(kind?)`、`decl_names(kind?)`、`has_decl(name, kind?)`、`find_decl(name, kind?)`、`module_members(name)`、`effect_ops(name)`、`actor_states(name)`、`actor_handlers(name)` 查询当前文件声明；符号值提供 `.name`、`.kind`、`.module`、`.members`、`.ops`、`.states`、`.handlers`、`.arity`、`.result_type`、`.effect_row`、`.line` 等属性。`{{ symbol }}` 会生成定义处解析的卫生引用。
+- **`finished` 钩子**：`macro finished()=` 在普通宏展开完成后自动执行一次，可读取已生成声明并追加顶层声明或语句；生成的新绑定仍遵循卫生重命名。
+- **卫生模块导入**：宏模板内可以用 `use Module.member`、`use A.B.member` 或 `use Module.{a,b}`；导入被改写成带卫生局部名的模块字段绑定，不污染调用方命名空间。`use Module...` 需要显式成员名，在宏模板内不支持。
+- 宏错误定位到调用处并报告 `macro` 诊断。
 
-完整示例：[examples/macros/hygienic_bindings.simp](examples/macros/hygienic_bindings.simp)、[examples/macros/comptime_helpers.simp](examples/macros/comptime_helpers.simp)、[examples/macros/debug_fields.simp](examples/macros/debug_fields.simp)。
+完整示例：[examples/macros/hygienic_bindings.simp](examples/macros/hygienic_bindings.simp)、[examples/macros/comptime_helpers.simp](examples/macros/comptime_helpers.simp)、[examples/macros/reflection_hook.simp](examples/macros/reflection_hook.simp)、[examples/macros/debug_fields.simp](examples/macros/debug_fields.simp)。
 
 ## 自举编译器与固定点
 
@@ -494,6 +498,6 @@ luajit bootstrap/simpc_seed.lua check selfhost
 
 - 类型标注用于运行时匹配与检查；命名 Map 按类型名区分，允许动态扩展。Char 使用单个 UTF-8 字符的字符串表示，字符串下标仍按字节。复合 Map 键按对象身份检索。
 - Int 和 Decimal 以十进制字符串进行大数计算。循环小数除法截取 34 位有效数字，幂仅支持整数指数。`?` 通过函数边界捕获实现提前返回；`yield` 与 `?` 混用时依赖目标 Lua 的跨 `pcall` 让出能力。
-- 宏是卫生 AST 模板宏，不是完整的 Crystal 式类型反射系统：宏表达式支持闭包、编译期值与 AST 属性查询，模板指令按缩进分块；尚不支持宏级类型/方法表反射、声明钩子或在模板内生成 `use`。示例见 [examples/macros/comptime_helpers.simp](examples/macros/comptime_helpers.simp)。
+- 宏是卫生 AST 模板宏：支持编译期闭包/高阶辅助、声明符号表查询与 `finished` 钩子；尚不具备 Crystal 式完整编译期类型/方法解析、继承钩子（语言无继承）或宏模板内的 `use Module...` 通配导入。示例见 [examples/macros/reflection_hook.simp](examples/macros/reflection_hook.simp)。
 - Actor 与代数效应都运行在单线程协作式调度器上，不提供多核并行；Actor 消息按值复制并禁止发送函数/通道。`handle` 的续体是一次性的，不支持多次恢复；`abort` 退出最近一层 handler。生成器由 `yield` 构造，单次消费。
 - C 调用使用运行时内置的常用声明或手工 `cdef` 声明，C 源码包用 `cc` 编译共享库；不再自动扫描任意系统头文件。只运行可信源码，手工 `cdef` 必须与实际 ABI 相符。

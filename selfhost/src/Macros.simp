@@ -12,6 +12,7 @@ $m_counter := 0
 $m_budget := 0
 $m_cur_call := []
 $m_sentinel_prefix := "__simp_macro_arg_"
+$m_symbols := []
 
 // ---- string and line helpers ----
 
@@ -121,6 +122,61 @@ fun m_fresh_name(name)=
 
 // ---- macro definition collection ----
 
+fun m_find_op(s, target, word)=
+    i := 1
+    n := len(s)
+    depth := 0
+    while i <= n:
+        c := Lua.string.byte(s, i)
+        if c == 34 or c == 39 or c == 96:
+            i = m_skip_string(s, i, c)
+        elif c == 40 or c == 91 or c == 123:
+            depth = depth + 1
+            i = i + 1
+        elif c == 41 or c == 93 or c == 125:
+            depth = depth - 1
+            i = i + 1
+        elif depth == 0 and m_startswith(Lua.string.sub(s, i, n), target):
+            ok := true
+            if word:
+                before_ok := i == 1 or not m_is_word_char(Lua.string.byte(s, i - 1))
+                after_pos := i + len(target)
+                after_ok := after_pos > n or not m_is_word_char(Lua.string.byte(s, after_pos))
+                ok = before_ok and after_ok
+            if ok:
+                return i
+            i = i + 1
+        else:
+            i = i + 1
+    return -1
+
+fun m_split_list(s)=
+    out := []
+    start := 1
+    depth := 0
+    i := 1
+    n := len(s)
+    while i <= n:
+        c := Lua.string.byte(s, i)
+        if c == 34 or c == 39 or c == 96:
+            i = m_skip_string(s, i, c)
+        elif c == 40 or c == 91 or c == 123:
+            depth = depth + 1
+            i = i + 1
+        elif c == 41 or c == 93 or c == 125:
+            depth = depth - 1
+            i = i + 1
+        elif c == 44 and depth == 0:
+            push_back(out, m_trim(Lua.string.sub(s, start, i - 1)))
+            start = i + 1
+            i = i + 1
+        else:
+            i = i + 1
+    tail := m_trim(Lua.string.sub(s, start, n))
+    if tail != "" or len(out) > 0:
+        push_back(out, tail)
+    return out
+
 fun m_parse_header(line)=
     s := m_trim(line)
     if not m_startswith(s, "macro ") and not m_startswith(s, `macro\t`):
@@ -146,31 +202,42 @@ fun m_parse_header(line)=
         return []
     param_text := Lua.string.sub(rest, i + 1, close_at - 1)
     params := []
+    defaults := []
     rest_param := ""
     if m_trim(param_text) != "":
-        start := 1
-        n := len(param_text)
-        p := 1
-        while p <= n + 1:
-            if p > n or Lua.string.byte(param_text, p) == 44:
-                part := m_trim(Lua.string.sub(param_text, start, p - 1))
-                if part == "":
+        parts := m_split_list(param_text)
+        default_seen := false
+        for part in parts:
+            if part == "":
+                return []
+            if m_startswith(part, "*"):
+                if rest_param != "":
                     return []
-                if m_startswith(part, "*"):
-                    if rest_param != "":
+                rest_param = m_trim(Lua.string.sub(part, 2, len(part)))
+                if rest_param == "" or not m_word_ok(rest_param) or m_in_list_p(params, rest_param):
+                    return []
+                for d in defaults:
+                    None
+            else:
+                if rest_param != "":
+                    return []
+                eq := m_find_op(part, "=", false)
+                if eq > 0:
+                    pname := m_trim(Lua.string.sub(part, 1, eq - 1))
+                    dexp := m_trim(Lua.string.sub(part, eq + 1, len(part)))
+                    if not m_word_ok(pname) or dexp == "" or m_in_list_p(params, pname):
                         return []
-                    rest_param = m_trim(Lua.string.sub(part, 2, len(part)))
-                    if rest_param == "" or not m_word_ok(rest_param):
-                        return []
+                    push_back(params, pname)
+                    push_back(defaults, dexp)
+                    default_seen = true
                 else:
-                    if rest_param != "" or not m_word_ok(part):
+                    if not m_word_ok(part) or m_in_list_p(params, part):
                         return []
-                    if m_in_list_p(params, part):
+                    if default_seen:
                         return []
                     push_back(params, part)
-                start = p + 1
-            p = p + 1
-    return [name, params, rest_param]
+                    push_back(defaults, "")
+    return [name, params, rest_param, defaults]
 
 fun m_word_ok(s)=
     if len(s) == 0 or not m_is_word_start(Lua.string.byte(s, 1)):
@@ -259,7 +326,7 @@ fun m_collect(src, file)=
                 add_error(file, body_start - 1, len(base) + 1, "duplicate macro \"" + header[0] + "\"", "macro")
             else:
                 push_back(names, header[0])
-                push_back(defs, [header[0], header[1], header[2], body])
+                push_back(defs, [header[0], header[1], header[2], body, header[3], file, start_i + 1, len(base) + 1])
             k := start_i
             while k < i:
                 push_back(cleaned, "")
@@ -538,6 +605,8 @@ fun m_values_equal(a, b)=
         return true
     if ka == "none":
         return true
+    if ka == "sym":
+        return a[1] == b[1] and a[2] == b[2] and a[3] == b[3]
     if ka == "str" or ka == "bool" or ka == "num":
         return a[1] == b[1]
     return false
@@ -556,6 +625,8 @@ fun m_stringify_value(v)=
         return "None"
     if tag == "ast":
         return m_ast_source(v[1])
+    if tag == "sym":
+        return v[2]
     if tag == "list":
         parts := []
         for item in v[1]:
@@ -568,6 +639,8 @@ fun m_ast_is_ident(node)=
 
 fun m_attr_value(recv, attr, call_node)=
     tag := m_value_kind(recv)
+    if tag == "sym":
+        return m_symbol_attr(recv, attr, call_node)
     if tag == "ast":
         node := recv[1]
         if attr == "kind" or attr == "tag":
@@ -907,6 +980,97 @@ fun m_builtin_call(name, args, call_node)=
             if not m_truth(val):
                 return m_val_bool(false)
         return m_val_bool(true)
+    if name == "decls" or name == "symbols":
+        kind := ""
+        if len(args) > 1:
+            m_fail_call(call_node, name + " expects zero or one kind argument")
+            return m_val_list([])
+        if len(args) == 1:
+            if m_value_kind(args[0]) != "str":
+                m_fail_call(call_node, name + " kind must be a string")
+                return m_val_list([])
+            kind = args[0][1]
+        return m_val_list(m_symbols_of_kind(kind))
+    if name == "decl_names":
+        kind := ""
+        if len(args) > 1:
+            m_fail_call(call_node, "decl_names expects zero or one kind argument")
+            return m_val_list([])
+        if len(args) == 1:
+            if m_value_kind(args[0]) != "str":
+                m_fail_call(call_node, "decl_names kind must be a string")
+                return m_val_list([])
+            kind = args[0][1]
+        names := []
+        for sym_val in m_symbols_of_kind(kind):
+            push_back(names, m_val_str(sym_val[2]))
+        return m_val_list(names)
+    if name == "has_decl":
+        if len(args) < 1 or len(args) > 2 or m_value_kind(args[0]) != "str":
+            m_fail_call(call_node, "has_decl expects a name and optional kind")
+            return m_val_bool(false)
+        name_arg := args[0][1]
+        kind := ""
+        if len(args) == 2:
+            if m_value_kind(args[1]) != "str":
+                m_fail_call(call_node, "has_decl kind must be a string")
+                return m_val_bool(false)
+            kind = args[1][1]
+        sym_val := m_find_symbol(name_arg, kind)
+        return m_val_bool(len(sym_val) > 0)
+    if name == "find_decl" or name == "decl_info":
+        if len(args) < 1 or len(args) > 2 or m_value_kind(args[0]) != "str":
+            m_fail_call(call_node, name + " expects a name and optional kind")
+            return m_val_none()
+        name_arg := args[0][1]
+        kind := ""
+        if len(args) == 2:
+            if m_value_kind(args[1]) != "str":
+                m_fail_call(call_node, name + " kind must be a string")
+                return m_val_none()
+            kind = args[1][1]
+        sym_val := m_find_symbol(name_arg, kind)
+        if len(sym_val) == 0:
+            return m_val_none()
+        return sym_val
+    if name == "module_members":
+        if len(args) != 1 or m_value_kind(args[0]) != "str":
+            m_fail_call(call_node, "module_members expects a module name")
+            return m_val_list([])
+        return m_val_list(m_module_members(args[0][1]))
+    if name == "effect_ops":
+        if len(args) != 1 or m_value_kind(args[0]) != "str":
+            m_fail_call(call_node, "effect_ops expects an effect name")
+            return m_val_list([])
+        sym_val := m_find_symbol(args[0][1], "effect")
+        if len(sym_val) == 0:
+            return m_val_list([])
+        items := []
+        for op_item in sym_val[4][2]:
+            push_back(items, m_val_str(op_item[0]))
+        return m_val_list(items)
+    if name == "actor_states":
+        if len(args) != 1 or m_value_kind(args[0]) != "str":
+            m_fail_call(call_node, "actor_states expects an actor name")
+            return m_val_list([])
+        sym_val := m_find_symbol(args[0][1], "actor")
+        if len(sym_val) == 0:
+            return m_val_list([])
+        items := []
+        for stt in sym_val[4][3]:
+            push_back(items, m_val_str(stt[0]))
+        return m_val_list(items)
+    if name == "actor_handlers":
+        if len(args) != 1 or m_value_kind(args[0]) != "str":
+            m_fail_call(call_node, "actor_handlers expects an actor name")
+            return m_val_list([])
+        sym_val := m_find_symbol(args[0][1], "actor")
+        if len(sym_val) == 0:
+            return m_val_list([])
+        items := []
+        for h in sym_val[4][4]:
+            push_back(items, m_val_ast(h[0]))
+        return m_val_list(items)
     if name == "quote" or name == "string_literal":
         if len(args) != 1:
             m_fail_call(call_node, name + " expects one argument")
@@ -1283,6 +1447,157 @@ fun m_eval_text(text, env, call_node)=
     parser_reset_failed()
     return m_eval_ast(expr, env, call_node)
 
+// ---- declaration symbol table ----
+
+fun m_collect_symbols(stmts, path, out)=
+    for st in stmts:
+        if len(st) == 0:
+            None
+        else:
+            tag := st[0]
+            if tag == "fun" or tag == "actor" or tag == "effect" or tag == "handler" or tag == "typedef":
+                push_back(out, [tag, st[1], path, st])
+            elif tag == "op":
+                push_back(out, ["op", st[1], path, st])
+            elif tag == "decl" or tag == "decl_typed":
+                push_back(out, ["value", st[1], path, st])
+            elif tag == "destructure":
+                names := []
+                m_hyg_collect_pattern_names(st[1], names)
+                for name in names:
+                    push_back(out, ["value", name, path, st])
+            elif tag == "mod":
+                push_back(out, ["mod", st[1], path, st])
+                child := st[1]
+                if path != "":
+                    child = path + "." + st[1]
+                m_collect_symbols(st[2], child, out)
+    return None
+
+fun m_rebuild_symbols(stmts)=
+    $m_symbols = []
+    m_collect_symbols(stmts, "", $m_symbols)
+    return None
+
+fun m_symbol_value(entry)=
+    return ["sym", entry[0], entry[1], entry[2], entry[3]]
+
+fun m_symbols_of_kind(kind)=
+    out := []
+    for entry in $m_symbols:
+        if kind == "" or entry[0] == kind:
+            push_back(out, m_symbol_value(entry))
+    return out
+
+fun m_find_symbol(name, kind)=
+    for entry in $m_symbols:
+        if entry[1] == name and (kind == "" or entry[0] == kind):
+            return m_symbol_value(entry)
+    return []
+
+fun m_module_members(name)=
+    out := []
+    for entry in $m_symbols:
+        if entry[2] == name:
+            push_back(out, m_symbol_value(entry))
+    return out
+
+fun m_symbol_attr(recv, attr, call_node)=
+    kind := recv[1]
+    name := recv[2]
+    mod_path := recv[3]
+    node := recv[4]
+    if attr == "name":
+        return m_val_str(name)
+    if attr == "kind":
+        return m_val_str(kind)
+    if attr == "module" or attr == "path":
+        return m_val_str(mod_path)
+    if attr == "is_fun":
+        return m_val_bool(kind == "fun")
+    if attr == "is_op":
+        return m_val_bool(kind == "op")
+    if attr == "is_actor":
+        return m_val_bool(kind == "actor")
+    if attr == "is_effect":
+        return m_val_bool(kind == "effect")
+    if attr == "is_handler":
+        return m_val_bool(kind == "handler")
+    if attr == "is_module":
+        return m_val_bool(kind == "mod")
+    if attr == "is_typedef":
+        return m_val_bool(kind == "typedef")
+    if attr == "is_value":
+        return m_val_bool(kind == "value")
+    if attr == "line":
+        return m_val_num(node_line(node))
+    if attr == "column" or attr == "col":
+        return m_val_num(node_col(node))
+    if attr == "file":
+        return m_val_str(node_file(node, $m_file))
+    if attr == "members":
+        if kind == "mod":
+            full := name
+            if mod_path != "":
+                full = mod_path + "." + name
+            return m_val_list(m_module_members(full))
+        return m_val_list([])
+    if attr == "ops" or attr == "operations":
+        items := []
+        if kind == "effect":
+            for op_item in node[2]:
+                push_back(items, m_val_str(op_item[0]))
+        return m_val_list(items)
+    if attr == "states":
+        items := []
+        if kind == "actor":
+            for stt in node[3]:
+                push_back(items, m_val_str(stt[0]))
+        return m_val_list(items)
+    if attr == "handlers":
+        items := []
+        if kind == "actor":
+            for h in node[4]:
+                push_back(items, m_val_ast(h[0]))
+        return m_val_list(items)
+    if attr == "arity":
+        if kind == "fun" and len(node[2]) > 0:
+            return m_val_num(len(node[2][0][0]))
+        if kind == "actor":
+            return m_val_num(len(node[2]))
+        return m_val_num(0)
+    if attr == "result_type":
+        if kind == "fun" and len(node[2]) > 0 and len(node[2][0]) > 4:
+            return m_val_str(join(node[2][0][4], ""))
+        return m_val_str("")
+    if attr == "effect_row":
+        if kind == "fun" and len(node[2]) > 0 and len(node[2][0]) > 8:
+            return m_val_str(join(node[2][0][8], ""))
+        return m_val_str("")
+    if attr == "type_body":
+        if kind == "typedef":
+            return m_val_str(join(node[3], ""))
+        return m_val_str("")
+    m_fail_call(call_node, "unknown symbol attribute \"" + attr + "\"")
+    return m_val_none()
+
+fun m_eval_default(expr_text, env, call_node)=
+    parsed := m_parse_expr_fragment(expr_text, call_node)
+    if not parsed[0]:
+        return m_val_none()
+    node := parsed[1]
+    tag := node[0]
+    if tag == "str" or tag == "num" or tag == "bool" or tag == "none" or tag == "atom" or tag == "list":
+        return m_val_ast(node)
+    val := m_eval_ast(node, env, call_node)
+    if $m_abort:
+        return m_val_none()
+    if m_value_kind(val) == "str":
+        lit := ["str", m_quote_sim(val[1])]
+        record_node_at(lit, node_file(call_node, $m_file), node_line(call_node), node_col(call_node))
+        return m_val_ast(lit)
+    return val
+
 // ---- template rendering ----
 
 fun m_skip_string(s, i, quote)=
@@ -1300,6 +1615,13 @@ fun m_skip_string(s, i, quote)=
 
 fun m_render_value(val, subst, call_node)=
     tag := m_value_kind(val)
+    if tag == "sym":
+        $m_counter = $m_counter + 1
+        sentinel := $m_sentinel_prefix + str($m_counter)
+        node := ["hygienic_var", val[2]]
+        record_node_at(node, node_file(call_node, $m_file), node_line(call_node), node_col(call_node))
+        subst[sentinel] = [node, call_node]
+        return sentinel
     if tag == "ast":
         $m_counter = $m_counter + 1
         sentinel := $m_sentinel_prefix + str($m_counter)
@@ -2091,6 +2413,59 @@ fun m_hyg_expr(node, scopes)=
         return node
     return node
 
+fun m_record_cur(node)=
+    if len($m_cur_call) > 0:
+        record_node_at(node, node_file($m_cur_call, $m_file), node_line($m_cur_call), node_col($m_cur_call))
+    return node
+
+fun m_hyg_use_base(segs, scopes, stop_index)=
+    root := segs[0][1]
+    mapped := m_scope_lookup(scopes, root)
+    var_node := []
+    if mapped != "":
+        var_node = ["var", mapped]
+    else:
+        var_node = ["hygienic_var", root]
+    m_record_cur(var_node)
+    base := var_node
+    i := 1
+    while i < stop_index:
+        seg := segs[i]
+        if seg[0] != "name":
+            m_fail_call($m_cur_call, "invalid module path in macro template use")
+            return []
+        field := ["field", base, seg[1]]
+        m_record_cur(field)
+        base = field
+        i = i + 1
+    return base
+
+fun m_hyg_use_pairs(segs, scopes)=
+    pairs := []
+    if len(segs) < 2:
+        return pairs
+    last := segs[len(segs) - 1]
+    base := m_hyg_use_base(segs, scopes, len(segs) - 1)
+    if len(base) == 0:
+        return pairs
+    if last[0] == "name":
+        member := last[1]
+        access := ["field", base, member]
+        m_record_cur(access)
+        push_back(pairs, [member, access])
+        return pairs
+    if last[0] == "group":
+        for member in last[1]:
+            access := ["field", base, member]
+            m_record_cur(access)
+            push_back(pairs, [member, access])
+        return pairs
+    if last[0] == "all":
+        m_fail_call($m_cur_call, "use ... inside macro templates is not supported; import explicit names")
+        return pairs
+    m_fail_call($m_cur_call, "invalid use item in macro template")
+    return pairs
+
 fun m_hyg_stmt(st, scopes)=
     if len(st) == 0:
         return st
@@ -2098,8 +2473,42 @@ fun m_hyg_stmt(st, scopes)=
     if tag == "error" or tag == "error_stmt":
         return st
     if tag == "use":
-        m_fail_call($m_cur_call, "use statements are not allowed inside macro templates; call Module.member directly")
-        return st
+        segs := st[1]
+        if len(segs) == 0:
+            return st
+        if len(segs) == 1:
+            noop := ["expr", ["none"]]
+            m_record_cur(noop)
+            return noop
+        pairs := m_hyg_use_pairs(segs, scopes)
+        if $m_abort:
+            return st
+        if len(pairs) == 0:
+            return st
+        if len(pairs) == 1:
+            orig := pairs[0][0]
+            fresh := m_fresh_name(orig)
+            m_scope_put(scopes, orig, fresh)
+            decl_node := ["decl", fresh, pairs[0][1]]
+            m_record_cur(decl_node)
+            return decl_node
+        pvars := []
+        fields := []
+        for pair in pairs:
+            orig := pair[0]
+            fresh := m_fresh_name(orig)
+            m_scope_put(scopes, orig, fresh)
+            pv := ["pvar", fresh]
+            m_record_cur(pv)
+            push_back(pvars, pv)
+            push_back(fields, pair[1])
+        pat := ["ptuple", pvars]
+        m_record_cur(pat)
+        expr := ["tuple", fields]
+        m_record_cur(expr)
+        dest := ["destructure", pat, expr]
+        m_record_cur(dest)
+        return dest
     if tag == "typedef":
         orig := st[1]
         new_name := m_type_bind(scopes, orig)
@@ -2249,22 +2658,51 @@ fun m_parse_stmts_fragment(text, call_node)=
         $m_abort = true
     return stmts
 
-fun m_render_macro(def, args, call_node)=
+fun m_render_macro(def, spec, call_node)=
+    pos_args := spec[0]
+    named_args := spec[1]
     params := def[1]
     rest_name := def[2]
-    if len(args) < len(params) or (rest_name == "" and len(args) != len(params)):
-        m_fail_call(call_node, "wrong argument count for macro " + def[0])
+    defaults := []
+    if len(def) > 4:
+        defaults = def[4]
+    if len(pos_args) > len(params) and rest_name == "":
+        m_fail_call(call_node, "wrong argument count for macro " + def[0] + " (too many arguments)")
         return [false, "", {}]
     env := []
+    used_named := []
     i := 0
     while i < len(params):
-        env = m_env_set(env, params[i], m_val_ast(args[i]))
+        pname := params[i]
+        if i < len(pos_args):
+            if has_key(named_args, pname):
+                m_fail_call(call_node, "macro argument \"" + pname + "\" supplied twice")
+                return [false, "", {}]
+            env = m_env_set(env, pname, m_val_ast(pos_args[i]))
+        elif has_key(named_args, pname):
+            env = m_env_set(env, pname, m_val_ast(named_args[pname]))
+            push_back(used_named, pname)
+        else:
+            def_expr := ""
+            if i < len(defaults):
+                def_expr = defaults[i]
+            if def_expr == "":
+                m_fail_call(call_node, "wrong argument count for macro " + def[0] + ": missing argument \"" + pname + "\"")
+                return [false, "", {}]
+            val := m_eval_default(def_expr, env, call_node)
+            if $m_abort:
+                return [false, "", {}]
+            env = m_env_set(env, pname, val)
         i = i + 1
+    for key in keys(named_args):
+        if not m_in_list_p(params, key):
+            m_fail_call(call_node, "macro " + def[0] + " has no parameter \"" + key + "\"")
+            return [false, "", {}]
     if rest_name != "":
         rest_items := []
         j := len(params)
-        while j < len(args):
-            push_back(rest_items, m_val_ast(args[j]))
+        while j < len(pos_args):
+            push_back(rest_items, m_val_ast(pos_args[j]))
             j = j + 1
         env = m_env_set(env, rest_name, m_val_list(rest_items))
     subst := {}
@@ -2624,13 +3062,20 @@ fun m_expand_args(args, defs, depth, call_node)=
     return None
 
 fun m_extract_macro_args(args, call_node)=
-    out := []
+    pos := []
+    named := {}
     for a in args:
-        if len(a) > 0 and (a[0] == "spread" or a[0] == "kwspread" or a[0] == "named"):
-            m_fail_call(call_node, "macro arguments must be positional expressions")
-            return out
-        push_back(out, a)
-    return out
+        if len(a) > 0 and (a[0] == "spread" or a[0] == "kwspread"):
+            m_fail_call(call_node, "macro arguments must be positional or named expressions")
+            return [pos, named]
+        if len(a) > 0 and a[0] == "named":
+            if has_key(named, a[1]):
+                m_fail_call(call_node, "duplicate named macro argument \"" + a[1] + "\"")
+                return [pos, named]
+            named[a[1]] = a[2]
+        else:
+            push_back(pos, a)
+    return [pos, named]
 
 fun m_expand_macro_expr(def, args, call_node, defs, depth)=
     if depth > 64:
@@ -2927,15 +3372,57 @@ fun m_expand_stmts_full(stmts, defs, depth)=
         return out
     return out
 
+fun m_expand_finished_hook(def, defs)=
+    call_node := ["var", "finished"]
+    record_node_at(call_node, def[5], def[6], def[7])
+    $m_abort = false
+    rendered_res := m_render_macro(def, [[], {}], call_node)
+    if not rendered_res[0]:
+        return []
+    rendered := rendered_res[1]
+    subst := rendered_res[2]
+    stmts := m_parse_stmts_fragment(rendered, call_node)
+    if $m_abort:
+        return stmts
+    stmts = m_expand_stmts_full(stmts, defs, 0)
+    if $m_abort:
+        return stmts
+    $m_cur_call = call_node
+    scopes := [[{}, {}, {}]]
+    m_hyg_stmts(stmts, scopes)
+    m_subst_stmts(stmts, subst)
+    if $m_abort:
+        return stmts
+    stmts = m_expand_stmts_full(stmts, defs, 0)
+    return stmts
+
 fun expand_program(stmts, defs, file)=
     if len(defs) == 0:
         return stmts
     $m_file = file
+    m_rebuild_symbols(stmts)
+    normal_defs := []
+    hooks := []
+    for def in defs:
+        if def[0] == "finished":
+            if len(def[1]) == 0 and def[2] == "":
+                push_back(hooks, def)
+            else:
+                add_error(def[5], def[6], def[7], "finished hook macro takes no parameters", "macro")
+        else:
+            push_back(normal_defs, def)
     out := []
     for st in stmts:
         $m_abort = false
-        expanded := m_expand_stmts_full([st], defs, 0)
+        expanded := m_expand_stmts_full([st], normal_defs, 0)
         for x in expanded:
             push_back(out, x)
+        m_rebuild_symbols(out)
+    for hdef in hooks:
+        m_rebuild_symbols(out)
+        hook_stmts := m_expand_finished_hook(hdef, normal_defs)
+        for x in hook_stmts:
+            push_back(out, x)
+        m_rebuild_symbols(out)
     $m_abort = false
     return out

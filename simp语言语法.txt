@@ -86,8 +86,12 @@ macro关键字定义卫生模板宏；宏参数为AST节点，模板绑定自动
             print({{item}})
     {% else %}
         print("off")
-macro 表达式在编译期求值，支持字面量、数值/字符串运算、比较/逻辑、列表、闭包 |x|{...}、if 表达式，
+宏参数支持默认值与命名实参：macro greet(name, greeting = "hi")= ...；调用 greet("Ada", greeting="hello")。
+宏表达式在编译期求值，支持字面量、数值/字符串运算、比较/逻辑、列表、闭包 |x|{...}、if 表达式，
 以及 len/str/quote/name/kind/is_*、AST 属性 .name/.kind/.args/.line 和 range/map/filter/fold 等辅助。
+宏期声明符号表：decls(kind?)、decl_names(kind?)、has_decl、find_decl、module_members、effect_ops、actor_states、actor_handlers；
+符号属性包括 .name/.kind/.module/.members/.ops/.states/.arity/.result_type 等；模板内可卫生地 use Module.member 或 use Module.{a,b}。
+macro finished()= ... 在所有普通宏展开后自动执行一次，用于基于声明查询卫生地生成语句/声明。
 支持通过借助lua的无缝c调用来无缝调用c函数，类型转换、参数传递你看着办。
 支持像python那样的生成器函数。
 并发使用无共享 Actor 模型：
