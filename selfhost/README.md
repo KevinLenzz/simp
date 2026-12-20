@@ -10,6 +10,7 @@ selfhost/
     Lexer.simp      词法分析
     Parser.simp     递归下降 / Pratt 解析器
     Codegen.simp    Lua 代码生成、模式匹配和默认参数包装
+    Types.simp      类型标注规范化、别名展开与运行期类型描述编码
     Modules.simp    use 模块解析与加载
     Runtime.simp    内嵌 Lua 运行时和 Prelude
 ```

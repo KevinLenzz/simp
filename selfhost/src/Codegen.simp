@@ -1,6 +1,7 @@
 // Lua code generator and pattern matcher for the bootstrap Simp compiler.
 use Lexer.lex
 use Parser.{fail, parse_expr}
+use Types.{normalize_type_tokens, type_encode, type_display}
 
 fun builtin_list()=
     return ["Lua", "print", "str", "Some", "Ok", "Err", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext"]
@@ -29,7 +30,9 @@ fun add_local_name(out, name)=
 
 fun collect_pat_locals(pat, out)=
     tag := pat[0]
-    if tag == "pvar":
+    if tag == "pann":
+        collect_pat_locals(pat[1], out)
+    elif tag == "pvar":
         add_local_name(out, pat[1])
     elif tag == "plist":
         for item in pat[1]:
@@ -107,6 +110,9 @@ fun collect_stmt_locals(stmts, out)=
         if tag == "decl":
             add_local_name(out, st[1])
             collect_expr_locals(st[2], out)
+        elif tag == "decl_typed":
+            add_local_name(out, st[1])
+            collect_expr_locals(st[3], out)
         elif tag == "destructure":
             collect_pat_locals(st[1], out)
             collect_expr_locals(st[2], out)
@@ -136,30 +142,29 @@ fun collect_stmt_locals(stmts, out)=
             collect_stmt_locals(st[3], out)
     return None
 
+fun copy_list(items)=
+    out := []
+    for item in items:
+        push_back(out, item)
+    return out
+
+fun ctx_extra(ctx, idx)=
+    if len(ctx) > idx:
+        return ctx[idx]
+    return []
+
 fun child_ctx(ctx, extra)=
-    names := []
-    if len(ctx) > 5:
-        for n in ctx[5]:
-            push_back(names, n)
+    names := copy_list(ctx_extra(ctx, 5))
     for n in extra:
         add_local_name(names, n)
-    labels := []
-    if len(ctx) > 6:
-        for label in ctx[6]:
-            push_back(labels, label)
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels]
+    labels := copy_list(ctx_extra(ctx, 6))
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9))]
 
 fun child_label_ctx(ctx, label)=
-    labels := []
-    if len(ctx) > 6:
-        for item in ctx[6]:
-            push_back(labels, item)
+    labels := copy_list(ctx_extra(ctx, 6))
     push_back(labels, label)
-    names := []
-    if len(ctx) > 5:
-        for n in ctx[5]:
-            push_back(names, n)
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels]
+    names := copy_list(ctx_extra(ctx, 5))
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9))]
 
 fun label_present(ctx, label)=
     if len(ctx) <= 6:
@@ -326,6 +331,8 @@ fun cg_closure(node, ctx)=
         collect_pat_locals(p, extra)
     collect_stmt_locals(body, extra)
     cctx := child_ctx(ctx, extra)
+    cctx[7] = []
+    cctx[8] = []
     names := []
     for p in params:
         push_back(names, pat_arg_name(p))
@@ -489,6 +496,14 @@ fun cg_stmt(lines, node, level, ctx)=
             push_back(lines, pad + "v_" + node[1] + " = " + cg_expr(node[2], ctx))
         else:
             push_back(lines, pad + "local v_" + node[1] + " = " + cg_expr(node[2], ctx))
+    elif tag == "decl_typed":
+        enc := type_encode(node[2], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
+        disp := type_display(node[2], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
+        val := "R.typed(" + cg_expr(node[3], ctx) + "," + lua_quote(enc) + ",nil," + lua_quote(disp) + ")"
+        if level == 0:
+            push_back(lines, pad + "v_" + node[1] + " = " + val)
+        else:
+            push_back(lines, pad + "local v_" + node[1] + " = " + val)
     elif tag == "destructure":
         push_back(lines, pad + "local _destructure = " + cg_expr(node[2], ctx))
         seen := []
@@ -520,7 +535,12 @@ fun cg_stmt(lines, node, level, ctx)=
     elif tag == "expr":
         push_back(lines, pad + "do local unused = " + cg_expr(node[1], ctx) + " end")
     elif tag == "return":
-        push_back(lines, pad + "do return " + cg_expr(node[1], ctx) + " end")
+        val := cg_expr(node[1], ctx)
+        if len(ctx_extra(ctx, 8)) > 0:
+            enc := type_encode(ctx[8], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
+            disp := type_display(ctx[8], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
+            val = "R.typed(" + val + "," + lua_quote(enc) + ",G," + lua_quote(disp) + ")"
+        push_back(lines, pad + "do return " + val + " end")
     elif tag == "break":
         push_back(lines, pad + "do break end")
     elif tag == "break_value":
@@ -565,6 +585,8 @@ fun cg_stmt(lines, node, level, ctx)=
     elif tag == "fun":
         return None
     elif tag == "use":
+        return None
+    elif tag == "typedef":
         return None
     else:
         fail("unsupported statement " + tag)
@@ -678,13 +700,26 @@ fun seen_find(seen, name)=
             return pair[1]
     return ""
 
+fun unwrap_pattern(pat)=
+    if pat[0] == "pann":
+        return unwrap_pattern(pat[1])
+    return pat
+
 fun pat_arg_name(pat)=
-    if pat[0] == "pvar":
-        return lua_quote(pat[1])
+    p := unwrap_pattern(pat)
+    if p[0] == "pvar":
+        return lua_quote(p[1])
     return "false"
 
 fun pat_code(pat, val, seen, ctx)=
     tag := pat[0]
+    if tag == "pann":
+        enc := type_encode(pat[2], ctx_extra(ctx, 9), ctx_extra(ctx, 7))
+        res := pat_code(pat[1], val, seen, ctx)
+        cond := "R.patternTyped(" + val + ", " + lua_quote(enc) + ", G)"
+        if res[0] != "true":
+            cond = cond + " and " + res[0]
+        return [cond, res[1]]
     if tag == "pwild":
         return ["true", []]
     if tag == "pvar":
@@ -868,7 +903,7 @@ fun cg_wrappers(lines, name, clause, level, ctx)=
             idx = idx + 1
         j := k
         while j < n:
-            pat := params[j]
+            pat := unwrap_pattern(params[j])
             if pat[0] != "pvar":
                 fail("default parameter must be a simple name")
             pname2 := pat[1]
@@ -886,6 +921,13 @@ fun cg_wrappers(lines, name, clause, level, ctx)=
         k = k + 1
     return None
 
+fun collect_aliases(stmts)=
+    aliases := []
+    for st in stmts:
+        if st[0] == "typedef":
+            push_back(aliases, [st[1], st[2], normalize_type_tokens(st[3])])
+    return aliases
+
 fun clause_ctx(ctx, clause)=
     extra := []
     for p in clause[0]:
@@ -894,7 +936,16 @@ fun clause_ctx(ctx, clause)=
         if len(d) > 0:
             collect_expr_locals(d[0], extra)
     collect_stmt_locals(clause[3], extra)
-    return child_ctx(ctx, extra)
+    cctx := child_ctx(ctx, extra)
+    if len(clause) > 5:
+        cctx[7] = clause[5]
+    else:
+        cctx[7] = []
+    if len(clause) > 4:
+        cctx[8] = clause[4]
+    else:
+        cctx[8] = []
+    return cctx
 
 fun cg_fun(lines, node, prefix, ctx)=
     name := node[1]
@@ -919,7 +970,7 @@ fun gen_program(stmts, ctx)=
     lines := []
     predecl := []
     for st in stmts:
-        if st[0] == "decl":
+        if st[0] == "decl" or st[0] == "decl_typed":
             add_local_name(predecl, st[1])
         elif st[0] == "destructure":
             collect_pat_locals(st[1], predecl)
@@ -930,6 +981,9 @@ fun gen_program(stmts, ctx)=
         mstmts := unit[1]
         ctx[4] = []
         ctx[5] = []
+        ctx[7] = []
+        ctx[8] = []
+        ctx[9] = collect_aliases(mstmts)
         collect_stmt_locals(mstmts, ctx[5])
         for st in mstmts:
             if st[0] == "fun":
@@ -938,7 +992,11 @@ fun gen_program(stmts, ctx)=
             if st[0] == "fun":
                 cg_fun(lines, st, "simp_" + root + "__", ctx)
         ctx[4] = []
+    ctx[4] = []
     ctx[5] = []
+    ctx[7] = []
+    ctx[8] = []
+    ctx[9] = collect_aliases(stmts)
     collect_stmt_locals(stmts, ctx[5])
     for st in stmts:
         if st[0] == "fun":

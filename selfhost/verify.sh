@@ -54,4 +54,13 @@ test "$(luajit "$tmp/labeled.lua")" = "$(printf '0\ndone')"
 luajit bootstrap/simpc_stage2.lua examples/effects/expression_propagation.simp "$tmp/propagate.lua"
 test "$(luajit "$tmp/propagate.lua")" = "$(printf 'None\n(false, ok+yes, right)\n5\nNone')"
 
+luajit bootstrap/simpc_stage2.lua examples/generics/type_alias_and_map_keys.simp "$tmp/aliases.lua"
+test "$(luajit "$tmp/aliases.lua")" = "$(printf '[7, 2]\n3\ntrue\nfalse\ntrue')"
+
+luajit bootstrap/simpc_stage2.lua examples/generics/nested_containers.simp "$tmp/nested.lua"
+test "$(luajit "$tmp/nested.lua")" = "$(printf '1 0\n0 1 1')"
+
+luajit bootstrap/simpc_stage2.lua examples/collections/score_summary.simp "$tmp/scores.lua"
+test "$(luajit "$tmp/scores.lua")" = "Ada 30"
+
 printf 'bootstrap fixed point and sample checks OK\n'

@@ -268,24 +268,63 @@ fun parse_pattern(ps)=
     fail("bad pattern token " + text)
     return ["pwild"]
 
-fun parse_params(ps)=
+fun read_annotation(ps, mode)=
+    toks := []
+    depth := 0
+    while true:
+        t := tk(ps)
+        kind := t[0]
+        text := t[1]
+        if kind == "eof" or kind == "nl" or kind == "indent" or kind == "dedent":
+            break
+        if depth == 0:
+            if mode == "param" and (text == "," or text == ")" or text == `\\`):
+                break
+            if mode == "closure_param" and (text == "," or text == "|" or text == ")"):
+                break
+            if mode == "return" and (text == "=" or text == "when"):
+                break
+            if mode == "decl" and (text == "=" or text == ":="):
+                break
+        if text == "(" or text == "[" or text == `{`:
+            depth = depth + 1
+        elif text == ")" or text == "]" or text == `}`:
+            depth = depth - 1
+        push_back(toks, text)
+        adv(ps)
+    return toks
+
+fun parse_params(ps, closing)=
     need(ps, "(")
     params := []
     defaults := []
+    shared := 0
     if not eat(ps, ")"):
         while true:
             push_back(params, parse_pattern(ps))
+            push_back(defaults, [])
             if eat(ps, ":"):
-                while tt(ps) != "," and tt(ps) != ")" and tt(ps) != "" and tt(ps) != `\\`:
-                    adv(ps)
+                toks := read_annotation(ps, "param")
+                j := shared
+                while j < len(params):
+                    params[j] = ["pann", params[j], toks]
+                    j = j + 1
+                shared = len(params)
             if eat(ps, `\\`):
-                push_back(defaults, [parse_expr(ps)])
-            else:
-                push_back(defaults, [])
+                defaults[len(defaults) - 1] = [parse_expr(ps)]
             if not eat(ps, ","):
-                need(ps, ")")
+                need(ps, closing)
                 break
     return [params, defaults]
+
+fun parse_clause_generics(ps)=
+    gens := []
+    while tt(ps) == "'":
+        adv(ps)
+        name := tt(ps)
+        adv(ps)
+        push_back(gens, "'" + name)
+    return gens
 
 fun parse_function(ps)=
     adv(ps)
@@ -293,28 +332,42 @@ fun parse_function(ps)=
     adv(ps)
     clauses := []
     while true:
-        if tt(ps) == "(":
-            parsed := parse_params(ps)
-            params := parsed[0]
-            defaults := parsed[1]
-            guard := []
-            if eat(ps, "when"):
-                guard = [parse_expr(ps)]
-            if eat(ps, ":"):
-                while tt(ps) != "=" and tt(ps) != "":
-                    adv(ps)
-            need(ps, "=")
-            body := parse_block(ps)
-            push_back(clauses, [params, defaults, guard, body])
-        else:
+        gens := parse_clause_generics(ps)
+        if tt(ps) != "(":
             fail("expected function parameters")
             break
+        parsed := parse_params(ps, ")")
+        params := parsed[0]
+        defaults := parsed[1]
+        result_tokens := []
+        if eat(ps, ":"):
+            result_tokens = read_annotation(ps, "return")
+        guard := []
+        if eat(ps, "when"):
+            guard = [parse_expr(ps)]
+        need(ps, "=")
+        body := parse_block(ps)
+        push_back(clauses, [params, defaults, guard, body, result_tokens, gens])
         if tt(ps) == "fun" and next_tt(ps) == name:
             adv(ps)
             adv(ps)
         else:
             break
     return ["fun", name, clauses]
+
+fun parse_typedef(ps)=
+    adv(ps)
+    name := tt(ps)
+    adv(ps)
+    params := []
+    while tt(ps) == "'":
+        adv(ps)
+        push_back(params, "'" + tt(ps))
+        adv(ps)
+    need(ps, "=")
+    toks := read_annotation(ps, "typedef")
+    end_statement(ps)
+    return ["typedef", name, params, toks]
 
 fun parse_use(ps)=
     adv(ps)
@@ -377,6 +430,8 @@ fun parse_statement(ps)=
     text := t[1]
     if text == "use":
         return parse_use(ps)
+    if text == "typedef":
+        return parse_typedef(ps)
     if text == "fun":
         return parse_function(ps)
     if (t[0] == "name" or text == "block") and next_tt(ps) == ":" and tok_at(ps, 2)[0] == "nl":
@@ -422,6 +477,19 @@ fun parse_statement(ps)=
         e := parse_expr(ps)
         end_statement(ps)
         return ["decl", text, e]
+    if t[0] == "name" and next_tt(ps) == ":":
+        adv(ps)
+        adv(ps)
+        toks := read_annotation(ps, "decl")
+        if len(toks) == 0:
+            fail("empty type annotation")
+        if not eat(ps, "=") and not eat(ps, ":="):
+            fail("expected = after type annotation")
+        e := parse_expr(ps)
+        if len(toks) > 0 and e[0] == "maplit" and e[1] == "":
+            e[1] = toks[0]
+        end_statement(ps)
+        return ["decl_typed", text, toks, e]
     if scan_top_assign(ps, ":="):
         pat := parse_pattern_multi(ps)
         need(ps, ":=")

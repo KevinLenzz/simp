@@ -1,0 +1,275 @@
+// Type annotation token normalization, alias expansion, and runtime encoding.
+// Runtime descriptors match the Go compiler's typeexpr.Encode format.
+
+fun in_type_list(items, want)=
+    for item in items:
+        if item == want:
+            return true
+    return false
+
+fun type_starts_quote(s)=
+    return len(s) > 0 and Lua.string.sub(s, 1, 1) == "'"
+
+fun type_text_slice(items, start, stop)=
+    out := []
+    i := start
+    while i < stop and i < len(items):
+        push_back(out, items[i])
+        i = i + 1
+    return out
+
+fun normalize_type_tokens(tokens)=
+    out := []
+    i := 0
+    while i < len(tokens):
+        tok := tokens[i]
+        if tok == "'" and i + 1 < len(tokens) and tokens[i + 1] != "(":
+            push_back(out, "'" + tokens[i + 1])
+            i = i + 2
+        else:
+            push_back(out, tok)
+            i = i + 1
+    return out
+
+fun find_type_alias(aliases, name)=
+    for alias in aliases:
+        if alias[0] == name:
+            return alias
+    return []
+
+fun alias_param_index(params, tok)=
+    i := 0
+    while i < len(params):
+        if params[i] == tok:
+            return i
+        i = i + 1
+    return -1
+
+fun type_quote_arg(body)=
+    if len(body) == 0:
+        return []
+    compound := false
+    depth := 0
+    for tok in body:
+        if tok == "(" or tok == "[":
+            depth = depth + 1
+        elif tok == ")" or tok == "]":
+            depth = depth - 1
+        elif tok == "|" and depth == 0:
+            compound = true
+    if compound or body[0] == "(":
+        out := ["'", "("]
+        for tok in body:
+            push_back(out, tok)
+        push_back(out, ")")
+        return out
+    if type_starts_quote(body[0]):
+        return body
+    out := ["'" + body[0]]
+    i := 1
+    while i < len(body):
+        push_back(out, body[i])
+        i = i + 1
+    return out
+
+fun type_group_end(tokens, open_at)=
+    depth := 0
+    i := open_at
+    while i < len(tokens):
+        if tokens[i] == "(":
+            depth = depth + 1
+        elif tokens[i] == ")":
+            depth = depth - 1
+            if depth == 0:
+                return i
+        i = i + 1
+    return len(tokens) - 1
+
+fun expand_type_tokens(tokens, aliases, vars, depth)=
+    if depth > 32 or len(aliases) == 0:
+        return tokens
+    out := []
+    i := 0
+    while i < len(tokens):
+        tok := tokens[i]
+        if tok == "'" and i + 1 < len(tokens) and tokens[i + 1] == "(":
+            end_at := type_group_end(tokens, i + 1)
+            inner := type_text_slice(tokens, i + 2, end_at)
+            push_back(out, "'")
+            push_back(out, "(")
+            for x in expand_type_tokens(inner, aliases, vars, depth + 1):
+                push_back(out, x)
+            push_back(out, ")")
+            i = end_at + 1
+        elif type_starts_quote(tok) and len(tok) > 1:
+            name := Lua.string.sub(tok, 2, len(tok))
+            alias := []
+            if not in_type_list(vars, name):
+                alias = find_type_alias(aliases, name)
+            if len(alias) > 0 and len(alias[1]) == 0:
+                body := expand_type_tokens(alias[2], aliases, vars, depth + 1)
+                for x in type_quote_arg(body):
+                    push_back(out, x)
+                i = i + 1
+            else:
+                push_back(out, tok)
+                i = i + 1
+        else:
+            alias := find_type_alias(aliases, tok)
+            if len(alias) == 0:
+                push_back(out, tok)
+                i = i + 1
+            elif len(alias[1]) == 0:
+                for x in expand_type_tokens(alias[2], aliases, vars, depth + 1):
+                    push_back(out, x)
+                i = i + 1
+            else:
+                need_args := len(alias[1])
+                args := []
+                j := i + 1
+                while len(args) < need_args and j < len(tokens):
+                    if tokens[j] == "'" and j + 1 < len(tokens) and tokens[j + 1] == "(":
+                        close_at := type_group_end(tokens, j + 1)
+                        push_back(args, type_text_slice(tokens, j, close_at + 1))
+                        j = close_at + 1
+                    else:
+                        push_back(args, [tokens[j]])
+                        j = j + 1
+                if len(args) == need_args:
+                    body := []
+                    for b in alias[2]:
+                        idx := alias_param_index(alias[1], b)
+                        if idx >= 0:
+                            for x in expand_type_tokens(args[idx], aliases, vars, depth + 1):
+                                push_back(body, x)
+                        else:
+                            push_back(body, b)
+                    for x in expand_type_tokens(body, aliases, vars, depth + 1):
+                        push_back(out, x)
+                    i = j
+                else:
+                    push_back(out, tok)
+                    i = i + 1
+    return out
+
+// ---- runtime type descriptor parser / encoder ----
+
+fun ts_peek(ts)=
+    toks := ts[0]
+    p := ts[1]
+    if p < len(toks):
+        return toks[p]
+    return ""
+
+fun ts_next(ts)=
+    tok := ts_peek(ts)
+    ts[1] = ts[1] + 1
+    return tok
+
+fun parse_type_union(ts)=
+    parts := [parse_type_from(ts, ts_next(ts))]
+    while ts_peek(ts) == "|":
+        ts_next(ts)
+        push_back(parts, parse_type_from(ts, ts_next(ts)))
+    if len(parts) == 1:
+        return parts[0]
+    return ["type", "|", parts, []]
+
+fun parse_type_from(ts, first)=
+    args := []
+    map_keys := []
+    unary := first == "List" or first == "Option" or first == "Iterable" or first == "Iterator"
+    while type_starts_quote(ts_peek(ts)):
+        a := ts_next(ts)
+        child := []
+        if a == "'" and ts_peek(ts) == "(":
+            ts_next(ts)
+            child = parse_type_union(ts)
+            if ts_peek(ts) == ")":
+                ts_next(ts)
+        elif unary:
+            child = parse_type_from(ts, Lua.string.sub(a, 2, len(a)))
+        else:
+            child = ["type", Lua.string.sub(a, 2, len(a)), [], []]
+        push_back(args, child)
+        if unary:
+            break
+    if ts_peek(ts) == "%":
+        ts_next(ts)
+        if ts_peek(ts) == `{`:
+            ts_next(ts)
+        while ts_peek(ts) != `}` and ts_peek(ts) != "":
+            push_back(map_keys, ts_next(ts))
+            if ts_peek(ts) == ",":
+                ts_next(ts)
+        if ts_peek(ts) == `}`:
+            ts_next(ts)
+    if ts_peek(ts) == "?":
+        ts_next(ts)
+        first = first + "?"
+    return ["type", first, args, map_keys]
+
+fun hex_digit(n)=
+    return Lua.string.sub("0123456789abcdef", n + 1, n + 1)
+
+fun encode_map_key(k)=
+    if Lua.string.sub(k, 1, 1) != "\"":
+        return k
+    out := "s"
+    i := 2
+    last := len(k) - 1
+    while i <= last:
+        c := Lua.string.byte(k, i)
+        if c == 92 and i + 1 <= last:
+            i = i + 1
+            c = Lua.string.byte(k, i)
+            if c == 110:
+                c = 10
+            elif c == 116:
+                c = 9
+            elif c == 114:
+                c = 13
+        hi := 0
+        lo := c
+        while lo >= 16:
+            lo = lo - 16
+            hi = hi + 1
+        out = out + hex_digit(hi) + hex_digit(lo)
+        i = i + 1
+    return out
+
+fun encode_type_node(node, vars, is_arg)=
+    name := node[1]
+    if is_arg and in_type_list(vars, "'" + name):
+        return "'" + name
+    args := node[2]
+    map_keys := node[3]
+    if len(map_keys) > 0:
+        parts := []
+        for k in map_keys:
+            push_back(parts, encode_map_key(k))
+        return name + `%{` + join(parts, ",") + `}`
+    if len(args) == 0:
+        return name
+    parts := []
+    for child in args:
+        push_back(parts, encode_type_node(child, vars, true))
+    if name == "|":
+        return join(parts, "|")
+    return name + "[" + join(parts, ",") + "]"
+
+fun type_tokens(tokens, aliases, vars)=
+    norm := normalize_type_tokens(tokens)
+    return expand_type_tokens(norm, aliases, vars, 0)
+
+fun type_encode(tokens, aliases, vars)=
+    expanded := type_tokens(tokens, aliases, vars)
+    if len(expanded) == 0:
+        return ""
+    ts := [expanded, 0]
+    node := parse_type_union(ts)
+    return encode_type_node(node, vars, false)
+
+fun type_display(tokens, aliases, vars)=
+    expanded := type_tokens(tokens, aliases, vars)
+    return join(expanded, "")
