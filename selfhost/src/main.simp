@@ -19,16 +19,40 @@ fun ctx_digest(src, ctx)=
             push_back(parts, line)
     return proj_hash_text(join(parts, "\n"))
 
+fun json_escape(s)=
+    parts := []
+    i := 1
+    n := len(s)
+    while i <= n:
+        c := Lua.string.byte(s, i)
+        if c == 34:
+            push_back(parts, `\"`)
+        elif c == 92:
+            push_back(parts, `\\`)
+        elif c == 10:
+            push_back(parts, `\n`)
+        elif c == 13:
+            push_back(parts, `\r`)
+        elif c == 9:
+            push_back(parts, `\t`)
+        else:
+            push_back(parts, Lua.string.sub(s, i, i))
+        i = i + 1
+    return join(parts, "")
+
+fun build_cache_content(digest, output)=
+    return `{"digest": "` + json_escape(digest) + `", "output": "` + json_escape(output) + `"}` + "\n"
+
 fun build_cache_read(root, output, digest)=
     res := read_file(root + "/.simp/cache/build.json")
     if is_err(res):
         return false
-    expected := digest + "\n" + output + "\n"
+    expected := build_cache_content(digest, output)
     return unwrap(res) == expected and path_exists(output)
 
 fun build_cache_write(root, output, digest)=
     make_dir(root + "/.simp/cache")
-    unwrap(write_file(root + "/.simp/cache/build.json", digest + "\n" + output + "\n"))
+    unwrap(write_file(root + "/.simp/cache/build.json", build_cache_content(digest, output)))
     return None
 
 fun abort_parse_errors()=

@@ -11449,6 +11449,49 @@ simp_ctx_digest = R.fn("ctx_digest", function(...) local A,K=R.args(...)
     end
     error("no matching clause for ctx_digest")
 end)
+simp_json_escape = R.fn("json_escape", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"s"},false,false) then
+            local v_s = R.patternArg(A,K,0, "s")
+            local v_parts = R.list()
+            local v_i = R.num("1")
+            local v_n = R.call(P["len"], v_s)
+            while R.bin("<=", v_i, v_n) do
+                local v_c = R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_i)
+                if R.bin("==", v_c, R.num("34")) then
+                    do local unused = R.call(P["push_back"], v_parts, "\\\"") end
+                elseif R.bin("==", v_c, R.num("92")) then
+                    do local unused = R.call(P["push_back"], v_parts, "\\\\") end
+                elseif R.bin("==", v_c, R.num("10")) then
+                    do local unused = R.call(P["push_back"], v_parts, "\\n") end
+                elseif R.bin("==", v_c, R.num("13")) then
+                    do local unused = R.call(P["push_back"], v_parts, "\\r") end
+                elseif R.bin("==", v_c, R.num("9")) then
+                    do local unused = R.call(P["push_back"], v_parts, "\\t") end
+                else
+                    do local unused = R.call(P["push_back"], v_parts, R.dot(R.field(R["Lua"], "string"), "sub", v_sub, v_s, v_i, v_i)) end
+                end
+                v_i = R.bin("+", v_i, R.num("1"))
+            end
+            do return R.call(P["join"], v_parts, "") end
+            do return R.None end
+        end
+    end
+    error("no matching clause for json_escape")
+end)
+simp_build_cache_content = R.fn("build_cache_content", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"digest", "output"},false,false) then
+            local v_digest = R.patternArg(A,K,0, "digest")
+            local v_output = R.patternArg(A,K,1, "output")
+            do return R.bin("+", R.bin("+", R.bin("+", R.bin("+", R.bin("+", "{\"digest\": \"", R.call(simp_json_escape, v_digest)), "\", \"output\": \""), R.call(simp_json_escape, v_output)), "\"}"), "\n") end
+            do return R.None end
+        end
+    end
+    error("no matching clause for build_cache_content")
+end)
 simp_build_cache_read = R.fn("build_cache_read", function(...) local A,K=R.args(...)
     do
         local G={}
@@ -11460,7 +11503,7 @@ simp_build_cache_read = R.fn("build_cache_read", function(...) local A,K=R.args(
             if R.call(P["is_err"], v_res) then
                 do return false end
             end
-            local v_expected = R.bin("+", R.bin("+", R.bin("+", v_digest, "\n"), v_output), "\n")
+            local v_expected = R.call(simp_build_cache_content, v_digest, v_output)
             do return (R.bin("==", R.call(P["unwrap"], v_res), v_expected) and R.call(R["path_exists"], v_output)) end
             do return R.None end
         end
@@ -11475,7 +11518,7 @@ simp_build_cache_write = R.fn("build_cache_write", function(...) local A,K=R.arg
             local v_output = R.patternArg(A,K,1, "output")
             local v_digest = R.patternArg(A,K,2, "digest")
             do local unused = R.call(R["make_dir"], R.bin("+", v_root, "/.simp/cache")) end
-            do local unused = R.call(P["unwrap"], R.call(P["write_file"], R.bin("+", v_root, "/.simp/cache/build.json"), R.bin("+", R.bin("+", R.bin("+", v_digest, "\n"), v_output), "\n"))) end
+            do local unused = R.call(P["unwrap"], R.call(P["write_file"], R.bin("+", v_root, "/.simp/cache/build.json"), R.call(simp_build_cache_content, v_digest, v_output))) end
             do return R.None end
             do return R.None end
         end
