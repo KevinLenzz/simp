@@ -205,12 +205,6 @@ type Index struct {
 	Key  Expr
 }
 
-// Receive is <-ch.
-type Receive struct {
-	ExprBase
-	Ch Expr
-}
-
 // TagExpr is @name(args...), a tagged value such as @add(5). A bare @name
 // without arguments stays an Atom.
 type TagExpr struct {
@@ -227,6 +221,27 @@ type SpawnExpr struct {
 	Target   Expr
 	Name     string
 	NameSpan diag.Span
+}
+
+// HandlerClause is one operation clause of a handle expression. Its body's
+// last expression is the value used to resume the handled operation; abort(v)
+// escapes the handler instead.
+type HandlerClause struct {
+	Base
+	Op     string
+	OpSpan diag.Span
+	Params []Pattern
+	Guard  Expr
+	Body   []Stmt
+}
+
+// HandleExpr handles an algebraic effect: handle Effect: clauses do: body.
+type HandleExpr struct {
+	ExprBase
+	Effect     string
+	EffectSpan diag.Span
+	Clauses    []HandlerClause
+	Body       []Stmt
 }
 
 // Propagate is x?, which returns early on Err or None.
@@ -393,13 +408,7 @@ type Yield struct {
 	Value Expr
 }
 
-// Go is go f(x).
-type Go struct {
-	StmtBase
-	Call Expr
-}
-
-// Send is ch <- v.
+// Send is target <- value, an actor message send.
 type Send struct {
 	StmtBase
 	Ch    Expr
@@ -481,27 +490,6 @@ type MatchExpr struct {
 	Arms     []MatchArm
 }
 
-// SelectCase is one case of a select. Recv marks a receive case, in which
-// Binding is the optional name bound to the received value; otherwise the case
-// sends Value on Ch. IsDefault marks default:.
-type SelectCase struct {
-	Base
-	IsDefault   bool
-	Recv        bool
-	Binding     string
-	BindingSpan diag.Span
-	Ch          Expr
-	Value       Expr
-	Body        []Stmt
-}
-
-// Select is select: with channel cases and an optional default.
-type Select struct {
-	StmtBase
-	Cases      []SelectCase
-	HasDefault bool
-}
-
 // Break is break, break label, or break value.
 type Break struct {
 	StmtBase
@@ -569,11 +557,13 @@ type Use struct {
 // return type, when guard and body.
 type Clause struct {
 	Base
-	Params     Params
-	Result     string
-	ResultSpan diag.Span
-	Guard      Expr
-	Body       []Stmt
+	Params      Params
+	Effects     string
+	EffectsSpan diag.Span
+	Result      string
+	ResultSpan  diag.Span
+	Guard       Expr
+	Body        []Stmt
 }
 
 // Fun is a function or operator declaration. Adjacent clauses of the same name
@@ -588,6 +578,25 @@ type Fun struct {
 	Decorators []Expr
 	Doc        string
 	HasDoc     bool
+}
+
+// EffectOp is one operation declared by an effect.
+type EffectOp struct {
+	Base
+	Name       string
+	NameSpan   diag.Span
+	Params     Params
+	Result     string
+	ResultSpan diag.Span
+}
+
+// EffectDecl is effect Name: with operation signatures. It introduces the
+// effect table Name and binds each operation name in the current scope.
+type EffectDecl struct {
+	StmtBase
+	Name     string
+	NameSpan diag.Span
+	Ops      []EffectOp
 }
 
 // ActorState is one state field of an actor: state name [: Type] = value.

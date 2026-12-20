@@ -59,9 +59,9 @@ var semanticKeywords = map[string]bool{
 	"fun": true, "op": true, "mod": true, "use": true, "macro": true, "typedef": true,
 	"if": true, "elif": true, "else": true, "while": true, "loop": true,
 	"for": true, "efor": true, "in": true, "match": true, "when": true,
-	"select": true, "case": true, "default": true,
-	"break": true, "return": true, "yield": true, "go": true,
+	"break": true, "return": true, "yield": true,
 	"actor": true, "state": true, "on": true, "as": true, "spawn": true,
+	"effect": true, "handle": true, "do": true,
 	"true": true, "false": true, "True": true, "False": true, "None": true,
 }
 
@@ -248,6 +248,21 @@ func collectExact(src *diag.Source, file *ast.File, builtins map[string]bool, ex
 		case *ast.ActorDecl:
 			addExact(x.NameSpan, tokFunction, modDeclaration)
 			addParams(x.Params)
+		case *ast.EffectDecl:
+			addExact(x.NameSpan, tokNamespace, modDeclaration)
+		case *ast.EffectOp:
+			addExact(x.NameSpan, tokFunction, modDeclaration)
+			addParams(x.Params)
+			if x.Result != "" {
+				addType(x.ResultSpan)
+			}
+		case *ast.HandleExpr:
+			addExact(x.EffectSpan, tokNamespace, 0)
+		case *ast.HandlerClause:
+			addExact(x.OpSpan, tokMethod, 0)
+			for _, p := range x.Params {
+				addParamPattern(p, addExact, addType)
+			}
 		case *ast.ActorState:
 			addExact(x.NameSpan, tokVariable, modDeclaration)
 			if x.Type != "" {
@@ -339,10 +354,6 @@ func collectExact(src *diag.Source, file *ast.File, builtins map[string]bool, ex
 		case *ast.Break:
 			if x.Label != "" {
 				addExact(x.LabelSpan, tokLabel, 0)
-			}
-		case *ast.SelectCase:
-			if x.Binding != "" {
-				addExact(x.BindingSpan, tokVariable, modDeclaration)
 			}
 		case *ast.TField:
 			sp := x.Span()

@@ -49,9 +49,6 @@ func (l *lowerer) expr(e ast.Expr) string {
 		recv := l.expr(e.Recv)
 		key := l.expr(e.Key)
 		return "R.get(" + recv + "," + key + ")"
-	case *ast.Receive:
-		ch := l.expr(e.Ch)
-		return received("R.recv(" + ch + ")")
 	case *ast.TagExpr:
 		return "R.tag(" + q(e.Name) + argSuffix(l.args(e.Args)) + ")"
 	case *ast.SpawnExpr:
@@ -76,6 +73,8 @@ func (l *lowerer) expr(e ast.Expr) string {
 		return l.propagate(v)
 	case *ast.IfExpr:
 		return l.ifExpr(e)
+	case *ast.HandleExpr:
+		return l.handleExpr(e)
 	case *ast.MatchExpr:
 		return l.matchExpr(e)
 	case *ast.LoopExpr:

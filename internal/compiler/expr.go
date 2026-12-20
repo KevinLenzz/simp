@@ -165,6 +165,9 @@ func (p *parser) exprPrefix() string {
 	if s == "spawn" && exprID(p.peek()) {
 		return p.spawnExpr()
 	}
+	if s == "handle" && p.peek() != "(" {
+		return p.handleExpr()
+	}
 	if strings.HasPrefix(s, "@") && len(s) > 1 {
 		if p.peek() == "(" {
 			args := p.callArgs("")
@@ -179,8 +182,6 @@ func (p *parser) exprPrefix() string {
 		return p.matchExpr()
 	case "loop", "while", "for", "efor":
 		return p.loopExpr(s)
-	case "<-":
-		return received("R.recv(" + p.pratt(13) + ")")
 	case "nil":
 		p.fail("use None instead of nil")
 	case "true", "false":

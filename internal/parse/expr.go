@@ -137,6 +137,9 @@ func (p *parser) exprPrefix() ast.Expr {
 	}
 	tok := p.next()
 	s := tok.Text
+	if s == "handle" && p.peek() != "(" {
+		return p.handleExpr(tok.Span)
+	}
 	if s == "spawn" && exprID(p.peek()) {
 		target := p.pratt(13)
 		var name string
@@ -164,8 +167,7 @@ func (p *parser) exprPrefix() ast.Expr {
 	case "loop", "while", "for", "efor":
 		return p.loopExpr(tok.Span, s)
 	case "<-":
-		x := p.pratt(13)
-		return &ast.Receive{ExprBase: ast.ExprAt(diag.Between(tok.Span, x.Span())), Ch: x}
+		p.failf(tok.Span, "channel receive syntax `<-ch` was removed; use actor ask or message handlers")
 	case "nil":
 		p.failf(tok.Span, "use None instead of nil")
 	case "true", "false":

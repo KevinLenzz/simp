@@ -1,0 +1,35 @@
+// Result / Option / ? 以 Fail 代数效应实现；显式 handle Fail 可以恢复或中止失败。
+fun lookup(flag): Result'Int'Atom =
+    if flag:
+        return Ok(2)
+    return Err(@missing)
+
+fun checked(flag): Result'Int'Atom =
+    x := lookup(flag)?
+    return Ok(x + 1)
+
+fun optional(flag): Option'Int =
+    if flag:
+        x := Some(3)?
+        return Some(x + 1)
+    y := None?
+    return Some(y)
+
+print(checked(true), checked(false))
+print(optional(true), optional(false))
+
+// 恢复：Fail 子句的返回值作为 ? 表达式的值，计算继续。
+recovered := handle Fail:
+    fail(err) => 100
+do:
+    x := lookup(false)?
+    x + 1
+print(recovered)
+
+// 中止：abort 让最近一层 handle 返回 Err(err)，保持 Result 语义。
+aborted := handle Fail:
+    fail(value) => abort(value)
+do:
+    x := lookup(false)?
+    Ok(x + 1)
+print(aborted)

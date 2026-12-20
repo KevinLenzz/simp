@@ -1,6 +1,6 @@
 # Simp 示例索引
 
-从 [Hello World](basics/hello_world.simp) 开始，或直接看 [订单金额与错误传播](effects/order_total.simp)、[动态 Map](collections/dynamic_maps.simp)、[协程交接](concurrency/rendezvous.simp)。示例文件名用小写下划线，项目内部的模块文件与模块名一致，首字母大写。
+从 [Hello World](basics/hello_world.simp) 开始，或直接看 [订单金额与错误传播](effects/order_total.simp)、[动态 Map](collections/dynamic_maps.simp)、[Actor 计数器](concurrency/actor_counter.simp)。示例文件名用小写下划线，项目内部的模块文件与模块名一致，首字母大写。
 
 ## 运行与验证
 
@@ -47,14 +47,14 @@ CLX=/tmp/simp-clx/build/clx go test -run '^TestExamples$' -count=1 -parallel 4 -
 | `functions` | [调用日志](functions/log_calls.simp) · [默认参数](functions/default_arguments.simp) · [闭包装饰器与元信息](functions/wrapper_metadata.simp) · [装饰器叠加](functions/stacked_decorators.simp) · [运算符重载](functions/operator_overload.simp)                       |
 | `patterns`  | [嵌套解构](patterns/destructuring.simp) · [重复绑定与守卫](patterns/check_transfer.simp) · [Pin 与重新绑定](patterns/pin_and_rebind.simp) · [具名 Map 事件](patterns/route_inventory_events.simp) · [多子句运费计算](patterns/shipping_fee.simp)                       |
 | `generics`  | [恒等函数](generics/identity.simp) · [同型分派](generics/type_dispatch.simp) · [子句绑定](generics/clause_bindings.simp) · [嵌套容器](generics/nested_containers.simp) · [联合类型回退](generics/union_fallback.simp) · [类型别名与 Map 键](generics/type_alias_and_map_keys.simp) |
-| `effects`   | [可选地址](effects/optional_address.simp) · [订单错误传播](effects/order_total.simp) · [表达式传播](effects/expression_propagation.simp) · [惰性分页生成器](effects/lazy_page_preview.simp) |
+| `effects`   | [代数效应与 handler](effects/algebraic_effects.simp) · [Fail 兼容 Result/Option](effects/fail_as_effect.simp) · [局部扩展 Actor 行为](effects/actor_extensions.simp) · [可选地址](effects/optional_address.simp) · [订单错误传播](effects/order_total.simp) · [表达式传播](effects/expression_propagation.simp) · [惰性分页生成器](effects/lazy_page_preview.simp) |
 | `macros`    | [编译期条件与遍历](macros/debug_fields.simp)                                                                                                                                                                          |
 
 ## 协作、模块与项目
 
 | 目录          | 示例                                                                                                                                                                                                                                          |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `concurrency` | [Actor 计数器](concurrency/actor_counter.simp) · [Actor 隔离复制](concurrency/actor_isolation.simp) · [Actor 监督重启](concurrency/actor_supervisor.simp) · [Actor 热升级](concurrency/actor_upgrade.simp) · [无缓冲通道](concurrency/rendezvous.simp) · [启动时求值](concurrency/eager_arguments.simp) · [接收与关闭](concurrency/receive_and_close.simp) · [select 分支](concurrency/select_cases.simp) |
+| `concurrency` | [Actor 计数器](concurrency/actor_counter.simp) · [Actor 隔离复制](concurrency/actor_isolation.simp) · [Actor 监督重启](concurrency/actor_supervisor.simp) · [Actor 热升级](concurrency/actor_upgrade.simp) |
 | `modules`     | [模块私有计数器与具名导入](modules/private_counter.simp)                                                                                                                                                                                      |
 | `interop`     | [调用 abs](interop/libc_abs.simp) · [数学库](interop/libc_math.simp) · [字符串与字符函数](interop/libc_strings.simp)，签名自动读取                                                                                                            |
 | `showcase`    | [阶乘、成绩与嵌套匹配](showcase/factorial_and_scores.simp) · [装饰器、宏、生成器与并发](showcase/decorated_pipeline.simp)                                                                                                                     |

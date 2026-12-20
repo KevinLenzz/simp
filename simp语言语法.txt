@@ -81,8 +81,7 @@ log_calls:=|func|
 macro关键字定义宏
 支持通过借助lua的无缝c调用来无缝调用c函数，类型转换、参数传递你看着办。
 支持像python那样的生成器函数。
-并发模仿Goroutine。
-无共享（shared-nothing）Actor 模型（推荐并发语法）：
+并发使用无共享 Actor 模型：
     actor Counter(initial):
         state count: Int = initial
         on @add(n) when n > 0:
@@ -100,4 +99,20 @@ macro关键字定义宏
     whereis(@counter)         // Option'Pid
     monitor(worker)           // 在 Actor 内监视，收到 @down(pid, reason)
     upgrade(counter, CounterV2) // 保留 state 热升级
-旧通道语法 go / chan / select / send / recv 保留兼容。
+
+代数效应（Koka 风格尖括号标注，松散契约）：
+    effect Ask:
+        ask(): Int
+    fun answer(): <Ask> Int =
+        return ask() + 1
+    n := handle Ask:
+        ask() => 40      // 子句返回值就是操作的恢复值，无需 resume
+    do:
+        answer()
+    abort(value)         // 退出最近一层 handle，并返回 value
+
+Result / Option / ? 等价于内置 Fail 效应：
+    ? 在失败时执行 fail(Err(err) 或 None)，函数隐式处理为提前返回；
+    显式子句 fail(value) => fallback 可恢复，fail(value) => abort(value) 可取回失败值。
+
+旧的 go / select / chan / channel / <-ch 接收 / send / recv / close / spawn(fn) / join(task) 语法已删除。

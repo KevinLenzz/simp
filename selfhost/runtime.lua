@@ -133,7 +133,6 @@ function R.print(...)
 end
 
 local tasks,current={},nil
-local actor_send
 function R.generator(fn)
     -- Capture a stable frame, not a parameter slot reused by clx on suspension.
     local state={fn=fn}
@@ -385,7 +384,6 @@ local function tick()
     current=nil
     if coroutine.status(t.co)=='dead' then
         t.result=result
-        while t.joiners.first do wake(t.joiners.first) end
     elseif not t.wait then push(tasks,t) end
 end
 local function park(w)
@@ -406,95 +404,17 @@ local function park(w)
     if w.err then error(w.err,0) end
     return w.i,w.value
 end
-function R.spawn(fn,...)
+local function spawn_task(fn,...)
     local args=pack(...)
     args.fn=fn
-    local t={kind='Task',joiners={},co=coroutine.create(function() return args.fn(unpack(args,1,args.n)) end)}
+    local t={kind='Task',co=coroutine.create(function() return args.fn(unpack(args,1,args.n)) end)}
     push(tasks,t)
     return t
 end
-function R.join(t)
-    if not t.result then
-        local w={task=current}
-        register(w,t.joiners,1)
-        park(w)
-    end
-    local r=t.result
-    if not r[1] then error(r[2],0) end
-    return unpack(r,2,r.n)
-end
-function R.yield(...)
+local function task_yield(...)
     local co,main=coroutine.running()
     if co and not main then return coroutine.yield(...) end
     if tasks.first then tick() end
-end
-function R.channel(cap)
-    return {kind='Channel',limit=cap and index(cap) or math.huge,head=1,tail=0,queue={},send={},recv={}}
-end
-function R.chan(n) return R.channel(n or 0) end
-local function buffer(c,v)
-    c.tail=c.tail+1
-    c.queue[c.tail]=v
-end
-local function trySend(c,v)
-    assert(not c.closed,'closed channel')
-    if c.recv.first then wake(c.recv.first,v)
-    elseif c.tail-c.head+1<c.limit then buffer(c,v)
-    else return false end
-    return true
-end
-local function tryRecv(c)
-    local sender=c.send.first
-    if c.head<=c.tail then
-        local v=c.queue[c.head]
-        c.queue[c.head],c.head=nil,c.head+1
-        -- Reserve the freed slot before another sender can overtake this one.
-        if sender then buffer(c,sender.value); wake(sender) end
-        return true,v
-    end
-    if sender then wake(sender); return true,sender.value end
-    return c.closed,nil
-end
-function R.send(c,v)
-    if type(c)=='table' and c.kind=='Pid' then return actor_send(c,v) end
-    assert(v~=nil,'cannot send nil')
-    if not trySend(c,v) then
-        local w={task=current}
-        register(w,c.send,1,v)
-        park(w)
-    end
-end
-function R.recv(c)
-    local ok,v=tryRecv(c)
-    if ok then return v end
-    local w={task=current}
-    register(w,c.recv,1)
-    local _,value=park(w)
-    return value
-end
-R.receive=R.recv
-function R.select(cases,hasDefault)
-    for _,case in ipairs(cases) do
-        assert(case[1]=='recv' or case[1]=='send','invalid select operation')
-        assert(case[2].kind=='Channel','expected channel')
-        assert(case[1]~='send' or case[3]~=nil,'cannot send nil')
-    end
-    -- Probe before registering so a select cannot rendezvous with itself.
-    for i,case in ipairs(cases) do
-        if case[1]=='recv' then
-            local ok,v=tryRecv(case[2])
-            if ok then return i,v end
-        elseif trySend(case[2],case[3]) then return i,nil end
-    end
-    if hasDefault then return 0,nil end
-    local w={task=current}
-    for i,case in ipairs(cases) do register(w,case[2][case[1]],i,case[3]) end
-    return park(w)
-end
-function R.close(c)
-    c.closed=true
-    while c.recv.first do wake(c.recv.first) end
-    while c.send.first do wake(c.send.first,nil,'closed channel') end
 end
 
 -- Shared-nothing actors. Each actor owns an isolated state table and consumes
@@ -573,13 +493,19 @@ local function actor_error_text(err)
     if type(err)=='string' then return err end
     return R.str(err)
 end
+local function actor_reply(reply, value)
+    reply.value=value
+    reply.ready=true
+    local node=reply.waits.first
+    if node then wake(node, true) end
+end
 local function actor_finish(a, reason)
     a.status='stopped'
     if a.name and actor_names[a.name]==a.pid then actor_names[a.name]=nil end
     while a.head<=a.tail do
         local env=a.mailbox[a.head]
         a.mailbox[a.head],a.head=nil,a.head+1
-        if env.reply then R.send(env.reply,R.Err(reason)) end
+        if env.reply then actor_reply(env.reply,R.Err(reason)) end
     end
     actors[a.id]=nil
     local monitors=a.monitors
@@ -602,16 +528,16 @@ local function actor_loop(a)
         if ok then
             if reply then
                 local copied_ok, copied=pcall(actor_copy,value)
-                if copied_ok then R.send(reply,R.Ok(copied))
-                else R.send(reply,R.Err(actor_error_text(copied))) end
+                if copied_ok then actor_reply(reply,R.Ok(copied))
+                else actor_reply(reply,R.Err(actor_error_text(copied))) end
             end
         else
             local reason=actor_error_text(value)
-            if reply then R.send(reply,R.Err(reason)) end
+            if reply then actor_reply(reply,R.Err(reason)) end
             a.stop_requested=true
             if not a.stop_reason or a.stop_reason==R.atom('normal') then a.stop_reason=reason end
         end
-        if not a.stop_requested then R.yield() end
+        if not a.stop_requested then task_yield() end
     end
     actor_finish(a,a.stop_reason or R.atom('normal'))
 end
@@ -642,7 +568,7 @@ local function spawn_actor(def, name, args)
     }
     actors[a.id]=a
     if nm then actor_names[nm]=pid end
-    R.spawn(actor_loop,a)
+    spawn_task(actor_loop,a)
     return pid
 end
 function R.actor_spawn(def, ...)
@@ -651,7 +577,7 @@ end
 function R.actor_spawn_named(def, name, ...)
     return spawn_actor(def, name, pack(...))
 end
-actor_send=function(pid, v)
+function R.actor_send(pid, v)
     local a=resolve_actor(pid)
     assert(a,'actor is not running')
     actor_deliver(a,{__request=false,msg=actor_copy(v)})
@@ -661,11 +587,15 @@ function R.ask(pid, msg)
     assert(type(pid)=='table' and pid.kind=='Pid','ask expects an actor Pid')
     local a=resolve_actor(pid)
     if not a then return R.Err(R.atom('stopped')) end
-    local reply=R.channel(1)
+    local reply={waits={first=nil,last=nil}, ready=false}
     actor_deliver(a,{__request=true, reply=reply, msg=actor_copy(msg)})
-    local result=R.recv(reply)
-    if result==nil then return R.Err(R.atom('stopped')) end
-    return result
+    if not reply.ready then
+        local w={task=current}
+        register(w,reply.waits,1)
+        park(w)
+    end
+    if reply.value==nil then return R.Err(R.atom('stopped')) end
+    return reply.value
 end
 function R.is_pid(v)
     return type(v)=='table' and v.kind=='Pid'
@@ -718,6 +648,83 @@ function R.upgrade(pid, def)
     assert(a,'actor is not running')
     a.def=def
     return R.None
+end
+
+-- Algebraic effects with Koka-style annotations. A handler clause returns the
+-- value used to resume the handled operation; abort(value) escapes the nearest
+-- handle and makes value its result. ? is the built-in Fail effect.
+do
+local handle_coros=setmetatable({}, {__mode='k'})
+local abort_marker={}
+R.unwind={}
+function R.perform(effect, op, args)
+    local co=coroutine.running()
+    if co and handle_coros[co] then
+        return coroutine.yield({__effect_request=true, effect=effect, op=op, args=args or {}})
+    end
+    if effect=='Fail' then
+        local value=args and args[1] or R.None
+        error({[R.unwind]=true, value=value},0)
+    end
+    error('unhandled effect '..tostring(effect)..'.'..tostring(op),0)
+end
+function R.handle(effect, clauses, body)
+    local co=coroutine.create(body)
+    handle_coros[co]=true
+    local empty_k=R.map('',{})
+    local function step(...)
+        local ok, req=coroutine.resume(co,...)
+        if not ok then error(req,0) end
+        if coroutine.status(co)=='dead' then return req end
+        if req==nil then
+            if current then coroutine.yield() end
+            return step()
+        end
+        if type(req)=='table' and req.__effect_request then
+            if req.effect==effect then
+                local clause=clauses[req.op]
+                if not clause then error('unhandled effect operation '..effect..'.'..req.op,0) end
+                local value=clause(req.args,empty_k)
+                return step(value)
+            end
+            local pco=coroutine.running()
+            if pco and handle_coros[pco] then
+                local value=coroutine.yield(req)
+                return step(value)
+            end
+            if req.effect=='Fail' then
+                error({[R.unwind]=true, value=req.args and req.args[1] or R.None},0)
+            end
+            error('unhandled effect '..tostring(req.effect)..'.'..tostring(req.op),0)
+        end
+        error('unexpected yield inside effect handler',0)
+    end
+    local ok, result=pcall(function() return step() end)
+    handle_coros[co]=nil
+    if ok then return result end
+    if type(result)=='table' and result[abort_marker] then return result.value end
+    error(result,0)
+end
+function R.abort(value)
+    error({[abort_marker]=true, value=value},0)
+end
+function R.effect_op(effect, op)
+    return R.fn(effect..'.'..op,function(...)
+        local n=select('#',...)
+        local a={}
+        for i=1,n do a[i]=select(i,...) end
+        return R.perform(effect,op,a)
+    end)
+end
+function R.effect_group(effect, names)
+    local t={__module=true}
+    for _,name in ipairs(names) do t[name]=R.effect_op(effect,name) end
+    return t
+end
+function R.fail(value)
+    return R.perform('Fail','fail',{value})
+end
+R.Fail={__module=true, fail=function(value) return R.perform('Fail','fail',{value}) end}
 end
 
 local ffi
@@ -1370,13 +1377,12 @@ function R.bin(op,a,b)
     error('unsupported operator: '..kind(a)..' '..op..' '..kind(b))
 end
 
--- `?` raises an unwind marker that R.catch turns into an early return from
--- the innermost R.fn call. This keeps ? usable inside short-circuit
--- expressions, arguments, closures and if-expressions.
-local unwind = {}
+-- `?` performs the built-in Fail effect. Without an explicit handler the
+-- effect unwinds to the innermost R.fn boundary, so Result/Option retain their
+-- early-return semantics while handle Fail can intercept or recover failures.
 function R.propagate(v)
     if R.is(v,'Err') or v==R.None then
-        error({[unwind]=true,value=v},0)
+        return R.perform('Fail','fail',{v})
     end
     assert(R.is(v,'Ok',1) or R.is(v,'Some',1),'expected Result or Option')
     return v[1]
@@ -1385,7 +1391,7 @@ function R.catch(fn)
     return function(...)
         local ok,value=pcall(fn,...)
         if ok then return value end
-        if type(value)=='table' and value[unwind] then return value.value end
+        if type(value)=='table' and value[R.unwind] then return value.value end
         error(value,0)
     end
 end
@@ -1393,7 +1399,6 @@ end
 
 -- Higher-level pure Lua standard library used by the implicit Prelude.
 do
-local task_join = R.join
 local function kind(v) return type(v)=='table' and v.kind or nil end
 local function is_some(v) return R.is(v,'Some',1) end
 local function is_ok(v) return R.is(v,'Ok',1) end
@@ -1441,7 +1446,6 @@ function R.split(text, separator)
     return out
 end
 function R.join(items, separator)
-    if separator == nil then return task_join(items) end
     assert(type(separator)=='string','join separator must be a string')
     local parts = {}
     local i = 0
@@ -2243,7 +2247,7 @@ P["find"] = R.fn("find",assert(R["find"]),"Return the first zero-based index of 
 P["contains"] = R.fn("contains",assert(R["contains"]),"Test whether the collection contains value. For maps this tests key membership.")
 P["count"] = R.fn("count",assert(R["count"]),"Count the elements equal to value.")
 P["split"] = R.fn("split",assert(R["split"]),"Split text by a literal separator. An empty separator splits into UTF-8 characters.")
-P["join"] = R.fn("join",assert(R["join"]),"Join values with a separator. With one task argument, wait for the spawned task.")
+P["join"] = R.fn("join",assert(R["join"]),"Join values with a separator.")
 P["lower"] = R.fn("lower",assert(R["lower"]),"Convert ASCII letters to lowercase.")
 P["upper"] = R.fn("upper",assert(R["upper"]),"Convert ASCII letters to uppercase.")
 P["trim"] = R.fn("trim",assert(R["trim"]),"Remove leading and trailing whitespace.")

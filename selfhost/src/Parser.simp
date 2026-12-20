@@ -587,14 +587,20 @@ fun parse_function(ps, decorators, doc)=
         rest := parsed[2]
         kw := parsed[3]
         result_tokens := []
+        effects := []
         if eat(ps, ":"):
-            result_tokens = read_annotation(ps, "return")
+            if tt(ps) == "<":
+                effects = read_effect_row(ps)
+                if tt(ps) != "=" and tt(ps) != "when":
+                    result_tokens = read_annotation(ps, "return")
+            else:
+                result_tokens = read_annotation(ps, "return")
         guard := []
         if eat(ps, "when"):
             guard = [parse_expr(ps)]
         need(ps, "=")
         body := parse_block(ps)
-        push_back(clauses, [params, defaults, guard, body, result_tokens, gens, rest, kw])
+        push_back(clauses, [params, defaults, guard, body, result_tokens, gens, rest, kw, effects])
         if (tt(ps) == "fun" or tt(ps) == "op") and tt(ps) == kind and next_tt(ps) == name:
             adv(ps)
             adv(ps)
@@ -759,49 +765,113 @@ fun scan_send(ps)=
         i = i + 1
     return false
 
-fun parse_select(ps)=
+fun read_effect_row(ps)=
+    toks := []
+    if not eat(ps, "<"):
+        pfail("expected < to start effect annotation")
+        return toks
+    while not $failed:
+        t := tk(ps)
+        if t[0] == "eof" or t[0] == "nl" or t[0] == "indent" or t[0] == "dedent":
+            pfail("unterminated effect annotation")
+            break
+        if eat(ps, ">"):
+            break
+        if tt(ps) != "," and tt(ps) != "|" and t[0] != "name" and t[0] != "type_var" and not (len(t[1]) > 0 and Lua.string.sub(t[1], 1, 1) == "'"):
+            pfail("unexpected token in effect annotation: " + t[1])
+            break
+        push_back(toks, tt(ps))
+        adv(ps)
+    return toks
+
+fun parse_effect(ps)=
     if $failed:
         return ["error"]
+    adv(ps)
+    if tk_kind(ps) != "name":
+        pfail("expected effect name")
+        return ["error"]
+    name := tt(ps)
+    if len(name) == 0 or Lua.string.byte(name, 1) < 65 or Lua.string.byte(name, 1) > 90:
+        pfail("expected uppercase effect name, got " + name)
     adv(ps)
     need(ps, ":")
     need_kind(ps, "nl")
     need_kind(ps, "indent")
-    cases := []
+    ops := []
     while not $failed and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
-        if tk_kind(ps) == "nl":
+        if tk_kind(ps) == "nl" or tk_kind(ps) == "doc":
             adv(ps)
-        elif tt(ps) == "default":
-            adv(ps)
-            need(ps, ":")
-            body := parse_block(ps)
-            push_back(cases, ["default", body])
         else:
-            need(ps, "case")
-            if tk_kind(ps) == "name" and next_tt(ps) == ":=":
-                bind := tt(ps)
-                adv(ps)
-                adv(ps)
-                recv := parse_expr(ps)
-                need(ps, ":")
-                body := parse_block(ps)
-                push_back(cases, ["recv", bind, recv[1], body])
-            else:
-                first := parse_expr(ps)
-                if tt(ps) == "<-":
-                    adv(ps)
-                    val := parse_expr(ps)
-                    need(ps, ":")
-                    body := parse_block(ps)
-                    push_back(cases, ["send", first, val, body])
-                else:
-                    need(ps, ":")
-                    body := parse_block(ps)
-                    if first[0] == "receive":
-                        push_back(cases, ["recv", "", first[1], body])
-                    else:
-                        pfail("invalid select case")
+            if tk_kind(ps) != "name":
+                pfail("expected operation name")
+                break
+            op_name := tt(ps)
+            adv(ps)
+            if tt(ps) != "(":
+                pfail("expected ( after operation name")
+                break
+            parsed := parse_params(ps, ")")
+            result := []
+            if eat(ps, ":"):
+                result = read_annotation(ps, "return")
+            end_statement(ps)
+            push_back(ops, [op_name, parsed[0], result])
     need_kind(ps, "dedent")
-    return ["select", cases]
+    return ["effect", name, ops]
+
+fun parse_handle(ps)=
+    if $failed:
+        return ["error"]
+    adv(ps)
+    if tk_kind(ps) != "name":
+        pfail("expected effect name after handle")
+        return ["error"]
+    effect := tt(ps)
+    adv(ps)
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    clauses := []
+    while not $failed and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl" or tk_kind(ps) == "doc":
+            adv(ps)
+        else:
+            if tk_kind(ps) != "name":
+                pfail("expected operation name in handler")
+                break
+            op_name := tt(ps)
+            adv(ps)
+            if tt(ps) != "(":
+                pfail("expected ( after handler operation")
+                break
+            parsed := parse_params(ps, ")")
+            params := parsed[0]
+            guard := []
+            if eat(ps, "when"):
+                guard = [parse_expr(ps)]
+            need(ps, "=>")
+            body := []
+            if tk_kind(ps) == "nl":
+                body = parse_block(ps)
+            else:
+                e := parse_expr(ps)
+                end_statement(ps)
+                body = [["expr", e]]
+            push_back(clauses, [op_name, params, guard, body])
+    need_kind(ps, "dedent")
+    if len(clauses) == 0:
+        pfail("effect handler needs at least one operation clause")
+    need(ps, "do")
+    need(ps, ":")
+    body := []
+    if tk_kind(ps) == "nl":
+        body = parse_block(ps)
+        ps[2] = true
+    else:
+        e := parse_expr(ps)
+        body = [["expr", e]]
+    return ["handle", effect, clauses, body]
 
 fun parse_actor(ps)=
     if $failed:
@@ -896,8 +966,11 @@ fun parse_statement(ps)=
         return parse_typedef(ps)
     if text == "actor" and tok_at(ps, 1)[0] == "name":
         return parse_actor(ps)
-    if text == "select":
-        return parse_select(ps)
+    if text == "effect" and tok_at(ps, 1)[0] == "name":
+        return parse_effect(ps)
+    if text == "select" and next_tt(ps) == ":":
+        pfail("`select` channel syntax was removed; use actors and message patterns")
+        return ["error"]
     if text == "mod":
         return parse_mod(ps)
     if text == "fun" or text == "op":
@@ -910,11 +983,9 @@ fun parse_statement(ps)=
         e := parse_expr(ps)
         end_statement(ps)
         return ["yield", e]
-    if text == "go":
-        adv(ps)
-        e := parse_expr(ps)
-        end_statement(ps)
-        return ["go", e]
+    if text == "go" and next_tt(ps) != ":=" and next_tt(ps) != "=" and next_tt(ps) != ":":
+        pfail("`go` goroutine syntax was removed; use actors and spawn")
+        return ["error"]
     if (t[0] == "name" or text == "block") and next_tt(ps) == ":" and tok_at(ps, 2)[0] == "nl":
         label := text
         adv(ps)
@@ -1017,8 +1088,8 @@ fun parse_unary(ps)=
         adv(ps)
         return ["unary", t, parse_unary(ps)]
     if t == "<-":
-        adv(ps)
-        return ["receive", parse_postfix(ps)]
+        pfail("channel receive syntax `<-ch` was removed; use actor ask or message handlers")
+        return ["none"]
     return parse_postfix(ps)
 
 fun parse_postfix(ps)=
@@ -1242,6 +1313,9 @@ fun parse_primary(ps)=
     if kind == "nl" or kind == "eof" or kind == "indent" or kind == "dedent":
         pfail("unexpected token " + token_label(ps))
         return ["none"]
+    if kind == "name" and text == "spawn" and next_tt(ps) == "(":
+        pfail("`spawn(fn)` task syntax was removed; use spawn Actor(...) for actors")
+        return ["none"]
     if kind == "name" and text == "spawn" and next_tt(ps) != "(" and tok_at(ps, 1)[0] == "name":
         adv(ps)
         target := parse_postfix(ps)
@@ -1254,6 +1328,8 @@ fun parse_primary(ps)=
                 reg = Lua.string.sub(tok[1], 2, len(tok[1]))
                 adv(ps)
         return ["spawn", target, reg]
+    if text == "handle" and next_tt(ps) != "(":
+        return parse_handle(ps)
     if text == "if":
         return parse_if_expr(ps)
     if text == "match":

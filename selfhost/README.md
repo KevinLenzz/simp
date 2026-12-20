@@ -18,7 +18,7 @@ selfhost/
   runtime.lua       Lua 运行时和 Prelude 源（独立 .lua 文件，可高亮）
 ```
 
-支持的核心子集：多子句函数、基础模式匹配（字面量/Atom/变量/通配符/标签/@tag(...)/列表/列表尾 `[head | tail]`/元组/Map 与记录/Pin/字符串前缀/守卫）、解构、默认参数 `\\`、Map 字面量、块体/表达式闭包、`if`/`match`/循环表达式、元组表达式、多变量 `for`/`efor`、带值/带标签 `break`、标签块、`?` 提前返回、字符串插值与转义、标准库链式方法调用、字段与索引访问、函数互相递归、自定义 Actor（`actor`/`state`/`on`/`spawn`/`ask`/`send`/`stop`/`crash`/`monitor`/`upgrade`）、同目录模块加载。
+支持的核心子集：多子句函数、基础模式匹配（字面量/Atom/变量/通配符/标签/@tag(...)/列表/列表尾 `[head | tail]`/元组/Map 与记录/Pin/字符串前缀/守卫）、解构、默认参数 `\\`、Map 字面量、块体/表达式闭包、`if`/`match`/循环表达式、元组表达式、多变量 `for`/`efor`、带值/带标签 `break`、标签块、`?` 提前返回、字符串插值与转义、标准库链式方法调用、字段与索引访问、函数互相递归、Actor（`actor`/`state`/`on`/`spawn`/`<-`/`ask`/`stop`/`crash`/`monitor`/`upgrade`）、代数效应（`effect`/`handle`/`abort`、`<...>` 效应标注、`Fail` 与 `?` 兼容）、同目录模块加载。旧的 goroutine/通道语法已删除。
 
 ## 构建与固定点验证
 
@@ -70,7 +70,7 @@ luajit bootstrap/simpc_stage2.lua check selfhost
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `5`）。每次升级自举编译器语法或运行时接口时，需要重新生成 stage2、更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `6`）。每次升级自举编译器语法或运行时接口时，需要重新生成 stage2、更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`。
 - 默认发行入口仍是 Go 版 `simp`，负责完整检查/LSP/原生 clx/C 外部依赖；自举 `simpc` 是纯 Lua 辅助工具链入口。

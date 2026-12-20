@@ -1,0 +1,55 @@
+// 代数效应：effect 声明操作，handle 用返回值恢复操作，abort 终止被处理的代码。
+effect Ask:
+    ask(): Int
+
+effect State:
+    get(): Int
+    put(value: Int): None
+
+effect Log:
+    log(message: Str): None
+
+fun answer(): <Ask> Int =
+    return ask() + 1
+
+asked := handle Ask:
+    ask() => 40
+do: answer()
+print(asked)
+
+fun bump(): <State> Int =
+    n := get()
+    put(n + 1)
+    return n
+
+count := 0
+state_result := handle State:
+    get() => count
+    put(value) =>
+        count = value
+do:
+    bump()
+    bump()
+    (get(), count)
+print(state_result)
+
+// 嵌套 handler：内层 handler 子句可以调用外层效应，内层 abort 只退出最近一层。
+fun describe(): <Ask> Str =
+    return "answer={ask()}"
+
+nested := handle Ask:
+    ask() => 7
+do:
+    handle Log:
+        log(message) =>
+            print(message)
+    do:
+        log(describe())
+        ask() * 2
+print(nested)
+
+lost := handle Ask:
+    ask() => abort(99)
+do:
+    ask() + 1
+print(lost)

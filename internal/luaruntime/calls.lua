@@ -283,13 +283,12 @@ function R.bin(op,a,b)
     error('unsupported operator: '..kind(a)..' '..op..' '..kind(b))
 end
 
--- `?` raises an unwind marker that R.catch turns into an early return from
--- the innermost R.fn call. This keeps ? usable inside short-circuit
--- expressions, arguments, closures and if-expressions.
-local unwind = {}
+-- `?` performs the built-in Fail effect. Without an explicit handler the
+-- effect unwinds to the innermost R.fn boundary, so Result/Option retain their
+-- early-return semantics while handle Fail can intercept or recover failures.
 function R.propagate(v)
     if R.is(v,'Err') or v==R.None then
-        error({[unwind]=true,value=v},0)
+        return R.perform('Fail','fail',{v})
     end
     assert(R.is(v,'Ok',1) or R.is(v,'Some',1),'expected Result or Option')
     return v[1]
@@ -298,7 +297,7 @@ function R.catch(fn)
     return function(...)
         local ok,value=pcall(fn,...)
         if ok then return value end
-        if type(value)=='table' and value[unwind] then return value.value end
+        if type(value)=='table' and value[R.unwind] then return value.value end
         error(value,0)
     end
 end

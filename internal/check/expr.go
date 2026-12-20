@@ -47,12 +47,12 @@ func (c *Checker) expr(e ast.Expr) *Symbol {
 	case *ast.Index:
 		c.expr(x.Recv)
 		c.expr(x.Key)
-	case *ast.Receive:
-		c.expr(x.Ch)
 	case *ast.TagExpr:
 		c.args(x.Args)
 	case *ast.SpawnExpr:
 		c.expr(x.Target)
+	case *ast.HandleExpr:
+		c.handleExpr(x)
 	case *ast.Propagate:
 		c.outsideFunction("?", x.Span())
 		c.expr(x.X)
@@ -165,8 +165,8 @@ func (c *Checker) member(recv *Symbol, recvExpr ast.Expr, name string, span diag
 	return sym
 }
 
-// sortCallback reports a channel operation inside a closure passed to sort or
-// sorted: LuaJIT cannot yield across the callback boundary of table.sort.
+// sortCallback reports a blocking actor operation inside a closure passed to
+// sort or sorted: LuaJIT cannot yield across the callback boundary of table.sort.
 func (c *Checker) sortCallback(args []ast.Arg) {
 	for i := range args {
 		closure, ok := args[i].Value.(*ast.Closure)
@@ -174,7 +174,7 @@ func (c *Checker) sortCallback(args []ast.Arg) {
 			continue
 		}
 		if span, found := firstBlocking(closure); found {
-			c.errorf(span, diag.CodeBlockingCallback, "blocking channel operation in sort callback")
+			c.errorf(span, diag.CodeBlockingCallback, "blocking operation in sort callback")
 		}
 	}
 }

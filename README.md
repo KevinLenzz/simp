@@ -104,7 +104,7 @@ target/
 - VS Code 扩展位于 `vscode-extension/`，使用 **pnpm**：先 `go build -o simp ./cmd/simp`，再在 `vscode-extension/` 下 `pnpm install && pnpm run compile`，通过 F5 启动 Extension Development Host；设置 `simp.executablePath` 可指定服务器路径。详见 [vscode-extension/README.md](vscode-extension/README.md)。
 - 语义高亮由自家 AST、类型标注和词法扫描直接产生，不依赖 tree-sitter highlight query。细粒度 token 类型包括：`keywordDeclaration` / `keywordControl` / `keywordOperator`、`boolean`、`builtinConstant`、`namespace`、`type`、`typeParameter`、`function` / `method` / `builtinFunction`、`parameter` / `namedArgument`、`variable`、`property` / `mapKey`、`atom` / `tag`、`decorator`、`label`、`wildcard`、`operator`、`punctuationBracket` / `punctuationDelimiter`、`integer` / `decimal`、`string` / `stringRaw` / `stringMultiline` / `stringDelimiter` / `stringEscape`、`formatStringBrace` / `formatStringPrefix`、`commentLine` / `commentBlock` / `commentDoc` / `commentDelimiter`；声明带 `declaration` 修饰符，`$` 私有名字带 `private` 修饰符。格式化字符串 `"...{expr}..."` 中的 `{}` 及可选 `$`/`#` 前缀有独立 token 类型，`{}` 内的表达式按字符串外相同的规则递归分类。VS Code 扩展在 `package.json` 中声明了这些自定义 token type/modifier 及 `semanticTokenScopes` 映射，可在 Inspect Editor Tokens and Scopes 中逐词检查。
 - 查询层以文件为输入，`parse`、`interface`、`diagnostics`、`lua` 为按需查询；只改函数体且不改变导出接口时，导入方不会重新检查（红绿算法的 early cutoff）。
-- 语义错误示例：未定义变量/未声明赋值（`undefined-variable`、`undeclared-assignment`）、模块与函数大小写（`name-case`）、未知模块/成员与私有访问（`unknown-module`、`unknown-member`、`private-access`）、循环/标签错误、函数外 `return/yield/?`、未声明类型参数、排序回调里的阻塞通道操作、C 调用字面量函数名检查。
+- 语义错误示例：未定义变量/未声明赋值（`undefined-variable`、`undeclared-assignment`）、模块与函数大小写（`name-case`）、未知模块/成员与私有访问（`unknown-module`、`unknown-member`、`private-access`）、循环/标签错误、函数外 `return/yield/?`、未声明类型参数、排序回调里的阻塞操作、C 调用字面量函数名检查。
 
 `simp build` 和 `simp check` 的诊断使用原始 `.simp` 文件路径、行号和列号。导入模块时自动添加的模块头和缩进不计入位置。宏生成的代码报错时定位到调用处。括号未闭合时标记左括号并提示缺少的符号；括号错配时标记右括号并附上对应左括号的位置。
 
@@ -332,7 +332,7 @@ print(a, b.map(|x|{x*x}).sum())
 
 `User%{name:"Ada"}` 是带类型名的 Map，`{[expr]:value}` 支持计算键。List 从零开始，`slice` 和范围 `erase` 的右边界不包含在内。常用操作见 `internal/luaruntime/runtime.lua`。模块首字母大写，函数首字母小写；模块内 `$` 开头的变量和 `mod $internal:` 不导出。`use A...` 和 `use A.{B,C...,f}` 可批量引入。
 
-## 泛型与 Actor 并发
+## 泛型、Actor 与代数效应
 
 类型实参使用单引号：`List'Book`、`Map'Str'Int`、`List'List'Book`。多参数中嵌套的复合类型用括号分组，例如 `Tuple'Int'(List'Book)`。函数头声明的 `'T` 在 `List'T` 中表示类型变量；`List'Book` 中未声明为泛型的 `Book` 表示具体类型。旧的方括号类型标注需要迁移；列表字面量和下标仍用方括号。
 
@@ -347,9 +347,7 @@ print(accepts(book, 7)) // true
 print(accepts(book, "text")) // false
 ```
 
-`Book%{@aa,"str_key",'T}` 要求一张名为 `Book` 的 Map 同时包含原子键 `@aa`、字符串键 `"str_key"`，以及至少一个类型与 `'T` 匹配的其他键。可以写多个泛型键约束，例如 `Book%{@aa,"str_key",'K,'V}`：除必需键外，每个泛型键都需要一个互不相同的额外键，其键类型匹配对应泛型；其余额外键允许存在。只检查键类型，不限制对应值。可以省略泛型键，或只写 `Book` 来匹配任意字段的同名记录。
-
-类型别名使用 `typedef`，支持非泛型别名、泛型别名和联合类型，并在声明后自动展开到类型标注中：
+`Book%{@aa,"str_key",'T}` 要求一张名为 `Book` 的 Map 同时包含原子键 `@aa`、字符串键 `"str_key"`，以及至少一个类型与 `'T` 匹配的其他键。可以写多个泛型键约束，例如 `Book%{@aa,"str_key",'K,'V}`。类型别名使用 `typedef`，支持非泛型别名、泛型别名和联合类型，并在声明后自动展开到类型标注中：
 
 ```simp
 typedef UserId = Int
@@ -361,29 +359,11 @@ fun make(id:UserId, names:Names):Box'UserId=
     return [id, names.len()]
 ```
 
-别名是文件内的语法声明，不参与运行时类型身份；完整示例见 [examples/generics/type_alias_and_map_keys.simp](examples/generics/type_alias_and_map_keys.simp)。
-
-```simp
-fun same'a(x,y:'a):'a=
-    return x
-
-fun put(ch, v)=
-    ch <- v
-
-ch := chan()
-go put(ch, same(10,20))
-select:
-    case n := <-ch:
-        print(n)
-```
-
 同一次子句匹配时，同名泛型参数绑定相同的动态类型，显式返回也会检查。`same(1,"abc")` 不匹配该子句；下一次调用重新绑定。`List'a` 检查各元素，`Option'a` 遇到 `None` 时暂不绑定。整数值和带小数部分的值、单字符和多字符按值区分。Map 类型名不固定字段集合。
 
-## Actor 并发模型（推荐）
+## Actor 并发
 
-Simp 的并发以无共享（shared-nothing）Actor 模型为默认推荐：每个 Actor 拥有隔离的状态和 FIFO 邮箱，消息在边界按值复制，Actor 之间只通过 Pid 和消息通信。`actor` 定义、`spawn` 与 `@tag(...)` 消息语法在 Go 版和自举编译器中都可用。
-
-### 定义 Actor：`state` + `on` 模式处理
+并发只保留 Actor 模型。每个 Actor 拥有隔离的状态和 FIFO 邮箱，消息在边界按值复制，Actor 之间通过 Pid 和消息通信。
 
 ```simp
 actor Counter(initial):
@@ -401,46 +381,102 @@ actor Counter(initial):
 
     on _:
         return None
-```
 
-- `actor Name(params):` 声明行为定义；构造参数在 Actor 启动时求值并深拷贝，只用于初始化 `state`（handler 看不到构造参数，需要保留的值请写进 state）。
-- `state name [: Type] = expr` 必须写在所有 `on` 之前；后续 state 初始化可以引用参数和前面的 state，类型标注仍走运行期 `R.typed` 检查。
-- `on pattern [when guard]:` 复用完整的模式匹配（Atom、标签、List、Tuple、Map、Pin、守卫等），按源码顺序选择第一个匹配的处理分支；`_` 是兜底。
-- `@get` 是 Atom 消息，`@add(n)` 是带载荷的标签值（通用语法 `@name(args...)`，也可用于 `match` 和普通数据）。handler 的 `return v` 在 `ask` 时作为回复值返回；异步 `<-` 发送会忽略返回值。
-- 没有处理分支匹配消息时 Actor 以 `unhandled actor message for Name: ...` 崩溃；可以用 `crash(reason)` 显式失败，用 `stop(reason)` 正常停止（默认原因 `@normal`）。
-- 状态只能由 Actor 自己的 handler 读写；其他 Actor 和创建者拿不到内部 state 表。
-
-### 创建、发送、请求与监督
-
-```simp
 counter := spawn Counter(10) as @counter
 counter <- @add(5)          // 异步发送，按值复制
 print(counter.ask(@get))    // Ok(15)
-print(is_pid(counter), is_some(whereis(@counter)))
-counter.ask(@stop)          // 正常停止并注销名字
-print(whereis(@counter))    // None
+print(whereis(@counter))
+counter.ask(@stop)
 ```
 
-- `pid := spawn Actor(args...)` 创建 Actor 并返回 Pid；可选 `as @name` 注册名字（重名会报错，停止后释放）。`whereis(@name)` 返回 `Option'Pid`，`is_pid(v)` 检查 Pid 能力。
-- `pid <- msg` 或 `send(pid, msg)` 异步发送；`ask(pid, msg)` 或 `pid.ask(msg)` 同步请求并返回 `Result`：成功为 `Ok(handler 返回值)`，Actor 已停止或 handler 崩溃为 `Err(原因)`。`ask` 会阻塞当前协程并推动协作式调度器，也支持在 handler 中嵌套请求其它 Actor。
-- `stop()` / `stop(reason)` 在 handler 内请求正常停止；`crash(reason)` 让 handler 抛出错误。停止时会为邮箱中尚未处理的请求回复 `Err(reason)`。
-- `monitor(pid)` / `demonitor(pid)` 在 handler 内使用：被监视 Actor 停止或崩溃时，监视者邮箱会收到 `@down(pid, reason)` 消息，可据此实现监督者重启子 Actor，见 [actor_supervisor.simp](examples/concurrency/actor_supervisor.simp)。
-- `upgrade(pid, NewActor)` 热替换行为定义并保留当前 state 表，用于 BEAM 风格的热代码升级；新旧定义应使用兼容的 state 字段，见 [actor_upgrade.simp](examples/concurrency/actor_upgrade.simp)。
+- `actor Name(params):` 声明行为；构造参数只用于初始化 `state`。
+- `state name [: Type] = expr` 写在所有 `on` 之前；后续 state 可以引用参数和前面的 state。
+- `on pattern [when guard]:` 复用完整模式匹配，按顺序选择第一个匹配分支；`@get` 是 Atom，`@add(n)` 是带载荷的标签值。
+- handler 没有匹配消息时 Actor 崩溃；`stop([reason])` 正常停止，`crash(reason)` 显式失败。
+- `spawn Actor(args...) [as @name]` 创建 Actor；`whereis(@name)` 返回 `Option'Pid`，`is_pid(v)` 检查 Pid。
+- `pid <- msg` 异步发送；`ask(pid, msg)` 或 `pid.ask(msg)` 同步请求并返回 `Result`：成功为 `Ok(handler 返回值)`，失败为 `Err(原因)`。
+- `monitor(pid)` / `demonitor(pid)` 在 handler 内使用；被监视 Actor 停止或崩溃时收到 `@down(pid, reason)`。
+- `upgrade(pid, NewActor)` 替换行为并保留 state 表。
+- 构造参数、入站消息和 `ask` 返回值都会深拷贝可变数据；闭包、函数、通道、任务不能作为消息发送。调度仍是单线程协作式：Actor 每处理一条消息后主动让出，主线程通过 `ask` 等阻塞操作推动调度，不提供抢占或多核并行。
 
-### 无共享边界与调度
+完整示例：[actor_counter.simp](examples/concurrency/actor_counter.simp)、[actor_isolation.simp](examples/concurrency/actor_isolation.simp)、[actor_supervisor.simp](examples/concurrency/actor_supervisor.simp)、[actor_upgrade.simp](examples/concurrency/actor_upgrade.simp)。
 
-- **边界复制**：`spawn` 参数、入站消息和 `ask` 的返回值都会深拷贝 `List`、`Map`、`Tuple`、标签值等可变数据；数字、字符串、Atom 不可变，Pid 作为不透明能力按引用传递。把外部列表交给 Actor 或从 Actor 取回列表后，任一方修改都不会影响另一方，见 [actor_isolation.simp](examples/concurrency/actor_isolation.simp)。
-- **禁止共享可执行/同步对象**：闭包/函数、通道、任务、生成器不能作为 Actor 消息发送，运行时会报错；需要协作时发送 Pid 和消息，而不是共享可变内存。
-- **调度**：仍运行在单线程协作式调度器上。每个 Actor 按 FIFO 邮箱一次处理一条消息，处理完主动 `yield` 让出，被唤醒的任务回到队尾；阻塞的 `ask`/通道操作会挂起协程。主线程不阻塞、不 `ask` 时后台 Actor 不会自动获得执行，纯计算 handler 也不会被抢占，不提供多核并行。
-- **扩展准备**：状态隔离、纯数据消息、Pid 能力、监督消息和热升级构成了 BEAM/Unison 风格扩展的基础；后续可以在不改变语言层消息协议的前提下，把 Actor 迁移到独立 Lua Worker/宿主调度器，或为数据消息增加内容寻址/跨节点传递。
+## 代数效应
 
-更多完整可运行示例：[actor_counter.simp](examples/concurrency/actor_counter.simp)、[actor_isolation.simp](examples/concurrency/actor_isolation.simp)、[actor_supervisor.simp](examples/concurrency/actor_supervisor.simp)、[actor_upgrade.simp](examples/concurrency/actor_upgrade.simp)。
+代数效应用于按“任意代码片段”替换和扩展行为，语法保持轻量：`effect` 声明操作，函数用 Koka 风格的 `<...>` 标注使用的效应（标注是松散契约，不做严格检查），`handle` 就地接管效应。
 
-### 兼容的通道与任务语法
+```simp
+effect Ask:
+    ask(): Int
 
-旧的 CSP 风格语法继续保留以兼容已有程序：`go f(x)` 先求值再排队，`chan()` 无缓冲、`chan(n)` 容量为 n、`channel()` 无界，`ch <- v` / `send` / `recv` / `<-ch` / `select` 与 `close` 保持原有行为。`select` 支持 `case ch <- value:`、`case <-ch:` 和 `default:`，多个就绪分支按源码顺序选择；`<-ch` 在关闭并排空后得到 `None`。`spawn(fn, ...)` + `join` 是任务内置函数，和 `spawn Actor(...)` 的 Actor 语法按上下文区分。
+fun answer(): <Ask> Int =
+    return ask() + 1
 
-通道和 `go` 任务共享同一个 Lua 状态，通道传递的是对象引用而不是共享无共享保证；新并发代码应优先使用 Actor。通道的 `go`/`join`/`yield` 都只在阻塞、主动让出时调度，主程序退出不会自动等待所有任务；编译器检查部分内联排序回调的阻塞操作，未做完整的闭包捕获或跨函数阻塞分析。
+n := handle Ask:
+    ask() => 40
+do:
+    answer()
+print(n) // 41
+```
+
+- `effect Name:` 下的操作写成 `op(params) [: ReturnType]`；操作可以当作普通函数调用，也可以写成 `Ask.ask()`。
+- `handle Effect:` 后跟若干 `op(params) => ...` 子句，`do:` 后是要处理的表达式或语句块。
+- **不需要写 `resume`**：子句最后的表达式就是操作的返回值，处理自动继续；子句块可以修改外部变量，适合实现状态、日志、依赖注入等。
+- 调用 `abort(value)` 会立即退出最近一层 `handle`，并以 `value` 作为该 `handle` 表达式的结果。
+- handler 可以嵌套在任意表达式、语句块、函数、模块初始化或 Actor 的单个消息处理中；内层处理不了的效应会自动传给外层 handler。
+- `fun f(...): <A, B> T` 用尖括号标注效应名；`<...>` 可包含多个效应，或用 `|` 写开放行，例如 `<Ask | e>`，但运行期只按实际 handler 动态分派，不要求精确匹配。
+
+```simp
+effect State:
+    get(): Int
+    put(value: Int): None
+
+count := 0
+result := handle State:
+    get() => count
+    put(value) =>
+        count = value
+do:
+    put(10)
+    get() + 1
+print(result, count) // 11 10
+```
+
+### Result、Option 与 `?` 就是 Fail 效应
+
+`?` 不再是一套独立的错误机制：它等价于调用内置的 `Fail.fail(失败值)`，其中失败值是 `Err(e)` 或 `None`。每个函数自身隐式处理 `Fail` 为提前返回，所以原有 Result/Option 写法保持完全兼容：
+
+```simp
+fun checked(flag): Result'Int'Atom =
+    if flag:
+        return Ok(2)
+    return Err(@missing)
+
+fun use(flag): Result'Int'Atom =
+    x := checked(flag)?
+    return Ok(x + 1)
+```
+
+同时可以显式 `handle Fail` 接管或恢复失败：
+
+```simp
+// 恢复：子句返回值作为 ? 表达式的值，计算继续
+recovered := handle Fail:
+    fail(err) => 100
+do:
+    x := checked(false)?
+    x + 1             // 101
+
+// 中止：把原来的失败值作为整个 handle 的结果
+aborted := handle Fail:
+    fail(err) => abort(err)
+do:
+    checked(false)?   // Err(@missing)
+```
+
+完整示例：[algebraic_effects.simp](examples/effects/algebraic_effects.simp)、[fail_as_effect.simp](examples/effects/fail_as_effect.simp)、[actor_extensions.simp](examples/effects/actor_extensions.simp)。
+
+旧的 `go`、`select`、`chan`/`channel`、`<-ch` 接收、`send`/`recv`/`close`、`spawn(fn, ...)`/`join(task)` 等 goroutine/通道语法已删除；`yield` 生成器保留。
 
 ## 自举编译器与固定点
 
@@ -466,5 +502,5 @@ luajit bootstrap/simpc_seed.lua check selfhost
 - 类型标注用于运行时匹配与检查；命名 Map 按类型名区分，允许动态扩展。Char 使用单个 UTF-8 字符的字符串表示，字符串下标仍按字节。复合 Map 键按对象身份检索。
 - Int 和 Decimal 以十进制字符串进行大数计算。循环小数除法截取 34 位有效数字，幂仅支持整数指数。`?` 通过函数边界捕获实现提前返回；`yield` 与 `?` 混用时依赖目标 Lua 的跨 `pcall` 让出能力。
 - `macro` 是受限的源码模板，支持 `{{x}}` 和缩进式 `{% if ... %}`、`{% for ... %}`，不是完整的编译期 Simp 执行器。示例见 `internal/syntax/macro_test.go`。
-- 无共享 Actor 模型与旧的 `go`/`spawn`/`join`/`channel`/`send`/`recv` 都运行在单线程协作式调度器上，不提供多核并行；Actor 消息按值复制并禁止发送函数/通道，旧通道仍共享引用。生成器由 `yield` 构造，单次消费。
+- Actor 与代数效应都运行在单线程协作式调度器上，不提供多核并行；Actor 消息按值复制并禁止发送函数/通道。`handle` 的续体是一次性的，不支持多次恢复；`abort` 退出最近一层 handler。生成器由 `yield` 构造，单次消费。
 - C 调用依赖 clang 读取签名、`cc` 和 `ar` 生成桥接代码，clx 模式下还需要 clx 相邻的 `../include`。只运行可信源码，手工 `cdef` 必须与实际 ABI 相符。

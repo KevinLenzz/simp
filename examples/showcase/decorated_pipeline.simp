@@ -1,4 +1,4 @@
-// 组合装饰器、宏、错误传播、生成器和通道。
+// 组合装饰器、宏、错误传播、生成器和 Actor。
 use FunTools.wraps
 
 macro twice(x)=
@@ -32,7 +32,16 @@ print(compute(true), compute(false))
 for idx,val in enumerate(seq(3)):
     print(idx,val)
 
-ch := channel(0)
-task := spawn(||{send(ch,42); None})
-print(recv(ch))
-join(task)
+actor Echo:
+    state value = 0
+
+    on @set(v):
+        value = v
+        return None
+
+    on @get:
+        return value
+
+worker := spawn Echo()
+worker <- @set(42)
+print(worker.ask(@get).unwrap())

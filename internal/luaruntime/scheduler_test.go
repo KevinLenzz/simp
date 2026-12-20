@@ -15,58 +15,38 @@ local function fails(msg,fn,...)
     local ok,err=pcall(fn,...)
     assert(not ok and tostring(err):find(msg,1,true),tostring(err))
 end
-local a,b=R.chan(),R.chan(0)
-assert(R.select({{'send',a,1},{'recv',a}},true)==0)
-fails('deadlock',R.select,{{'send',a,1},{'recv',a}})
-assert(R.select({{'recv',a},{'send',a,2}},true)==0)
-local sender=R.spawn(function()
-    return R.select({{'send',b,10},{'send',a,false}})
+
+local seen={}
+local order=R.actor_def('Order', function() return R.map('',{}) end, function(state,msg)
+    local n=msg[1]
+    seen[#seen+1]=n
+    return n
 end)
-R.yield()
-local i,v=R.select({{'recv',a},{'recv',b}})
-assert(i==1 and v==false and R.select({{'recv',b}},true)==0)
-i,v=R.join(sender)
-assert(i==2 and v==nil)
-local reader=R.spawn(function() return R.select({{'recv',a},{'recv',b}}) end)
-R.yield()
-assert(R.select({{'send',b,42}})==1)
-assert(R.select({{'send',a,7}},true)==0)
-i,v=R.join(reader)
-assert(i==2 and v==42)
+local p=R.actor_spawn(order)
+for i=1,100 do R.actor_send(p,R.tuple(i)) end
+local last=R.ask(p,R.tuple(101))
+assert(last.kind=='Ok' and last[1]==101)
+assert(#seen==101 and seen[1]==1 and seen[100]==100 and seen[101]==101)
 
-local c=R.chan(1)
-R.send(c,1)
-local s=R.spawn(function() return R.select({{'send',c,2},{'recv',a}}) end)
-R.yield()
-assert(R.recv(c)==1 and R.select({{'send',c,3}},true)==0)
-R.close(c)
-assert(R.join(s)==1 and R.recv(c)==2 and R.recv(c)==nil)
-i,v=R.select({{'recv',c}},true)
-assert(i==1 and v==nil)
-fails('closed channel',R.send,c,4)
-local blocked=R.spawn(function() R.send(b,9) end)
-R.yield(); R.close(b)
-fails('closed channel',R.join,blocked)
-assert(R.recv(b)==nil)
-
-local nested=R.spawn(function()
-    local inner=R.generator(function(emit) emit(R.recv(a)) end)
-    return R.generator(function(emit) emit(inner.nextValue()) end).nextValue()
+local sequence={}
+local ping=R.actor_def('Ping', function() return R.map('',{}) end, function(state,msg)
+    sequence[#sequence+1]=msg[1]
+    return msg[1]
 end)
-fails('deadlock',R.join,nested)
-R.send(a,17)
-assert(R.join(nested)==17)
-local bad=R.spawn(function() R.yield(); error('task failed') end)
-local proxy=R.spawn(function() return R.join(bad) end)
-fails('task failed',R.join,proxy)
-fails('task failed',R.join,bad)
-
-local jobs={}
-for j=1,10000 do
-    jobs[j]=R.spawn(function(n) R.yield(); R.send(a,n); return n end,j)
+local a,b=R.actor_spawn(ping),R.actor_spawn(ping)
+for i=1,4 do
+    R.actor_send(a,R.tuple('a'..i))
+    R.actor_send(b,R.tuple('b'..i))
 end
-for j=1,10000 do assert(R.recv(a)==j) end
-for j=1,10000 do assert(R.join(jobs[j])==j) end
+R.ask(a,R.tuple('end'))
+assert(sequence[1]=='a1' and sequence[2]=='b1' and sequence[3]=='a2' and sequence[4]=='b2',
+    table.concat(sequence,','))
+
+local selfdef=R.actor_def('SelfWait', function() return R.map('',{}) end, function(state,msg)
+    return R.ask(msg[1],R.atom('wait'))
+end)
+local selfp=R.actor_spawn(selfdef)
+fails('deadlock',R.ask,selfp,R.tuple(selfp))
 `
 
 func TestScheduler(t *testing.T) {

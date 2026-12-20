@@ -171,8 +171,6 @@ func children(n ast.Node, visit func(ast.Node) bool) {
 		walk(x.Value)
 	case *ast.Yield:
 		walk(x.Value)
-	case *ast.Go:
-		walk(x.Call)
 	case *ast.Send:
 		walk(x.Ch)
 		walk(x.Value)
@@ -207,12 +205,6 @@ func children(n ast.Node, visit func(ast.Node) bool) {
 			walk(x.Arms[i].Pattern)
 			walk(x.Arms[i].Guard)
 			walkStmts(x.Arms[i].Body)
-		}
-	case *ast.Select:
-		for i := range x.Cases {
-			walk(x.Cases[i].Ch)
-			walk(x.Cases[i].Value)
-			walkStmts(x.Cases[i].Body)
 		}
 	case *ast.Labeled:
 		walkStmts(x.Body)
@@ -256,8 +248,6 @@ func children(n ast.Node, visit func(ast.Node) bool) {
 	case *ast.Index:
 		walk(x.Recv)
 		walk(x.Key)
-	case *ast.Receive:
-		walk(x.Ch)
 	case *ast.Propagate:
 		walk(x.X)
 	case *ast.MatchExpr:
@@ -266,6 +256,21 @@ func children(n ast.Node, visit func(ast.Node) bool) {
 			walk(x.Arms[i].Pattern)
 			walk(x.Arms[i].Guard)
 			walkStmts(x.Arms[i].Body)
+		}
+	case *ast.HandleExpr:
+		for i := range x.Clauses {
+			walkPatterns(x.Clauses[i].Params)
+			walk(x.Clauses[i].Guard)
+			walkStmts(x.Clauses[i].Body)
+		}
+		walkStmts(x.Body)
+	case *ast.TagExpr:
+		walkArgs(x.Args)
+	case *ast.SpawnExpr:
+		walk(x.Target)
+	case *ast.EffectDecl:
+		for i := range x.Ops {
+			walkParams(x.Ops[i].Params)
 		}
 	case *ast.LoopExpr:
 		walk(x.Cond)

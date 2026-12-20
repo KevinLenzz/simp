@@ -12,9 +12,6 @@ import (
 // reports whether the statement was one of them.
 func (p *parser) control(start int) (ast.Stmt, bool) {
 	switch p.peek() {
-	case "select":
-		p.next()
-		return p.selectControl(start), true
 	case "if":
 		p.next()
 		cond := p.expr()
@@ -212,50 +209,6 @@ func (p *parser) matchControl(start int) ast.Stmt {
 	return &ast.Match{StmtBase: ast.StmtAt(p.spanFrom(start)), Subjects: subjects, Arms: arms}
 }
 
-// selectControl reads select: with its channel cases and optional default.
-func (p *parser) selectControl(start int) ast.Stmt {
-	p.need(":")
-	p.need("\n")
-	p.need("INDENT")
-	var cases []ast.SelectCase
-	hasDefault := false
-	for !p.eat("DEDENT") {
-		if p.peek() == "" {
-			p.failf(p.eofSpan(), "unexpected EOF")
-		}
-		caseStart := p.i
-		var c ast.SelectCase
-		if tok, ok := p.eatTok("default"); ok {
-			if hasDefault {
-				p.failf(tok.Span, "duplicate select default")
-			}
-			hasDefault = true
-			c.IsDefault = true
-		} else {
-			p.need("case")
-			if exprID(p.peek()) && p.ahead(":=") {
-				tok := p.next()
-				c.Binding, c.BindingSpan = tok.Text, tok.Span
-				p.need(":=")
-			}
-			if c.Binding != "" || p.peek() == "<-" {
-				p.need("<-")
-				c.Recv = true
-				c.Ch = p.expr()
-			} else {
-				c.Ch = p.expr()
-				p.need("<-")
-				c.Value = p.expr()
-			}
-		}
-		p.need(":")
-		c.Body = p.block()
-		c.Base = ast.Base{S: p.spanFrom(caseStart)}
-		cases = append(cases, c)
-	}
-	return &ast.Select{StmtBase: ast.StmtAt(p.spanFrom(start)), Cases: cases, HasDefault: hasDefault}
-}
-
 // function reads a fun or op declaration. Adjacent clauses of the same kind
 // and name are merged into one declaration.
 func (p *parser) function(start int, ds []ast.Expr) ast.Stmt {
@@ -317,8 +270,17 @@ func (p *parser) functionClause(closure bool, start int, open diag.Span) ast.Cla
 	}
 	var result string
 	var resultSpan diag.Span
+	var effects string
+	var effectsSpan diag.Span
 	if !closure && p.eat(":") {
-		result, resultSpan = p.annotation()
+		if p.peek() == "<" {
+			effects, effectsSpan = p.parseEffectRow()
+			if p.peek() != "=" && p.peek() != "when" {
+				result, resultSpan = p.annotation()
+			}
+		} else {
+			result, resultSpan = p.annotation()
+		}
 	}
 	var guard ast.Expr
 	if !closure && p.eat("when") {
@@ -346,12 +308,14 @@ func (p *parser) functionClause(closure bool, start int, open diag.Span) ast.Cla
 		body = p.block()
 	}
 	return ast.Clause{
-		Base:       ast.Base{S: p.spanFrom(start)},
-		Params:     params,
-		Result:     result,
-		ResultSpan: resultSpan,
-		Guard:      guard,
-		Body:       body,
+		Base:        ast.Base{S: p.spanFrom(start)},
+		Params:      params,
+		Effects:     effects,
+		EffectsSpan: effectsSpan,
+		Result:      result,
+		ResultSpan:  resultSpan,
+		Guard:       guard,
+		Body:        body,
 	}
 }
 

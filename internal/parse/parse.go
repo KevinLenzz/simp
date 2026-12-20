@@ -314,6 +314,11 @@ func (p *parser) statement() ast.Stmt {
 			p.next()
 			return p.actorDecl(start)
 		}
+	case "effect":
+		if exprID(p.peekAt(1)) {
+			p.next()
+			return p.effectDecl(start)
+		}
 	case "mod":
 		p.next()
 		return p.modDecl(start)
@@ -329,6 +334,12 @@ func (p *parser) statement() ast.Stmt {
 	case "typedef":
 		p.next()
 		return p.typeAlias(start)
+	}
+	if p.peek() == "go" && !p.ahead(":=") && !p.ahead("=") && !p.ahead(":") {
+		p.failf(p.cur(), "`go` goroutine syntax was removed; use actors and spawn")
+	}
+	if p.peek() == "select" && p.ahead(":") {
+		p.failf(p.cur(), "`select` channel syntax was removed; use actors and message patterns")
 	}
 	if s, ok := p.control(start); ok {
 		return s
@@ -405,7 +416,7 @@ func (p *parser) simple(closure bool, ds []ast.Expr, start int) ast.Stmt {
 		}
 		return &ast.Return{StmtBase: ast.StmtAt(span), Value: v}
 	case "go":
-		return p.goStmt(start)
+		p.failf(p.cur(), "`go` goroutine syntax was removed; use actors and spawn")
 	}
 	if s, ok := p.sendStmt(start); ok {
 		return s
@@ -501,17 +512,6 @@ func (p *parser) assign(start int) ast.Stmt {
 	return &ast.Assign{StmtBase: ast.StmtAt(p.spanFrom(start)), Target: target, Value: v}
 }
 
-func (p *parser) goStmt(start int) ast.Stmt {
-	p.need("go")
-	call := p.expr()
-	switch call.(type) {
-	case *ast.Call, *ast.DotCall:
-		return &ast.Go{StmtBase: ast.StmtAt(p.spanFrom(start)), Call: call}
-	}
-	p.failf(call.Span(), "go requires a call")
-	return nil
-}
-
 // assignment looks ahead for the = or := that makes the statement an
 // assignment, without parsing the target.
 func (p *parser) assignment() string {
@@ -540,8 +540,8 @@ func (p *parser) assignment() string {
 	return ""
 }
 
-// sendStmt is the legacy lookahead: it reports whether the statement sends on
-// a channel, and parses it when it does.
+// sendStmt reports whether the statement is an actor message send target <- value
+// and parses it when it is.
 func (p *parser) sendStmt(start int) (ast.Stmt, bool) {
 	depth := 0
 	for i := p.i; i < len(p.toks) && i < p.limit; i++ {

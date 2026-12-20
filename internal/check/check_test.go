@@ -116,10 +116,6 @@ func indexOf(recv, key ast.Expr) *ast.Index {
 	return &ast.Index{ExprBase: ast.ExprAt(cover(recv, key)), Recv: recv, Key: key}
 }
 
-func receiveAt(s diag.Span, ch ast.Expr) *ast.Receive {
-	return &ast.Receive{ExprBase: ast.ExprAt(s), Ch: ch}
-}
-
 func propagateAt(s diag.Span, x ast.Expr) *ast.Propagate {
 	return &ast.Propagate{ExprBase: ast.ExprAt(s), X: x}
 }
@@ -266,10 +262,6 @@ func ifAt(s diag.Span, cond ast.Expr, then ...ast.Stmt) *ast.If {
 
 func sendAt(s diag.Span, ch, value ast.Expr) *ast.Send {
 	return &ast.Send{StmtBase: ast.StmtAt(s), Ch: ch, Value: value}
-}
-
-func selectAt(s diag.Span) *ast.Select {
-	return &ast.Select{StmtBase: ast.StmtAt(s)}
 }
 
 func destructureAt(s diag.Span, pattern ast.Pattern, value ast.Expr) *ast.Destructure {
@@ -670,36 +662,6 @@ func TestScopes(t *testing.T) {
 				ast.MatchArm{Base: ast.Base{S: sp(4, 4, 1)}, Pattern: pvar(4, 4, "y"), Body: []ast.Stmt{exprStmt(ident(5, 8, "x"))}},
 			)),
 			want: []want{{diag.CodeUndefined, `undefined variable "x"`, 5, 8}},
-		},
-		{
-			name: "a select case binds its received value",
-			file: fileWith([]string{"ch"}, &ast.Select{
-				StmtBase: ast.StmtAt(sp(1, 0, 6)),
-				Cases: []ast.SelectCase{{
-					Base:        ast.Base{S: sp(2, 4, 1)},
-					Recv:        true,
-					Binding:     "n",
-					BindingSpan: sp(2, 4, 1),
-					Ch:          ident(2, 10, "ch"),
-					Body:        []ast.Stmt{exprStmt(ident(3, 8, "n"))},
-				}},
-			}),
-			want: nil,
-		},
-		{
-			name: "a select header is evaluated outside the case scope",
-			file: fileOf(&ast.Select{
-				StmtBase: ast.StmtAt(sp(1, 0, 6)),
-				Cases: []ast.SelectCase{{
-					Base:        ast.Base{S: sp(2, 4, 1)},
-					Recv:        true,
-					Binding:     "n",
-					BindingSpan: sp(2, 4, 1),
-					Ch:          ident(2, 10, "n"),
-					Body:        []ast.Stmt{exprStmt(ident(3, 8, "n"))},
-				}},
-			}),
-			want: []want{{diag.CodeUndefined, `undefined variable "n"`, 2, 10}},
 		},
 		{
 			name: "a labelled block has its own scope",
@@ -1468,8 +1430,10 @@ func TestTypeParameter(t *testing.T) {
 
 func TestSortCallback(t *testing.T) {
 	closureArg := func(body ...ast.Stmt) ast.Expr { return closureOf(paramsOf(), body...) }
-	// Every case uses the same names, declared on row 0.
-	names := []string{"xs", "ch", "c", "x", "less"}
+	names := []string{"xs", "pid", "c", "x", "less"}
+	ask := func(row, col int) ast.Expr {
+		return callOf(ident(row, col, "ask"), ident(row, col+4, "pid"), ident(row, col+9, "x"))
+	}
 	table(t, []struct {
 		name string
 		file *ast.File
@@ -1477,45 +1441,31 @@ func TestSortCallback(t *testing.T) {
 		want []want
 	}{
 		{
-			name: "a receive in the callback",
+			name: "an ask in the callback",
 			file: fileWith(names, exprStmt(callOf(ident(1, 0, "sort"),
 				ident(1, 5, "xs"),
-				closureArg(exprStmt(receiveAt(sp(2, 4, 3), ident(2, 7, "ch"))))))),
-			want: []want{{diag.CodeBlockingCallback, "blocking channel operation in sort callback", 2, 4}},
+				closureArg(exprStmt(ask(2, 4)))))),
+			want: []want{{diag.CodeBlockingCallback, "blocking operation in sort callback", 2, 4}},
 		},
 		{
-			name: "a send in the callback",
-			file: fileWith(names, exprStmt(callOf(ident(1, 0, "sorted"),
-				ident(1, 7, "xs"),
-				closureArg(sendAt(sp(2, 4, 5), ident(2, 4, "ch"), number(2, 9, "1")))))),
-			want: []want{{diag.CodeBlockingCallback, "blocking channel operation in sort callback", 2, 4}},
-		},
-		{
-			name: "a select in the callback",
-			file: fileWith(names, exprStmt(callOf(ident(1, 0, "sort"),
-				ident(1, 5, "xs"),
-				closureArg(selectAt(sp(2, 4, 6)))))),
-			want: []want{{diag.CodeBlockingCallback, "blocking channel operation in sort callback", 2, 4}},
-		},
-		{
-			name: "a channel operation deeper in the callback",
+			name: "an ask deeper in the callback",
 			file: fileWith(names, exprStmt(callOf(ident(1, 0, "sort"),
 				ident(1, 5, "xs"),
 				closureArg(ifAt(sp(2, 4, 10), ident(2, 7, "c"),
-					exprStmt(receiveAt(sp(3, 8, 3), ident(3, 11, "ch")))))))),
-			want: []want{{diag.CodeBlockingCallback, "blocking channel operation in sort callback", 3, 8}},
+					exprStmt(ask(3, 8))))))),
+			want: []want{{diag.CodeBlockingCallback, "blocking operation in sort callback", 3, 8}},
 		},
 		{
-			name: "a channel operation in a nested closure",
+			name: "an ask in a nested closure",
 			file: func() *ast.File {
-				inner := closureOf(paramsOf(), exprStmt(receiveAt(sp(3, 8, 3), ident(3, 11, "ch"))))
+				inner := closureOf(paramsOf(), exprStmt(ask(3, 8)))
 				callback := closureArg(exprStmt(inner))
 				return fileWith(names, exprStmt(callOf(ident(1, 0, "sort"), ident(1, 5, "xs"), callback)))
 			}(),
-			want: []want{{diag.CodeBlockingCallback, "blocking channel operation in sort callback", 3, 8}},
+			want: []want{{diag.CodeBlockingCallback, "blocking operation in sort callback", 3, 8}},
 		},
 		{
-			name: "a callback without a channel operation",
+			name: "a callback without a blocking operation",
 			file: fileWith(names, exprStmt(callOf(ident(1, 0, "sort"),
 				ident(1, 5, "xs"),
 				closureArg(exprStmt(ident(2, 4, "x")))))),
@@ -1532,28 +1482,28 @@ func TestSortCallback(t *testing.T) {
 				funAt(1, 0, "sort", clauseAt(1, 5, paramsOf())),
 				exprStmt(callOf(ident(2, 0, "sort"),
 					ident(2, 5, "xs"),
-					closureArg(exprStmt(receiveAt(sp(3, 4, 3), ident(3, 7, "ch")))))),
+					closureArg(exprStmt(ask(3, 4))))),
 			),
 			want: nil,
 		},
 		{
-			name: "a channel operation outside a callback",
-			file: fileWith(names, exprStmt(receiveAt(sp(1, 4, 3), ident(1, 7, "ch")))),
+			name: "an ask outside a callback",
+			file: fileWith(names, exprStmt(ask(1, 4))),
 			want: nil,
 		},
 		{
 			name: "a closure argument of another function",
 			file: fileWith(names, exprStmt(callOf(ident(1, 0, "map"),
 				ident(1, 4, "xs"),
-				closureArg(exprStmt(receiveAt(sp(2, 4, 3), ident(2, 7, "ch"))))))),
+				closureArg(exprStmt(ask(2, 4)))))),
 			want: nil,
 		},
 		{
 			name: "a sort that is not a builtin",
 			file: fileWith(names, exprStmt(callOf(ident(1, 0, "sort"),
 				ident(1, 5, "xs"),
-				closureArg(exprStmt(receiveAt(sp(2, 4, 3), ident(2, 7, "ch"))))))),
-			env:  Env{Builtins: map[string]bool{"print": true}},
+				closureArg(exprStmt(ask(2, 4)))))),
+			env:  Env{Builtins: map[string]bool{"print": true, "ask": true}},
 			want: []want{{diag.CodeUndefined, `undefined variable "sort"`, 1, 0}},
 		},
 	})
@@ -1666,7 +1616,6 @@ func TestCheckNeverPanics(t *testing.T) {
 		fileOf(exprStmt(&ast.Call{ExprBase: ast.ExprAt(sp(1, 0, 1))})),
 		fileOf(&ast.Assign{StmtBase: ast.StmtAt(sp(1, 0, 1))}),
 		fileOf(&ast.For{StmtBase: ast.StmtAt(sp(1, 0, 1))}),
-		fileOf(&ast.Select{StmtBase: ast.StmtAt(sp(1, 0, 1)), Cases: []ast.SelectCase{{}}}),
 		fileOf(&ast.Match{StmtBase: ast.StmtAt(sp(1, 0, 1)), Arms: []ast.MatchArm{{}}}),
 		fileOf(exprStmt(&ast.Closure{ExprBase: ast.ExprAt(sp(1, 0, 1))})),
 		fileOf(&ast.Mod{StmtBase: ast.StmtAt(sp(1, 0, 1)), Name: "M"}),

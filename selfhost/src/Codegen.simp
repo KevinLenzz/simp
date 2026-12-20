@@ -4,7 +4,7 @@ use Parser.{fail, parse_expr}
 use Types.{normalize_type_tokens, type_encode, type_display}
 
 fun builtin_list()=
-    return ["Lua", "print", "str", "Some", "Ok", "Err", "chan", "channel", "spawn", "join", "send", "recv", "receive", "close", "select", "yield", "ask", "is_pid", "whereis", "monitor", "demonitor", "upgrade", "stop", "crash", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "sha256", "shell_quote", "run_command", "script_path", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext"]
+    return ["Lua", "print", "str", "Some", "Ok", "Err", "join", "ask", "is_pid", "whereis", "monitor", "demonitor", "upgrade", "stop", "crash", "abort", "fail", "Fail", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "sha256", "shell_quote", "run_command", "script_path", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext"]
 
 fun in_list(items, want)=
     for item in items:
@@ -16,7 +16,7 @@ fun is_builtin(name)=
     return in_list(builtin_list(), name)
 
 fun builtin_ref(name)=
-    if name == "Lua" or name == "print" or name == "str" or name == "Some" or name == "Ok" or name == "Err" or name == "chan" or name == "channel" or name == "spawn" or name == "send" or name == "recv" or name == "receive" or name == "close" or name == "select" or name == "yield" or name == "ask" or name == "is_pid" or name == "whereis" or name == "monitor" or name == "demonitor" or name == "upgrade" or name == "stop" or name == "crash" or name == "C" or name == "cdef" or name == "loadlib" or name == "cstr" or name == "cwd" or name == "path_exists" or name == "make_dir" or name == "remove_tree" or name == "list_dir" or name == "copy_file" or name == "sha256" or name == "shell_quote" or name == "run_command" or name == "script_path":
+    if name == "Lua" or name == "print" or name == "str" or name == "Some" or name == "Ok" or name == "Err" or name == "ask" or name == "is_pid" or name == "whereis" or name == "monitor" or name == "demonitor" or name == "upgrade" or name == "stop" or name == "crash" or name == "abort" or name == "fail" or name == "Fail" or name == "C" or name == "cdef" or name == "loadlib" or name == "cstr" or name == "cwd" or name == "path_exists" or name == "make_dir" or name == "remove_tree" or name == "list_dir" or name == "copy_file" or name == "sha256" or name == "shell_quote" or name == "run_command" or name == "script_path":
         return "R[" + lua_quote(name) + "]"
     return "P[" + lua_quote(name) + "]"
 
@@ -144,23 +144,8 @@ fun collect_stmt_locals(stmts, out)=
         elif tag == "send":
             collect_expr_locals(st[1], out)
             collect_expr_locals(st[2], out)
-        elif tag == "go":
-            collect_expr_locals(st[1], out)
         elif tag == "yield":
             collect_expr_locals(st[1], out)
-        elif tag == "select":
-            for c in st[1]:
-                if c[0] == "recv":
-                    if c[1] != "":
-                        add_local_name(out, c[1])
-                    collect_expr_locals(c[2], out)
-                    collect_stmt_locals(c[3], out)
-                elif c[0] == "send":
-                    collect_expr_locals(c[1], out)
-                    collect_expr_locals(c[2], out)
-                    collect_stmt_locals(c[3], out)
-                else:
-                    collect_stmt_locals(c[1], out)
         elif tag == "if":
             for br in st[1]:
                 collect_expr_locals(br[0], out)
@@ -202,23 +187,8 @@ fun collect_actor_stmt_locals(stmts, states, out)=
         elif tag == "send":
             collect_expr_locals(st[1], out)
             collect_expr_locals(st[2], out)
-        elif tag == "go":
-            collect_expr_locals(st[1], out)
         elif tag == "yield":
             collect_expr_locals(st[1], out)
-        elif tag == "select":
-            for c in st[1]:
-                if c[0] == "recv":
-                    if c[1] != "":
-                        add_local_name(out, c[1])
-                    collect_expr_locals(c[2], out)
-                    collect_actor_stmt_locals(c[3], states, out)
-                elif c[0] == "send":
-                    collect_expr_locals(c[1], out)
-                    collect_expr_locals(c[2], out)
-                    collect_actor_stmt_locals(c[3], states, out)
-                else:
-                    collect_actor_stmt_locals(c[1], states, out)
         elif tag == "if":
             for br in st[1]:
                 collect_expr_locals(br[0], out)
@@ -629,6 +599,8 @@ fun cg_expr(node, ctx)=
             return "simp_" + name
         if is_builtin(name):
             return builtin_ref(name)
+        if in_list(["chan", "channel", "send", "recv", "receive", "close", "select", "go"], name):
+            fail("old goroutine builtin removed: " + name)
         return "v_" + var_name(name)
     if tag == "list":
         items := node[1]
@@ -644,10 +616,10 @@ fun cg_expr(node, ctx)=
         return "R.tuple(" + join(parts, ", ") + ")"
     if tag == "propagate":
         return "R.propagate(" + cg_expr(node[1], ctx) + ")"
-    if tag == "receive":
-        return "(function(v) if v==nil then return R.None end return v end)(R.recv(" + cg_expr(node[1], ctx) + "))"
     if tag == "tag":
         return "R.tag(" + lua_quote(node[1]) + cg_args(node[2], ctx) + ")"
+    if tag == "handle":
+        return cg_handle_expr(node, ctx)
     if tag == "spawn":
         target := node[1]
         reg := node[2]
@@ -745,83 +717,6 @@ fun cg_expr(node, ctx)=
 fun cg_body(lines, stmts, level, ctx)=
     for st in stmts:
         cg_stmt(lines, st, level, ctx)
-    return None
-
-fun cg_go_stmt(lines, node, level, ctx)=
-    pad := spaces(level)
-    if node[0] == "call":
-        fn := node[1]
-        args := node[2]
-        if fn[0] == "field":
-            base := fn[1]
-            fname := fn[2]
-            fallback := "v_" + var_name(fname)
-            if len(ctx) > 5 and in_list(ctx[5], fname):
-                fallback = "v_" + var_name(fname)
-            else:
-                bound := lookup_binding(ctx, fname)
-                if bound != "":
-                    fallback = bound
-                else:
-                    alias := alias_target(fname, ctx)
-                    if alias != "":
-                        fallback = alias
-                    elif is_user_fn(fname, ctx):
-                        fallback = "simp_" + fname
-                    elif is_builtin(fname):
-                        fallback = builtin_ref(fname)
-            push_back(lines, pad + "R.spawn(R.dot, " + cg_expr(base, ctx) + ", " + lua_quote(fname) + ", " + fallback + cg_args(args, ctx) + ")")
-        else:
-            push_back(lines, pad + "R.spawn(R.call, " + cg_expr(fn, ctx) + cg_args(args, ctx) + ")")
-    else:
-        push_back(lines, pad + "R.spawn(R.call, " + cg_expr(node, ctx) + ")")
-    return None
-
-fun cg_select(lines, node, level, ctx)=
-    pad := spaces(level)
-    p1 := spaces(level + 1)
-    cases := node[1]
-    push_back(lines, pad + "do")
-    push_back(lines, p1 + `local _cases = {}`)
-    case_num := 1
-    has_default := false
-    default_body := []
-    for c in cases:
-        if c[0] == "default":
-            has_default = true
-            default_body = c[1]
-        else:
-            if c[0] == "recv":
-                push_back(lines, p1 + `_cases[` + str(case_num) + `] = {"recv", ` + cg_expr(c[2], ctx) + `}`)
-            else:
-                push_back(lines, p1 + `_cases[` + str(case_num) + `] = {"send", ` + cg_expr(c[1], ctx) + `, ` + cg_expr(c[2], ctx) + `}`)
-            case_num = case_num + 1
-    has_text := "false"
-    if has_default:
-        has_text = "true"
-    push_back(lines, p1 + "local _idx, _val = R.select(_cases, " + has_text + ")")
-    first_branch := true
-    idx := 1
-    for c in cases:
-        if c[0] != "default":
-            if first_branch:
-                push_back(lines, p1 + "if _idx == " + str(idx) + " then")
-                first_branch = false
-            else:
-                push_back(lines, p1 + "elseif _idx == " + str(idx) + " then")
-            if c[0] == "recv" and c[1] != "":
-                push_back(lines, spaces(level + 2) + "local v_" + var_name(c[1]) + " = (function(v) if v==nil then return R.None end return v end)(_val)")
-            cg_body(lines, c[3], level + 2, ctx)
-            idx = idx + 1
-    if has_default:
-        if first_branch:
-            cg_body(lines, default_body, level + 1, ctx)
-        else:
-            push_back(lines, p1 + "else")
-            cg_body(lines, default_body, level + 2, ctx)
-    if not first_branch:
-        push_back(lines, p1 + "end")
-    push_back(lines, pad + "end")
     return None
 
 fun cg_target_get(node, ctx)=
@@ -929,6 +824,89 @@ fun cg_actor(lines, node, level, ctx, target)=
     push_back(lines, p0 + "end))")
     return None
 
+fun cg_clause_params(params, ctx)=
+    names := []
+    for p in params:
+        push_back(names, pat_arg_name(p))
+    spec := `{` + join(names, ", ") + `}`
+    conds := ["R.patternArgs(A,K," + spec + ",false,false)"]
+    binds := []
+    seen := []
+    i := 0
+    while i < len(params):
+        pname := pat_arg_name(params[i])
+        val := "R.patternArg(A,K," + str(i) + ", " + pname + ")"
+        res := pat_code(params[i], val, seen, ctx)
+        if res[0] != "true":
+            push_back(conds, res[0])
+        for b in res[1]:
+            push_back(binds, b)
+        i = i + 1
+    return [join(conds, " and "), binds]
+
+fun cg_handler_clause(effect, clause, ctx)=
+    op_name := clause[0]
+    params := clause[1]
+    guard := clause[2]
+    body := clause[3]
+    states := ctx_extra(ctx, 16)
+    extra := []
+    for p in params:
+        collect_pat_locals(p, extra)
+    if len(guard) > 0:
+        collect_expr_locals(guard[0], extra)
+    collect_actor_stmt_locals(body, states, extra)
+    cctx := child_ctx(ctx, extra)
+    parsed := cg_clause_params(params, cctx)
+    cond := parsed[0]
+    binds := parsed[1]
+    lines := ["R.fn(" + lua_quote(effect + "." + op_name) + ",function(_args,_k) local A,K=_args,_k"]
+    push_back(lines, `    do local G={}`)
+    push_back(lines, "    if " + cond + " then")
+    for b in binds:
+        push_back(lines, "        " + b)
+    if len(guard) > 0:
+        push_back(lines, "        if " + cg_expr(guard[0], cctx) + " then")
+        cg_branch_body(lines, body, 3, cctx)
+        push_back(lines, "        end")
+    else:
+        cg_branch_body(lines, body, 2, cctx)
+    push_back(lines, "    end")
+    push_back(lines, "    end")
+    push_back(lines, "    error(" + lua_quote("no matching handler clause for " + effect + "." + op_name) + ")")
+    push_back(lines, "end)")
+    return join(lines, "\n")
+
+fun cg_handle_expr(node, ctx)=
+    effect := node[1]
+    clauses := node[2]
+    body := node[3]
+    parts := []
+    for cl in clauses:
+        push_back(parts, "[" + lua_quote(cl[0]) + "]=" + cg_handler_clause(effect, cl, ctx))
+    table_code := `{` + join(parts, ",") + `}`
+    states := ctx_extra(ctx, 16)
+    extra := []
+    collect_actor_stmt_locals(body, states, extra)
+    bctx := child_ctx(ctx, extra)
+    lines := []
+    cg_branch_body(lines, body, 1, bctx)
+    fn := "function()\n" + join(lines, "\n") + "\nend"
+    return "R.handle(" + lua_quote(effect) + ", " + table_code + ", " + fn + ")"
+
+fun cg_effect_decl(lines, node, level, ctx)=
+    name := node[1]
+    ops := node[2]
+    target := fresh_name(ctx, "effect")
+    add_binding(ctx, name, target)
+    names := []
+    for oper in ops:
+        oname := oper[0]
+        add_binding(ctx, oname, target + "[" + lua_quote(oname) + "]")
+        push_back(names, lua_quote(oname))
+    push_back(lines, spaces(level) + "local " + target + " = R.effect_group(" + lua_quote(name) + `,{` + join(names, ",") + `})`)
+    return None
+
 fun cg_stmt(lines, node, level, ctx)=
     pad := spaces(level)
     tag := node[0]
@@ -993,13 +971,11 @@ fun cg_stmt(lines, node, level, ctx)=
     elif tag == "break_value":
         push_back(lines, pad + "do _result = " + cg_expr(node[1], ctx) + "; break end")
     elif tag == "send":
-        push_back(lines, pad + "R.send(" + cg_expr(node[1], ctx) + ", " + cg_expr(node[2], ctx) + ")")
-    elif tag == "go":
-        cg_go_stmt(lines, node[1], level, ctx)
+        push_back(lines, pad + "R.actor_send(" + cg_expr(node[1], ctx) + ", " + cg_expr(node[2], ctx) + ")")
     elif tag == "yield":
         push_back(lines, pad + "emitValue(" + cg_expr(node[1], ctx) + ")")
-    elif tag == "select":
-        cg_select(lines, node, level, ctx)
+    elif tag == "effect":
+        cg_effect_decl(lines, node, level, ctx)
     elif tag == "if":
         branches := node[1]
         else_body := node[2]
@@ -1313,13 +1289,6 @@ fun stmts_have_yield(stmts)=
         elif tag == "labeled":
             if stmts_have_yield(st[2]):
                 return true
-        elif tag == "select":
-            for c in st[1]:
-                if c[0] == "recv" or c[0] == "send":
-                    if stmts_have_yield(c[3]):
-                        return true
-                elif stmts_have_yield(c[1]):
-                    return true
     return false
 
 fun cg_clause(lines, clause, level, ctx)=
@@ -1560,6 +1529,11 @@ fun cg_module_body(lines, table_var, body, level, ctx)=
         elif tag == "actor":
             target := lookup_binding(ctx, st[1])
             cg_actor(lines, st, level, ctx, target)
+            if not is_private_name(st[1]):
+                push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = " + target)
+        elif tag == "effect":
+            cg_effect_decl(lines, st, level, ctx)
+            target := lookup_binding(ctx, st[1])
             if not is_private_name(st[1]):
                 push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = " + target)
         elif tag == "mod":

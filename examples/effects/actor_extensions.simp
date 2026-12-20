@@ -1,0 +1,25 @@
+// 任意粒度可扩展：Actor 的单个消息处理块可以局部替换价格效应，不影响其它代码。
+effect Price:
+    price(item: Str): Int
+
+fun unit_price(item)=
+    return if item == "book": 10 else: 20
+
+actor Checkout:
+    state discount = 0
+
+    on @quote(items):
+        total := handle Price:
+            price(item) => unit_price(item)
+        do:
+            items.map(|item|{price(item)}).sum()
+        return total - discount
+
+    on @set_discount(value):
+        discount = value
+        return None
+
+shop := spawn Checkout()
+print(shop.ask(@quote(["book", "pen"])).unwrap())
+shop <- @set_discount(5)
+print(shop.ask(@quote(["book", "book", "pen"])).unwrap())

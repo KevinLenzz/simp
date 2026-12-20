@@ -1,6 +1,5 @@
 -- Higher-level pure Lua standard library used by the implicit Prelude.
 do
-local task_join = R.join
 local function kind(v) return type(v)=='table' and v.kind or nil end
 local function is_some(v) return R.is(v,'Some',1) end
 local function is_ok(v) return R.is(v,'Ok',1) end
@@ -48,7 +47,6 @@ function R.split(text, separator)
     return out
 end
 function R.join(items, separator)
-    if separator == nil then return task_join(items) end
     assert(type(separator)=='string','join separator must be a string')
     local parts = {}
     local i = 0

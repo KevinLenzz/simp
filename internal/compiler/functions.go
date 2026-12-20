@@ -88,7 +88,14 @@ func (p *parser) functionClause(closure bool) {
 	}
 	p.emit("do local G={}\nif %s then\n%s", cond, bindings)
 	if !closure && p.eat(":") {
-		p.result = p.annotation()
+		effects := false
+		if p.peek() == "<" {
+			p.skipEffectRow()
+			effects = true
+		}
+		if !effects || (p.peek() != "=" && p.peek() != "when") {
+			p.result = p.annotation()
+		}
 	}
 	guard := !closure && p.eat("when")
 	if guard {

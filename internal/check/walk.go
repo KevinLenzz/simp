@@ -74,14 +74,27 @@ func children(n ast.Node) []ast.Node {
 	case *ast.Index:
 		add(x.Recv)
 		add(x.Key)
-	case *ast.Receive:
-		add(x.Ch)
 	case *ast.TagExpr:
 		for i := range x.Args {
 			add(&x.Args[i])
 		}
 	case *ast.SpawnExpr:
 		add(x.Target)
+	case *ast.HandleExpr:
+		for i := range x.Clauses {
+			add(&x.Clauses[i])
+		}
+		for _, s := range x.Body {
+			add(s)
+		}
+	case *ast.HandlerClause:
+		for _, p := range x.Params {
+			add(p)
+		}
+		add(x.Guard)
+		for _, s := range x.Body {
+			add(s)
+		}
 	case *ast.Propagate:
 		add(x.X)
 	case *ast.Closure:
@@ -145,8 +158,6 @@ func children(n ast.Node) []ast.Node {
 		add(x.Value)
 	case *ast.Yield:
 		add(x.Value)
-	case *ast.Go:
-		add(x.Call)
 	case *ast.Send:
 		add(x.Ch)
 		add(x.Value)
@@ -222,16 +233,6 @@ func children(n ast.Node) []ast.Node {
 		for _, s := range x.Body {
 			add(s)
 		}
-	case *ast.Select:
-		for i := range x.Cases {
-			add(&x.Cases[i])
-		}
-	case *ast.SelectCase:
-		add(x.Ch)
-		add(x.Value)
-		for _, s := range x.Body {
-			add(s)
-		}
 	case *ast.Labeled:
 		for _, s := range x.Body {
 			add(s)
@@ -261,6 +262,12 @@ func children(n ast.Node) []ast.Node {
 		add(x.Guard)
 		for _, s := range x.Body {
 			add(s)
+		}
+	case *ast.EffectOp:
+		add(&x.Params)
+	case *ast.EffectDecl:
+		for i := range x.Ops {
+			add(&x.Ops[i])
 		}
 	case *ast.ActorState:
 		add(x.Value)
@@ -297,8 +304,9 @@ func walk(n ast.Node, visit func(ast.Node) bool) {
 	}
 }
 
-// firstBlocking returns the span of the first channel operation inside n: a
-// receive, a send or a select, at any depth.
+// firstBlocking returns the span of the first blocking operation inside n:
+// an actor ask call or an effect operation that may suspend. Channel syntax
+// has been removed.
 func firstBlocking(n ast.Node) (diag.Span, bool) {
 	var span diag.Span
 	found := false
@@ -306,10 +314,17 @@ func firstBlocking(n ast.Node) (diag.Span, bool) {
 		if found {
 			return false
 		}
-		switch x.(type) {
-		case *ast.Receive, *ast.Send, *ast.Select:
-			span, found = x.Span(), true
-			return false
+		switch op := x.(type) {
+		case *ast.Call:
+			if id, ok := op.Fn.(*ast.Ident); ok && id.Name == "ask" {
+				span, found = x.Span(), true
+				return false
+			}
+		case *ast.DotCall:
+			if op.Name == "ask" {
+				span, found = x.Span(), true
+				return false
+			}
 		}
 		return true
 	})

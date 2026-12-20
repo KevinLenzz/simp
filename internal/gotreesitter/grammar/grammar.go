@@ -65,7 +65,6 @@ func Grammar() *g.Grammar {
 		g.Sym("assignment"),
 		g.Sym("return_stmt"),
 		g.Sym("yield_stmt"),
-		g.Sym("go_stmt"),
 		g.Sym("send_stmt"),
 		g.Sym("break_stmt"),
 		g.Sym("use_decl"),
@@ -78,12 +77,12 @@ func Grammar() *g.Grammar {
 		g.Sym("op_decl"),
 		g.Sym("mod_decl"),
 		g.Sym("actor_decl"),
+		g.Sym("effect_decl"),
 		g.Sym("if_stmt"),
 		g.Sym("while_stmt"),
 		g.Sym("loop_stmt"),
 		g.Sym("for_stmt"),
 		g.Sym("match_stmt"),
-		g.Sym("select_stmt"),
 		g.Sym("labeled_block"),
 	))
 
@@ -94,7 +93,6 @@ func Grammar() *g.Grammar {
 	gr.Define("assignment", g.Seq(g.Field("target", expr), g.Str("="), g.Field("value", g.Sym("value_expression"))))
 	gr.Define("return_stmt", g.Seq(g.Str("return"), g.Optional(g.Field("value", g.Sym("value_expression")))))
 	gr.Define("yield_stmt", g.Seq(g.Str("yield"), g.Field("value", expr)))
-	gr.Define("go_stmt", g.Seq(g.Str("go"), g.Field("value", expr)))
 	gr.Define("send_stmt", g.Seq(g.Field("channel", expr), g.Str("<-"), g.Field("value", expr)))
 	gr.Define("break_stmt", g.Seq(g.Str("break"), g.Optional(g.Field("value", g.Sym("value_expression")))))
 	gr.Define("typedef_decl", g.Seq(g.Str("typedef"), g.Field("name", g.Sym("identifier")), g.Repeat(g.Sym("type_var")), g.Str("="), g.Field("type", g.Sym("_type"))))
@@ -128,18 +126,35 @@ func Grammar() *g.Grammar {
 		g.Optional(g.Seq(g.Str("when"), g.Field("guard", expr))),
 		g.Str(":"), g.Field("body", g.Sym("_block")),
 	))
+	gr.Define("effect_decl", g.Seq(
+		g.Str("effect"), g.Field("name", g.Sym("identifier")), g.Str(":"),
+		g.Sym("_newline"), g.Sym("_indent"), g.Repeat1(g.Sym("effect_op")), g.Sym("_dedent"),
+	))
+	gr.Define("effect_op", g.Seq(
+		g.Field("name", g.Sym("identifier")), g.Field("parameters", g.Sym("parameter_list")),
+		g.Optional(g.Seq(g.Str(":"), g.Field("result", g.Sym("_type")))), g.Sym("_newline"),
+	))
+	gr.Define("effect_row", g.Seq(
+		g.Str("<"),
+		g.Optional(g.Seq(
+			g.Sym("identifier"),
+			g.Repeat(g.Seq(g.Str(","), g.Sym("identifier"))),
+			g.Optional(g.Seq(g.Str("|"), g.Choice(g.Sym("identifier"), g.Sym("type_var")))),
+		)),
+		g.Str(">"),
+	))
 
 	gr.Define("fun_decl", g.Seq(
 		g.Str("fun"), g.Field("name", g.Sym("identifier")), g.Repeat(g.Field("generic", g.Sym("type_var"))),
 		g.Field("parameters", g.Sym("parameter_list")),
-		g.Optional(g.Seq(g.Str(":"), g.Field("return_type", g.Sym("_type")))),
+		g.Optional(g.Seq(g.Str(":"), g.Optional(g.Sym("effect_row")), g.Optional(g.Field("return_type", g.Sym("_type"))))),
 		g.Optional(g.Seq(g.Str("when"), g.Field("guard", expr))),
 		g.Str("="), g.Field("body", g.Sym("_block")),
 	))
 	gr.Define("op_decl", g.Seq(
 		g.Str("op"), g.Field("operator", g.Sym("_operator")),
 		g.Field("parameters", g.Sym("parameter_list")),
-		g.Optional(g.Seq(g.Str(":"), g.Field("return_type", g.Sym("_type")))),
+		g.Optional(g.Seq(g.Str(":"), g.Optional(g.Sym("effect_row")), g.Optional(g.Field("return_type", g.Sym("_type"))))),
 		g.Optional(g.Seq(g.Str("when"), g.Field("guard", expr))),
 		g.Str("="), g.Field("body", g.Sym("_block")),
 	))
@@ -188,6 +203,17 @@ func Grammar() *g.Grammar {
 		g.Seq(g.Str("while"), g.Field("condition", expr), g.Str(":"), g.Field("body", g.Sym("_block"))),
 		g.Seq(g.Choice(g.Str("for"), g.Str("efor")), g.Field("pattern", g.Sym("_pattern_list")), g.Str("in"), g.Field("iter", expr), g.Str(":"), g.Field("body", g.Sym("_block"))),
 	))
+	gr.Define("handle_clause", g.Seq(
+		g.Field("operation", g.Sym("identifier")), g.Field("parameters", g.Sym("parameter_list")),
+		g.Optional(g.Seq(g.Str("when"), g.Field("guard", expr))),
+		g.Str("=>"),
+		g.Choice(g.Sym("_block"), g.Seq(expr, g.Sym("_newline"))),
+	))
+	gr.Define("handle_expression", g.Seq(
+		g.Str("handle"), g.Field("effect", g.Sym("identifier")), g.Str(":"),
+		g.Sym("_newline"), g.Sym("_indent"), g.Repeat1(g.Sym("handle_clause")), g.Sym("_dedent"),
+		g.Str("do"), g.Str(":"), g.Field("body", g.Choice(g.Sym("_block"), expr)),
+	))
 	gr.Define("value_expression", g.Choice(g.Sym("if_expression"), g.Sym("match_expression"), g.Sym("loop_expression"), expr))
 
 	gr.Define("match_stmt", g.Seq(
@@ -203,19 +229,6 @@ func Grammar() *g.Grammar {
 			g.Seq(g.Sym("_simple_statement"), g.Sym("_newline")),
 			g.Sym("_compound_statement"),
 		),
-	))
-
-	gr.Define("select_stmt", g.Seq(
-		g.Str("select"), g.Str(":"), g.Sym("_newline"), g.Sym("_indent"),
-		g.Repeat1(g.Sym("select_case")), g.Sym("_dedent"),
-	))
-	gr.Define("select_case", g.Choice(
-		g.Seq(
-			g.Str("case"), g.Optional(g.Seq(g.Field("binding", g.Sym("identifier")), g.Str(":="))),
-			g.Str("<-"), g.Field("channel", expr), g.Str(":"), g.Field("body", g.Sym("_block")),
-		),
-		g.Seq(g.Str("case"), g.Field("channel", expr), g.Str("<-"), g.Field("value", expr), g.Str(":"), g.Field("body", g.Sym("_block"))),
-		g.Seq(g.Str("default"), g.Str(":"), g.Field("body", g.Sym("_block"))),
 	))
 
 	gr.Define("labeled_block", g.Seq(g.Field("name", g.Sym("identifier")), g.Str(":"), g.Field("body", g.Sym("_block"))))
@@ -401,7 +414,6 @@ func Grammar() *g.Grammar {
 		g.Sym("assignment"),
 		g.Sym("return_stmt"),
 		g.Sym("yield_stmt"),
-		g.Sym("go_stmt"),
 		g.Sym("send_stmt"),
 		g.Sym("if_expression"),
 		g.Sym("match_expression"),

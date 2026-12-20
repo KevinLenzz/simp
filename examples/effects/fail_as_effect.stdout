@@ -1,0 +1,4 @@
+Ok(3) Err(@missing)
+Some(4) None
+101
+Err(@missing)

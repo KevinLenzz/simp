@@ -224,11 +224,9 @@ fun count'T(items:Iterable'T, value:'T):Int=
 fun split(text:Str, separator:Str):List'Str=
     return Lua.split(text, separator)
 
-(* Join values with a separator. With one task argument, wait for the spawned task. *)
+(* Join values with a separator. *)
 fun join(items:Iterable'Str, separator:Str):Str=
     return Lua.join(items, separator)
-fun join(task:Any):Any=
-    return Lua.join(task)
 
 (* Convert ASCII letters to lowercase. *)
 fun lower(text:Str):Str=

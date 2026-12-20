@@ -34,6 +34,13 @@ func collectDecls(members map[string]*Symbol, stmts []ast.Stmt) {
 			}
 		case *ast.ActorDecl:
 			putMember(members, x.Name, KindValue, x.NameSpan)
+		case *ast.EffectDecl:
+			sym := putMember(members, x.Name, KindModule, x.NameSpan)
+			sym.Members = make(map[string]*Symbol)
+			for i := range x.Ops {
+				op := &x.Ops[i]
+				sym.Members[op.Name] = &Symbol{Name: op.Name, Kind: KindFunc, Span: op.NameSpan}
+			}
 		case *ast.Mod:
 			mod := putMember(members, x.Name, KindModule, x.NameSpan)
 			if mod.Members == nil {

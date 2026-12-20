@@ -28,7 +28,7 @@ selfhost/
   runtime.lua             Lua 引导运行时与 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 5）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 6）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -124,6 +124,9 @@ selfhost/
 - [x] 增量/缓存：项目 `.simp/cache/build.json` 以合法 JSON 记录源码/运行时摘要与输出路径，未变化时跳过重复生成
 - [x] 引导运行时拆回独立 `selfhost/runtime.lua`，自举编译器使用 Simp `read_file`/`path_exists`/`env`/`cwd` 文件 IO 在编译期加载，不再嵌入 Simp 字符串
 - [x] 无共享 Actor 并发语法：`actor`/`state`/`on` 定义、`@tag(...)` 消息、`spawn Actor(...) as @name`、`pid <- msg`、`ask`、`whereis`、`monitor`/`@down` 监督、`stop`/`crash` 生命周期与 `upgrade` 热升级；Go 版与自举编译器同步支持，消息/参数/回复按值复制并禁止发送函数/通道
+- [x] 删除旧 goroutine/通道语法（`go`/`select`/`chan`/`channel`/`<-ch` 接收/`send`/`recv`/`close`/`spawn(fn)`/`join(task)`），保留 `pid <- msg` 作为 Actor 消息发送
+- [x] 代数效应语法：`effect` 操作声明、Koka 风格 `<...>` 效应标注、`handle Effect: ... do: ...` 隐式恢复（子句返回值即恢复值）与 `abort(value)`；handler 可嵌套在表达式、函数、模块和 Actor handler 中
+- [x] `Result`/`Option`/`?` 统一为内置 `Fail` 效应：`?` 执行 `Fail.fail(失败值)`，函数隐式处理为提前返回，显式 `handle Fail` 可恢复或以 `abort` 重构失败值；Go 版与自举编译器同步支持
 
 ## 阶段 4：固定点维护
 
@@ -135,7 +138,7 @@ selfhost/
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 5）；升级语法时需同步更新 seed、哈希与版本
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 6）；升级语法时需同步更新 seed、哈希与版本
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口评估：保留 Go 版 `simp` 作为默认发行/构建入口（`simp check`、LSP、原生 clx、C/外部依赖与完整错误恢复）；自举编译器通过冻结 seed 或自举构建产物作为可独立运行的纯 Lua 辅助入口
 - [x] 能力边界记录：自举项目支持本地 `[workspace]`/`[replace]`、远端 git 依赖缓存同步（`file:///`/`https://`）、`kind = "lua"`/`"c"` 依赖、锁文件校验与 vendor 快照；原生 clx、LSP 与完整语义检查/错误恢复仍由 Go 宿主处理

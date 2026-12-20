@@ -611,8 +611,6 @@ func (ctx *walkCtx) walkStmt(sc *nameScope, st ast.Stmt) {
 		ctx.walkExpr(sc, x.Value)
 	case *ast.Yield:
 		ctx.walkExpr(sc, x.Value)
-	case *ast.Go:
-		ctx.walkExpr(sc, x.Call)
 	case *ast.Send:
 		ctx.walkExpr(sc, x.Ch)
 		ctx.walkExpr(sc, x.Value)
@@ -666,27 +664,6 @@ func (ctx *walkCtx) walkStmt(sc *nameScope, st ast.Stmt) {
 				}
 				ctx.walkExpr(inner, arm.Guard)
 				ctx.walkStmts(inner, arm.Body)
-			})
-		}
-	case *ast.Select:
-		for i := range x.Cases {
-			ctx.walkExpr(sc, x.Cases[i].Ch)
-			ctx.walkExpr(sc, x.Cases[i].Value)
-		}
-		for i := range x.Cases {
-			c := &x.Cases[i]
-			ctx.walkScope(sc, c.Span(), nil, func(inner *nameScope) {
-				if c.Binding != "" {
-					sym := &indexSymbol{
-						Name: c.Binding, Kind: symVariable, File: ctx.idx.path,
-						DefSpan: spanOr(c.BindingSpan, c.Span()), FullSpan: c.Span(),
-						Private: strings.HasPrefix(c.Binding, "$"),
-					}
-					ctx.idx.all = append(ctx.idx.all, sym)
-					ctx.addOcc(c.Binding, spanOr(c.BindingSpan, c.Span()), sym, true)
-					inner.set(c.Binding, sym)
-				}
-				ctx.walkStmts(inner, c.Body)
 			})
 		}
 	case *ast.Break:
@@ -918,8 +895,6 @@ func (ctx *walkCtx) walkExpr(sc *nameScope, e ast.Expr) *indexSymbol {
 	case *ast.Index:
 		ctx.walkExpr(sc, x.Recv)
 		ctx.walkExpr(sc, x.Key)
-	case *ast.Receive:
-		ctx.walkExpr(sc, x.Ch)
 	case *ast.Propagate:
 		ctx.walkExpr(sc, x.X)
 	case *ast.MatchExpr:

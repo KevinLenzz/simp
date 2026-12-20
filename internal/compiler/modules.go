@@ -33,6 +33,13 @@ func (p *parser) name(id string) string {
 	if p.isActorState(id) {
 		return "R.get(_state,R.atom(" + q(id) + "))"
 	}
+	switch id {
+	case "chan", "channel", "send", "recv", "receive", "close", "spawn", "join", "select", "go":
+		if id == "join" {
+			break
+		}
+		p.fail("old goroutine builtin %q was removed; use actors and effects", id)
+	}
 	if prelude.Lookup(id) != nil {
 		return "P[" + q(id) + "]"
 	}

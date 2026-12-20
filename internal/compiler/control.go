@@ -8,9 +8,6 @@ func (p *parser) control() bool {
 	defer func() { p.module = module }()
 
 	switch p.peek() {
-	case "select":
-		p.next()
-		p.selectControl()
 	case "if":
 		p.next()
 		p.emit("if %s then", p.expr())

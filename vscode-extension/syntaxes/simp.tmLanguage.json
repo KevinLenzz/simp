@@ -92,7 +92,7 @@
     },
     "keywords": {
       "name": "keyword.control.simp",
-      "match": "\\b(?:actor|state|on|as|spawn|use|if|elif|else|while|loop|for|in|match|when|select|case|default|break|return|yield|go|and|or|not|is)\\b"
+      "match": "\\b(?:actor|state|on|as|spawn|effect|handle|do|abort|use|if|elif|else|while|loop|for|in|match|when|break|return|yield|and|or|not|is)\\b"
     },
     "constants": {
       "name": "constant.language.simp",

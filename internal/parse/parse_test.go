@@ -139,14 +139,17 @@ func TestStatements(t *testing.T) {
 		{"return", "return 1\n", `(File (Return (Number 1)))`},
 		{"bare return", "return\n", `(File (Return))`},
 		{"yield", "yield 1\n", `(File (Yield (Number 1)))`},
-		{"go", "go f(1)\n", `(File (Go (Call (Ident f) (Arg pos (Number 1)))))`},
-		{"go dot call", "go f.g(1)\n", `(File (Go (DotCall (Ident f) name=g (Arg pos (Number 1)))))`},
-		{"send", "ch <- 1\n", `(File (Send (Ident ch) (Number 1)))`},
+		{"actor message send", "pid <- 1\n", `(File (Send (Ident pid) (Number 1)))`},
 		{"tag value", "x := @add(5)\n", `(File (Decl name=x (Tag add (Arg pos (Number 5)))))`},
 		{"spawn actor", "p := spawn Counter(1) as @counter\n", `(File (Decl name=p (Spawn (Call (Ident Counter) (Arg pos (Number 1))) as=counter)))`},
 		{"actor declaration", "actor Counter(initial):\n    state count: Int = initial\n    on @add(n) when n > 0:\n        count = count + n\n",
 			`(File (Actor Counter (Params (Item (PVar initial))) (State count type="Int" (Ident initial)) (On (PTag add (PVar n)) (Guard (Binary > (Ident n) (Number 0))) (Body (Assign (TIdent count) (Binary + (Ident count) (Ident n)))))))`},
-		{"send to an index", "ch[0] <- 1\n", `(File (Send (Index (Ident ch) (Number 0)) (Number 1)))`},
+		{"effect declaration", "effect Ask:\n    ask(): Int\n",
+			`(File (Effect Ask (Op ask (Params) result="Int")))`},
+		{"function effect row", "fun answer(): <Ask> Int =\n    return ask()\n",
+			`(File (Fun answer (Clause (Params) effects="Ask" result="Int" (Body (Return (Call (Ident ask)))))))`},
+		{"handle expression", "x := handle Ask:\n    ask() => 42\ndo: ask()\n",
+			`(File (Decl name=x (Handle Ask (On ask (Body (ExprStmt (Number 42)))) (Body (ExprStmt (Call (Ident ask)))))))`},
 		{"break", "break\n", `(File (Break))`},
 		{"break label", "break out\n", `(File (Break out))`},
 		{"loop expression", "x := loop:\n    break 5\ny := 1\n",
@@ -188,14 +191,6 @@ func TestStatements(t *testing.T) {
 		{"match guard", "match x:\n    a when b => _\n", `(File (Match (Subject (Ident x)) (Arm (PVar a) (Guard (Ident b)) discard (Body))))`},
 		{"match several subjects", "match x, y:\n    a, b => _\n",
 			`(File (Match (Subject (Ident x)) (Subject (Ident y)) (Arm (PSeq Tuple (PVar a) (PVar b)) discard (Body))))`},
-		{"select receive", "select:\n    case <-ch:\n        print(1)\n",
-			`(File (Select (Case recv (Ident ch) (Body (ExprStmt (Call (Ident print) (Arg pos (Number 1))))))))`},
-		{"select binding", "select:\n    case v := <-ch:\n        print(v)\n",
-			`(File (Select (Case recv binding=v (Ident ch) (Body (ExprStmt (Call (Ident print) (Arg pos (Ident v))))))))`},
-		{"select send", "select:\n    case ch <- 1:\n        print(1)\n",
-			`(File (Select (Case send (Ident ch) (Number 1) (Body (ExprStmt (Call (Ident print) (Arg pos (Number 1))))))))`},
-		{"select default", "select:\n    default:\n        print(1)\n",
-			`(File (Select (Case default (Body (ExprStmt (Call (Ident print) (Arg pos (Number 1))))))))`},
 	})
 }
 
@@ -215,7 +210,6 @@ func TestExpressions(t *testing.T) {
 		{"not", "not a\n", `(File (ExprStmt (Unary not (Ident a))))`},
 		{"bang", "!a\n", `(File (ExprStmt (Unary ! (Ident a))))`},
 		{"unary plus", "+a\n", `(File (ExprStmt (Unary + (Ident a))))`},
-		{"receive", "<-ch\n", `(File (ExprStmt (Receive (Ident ch))))`},
 		{"bitwise or", "a | b\n", `(File (ExprStmt (Binary | (Ident a) (Ident b))))`},
 		{"call arguments", "f(1, *a, **k, n=2)\n",
 			`(File (ExprStmt (Call (Ident f) (Arg pos (Number 1)) (Arg spread (Ident a)) (Arg kwspread (Ident k)) (Arg named name=n (Number 2)))))`},
@@ -681,13 +675,12 @@ func TestDiagnosticSpans(t *testing.T) {
 		line, char   uint32
 	}{
 		{"x := nil\n", "use None instead of nil", 0, 5},
-		{"go 1\n", "go requires a call", 0, 3},
+		{"go 1\n", "`go` goroutine syntax was removed; use actors and spawn", 0, 0},
 		{"1 = 2\n", "expected assignment target", 0, 0},
 		{"x := 1\ny.\n", `expected field name, got "\n"`, 1, 2},
 		{"@d\nx = 1\n", "expected decorated declaration", 1, 0},
 		{"|x|{1;}\n", "trailing semicolon in closure", 0, 6},
-		{"select:\n    default:\n        1\n    default:\n        2\n", "duplicate select default", 3, 4},
-		{"select:\n    case x := ch:\n        1\n", `expected "<-", got "ch"`, 1, 14},
+		{"select:\n    default:\n        1\n", "`select` channel syntax was removed; use actors and message patterns", 0, 0},
 		{"fun f(*a, *b)=\n    1\n", "duplicate * parameter", 0, 10},
 		{"fun f(**k, a)=\n    1\n", "** parameter must be last", 0, 11},
 		{"x := \"{}\"\n", "empty interpolation", 0, 6},
@@ -743,12 +736,11 @@ func TestNeverPanics(t *testing.T) {
                 Some(v) when v > 0 => print(v)
                 _ => _
         for i in [1, 2]:
-            go f(i, 2)
-        select:
-            case v := <-ch:
-                print(v)
-            default:
-                break
+            print(f(i, 2))
+        x = handle Ask:
+            ask() => 42
+        do:
+            f(x, 2)
         return x
 use M.f
 y := |a, b|{a + b}

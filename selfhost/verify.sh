@@ -95,12 +95,14 @@ test "$(luajit "$tmp/operator.lua")" = "14"
 luajit bootstrap/simpc_stage2.lua examples/basics/multiline_and_raw_strings.simp "$tmp/strings.lua"
 test "$(luajit "$tmp/strings.lua")" = "$(printf 'Hello, Ada!\nWelcome to Simp.\nScore: 42\nHello, {name}!\\n')"
 
-luajit bootstrap/simpc_stage2.lua examples/concurrency/select_cases.simp "$tmp/select.lua"
-test "$(luajit "$tmp/select.lua")" = "$(printf '2\nfalse\n9\ntrue\n4')"
-
 for actor_example in actor_counter actor_isolation actor_supervisor actor_upgrade; do
   luajit bootstrap/simpc_stage2.lua "examples/concurrency/$actor_example.simp" "$tmp/$actor_example.lua"
   diff -u "examples/concurrency/$actor_example.stdout" <(luajit "$tmp/$actor_example.lua")
+done
+
+for effect_example in algebraic_effects fail_as_effect actor_extensions; do
+  luajit bootstrap/simpc_stage2.lua "examples/effects/$effect_example.simp" "$tmp/$effect_example.lua"
+  diff -u "examples/effects/$effect_example.stdout" <(luajit "$tmp/$effect_example.lua")
 done
 
 luajit bootstrap/simpc_stage2.lua examples/effects/lazy_page_preview.simp "$tmp/generator.lua"

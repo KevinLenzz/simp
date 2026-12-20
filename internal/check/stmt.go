@@ -33,11 +33,9 @@ func (c *Checker) stmt(s ast.Stmt) {
 	case *ast.Yield:
 		c.outsideFunction("yield", x.Span())
 		if c.actorHandler {
-			c.errorf(x.Span(), diag.CodeSyntax, "yield is not allowed inside an actor handler")
+			c.errorf(x.Span(), diag.CodeSyntax, "yield is not allowed inside an actor or effect handler")
 		}
 		c.expr(x.Value)
-	case *ast.Go:
-		c.expr(x.Call)
 	case *ast.Send:
 		c.expr(x.Ch)
 		c.expr(x.Value)
@@ -84,23 +82,6 @@ func (c *Checker) stmt(s ast.Stmt) {
 			}
 		})
 		c.checkArms(x.Arms, x.Span())
-	case *ast.Select:
-		c.control(func() {
-			// Every header is evaluated before any body runs.
-			for i := range x.Cases {
-				c.expr(x.Cases[i].Ch)
-				c.expr(x.Cases[i].Value)
-			}
-			for i := range x.Cases {
-				sc := &x.Cases[i]
-				c.push()
-				if sc.Binding != "" {
-					c.declareLocal(sc.Binding, KindValue, sc.BindingSpan)
-				}
-				c.stmts(sc.Body)
-				c.pop()
-			}
-		})
 	case *ast.Break:
 		c.breakStmt(x)
 	case *ast.TypeAlias:
@@ -120,6 +101,8 @@ func (c *Checker) stmt(s ast.Stmt) {
 		c.fun(x)
 	case *ast.ActorDecl:
 		c.actorDecl(x)
+	case *ast.EffectDecl:
+		c.effectDecl(x)
 	}
 }
 

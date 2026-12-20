@@ -27,7 +27,7 @@ end)
 local pid = R.actor_spawn_named(def, 'counter', 10)
 assert(R.is_pid(pid) and R.whereis(R.atom('counter')).kind == 'Some')
 assert(R.ask(pid, R.atom('get'))[1] == 10)
-R.send(pid, R.tag('add', 5))
+R.actor_send(pid, R.tag('add', 5))
 assert(R.ask(pid, R.atom('get'))[1] == 15)
 assert(R.ask(pid, R.tag('add', 0))[1] == 15)
 
@@ -50,8 +50,8 @@ local appended = R.ask(box, R.tag('append', 3))
 appended[1][1] = 777
 assert(R.eq(R.ask(box, R.atom('get'))[1], R.list(1, 2, 3)))
 assert(R.eq(data, R.list(1, 2, 99)))
-assert(not pcall(R.send, box, function() end))
-assert(not pcall(R.send, box, R.channel(1)))
+assert(not pcall(R.actor_send, box, function() end))
+assert(not pcall(R.actor_send, box, boxdef))
 
 -- Upgrading swaps the handler while preserving the state map.
 local v2 = R.actor_def('Box2', boxdef.init, function(state, msg)
@@ -99,7 +99,7 @@ local stopres = R.ask(pid, R.atom('stop'))
 assert(stopres.kind == 'Ok' and stopres[1] == 'bye')
 assert(R.whereis(R.atom('counter')) == R.None)
 assert(R.ask(pid, R.atom('get')).kind == 'Err')
-assert(not pcall(R.send, pid, R.atom('get')))
+assert(not pcall(R.actor_send, pid, R.atom('get')))
 `
 
 func TestActors(t *testing.T) {

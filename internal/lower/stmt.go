@@ -26,7 +26,7 @@ func (l *lowerer) stmt(s ast.Stmt, inClosure bool) {
 		return
 	}
 	switch s.(type) {
-	case *ast.Fun, *ast.Mod, *ast.ActorDecl:
+	case *ast.Fun, *ast.Mod, *ast.ActorDecl, *ast.EffectDecl:
 		// Declarations are never replaced as a whole: their clauses and inner
 		// statements are.
 	default:
@@ -48,12 +48,15 @@ func (l *lowerer) stmt(s ast.Stmt, inClosure bool) {
 	case *ast.ActorDecl:
 		l.actorDecl(s)
 		return
+	case *ast.EffectDecl:
+		l.effectDecl(s)
+		return
 	case *ast.TypeAlias:
 		return
 	case *ast.ErrorStmt:
 		l.errorStmt(s)
 		return
-	case *ast.If, *ast.While, *ast.Loop, *ast.For, *ast.Match, *ast.Select, *ast.Break, *ast.Labeled:
+	case *ast.If, *ast.While, *ast.Loop, *ast.For, *ast.Match, *ast.Break, *ast.Labeled:
 		l.control(s)
 		return
 	}
@@ -88,12 +91,10 @@ func (l *lowerer) simple(s ast.Stmt) {
 		}
 		l.generator = true
 		l.emit("emitValue(%s)", v)
-	case *ast.Go:
-		l.goStmt(s)
 	case *ast.Send:
 		ch := l.expr(s.Ch)
 		v := l.expr(s.Value)
-		l.emit("R.send(%s,%s)", ch, v)
+		l.emit("R.actor_send(%s,%s)", ch, v)
 	case *ast.Decl:
 		l.decl(s)
 	case *ast.Destructure:
@@ -227,19 +228,6 @@ func (l *lowerer) targetExpr(t ast.Target) string {
 		return "R.get(" + recv + "," + k + ")"
 	}
 	return "nil"
-}
-
-// goStmt lowers go f(x). The dispatch function is passed to spawn so that the
-// operands are evaluated in the caller.
-func (l *lowerer) goStmt(g *ast.Go) {
-	call := l.expr(g.Call)
-	for _, dispatch := range []string{"R.call", "R.dot"} {
-		if args, ok := strings.CutPrefix(call, dispatch+"("); ok {
-			l.emit("R.spawn(%s,%s)", dispatch, strings.TrimSuffix(args, ")"))
-			return
-		}
-	}
-	l.emit("R.spawn(R.call,%s)", call)
 }
 
 // modDecl lowers mod Name: with its body, exporting every public declaration
@@ -471,6 +459,89 @@ func (l *lowerer) actorDecl(a *ast.ActorDecl) {
 	l.export(a.Name)
 }
 
+// effectDecl lowers an effect declaration into a module-like table of
+// operation functions. Bare operation names are bound in the current scope.
+func (l *lowerer) effectDecl(e *ast.EffectDecl) {
+	target := l.bind(e.Name)
+	var names []string
+	for i := range e.Ops {
+		names = append(names, q(e.Ops[i].Name))
+	}
+	l.emit("local %s = R.effect_group(%s,{%s})", target, q(e.Name), strings.Join(names, ","))
+	if l.modules[target] == nil {
+		l.modules[target] = map[string]string{}
+	}
+	scope := l.scopes[len(l.scopes)-1]
+	for i := range e.Ops {
+		op := &e.Ops[i]
+		field := target + "[" + q(op.Name) + "]"
+		l.modules[target][op.Name] = field
+		scope[op.Name] = field
+	}
+	l.export(e.Name)
+}
+
+// handlerClause lowers one effect handler clause to a callable function that
+// receives the operation arguments list and keyword map and returns the value
+// used to resume the operation.
+func (l *lowerer) handlerClause(effect string, cl *ast.HandlerClause) string {
+	var code strings.Builder
+	outer := l.out
+	l.out = &code
+	outerModule, outerLabels, outerLoops := l.module, l.labels, l.loopTargets
+	outerResult, outerGen, outerVT := l.result, l.generator, l.valueTarget
+	l.module, l.labels, l.loopTargets = "", map[string]string{}, nil
+	l.result, l.generator, l.valueTarget = "", false, ""
+	l.emit("R.fn(%s,function(_args,_k) local A,K=_args,_k", q(effect+"."+cl.Op))
+	result := l.fresh()
+	l.emit("local %s = R.None", result)
+	l.push()
+	params := ast.Params{Items: cl.Params}
+	cond, bindings := l.params(&params)
+	l.emit("do local G={}\nif %s then\n%s", cond, bindings)
+	if cl.Guard != nil {
+		l.emit("if %s then", l.expr(cl.Guard))
+	}
+	l.valueTarget = result
+	l.block(cl.Body)
+	l.emit("do return %s end", result)
+	l.valueTarget = ""
+	if cl.Guard != nil {
+		l.emit("end")
+	}
+	l.emit("end")
+	l.emit("end")
+	l.emit("error(%s) end)", q("no matching handler clause for "+effect+"."+cl.Op))
+	l.pop()
+	l.out = outer
+	l.module, l.labels, l.loopTargets = outerModule, outerLabels, outerLoops
+	l.result, l.generator, l.valueTarget = outerResult, outerGen, outerVT
+	return code.String()
+}
+
+// handleExpr lowers a handler expression to R.handle. Clause bodies resume
+// their operation by returning; abort(value) escapes the handler.
+func (l *lowerer) handleExpr(e *ast.HandleExpr) string {
+	parts := make([]string, 0, len(e.Clauses))
+	for i := range e.Clauses {
+		cl := &e.Clauses[i]
+		parts = append(parts, "["+q(cl.Op)+"]="+l.handlerClause(e.Effect, cl))
+	}
+	table := "{" + strings.Join(parts, ",") + "}"
+	result := l.fresh()
+	outer := l.out
+	var body strings.Builder
+	l.out = &body
+	l.emit("local %s = R.None", result)
+	outerTarget := l.valueTarget
+	l.valueTarget = result
+	l.valueBlock(e.Body)
+	l.emit("return %s", result)
+	l.valueTarget = outerTarget
+	l.out = outer
+	return "R.handle(" + q(e.Effect) + "," + table + ",function()\n" + body.String() + "end)"
+}
+
 // closure lowers |params|{stmt; stmt} to the function value of a closure.
 func (l *lowerer) closure(c *ast.Closure) string {
 	outer := l.out
@@ -579,12 +650,6 @@ func containsYield(stmts []ast.Stmt) bool {
 					return true
 				}
 			}
-		case *ast.Select:
-			for _, c := range s.Cases {
-				if containsYield(c.Body) {
-					return true
-				}
-			}
 		case *ast.Labeled:
 			if containsYield(s.Body) {
 				return true
@@ -635,8 +700,6 @@ func (l *lowerer) control(s ast.Stmt) {
 		l.forStmt(s)
 	case *ast.Match:
 		l.matchStmt(s)
-	case *ast.Select:
-		l.selectStmt(s)
 	case *ast.Break:
 		if s.Label == "" {
 			if s.Value != nil {
@@ -742,42 +805,4 @@ func (l *lowerer) matchStmt(m *ast.Match) {
 		l.pop()
 	}
 	l.emit("::%s:: end", done)
-}
-
-// selectStmt lowers select with its channel cases and optional default. Every
-// header is evaluated in source order before any body is dispatched.
-func (l *lowerer) selectStmt(s *ast.Select) {
-	cases, choice, value := l.fresh(), l.fresh(), l.fresh()
-	l.emit("do local %s = {}", cases)
-	var bodies strings.Builder
-	headers := l.out
-	count := 0
-	for i := range s.Cases {
-		c := &s.Cases[i]
-		index := 0
-		if !c.IsDefault {
-			count++
-			index = count
-			if c.Recv {
-				ch := l.expr(c.Ch)
-				l.emit("%s[%d] = {'recv',%s}", cases, index, ch)
-			} else {
-				ch := l.expr(c.Ch)
-				v := l.expr(c.Value)
-				l.emit("%s[%d] = {'send',%s,%s}", cases, index, ch, v)
-			}
-		}
-		l.out = &bodies
-		l.emit("if %s == %d then", choice, index)
-		l.push()
-		if c.Binding != "" {
-			l.emit("local %s = %s", l.bind(c.Binding), received(value))
-		}
-		l.block(c.Body)
-		l.pop()
-		l.emit("end")
-		l.out = headers
-	}
-	l.emit("local %s,%s = R.select(%s,%t)", choice, value, cases, s.HasDefault)
-	l.emit("%send", bodies.String())
 }

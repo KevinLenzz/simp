@@ -105,10 +105,6 @@ func dumpNode(b *strings.Builder, n ast.Node) {
 		b.WriteString(" ")
 		dumpNode(b, x.Key)
 		b.WriteString(")")
-	case *ast.Receive:
-		b.WriteString("(Receive ")
-		dumpNode(b, x.Ch)
-		b.WriteString(")")
 	case *ast.TagExpr:
 		b.WriteString("(Tag " + x.Name)
 		dumpArgs(b, x.Args)
@@ -120,6 +116,29 @@ func dumpNode(b *strings.Builder, n ast.Node) {
 			b.WriteString(" as=" + x.Name)
 		}
 		b.WriteString(")")
+	case *ast.HandleExpr:
+		b.WriteString("(Handle " + x.Effect)
+		for i := range x.Clauses {
+			b.WriteString(" ")
+			dumpNode(b, &x.Clauses[i])
+		}
+		b.WriteString(" (Body")
+		dumpList(b, x.Body)
+		b.WriteString("))")
+	case *ast.HandlerClause:
+		b.WriteString("(On " + x.Op)
+		for _, p := range x.Params {
+			b.WriteString(" ")
+			dumpNode(b, p)
+		}
+		if x.Guard != nil {
+			b.WriteString(" (Guard ")
+			dumpNode(b, x.Guard)
+			b.WriteString(")")
+		}
+		b.WriteString(" (Body")
+		dumpList(b, x.Body)
+		b.WriteString("))")
 	case *ast.Propagate:
 		b.WriteString("(Propagate ")
 		dumpNode(b, x.X)
@@ -246,10 +265,6 @@ func dumpNode(b *strings.Builder, n ast.Node) {
 			dumpNode(b, x.Value)
 		}
 		b.WriteString(")")
-	case *ast.Go:
-		b.WriteString("(Go ")
-		dumpNode(b, x.Call)
-		b.WriteString(")")
 	case *ast.Send:
 		b.WriteString("(Send ")
 		dumpNode(b, x.Ch)
@@ -362,30 +377,6 @@ func dumpNode(b *strings.Builder, n ast.Node) {
 			b.WriteString("))")
 		}
 		b.WriteString(")")
-	case *ast.Select:
-		b.WriteString("(Select")
-		for _, c := range x.Cases {
-			switch {
-			case c.IsDefault:
-				b.WriteString(" (Case default")
-			case c.Recv:
-				b.WriteString(" (Case recv")
-				if c.Binding != "" {
-					b.WriteString(" binding=" + c.Binding)
-				}
-				b.WriteString(" ")
-				dumpNode(b, c.Ch)
-			default:
-				b.WriteString(" (Case send ")
-				dumpNode(b, c.Ch)
-				b.WriteString(" ")
-				dumpNode(b, c.Value)
-			}
-			b.WriteString(" (Body")
-			dumpList(b, c.Body)
-			b.WriteString("))")
-		}
-		b.WriteString(")")
 	case *ast.Break:
 		b.WriteString("(Break")
 		if x.Label != "" {
@@ -434,6 +425,9 @@ func dumpNode(b *strings.Builder, n ast.Node) {
 	case *ast.Clause:
 		b.WriteString("(Clause ")
 		dumpParams(b, x.Params)
+		if x.Effects != "" {
+			b.WriteString(" effects=" + strconv.Quote(x.Effects))
+		}
 		if x.Result != "" {
 			b.WriteString(" result=" + strconv.Quote(x.Result))
 		}
@@ -464,6 +458,20 @@ func dumpNode(b *strings.Builder, n ast.Node) {
 		for _, c := range x.Clauses {
 			b.WriteString(" ")
 			dumpNode(b, &c)
+		}
+		b.WriteString(")")
+	case *ast.EffectOp:
+		b.WriteString("(Op " + x.Name + " ")
+		dumpParams(b, x.Params)
+		if x.Result != "" {
+			b.WriteString(" result=" + strconv.Quote(x.Result))
+		}
+		b.WriteString(")")
+	case *ast.EffectDecl:
+		b.WriteString("(Effect " + x.Name)
+		for i := range x.Ops {
+			b.WriteString(" ")
+			dumpNode(b, &x.Ops[i])
 		}
 		b.WriteString(")")
 	case *ast.ActorState:
@@ -630,11 +638,13 @@ func spanPtr(n ast.Node) *diag.Span {
 		return &x.S
 	case *ast.Index:
 		return &x.S
-	case *ast.Receive:
-		return &x.S
 	case *ast.TagExpr:
 		return &x.S
 	case *ast.SpawnExpr:
+		return &x.S
+	case *ast.HandleExpr:
+		return &x.S
+	case *ast.HandlerClause:
 		return &x.S
 	case *ast.Propagate:
 		return &x.S
@@ -676,8 +686,6 @@ func spanPtr(n ast.Node) *diag.Span {
 		return &x.S
 	case *ast.Yield:
 		return &x.S
-	case *ast.Go:
-		return &x.S
 	case *ast.Send:
 		return &x.S
 	case *ast.Elif:
@@ -702,10 +710,6 @@ func spanPtr(n ast.Node) *diag.Span {
 		return &x.S
 	case *ast.Match:
 		return &x.S
-	case *ast.SelectCase:
-		return &x.S
-	case *ast.Select:
-		return &x.S
 	case *ast.Break:
 		return &x.S
 	case *ast.Labeled:
@@ -719,6 +723,10 @@ func spanPtr(n ast.Node) *diag.Span {
 	case *ast.Clause:
 		return &x.S
 	case *ast.Fun:
+		return &x.S
+	case *ast.EffectOp:
+		return &x.S
+	case *ast.EffectDecl:
 		return &x.S
 	case *ast.ActorState:
 		return &x.S
@@ -788,14 +796,27 @@ func children(n ast.Node) []ast.Node {
 	case *ast.Index:
 		add(x.Recv)
 		add(x.Key)
-	case *ast.Receive:
-		add(x.Ch)
 	case *ast.TagExpr:
 		for i := range x.Args {
 			add(&x.Args[i])
 		}
 	case *ast.SpawnExpr:
 		add(x.Target)
+	case *ast.HandleExpr:
+		for i := range x.Clauses {
+			add(&x.Clauses[i])
+		}
+		for _, s := range x.Body {
+			add(s)
+		}
+	case *ast.HandlerClause:
+		for _, p := range x.Params {
+			add(p)
+		}
+		add(x.Guard)
+		for _, s := range x.Body {
+			add(s)
+		}
 	case *ast.Propagate:
 		add(x.X)
 	case *ast.Closure:
@@ -861,8 +882,6 @@ func children(n ast.Node) []ast.Node {
 		add(x.Value)
 	case *ast.Yield:
 		add(x.Value)
-	case *ast.Go:
-		add(x.Call)
 	case *ast.Send:
 		add(x.Ch)
 		add(x.Value)
@@ -928,16 +947,6 @@ func children(n ast.Node) []ast.Node {
 		for _, s := range x.Body {
 			add(s)
 		}
-	case *ast.Select:
-		for i := range x.Cases {
-			add(&x.Cases[i])
-		}
-	case *ast.SelectCase:
-		add(x.Ch)
-		add(x.Value)
-		for _, s := range x.Body {
-			add(s)
-		}
 	case *ast.Break:
 		add(x.Value)
 	case *ast.LoopExpr:
@@ -977,6 +986,12 @@ func children(n ast.Node) []ast.Node {
 		add(x.Guard)
 		for _, s := range x.Body {
 			add(s)
+		}
+	case *ast.EffectOp:
+		add(&x.Params)
+	case *ast.EffectDecl:
+		for i := range x.Ops {
+			add(&x.Ops[i])
 		}
 	case *ast.ActorState:
 		add(x.Value)

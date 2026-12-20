@@ -204,8 +204,20 @@ func (p *parser) statement() {
 			p.actorDecl()
 			return
 		}
+	case "effect":
+		if p.i+1 < len(p.t) && exprID(p.t[p.i+1]) {
+			p.next()
+			p.effectDecl()
+			return
+		}
 	case "end", "try", "catch":
 		p.fail("unsupported keyword %q", p.peek())
+	}
+	if p.peek() == "go" && !p.exprAhead(":=") && !p.exprAhead("=") && !p.exprAhead(":") {
+		p.fail("`go` goroutine syntax was removed; use actors and spawn")
+	}
+	if p.peek() == "select" && p.exprAhead(":") {
+		p.fail("`select` channel syntax was removed; use actors and message patterns")
 	}
 	if p.control() {
 		return
@@ -270,9 +282,6 @@ func (p *parser) simple(closure bool, ds []string) {
 			}
 			p.emit("do return %s end", v)
 		}
-		return
-	case "go":
-		p.goStmt()
 		return
 	}
 	if p.sendStmt() {

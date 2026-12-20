@@ -26,4 +26,7 @@ test "$(luajit "$tmp/macros.lua")" = "$(printf 'a\n3\noff\n10')"
 luajit "$tmp/seed1.lua" examples/concurrency/actor_counter.simp "$tmp/actor.lua"
 diff -u examples/concurrency/actor_counter.stdout <(luajit "$tmp/actor.lua")
 
+luajit "$tmp/seed1.lua" examples/effects/fail_as_effect.simp "$tmp/fail_effect.lua"
+diff -u examples/effects/fail_as_effect.stdout <(luajit "$tmp/fail_effect.lua")
+
 printf 'bootstrap seed checks OK (level %s)\n' "$(cat selfhost/bootstrap-version.txt)"
