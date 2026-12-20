@@ -29,7 +29,7 @@ selfhost/
   gen_runtime_bundle.py   重新内嵌 runtime.lua
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 1）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 2）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -102,7 +102,8 @@ selfhost/
 - [x] 字符串模板宏展开（`macro`、`{{...}}`、`{% if %}`/`{% else %}`/`{% for %}`、可变参数）
 - [x] 通道、`send`/`recv`/`select`/`go`/`spawn`/`join`、生成器与 `yield`
 - [x] 运算符重载 `op`、三引号多行字符串、字段/索引链赋值、C FFI 常用函数声明
-- [x] 诊断定位（`file:line:column`、未终止字符串/注释检查、词法/解析错误消息）与 `simpc check`；完整错误恢复仍由宿主 Go 工具链提供
+- [x] 诊断定位（`file:line:column`、未终止字符串/注释检查、词法/解析错误消息）、语句级错误恢复与多诊断收集：解析器在错误后跳过损坏语句/缩进块并继续收集后续错误
+- [x] `simpc check` 递归扫描项目 `src/`、工作区成员与替换包源码，汇总报告所有文件的词法/语法诊断；通过后再执行模块解析与代码生成检查
 
 ## 阶段 3：构建工具链
 
@@ -117,6 +118,10 @@ selfhost/
 - [x] 多文件 `use` / 模块/项目编译（嵌套模块、模块表、工作区/替换依赖解析）
 - [x] `simpc build` 项目入口与 `simpc check` 基础检查
 - [x] 包管理命令（`init`/`add`/`sync --locked`/`tidy`/`vendor`）与 `simp.lock` 生成/校验
+- [x] 远端 git 依赖同步：缓存到 `SIMP_CACHE`/`~/.cache/simp/mod`，支持 `file:///` 与 `https://`/`github.com` 仓库、标签拉取、树哈希校验、损坏缓存检测与离线复用
+- [x] 锁文件与 Go 版兼容：规范化清单 SHA-256 根哈希、每个依赖版本的 SHA-256 树哈希、`--locked` 精确比对，篡改/缺项/缓存损坏均会失败
+- [x] Lua/C 外部依赖：`kind = "lua"` 嵌入 Lua 入口并导出模块表；`kind = "c"` 自动解析简单 C 签名、编译共享库并通过 LuaJIT FFI 封装调用（`signal_meter` 示例可自举构建运行）
+- [x] `vendor` 流程：按仓库 SHA-256 目录复制依赖快照，生成含目录、版本与逐文件 SHA-256 的 `vendor/index.toml`，拒绝覆盖已有 vendor
 - [x] 增量/缓存：项目 `.simp/cache/build.json` 记录源码摘要与输出路径，未变化时跳过重复生成
 
 ## 阶段 4：固定点维护
@@ -129,10 +134,10 @@ selfhost/
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 1）；升级语法时需同步更新 seed、哈希与版本
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 2）；升级语法时需同步更新 seed、哈希与版本
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口评估：保留 Go 版 `simp` 作为默认发行/构建入口（`simp check`、LSP、原生 clx、C/外部依赖与完整错误恢复）；自举编译器通过冻结 seed 或自举构建产物作为可独立运行的纯 Lua 辅助入口
-- [x] 能力边界记录：自举项目构建支持本地 `[workspace]`/`[replace]` 依赖；远端 git 拉取、`kind = "lua"`/`"c"` 外部依赖、原生 clx 与完整 LSP 仍由 Go 宿主处理
+- [x] 能力边界记录：自举项目支持本地 `[workspace]`/`[replace]`、远端 git 依赖缓存同步（`file:///`/`https://`）、`kind = "lua"`/`"c"` 依赖、锁文件校验与 vendor 快照；原生 clx、LSP 与完整语义检查/错误恢复仍由 Go 宿主处理
 
 ## 工程约束
 

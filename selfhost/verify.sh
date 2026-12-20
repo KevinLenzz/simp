@@ -137,4 +137,60 @@ if luajit bootstrap/simpc_stage2.lua "$tmp/bad.simp" "$tmp/bad.lua" > "$tmp/bad.
 fi
 grep -q 'bad.simp:2:14:' "$tmp/bad.err"
 
+printf 'fun f()=\n    a :=\n    b :=\nfun g()=\n    c :=\n' > "$tmp/recover.simp"
+if luajit bootstrap/simpc_stage2.lua "$tmp/recover.simp" "$tmp/recover.lua" > "$tmp/recover.err" 2>&1; then
+  echo "expected recovery diagnostics" >&2
+  exit 1
+fi
+test "$(grep -c 'recover.simp:' "$tmp/recover.err")" = "3"
+
+cp -r examples/projects/trail_report "$tmp/checkproj"
+printf 'use Report.distance\nfun broken(a)\n    return a\nprint(distance(2))\n' > "$tmp/checkproj/src/main.simp"
+printf 'mod Route:\n    fun round_trip(outbound)=\n        y :=\n        return outbound * 2\n' > "$tmp/checkproj/src/Trail.simp"
+if luajit bootstrap/simpc_stage2.lua check "$tmp/checkproj" > "$tmp/checkproj.err" 2>&1; then
+  echo "expected multi-file check diagnostics" >&2
+  exit 1
+fi
+grep -q 'Trail.simp:3:' "$tmp/checkproj.err"
+grep -q 'main.simp:2:' "$tmp/checkproj.err"
+
+cp -r examples/projects/signal_meter "$tmp/sigproj"
+(
+  cd "$tmp/sigproj"
+  SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" sync --locked
+  SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" build --bundle -o "$tmp/signal.lua" .
+)
+test "$(luajit "$tmp/signal.lua")" = "$(cat examples/projects/signal_meter/expected.stdout)"
+
+mkdir -p "$tmp/remoteunits/src" "$tmp/remoteapp/src"
+printf 'module = "github.com/example/remoteunits"\n' > "$tmp/remoteunits/simp.toml"
+printf 'fun meters(km:Int)=\n    return km * 1000\n' > "$tmp/remoteunits/src/lib.simp"
+(
+  cd "$tmp/remoteunits"
+  git init -q
+  git config user.email test@example.org
+  git config user.name Test
+  git add .
+  git commit -qm initial
+  git tag v1.0.0
+)
+printf 'module = "github.com/example/remoteapp"\ntarget = "luajit"\n\n[dependencies]\nUnits = { git = "file://%s/remoteunits", version = "v1.0.0" }\n' "$tmp" > "$tmp/remoteapp/simp.toml"
+printf 'use Units.meters\nprint(meters(4))\n' > "$tmp/remoteapp/src/main.simp"
+(
+  cd "$tmp/remoteapp"
+  SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" sync
+  grep -q 'remoteunits' simp.lock
+  SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" sync --locked
+  SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" build --bundle -o "$tmp/remote.lua" .
+  test "$(luajit "$tmp/remote.lua")" = "4000"
+  SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" vendor
+  test -f vendor/index.toml
+  sed 's/"v1.0.0": "/"v1.0.0": "0000/' simp.lock > simp.lock.tmp
+  mv simp.lock.tmp simp.lock
+  if SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" sync --locked > "$tmp/badlock.err" 2>&1; then
+    echo "expected lock validation failure" >&2
+    exit 1
+  fi
+)
+
 printf 'bootstrap fixed point and sample checks OK\n'

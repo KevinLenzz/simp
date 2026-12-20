@@ -1699,6 +1699,149 @@ function R.copy_file(src,dst)
     input:close()
     return R.write_file(dst, data)
 end
+function R.shell_quote(s)
+    return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+function R.run_command(cmd)
+    assert(type(cmd)=='string','run_command expects a string')
+    local marker = '__SIMP_RC__'
+    local p = io.popen('(' .. cmd .. ') 2>&1; printf "\\n' .. marker .. '%s\\n" "$?"')
+    if not p then return R.list(-1, '') end
+    local lines = {}
+    for line in p:lines() do lines[#lines+1] = line end
+    p:close()
+    local text = table.concat(lines, '\n')
+    local idx = text:match('()\n' .. marker .. '%d+\n?$')
+    if not idx then return R.list(-1, text) end
+    local rc = tonumber(text:sub(idx + 1 + #marker):match('^(%d+)'))
+    return R.list(rc or -1, text:sub(1, idx - 1))
+end
+function R.sha256(text, raw)
+    assert(type(text) == 'string', 'sha256 expects a string')
+    local U = 4294967296
+    local function u32(x) return x % U end
+    local bitlib = rawget(_G, 'bit')
+    if not bitlib then
+        local ok, m = pcall(require, 'bit')
+        if ok then bitlib = m end
+    end
+    if not bitlib then bitlib = rawget(_G, 'bit32') end
+    local band, bor, bxor, bnot, rrot
+    if bitlib and bitlib.band then
+        band = function(a,b) return u32(bitlib.band(a,b)) end
+        bor = function(a,b) return u32(bitlib.bor(a,b)) end
+        bxor = function(a,b) return u32(bitlib.bxor(a,b)) end
+        bnot = function(a) return u32(bitlib.bnot(a)) end
+        if bitlib.ror then
+            rrot = function(x,n) return u32(bitlib.ror(x,n)) end
+        elseif bitlib.rrotate then
+            rrot = function(x,n) return u32(bitlib.rrotate(x,n)) end
+        else
+            local rshift, lshift = bitlib.rshift, bitlib.lshift
+            rrot = function(x,n)
+                n = n % 32
+                if n == 0 then return u32(x) end
+                return u32(bor(u32(rshift(x,n)), u32(lshift(x, 32 - n))))
+            end
+        end
+    else
+        band = function(a,b)
+            a, b = u32(a), u32(b)
+            local res, p = 0, 1
+            for _ = 1, 32 do
+                local aa, bb = a % 2, b % 2
+                if aa == 1 and bb == 1 then res = res + p end
+                a, b, p = (a - aa) / 2, (b - bb) / 2, p * 2
+            end
+            return res
+        end
+        bor = function(a,b)
+            a, b = u32(a), u32(b)
+            local res, p = 0, 1
+            for _ = 1, 32 do
+                local aa, bb = a % 2, b % 2
+                if aa == 1 or bb == 1 then res = res + p end
+                a, b, p = (a - aa) / 2, (b - bb) / 2, p * 2
+            end
+            return res
+        end
+        bxor = function(a,b)
+            a, b = u32(a), u32(b)
+            local res, p = 0, 1
+            for _ = 1, 32 do
+                local aa, bb = a % 2, b % 2
+                if aa ~= bb then res = res + p end
+                a, b, p = (a - aa) / 2, (b - bb) / 2, p * 2
+            end
+            return res
+        end
+        bnot = function(a) return U - 1 - u32(a) end
+        local function rshift(a,n) n = n % 32; return math.floor(u32(a) / 2^n) end
+        local function lshift(a,n) n = n % 32; return u32(u32(a) * 2^n) end
+        rrot = function(x,n)
+            n = n % 32
+            if n == 0 then return u32(x) end
+            return u32(rshift(x,n) + lshift(x, 32 - n))
+        end
+    end
+    local K = {
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+    }
+    local H = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19}
+    local msg = text
+    local bits = #msg * 8
+    msg = msg .. string.char(128)
+    local pad = (56 - (#msg % 64)) % 64
+    if pad > 0 then msg = msg .. string.rep(string.char(0), pad) end
+    local hi, lo = math.floor(bits / U), bits % U
+    for shift = 24, 0, -8 do msg = msg .. string.char(math.floor(hi / (2^shift)) % 256) end
+    for shift = 24, 0, -8 do msg = msg .. string.char(math.floor(lo / (2^shift)) % 256) end
+    local w = {}
+    for pos = 1, #msg, 64 do
+        local chunk = msg:sub(pos, pos + 63)
+        for i = 1, 16 do
+            local b1, b2, b3, b4 = chunk:byte((i-1)*4+1, (i-1)*4+4)
+            w[i] = ((b1*256 + b2)*256 + b3)*256 + b4
+        end
+        for i = 17, 64 do
+            local x, y = w[i-15], w[i-2]
+            local s0 = bxor(bxor(rrot(x,7), rrot(x,18)), math.floor(x / 8))
+            local s1 = bxor(bxor(rrot(y,17), rrot(y,19)), math.floor(y / 1024))
+            w[i] = (w[i-16] + s0 + w[i-7] + s1) % U
+        end
+        local a,b,c,d,e,f,g,h = H[1],H[2],H[3],H[4],H[5],H[6],H[7],H[8]
+        for i = 1, 64 do
+            local S1 = bxor(bxor(rrot(e,6), rrot(e,11)), rrot(e,25))
+            local ch = bxor(band(e,f), band(bnot(e),g))
+            local temp1 = (h + S1 + ch + K[i] + w[i]) % U
+            local S0 = bxor(bxor(rrot(a,2), rrot(a,13)), rrot(a,22))
+            local maj = bxor(bxor(band(a,b), band(a,c)), band(b,c))
+            local temp2 = (S0 + maj) % U
+            h, g, f, e = g, f, e, (d + temp1) % U
+            d, c, b, a = c, b, a, (temp1 + temp2) % U
+        end
+        H[1] = (H[1] + a) % U; H[2] = (H[2] + b) % U; H[3] = (H[3] + c) % U; H[4] = (H[4] + d) % U
+        H[5] = (H[5] + e) % U; H[6] = (H[6] + f) % U; H[7] = (H[7] + g) % U; H[8] = (H[8] + h) % U
+    end
+    if raw then
+        local bytes = {}
+        for i = 1, 8 do
+            local v = H[i]
+            bytes[i] = string.char(math.floor(v / 16777216) % 256, math.floor(v / 65536) % 256, math.floor(v / 256) % 256, v % 256)
+        end
+        return table.concat(bytes)
+    end
+    local out = {}
+    for i = 1, 8 do out[i] = string.format('%08x', H[i]) end
+    return table.concat(out)
+end
 end
 
 

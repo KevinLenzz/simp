@@ -48,11 +48,13 @@ luajit bootstrap/simpc_stage2.lua check selfhost
 自举 CLI 支持：
 
 - `simpc INPUT.simp OUTPUT.lua`：单文件/同目录模块编译
-- `simpc build [--bundle] [-o OUTPUT] [项目目录|文件]`：项目或文件编译；支持 `simp.toml`、`src/main.simp`、`src/lib.simp`、`[workspace]`、`[replace]` 和本地工作表包
-- `simpc check [项目目录|文件]`：解析模块并生成代码以验证基础错误
-- `simpc init MODULE`、`simpc add [--kind KIND] [--entry FILE] [Alias] REPO@v1.2.3`、`simpc sync [--locked]`、`simpc tidy`、`simpc vendor`：本地工作区/替换依赖的清单维护、锁文件与 vendor 快照
-- 项目构建会写入 `.simp/cache/build.json`，源码与模块摘要未变化时复用已有输出
-- 错误诊断包含 `文件:行:列`；词法器检查未终止字符串、原始字符串、多行字符串和注释
+- `simpc build [--bundle] [-o OUTPUT] [项目目录|文件]`：项目或文件编译；支持 `simp.toml`、`src/main.simp`、`src/lib.simp`、`[workspace]`、`[replace]`、本地工作表包与远端 git 依赖
+- `simpc check [项目目录|文件]`：递归收集 `src/`、工作区成员和替换包中的全部 `.simp` 文件，汇总报告词法/语法诊断，再执行模块解析与代码生成检查
+- `simpc init MODULE`、`simpc add [--kind KIND] [--entry FILE] [Alias] REPO@v1.2.3`、`simpc sync [--locked]`、`simpc tidy`、`simpc vendor`：清单维护、远端依赖拉取缓存、SHA-256 锁文件校验与 vendor 快照（含逐文件哈希）
+- 远端依赖默认缓存在 `$SIMP_CACHE` 或 `$HOME/.cache/simp/mod`；支持 `file:///` 本地仓库与 `https://`/`github.com` 仓库标签，缓存命中会校验树哈希并检测损坏
+- `kind = "lua"` 依赖会嵌入 Lua 入口并导出模块表；`kind = "c"` 依赖会解析 C 签名、用 `cc` 编译共享库并通过 LuaJIT FFI 封装
+- 项目构建会写入 `.simp/cache/build.json`，源码、模块与外部依赖摘要未变化时复用已有输出
+- 错误诊断包含 `文件:行:列`；Parser 支持语句级错误恢复与同一文件多诊断收集；词法器检查未终止字符串、原始字符串、多行字符串和注释
 
 `selfhost/runtime.lua` 是 Go 版 `compiler.WithRuntime("", "")` 生成的引导运行时包，已通过 `selfhost/gen_runtime_bundle.py` 内嵌到 `selfhost/src/Runtime.simp` 的 `runtime_bundle()` 函数中，因此生成的 `simpc.lua` 可脱离仓库路径独立运行。
 
@@ -65,7 +67,7 @@ python3 selfhost/gen_runtime_bundle.py
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `1`）。每次升级自举编译器语法或内嵌运行时时，需要重新生成 stage2、更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `2`）。每次升级自举编译器语法或内嵌运行时时，需要重新生成 stage2、更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`。
 - 默认发行入口仍是 Go 版 `simp`，负责完整检查/LSP/原生 clx/C 外部依赖；自举 `simpc` 是纯 Lua 辅助工具链入口。

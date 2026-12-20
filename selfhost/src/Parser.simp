@@ -1,24 +1,63 @@
 // Recursive-descent parser for the bootstrap Simp compiler.
 $diag_tok := ["", "", 1, 1]
 $diag_file := ""
+$diags := []
+$failed := false
 
 fun set_source_file(name)=
     $diag_file = name
     return None
 
-fun fail(msg)=
-    tok := $diag_tok
-    if len(tok) > 3:
-        if $diag_file != "":
-            print("simpc: " + $diag_file + ":" + str(tok[2]) + ":" + str(tok[3]) + ": " + msg)
+fun parser_clear()=
+    $diag_tok = ["", "", 1, 1]
+    $diag_file = ""
+    $diags = []
+    $failed = false
+    return None
+
+fun add_diagnostic(file, line, col, msg)=
+    entry := [file, line, col, msg]
+    if len($diags) > 0:
+        prev := $diags[len($diags) - 1]
+        if prev[0] == file and prev[1] == line and prev[2] == col and prev[3] == msg:
+            return None
+    push_back($diags, entry)
+    return None
+
+fun parser_error_count()=
+    return len($diags)
+
+fun parser_errors()=
+    return $diags
+
+fun print_parser_diagnostics()=
+    for d in $diags:
+        if d[0] != "":
+            print("simpc: " + d[0] + ":" + str(d[1]) + ":" + str(d[2]) + ": " + d[3])
         else:
-            print("simpc: " + str(tok[2]) + ":" + str(tok[3]) + ": " + msg)
-    else:
-        print("simpc: " + msg)
+            print("simpc: " + str(d[1]) + ":" + str(d[2]) + ": " + d[3])
+    return None
+
+fun pfail(msg)=
+    tok := $diag_tok
+    line := 1
+    col := 1
+    if len(tok) > 3 and tok[2] > 0:
+        line = tok[2]
+        col = tok[3]
+    add_diagnostic($diag_file, line, col, msg)
+    $failed = true
+    return None
+
+fun fail(msg)=
+    pfail(msg)
+    print_parser_diagnostics()
     exit(1)
     return None
 
 fun tk(ps)=
+    if $failed:
+        return ["eof", "", 0, 0]
     toks := ps[0]
     p := ps[1]
     if p < len(toks):
@@ -49,10 +88,13 @@ fun tok_at(ps, offset)=
     return ["eof", "", 0, 0]
 
 fun adv(ps)=
-    ps[1] = ps[1] + 1
+    if not $failed:
+        ps[1] = ps[1] + 1
     return None
 
 fun eat(ps, text)=
+    if $failed:
+        return false
     if tt(ps) == text:
         adv(ps)
         return true
@@ -69,13 +111,17 @@ fun token_label(ps)=
     return t[1]
 
 fun need(ps, text)=
+    if $failed:
+        return None
     if not eat(ps, text):
-        fail("expected " + text + " got " + token_label(ps))
+        pfail("expected " + text + " got " + token_label(ps))
     return None
 
 fun need_kind(ps, kind)=
+    if $failed:
+        return None
     if tk_kind(ps) != kind:
-        fail("expected " + kind + " token got " + token_label(ps))
+        pfail("expected " + kind + " token got " + token_label(ps))
     adv(ps)
     return None
 
@@ -129,6 +175,41 @@ fun prec(oper)=
         return 5
     return 0
 
+fun recover_statement(ps, start_pos)=
+    toks := ps[0]
+    i := start_pos
+    depth := 0
+    n := len(toks)
+    while i < n:
+        kind := toks[i][0]
+        if kind == "eof":
+            break
+        if kind == "nl":
+            if depth == 0:
+                i = i + 1
+                if i < n and toks[i][0] == "indent":
+                    depth = 1
+                    i = i + 1
+                else:
+                    break
+            else:
+                i = i + 1
+        elif kind == "indent":
+            depth = depth + 1
+            i = i + 1
+        elif kind == "dedent":
+            if depth == 0:
+                break
+            depth = depth - 1
+            i = i + 1
+            if depth == 0:
+                break
+        else:
+            i = i + 1
+    ps[1] = i
+    $failed = false
+    return None
+
 fun parse_program(ps)=
     stmts := []
     while tk_kind(ps) != "eof":
@@ -138,8 +219,14 @@ fun parse_program(ps)=
             set_pending_doc(ps, trim_doc(tk(ps)[1]))
             adv(ps)
         else:
-            push_back(stmts, parse_statement(ps))
-            clear_pending_doc(ps)
+            start := ps[1]
+            stmt := parse_statement(ps)
+            if $failed:
+                clear_pending_doc(ps)
+                recover_statement(ps, start)
+            else:
+                push_back(stmts, stmt)
+                clear_pending_doc(ps)
     return stmts
 
 fun parse_block(ps)=
@@ -153,12 +240,20 @@ fun parse_block(ps)=
             set_pending_doc(ps, trim_doc(tk(ps)[1]))
             adv(ps)
         else:
-            push_back(stmts, parse_statement(ps))
-            clear_pending_doc(ps)
+            start := ps[1]
+            stmt := parse_statement(ps)
+            if $failed:
+                clear_pending_doc(ps)
+                recover_statement(ps, start)
+            else:
+                push_back(stmts, stmt)
+                clear_pending_doc(ps)
     need_kind(ps, "dedent")
     return stmts
 
 fun parse_if(ps)=
+    if $failed:
+        return ["error"]
     adv(ps)
     branches := []
     cond := parse_expr(ps)
@@ -179,6 +274,8 @@ fun parse_if(ps)=
     return ["if", branches, else_body]
 
 fun parse_while(ps)=
+    if $failed:
+        return ["error"]
     adv(ps)
     cond := parse_expr(ps)
     need(ps, ":")
@@ -186,17 +283,23 @@ fun parse_while(ps)=
     return ["while", cond, body]
 
 fun parse_pattern_multi(ps)=
+    if $failed:
+        return ["pwild"]
     first := parse_pattern(ps)
     if not eat(ps, ","):
         return first
     items := [first]
     while true:
+        if $failed:
+            break
         push_back(items, parse_pattern(ps))
         if not eat(ps, ","):
             break
     return ["ptuple", items]
 
 fun parse_for(ps, kind)=
+    if $failed:
+        return ["error"]
     adv(ps)
     pat := parse_pattern_multi(ps)
     need(ps, "in")
@@ -212,6 +315,8 @@ fun parse_map_pattern(ps, typ)=
     pats := []
     if not eat(ps, `}`):
         while true:
+            if $failed:
+                break
             t := tk(ps)
             kind := t[0]
             text := t[1]
@@ -243,7 +348,7 @@ fun parse_map_pattern(ps, typ)=
                 else:
                     push_back(pats, ["pvar", text])
             else:
-                fail("bad map pattern key " + text)
+                pfail("bad map pattern key " + text)
                 break
             if not eat(ps, ","):
                 need(ps, `}`)
@@ -251,6 +356,8 @@ fun parse_map_pattern(ps, typ)=
     return ["pmap", typ, map_keys, pats]
 
 fun parse_pattern(ps)=
+    if $failed:
+        return ["pwild"]
     t := tk(ps)
     kind := t[0]
     text := t[1]
@@ -303,6 +410,8 @@ fun parse_pattern(ps)=
         rest := []
         if not eat(ps, "]"):
             while true:
+                if $failed:
+                    break
                 push_back(items, parse_pattern(ps))
                 if eat(ps, "|"):
                     rest = [parse_pattern(ps)]
@@ -317,6 +426,8 @@ fun parse_pattern(ps)=
         items := []
         if not eat(ps, ")"):
             while true:
+                if $failed:
+                    break
                 push_back(items, parse_pattern(ps))
                 if not eat(ps, ","):
                     need(ps, ")")
@@ -329,19 +440,25 @@ fun parse_pattern(ps)=
             items := []
             if not eat(ps, ")"):
                 while true:
+                    if $failed:
+                        break
                     push_back(items, parse_pattern(ps))
                     if not eat(ps, ","):
                         need(ps, ")")
                         break
             return ["ptag", text, items]
         return ["pvar", text]
-    fail("bad pattern token " + text)
+    pfail("bad pattern token " + text)
     return ["pwild"]
 
 fun read_annotation(ps, mode)=
+    if $failed:
+        return []
     toks := []
     depth := 0
     while true:
+        if $failed:
+            break
         t := tk(ps)
         kind := t[0]
         text := t[1]
@@ -373,6 +490,8 @@ fun parse_params(ps, closing)=
     shared := 0
     if not eat(ps, ")"):
         while true:
+            if $failed:
+                break
             if tt(ps) == "*" or tt(ps) == "**":
                 star := tt(ps)
                 adv(ps)
@@ -408,6 +527,8 @@ fun parse_closure_params(ps)=
         adv(ps)
         return [params, rest, kw]
     while true:
+        if $failed:
+            break
         if tt(ps) == "*" or tt(ps) == "**":
             star := tt(ps)
             adv(ps)
@@ -442,9 +563,11 @@ fun parse_function(ps, decorators, doc)=
     adv(ps)
     clauses := []
     while true:
+        if $failed:
+            break
         gens := parse_clause_generics(ps)
         if tt(ps) != "(":
-            fail("expected function parameters")
+            pfail("expected function parameters")
             break
         parsed := parse_params(ps, ")")
         params := parsed[0]
@@ -468,6 +591,8 @@ fun parse_function(ps, decorators, doc)=
     return [kind, name, clauses, decorators, doc]
 
 fun parse_typedef(ps)=
+    if $failed:
+        return ["error"]
     adv(ps)
     name := tt(ps)
     adv(ps)
@@ -482,10 +607,14 @@ fun parse_typedef(ps)=
     return ["typedef", name, params, toks]
 
 fun parse_use(ps)=
+    if $failed:
+        return ["error"]
     adv(ps)
     segs := [["name", tt(ps)]]
     adv(ps)
     while true:
+        if $failed:
+            break
         if tt(ps) == "...":
             adv(ps)
             push_back(segs, ["all"])
@@ -500,6 +629,8 @@ fun parse_use(ps)=
             parts := []
             if not eat(ps, `}`):
                 while true:
+                    if $failed:
+                        break
                     push_back(parts, tt(ps))
                     adv(ps)
                     if not eat(ps, ","):
@@ -513,6 +644,8 @@ fun parse_use(ps)=
     return ["use", segs]
 
 fun parse_mod(ps)=
+    if $failed:
+        return ["error"]
     adv(ps)
     name := tt(ps)
     adv(ps)
@@ -549,9 +682,13 @@ fun scan_top_assign(ps, want)=
 
 fun parse_arg_list(ps)=
     args := []
+    if $failed:
+        return args
     if eat(ps, ")"):
         return args
     while true:
+        if $failed:
+            break
         if eat(ps, "*"):
             push_back(args, ["spread", parse_expr(ps)])
         elif eat(ps, "**"):
@@ -611,12 +748,14 @@ fun scan_send(ps)=
     return false
 
 fun parse_select(ps)=
+    if $failed:
+        return ["error"]
     adv(ps)
     need(ps, ":")
     need_kind(ps, "nl")
     need_kind(ps, "indent")
     cases := []
-    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+    while not $failed and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
         if tk_kind(ps) == "nl":
             adv(ps)
         elif tt(ps) == "default":
@@ -648,11 +787,13 @@ fun parse_select(ps)=
                     if first[0] == "receive":
                         push_back(cases, ["recv", "", first[1], body])
                     else:
-                        fail("invalid select case")
+                        pfail("invalid select case")
     need_kind(ps, "dedent")
     return ["select", cases]
 
 fun parse_statement(ps)=
+    if $failed:
+        return ["error"]
     t := tk(ps)
     text := t[1]
     doc := pending_doc(ps)
@@ -673,7 +814,7 @@ fun parse_statement(ps)=
             val := parse_expr(ps)
             end_statement(ps)
             return ["decl", name, ["decorate", decorators, val]]
-        fail("expected function or declaration after decorator")
+        pfail("expected function or declaration after decorator")
     if text == "use":
         return parse_use(ps)
     if text == "typedef":
@@ -751,9 +892,9 @@ fun parse_statement(ps)=
         adv(ps)
         toks := read_annotation(ps, "decl")
         if len(toks) == 0:
-            fail("empty type annotation")
+            pfail("empty type annotation")
         if not eat(ps, "=") and not eat(ps, ":="):
-            fail("expected = after type annotation")
+            pfail("expected = after type annotation")
         e := parse_expr(ps)
         if len(toks) > 0 and e[0] == "maplit" and e[1] == "":
             e[1] = toks[0]
@@ -775,11 +916,15 @@ fun parse_statement(ps)=
     return ["expr", e]
 
 fun parse_expr(ps)=
+    if $failed:
+        return ["none"]
     return parse_binary(ps, 1)
 
 fun parse_binary(ps, minp)=
     left := parse_unary(ps)
     while true:
+        if $failed:
+            break
         oper := tt(ps)
         p := prec(oper)
         if p == 0 or p < minp:
@@ -802,6 +947,8 @@ fun parse_unary(ps)=
 fun parse_postfix(ps)=
     e := parse_primary(ps)
     while true:
+        if $failed:
+            break
         if tt(ps) == "(":
             adv(ps)
             args := parse_arg_list(ps)
@@ -824,7 +971,7 @@ fun parse_postfix(ps)=
     return e
 
 fun parse_map_entries(ps, map_keys, vals)=
-    while not eat(ps, `}`):
+    while not $failed and not eat(ps, `}`):
         t := tk(ps)
         kind := t[0]
         text := t[1]
@@ -854,7 +1001,7 @@ fun parse_map_entries(ps, map_keys, vals)=
             need(ps, ":")
             push_back(vals, parse_expr(ps))
         else:
-            fail("bad map key " + text)
+            pfail("bad map key " + text)
             break
         if not eat(ps, ","):
             need(ps, `}`)
@@ -902,7 +1049,7 @@ fun parse_match_expr(ps)=
     need_kind(ps, "nl")
     need_kind(ps, "indent")
     arms := []
-    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+    while not $failed and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
         if tk_kind(ps) == "nl":
             adv(ps)
         else:
@@ -949,9 +1096,13 @@ fun parse_loop_expr(ps, kind)=
 
 fun parse_closure_body(ps)=
     body := []
+    if $failed:
+        return body
     if eat(ps, `}`):
         return body
     while true:
+        if $failed:
+            break
         t := tk(ps)
         text := t[1]
         decorators := []
@@ -967,7 +1118,7 @@ fun parse_closure_body(ps)=
                 adv(ps)
                 push_back(body, ["decl", text, ["decorate", decorators, parse_expr(ps)]])
             else:
-                fail("expected decorated declaration in closure")
+                pfail("expected decorated declaration in closure")
         elif t[0] == "doc":
             adv(ps)
         elif text == "return":
@@ -1006,9 +1157,14 @@ fun parse_closure_body(ps)=
     return body
 
 fun parse_primary(ps)=
+    if $failed:
+        return ["none"]
     t := tk(ps)
     kind := t[0]
     text := t[1]
+    if kind == "nl" or kind == "eof" or kind == "indent" or kind == "dedent":
+        pfail("unexpected token " + token_label(ps))
+        return ["none"]
     if text == "if":
         return parse_if_expr(ps)
     if text == "match":
@@ -1091,7 +1247,7 @@ fun parse_primary(ps)=
         return ["atom", name]
     if kind == "name":
         return ["var", text]
-    fail("unexpected token " + text)
+    pfail("unexpected token " + token_label(ps))
     return ["none"]
 
 // ---- Lua code generation ----

@@ -15,9 +15,9 @@ fun proj_name_in_list(items, want)=
 fun proj_trim(s)=
     a := 1
     b := len(s)
-    while a <= b and (Lua.string.byte(s, a) == 32 or Lua.string.byte(s, a) == 9 or Lua.string.byte(s, a) == 13):
+    while a <= b and (Lua.string.byte(s, a) == 32 or Lua.string.byte(s, a) == 9 or Lua.string.byte(s, a) == 13 or Lua.string.byte(s, a) == 10):
         a = a + 1
-    while b >= a and (Lua.string.byte(s, b) == 32 or Lua.string.byte(s, b) == 9 or Lua.string.byte(s, b) == 13):
+    while b >= a and (Lua.string.byte(s, b) == 32 or Lua.string.byte(s, b) == 9 or Lua.string.byte(s, b) == 13 or Lua.string.byte(s, b) == 10):
         b = b - 1
     if b < a:
         return ""
@@ -95,11 +95,40 @@ fun proj_attr(rest, key)=
         return ""
     return proj_quoted(Lua.string.sub(tail, eq + 1, len(tail)))
 
+fun proj_lower(s)=
+    out := []
+    i := 1
+    n := len(s)
+    while i <= n:
+        c := Lua.string.byte(s, i)
+        if c >= 65 and c <= 90:
+            c = c + 32
+        push_back(out, Lua.string.char(c))
+        i = i + 1
+    return join(out, "")
+
+fun proj_repo_normalize(s)=
+    r := proj_trim(s)
+    while len(r) > 0 and Lua.string.byte(r, len(r)) == 47:
+        r = Lua.string.sub(r, 1, len(r) - 1)
+    if len(r) >= 4 and Lua.string.sub(r, len(r) - 3, len(r)) == ".git":
+        r = Lua.string.sub(r, 1, len(r) - 4)
+    while len(r) > 0 and Lua.string.byte(r, len(r)) == 47:
+        r = Lua.string.sub(r, 1, len(r) - 1)
+    if proj_starts_with(r, "https://"):
+        r = Lua.string.sub(r, 9, len(r))
+    if proj_starts_with(r, "github.com/"):
+        return proj_lower(r)
+    return r
+
 fun parse_manifest(src)=
     module_name := ""
     deps := []
     replaces := []
     members := []
+    target := ""
+    targets := []
+    external := []
     section := ""
     for raw in proj_split_lines(src):
         line := proj_trim(raw)
@@ -111,20 +140,29 @@ fun parse_manifest(src)=
             close_at := proj_find_byte(line, 93, 2)
             if close_at > 0:
                 section = proj_trim(Lua.string.sub(line, 2, close_at - 1))
-        elif proj_starts_with(line, "module"):
+        elif section == "" and proj_starts_with(line, "module"):
             eq := proj_find_byte(line, 61, 1)
             if eq > 0:
-                module_name = proj_quoted(Lua.string.sub(line, eq + 1, len(line)))
+                module_name = proj_repo_normalize(proj_quoted(Lua.string.sub(line, eq + 1, len(line))))
+        elif section == "" and proj_starts_with(line, "targets"):
+            eq := proj_find_byte(line, 61, 1)
+            if eq > 0:
+                for item in proj_all_quoted(Lua.string.sub(line, eq + 1, len(line))):
+                    push_back(targets, item)
+        elif section == "" and proj_starts_with(line, "target"):
+            eq := proj_find_byte(line, 61, 1)
+            if eq > 0:
+                target = proj_quoted(Lua.string.sub(line, eq + 1, len(line)))
         elif section == "dependencies":
             eq := proj_find_byte(line, 61, 1)
             if eq > 0:
                 alias := proj_trim(Lua.string.sub(line, 1, eq - 1))
                 rest := Lua.string.sub(line, eq + 1, len(line))
-                push_back(deps, [alias, proj_attr(rest, "git"), proj_attr(rest, "version"), proj_attr(rest, "kind"), proj_attr(rest, "entry")])
+                push_back(deps, [alias, proj_repo_normalize(proj_attr(rest, "git")), proj_attr(rest, "version"), proj_attr(rest, "kind"), proj_attr(rest, "entry"), proj_attr(rest, "cdef")])
         elif section == "replace":
             eq := proj_find_byte(line, 61, 1)
             if eq > 0:
-                repo := proj_quoted(Lua.string.sub(line, 1, eq - 1))
+                repo := proj_repo_normalize(proj_quoted(Lua.string.sub(line, 1, eq - 1)))
                 local_path := proj_quoted(Lua.string.sub(line, eq + 1, len(line)))
                 push_back(replaces, [repo, local_path])
         elif section == "workspace":
@@ -133,13 +171,90 @@ fun parse_manifest(src)=
                 if eq > 0:
                     for member in proj_all_quoted(Lua.string.sub(line, eq + 1, len(line))):
                         push_back(members, member)
-    return [module_name, deps, replaces, members]
+        elif section == "external":
+            eq := proj_find_byte(line, 61, 1)
+            if eq > 0:
+                alias := proj_trim(Lua.string.sub(line, 1, eq - 1))
+                host := proj_quoted(Lua.string.sub(line, eq + 1, len(line)))
+                push_back(external, [alias, host])
+    return [module_name, deps, replaces, members, target, targets, external]
 
 fun project_manifest(root)=
     res := read_file(root + "/simp.toml")
     if is_err(res):
         return []
     return parse_manifest(unwrap(res))
+
+fun proj_toml_array(items)=
+    if len(items) == 0:
+        return "[]"
+    parts := []
+    for item in items:
+        push_back(parts, "'" + item + "'")
+    return "[" + join(parts, ", ") + "]"
+
+fun proj_find_pair(items, key)=
+    for pair in items:
+        if pair[0] == key:
+            return pair
+    return []
+
+fun project_normalized_manifest(root)=
+    res := read_file(root + "/simp.toml")
+    if is_err(res):
+        fail("not a Simp project: " + root)
+    m := parse_manifest(unwrap(res))
+    module_name := m[0]
+    deps := m[1]
+    replaces := m[2]
+    members := m[3]
+    target := m[4]
+    if target == "":
+        target = "luajit"
+    targets := m[5]
+    external := m[6]
+    lines := ["module = '" + module_name + "'", "target = '" + target + "'", "targets = " + proj_toml_array(targets), ""]
+    if len(deps) > 0:
+        push_back(lines, "[dependencies]")
+        aliases := []
+        for dep in deps:
+            push_back(aliases, dep[0])
+        aliases = proj_sorted_strings(aliases)
+        for alias in aliases:
+            dep := proj_find_pair(deps, alias)
+            push_back(lines, "[dependencies." + alias + "]")
+            push_back(lines, "git = '" + dep[1] + "'")
+            push_back(lines, "version = '" + dep[2] + "'")
+            if dep[3] != "":
+                push_back(lines, "kind = '" + dep[3] + "'")
+            if dep[4] != "":
+                push_back(lines, "entry = '" + dep[4] + "'")
+            if len(dep) > 5 and dep[5] != "":
+                push_back(lines, "cdef = '" + dep[5] + "'")
+            push_back(lines, "")
+    push_back(lines, "[replace]")
+    rep_keys := []
+    for pair in replaces:
+        push_back(rep_keys, pair[0])
+    rep_keys = proj_sorted_strings(rep_keys)
+    for key in rep_keys:
+        pair := proj_find_pair(replaces, key)
+        push_back(lines, "'" + key + "' = '" + pair[1] + "'")
+    if len(rep_keys) > 0:
+        push_back(lines, "")
+    push_back(lines, "[workspace]")
+    push_back(lines, "members = " + proj_toml_array(members))
+    if len(external) > 0:
+        push_back(lines, "")
+        push_back(lines, "[external]")
+        ext_keys := []
+        for pair in external:
+            push_back(ext_keys, pair[0])
+        ext_keys = proj_sorted_strings(ext_keys)
+        for key in ext_keys:
+            pair := proj_find_pair(external, key)
+            push_back(lines, key + " = '" + pair[1] + "'")
+    return join(lines, "\n") + "\n"
 
 fun project_is_dir(path)=
     return not is_err(read_file(path + "/simp.toml"))
@@ -184,23 +299,281 @@ fun project_local_dirs(root, manifest)=
         push_back(local_dirs, [pair[0], root + "/" + pair[1]])
     return local_dirs
 
+fun proj_alloc_var(ctx, prefix)=
+    counter := ctx[11]
+    id := counter[0]
+    counter[0] = id + 1
+    return "_" + prefix + str(id)
+
+fun proj_add_prelude_line(ctx, line)=
+    push_back(ctx[15], line)
+    return None
+
+fun proj_add_external_binding(ctx, alias, var)=
+    push_back(ctx[10], [alias, var])
+    push_back(ctx[14], alias)
+    return None
+
+fun proj_lua_quote(s)=
+    parts := []
+    push_back(parts, `"`)
+    i := 1
+    n := len(s)
+    while i <= n:
+        c := Lua.string.byte(s, i)
+        if c == 34:
+            push_back(parts, `\"`)
+        elif c == 92:
+            push_back(parts, `\\`)
+        elif c == 10:
+            push_back(parts, `\n`)
+        elif c == 13:
+            push_back(parts, `\r`)
+        elif c == 9:
+            push_back(parts, `\t`)
+        else:
+            push_back(parts, Lua.string.sub(s, i, i))
+        i = i + 1
+    push_back(parts, `"`)
+    return join(parts, "")
+
+fun proj_install_lua_dep(alias, dir, entry, ctx)=
+    if entry == "" or len(entry) < 4 or Lua.string.sub(entry, len(entry) - 3, len(entry)) != ".lua" or proj_find_sub(entry, "..") >= 0 or proj_starts_with(entry, "/"):
+        fail("invalid Lua entry " + entry)
+    path := dir + "/" + entry
+    res := read_file(path)
+    if is_err(res):
+        fail("missing Lua dependency entry " + path)
+    src := unwrap(res)
+    if proj_starts_with(src, "#!"):
+        src = "--" + src
+    var := proj_alloc_var(ctx, "dep")
+    proj_add_external_binding(ctx, alias, var)
+    proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
+    proj_add_prelude_line(ctx, "do")
+    proj_add_prelude_line(ctx, "    local loader = loadstring or load")
+    proj_add_prelude_line(ctx, "    local chunk = assert(loader(" + proj_lua_quote(src) + ", " + proj_lua_quote("@" + alias + "/" + entry) + "))")
+    proj_add_prelude_line(ctx, "    local value = chunk()")
+    proj_add_prelude_line(ctx, "    assert(type(value) == 'table' or type(value) == 'function', 'Lua entry must return a table or function')")
+    proj_add_prelude_line(ctx, "    if type(value) == 'function' then value = \{default = value\} end")
+    proj_add_prelude_line(ctx, "    for k, v in pairs(value) do " + var + "[tostring(k)] = v end")
+    proj_add_prelude_line(ctx, "end")
+    return None
+
+fun proj_c_has(s, sub)=
+    return proj_find_sub(s, sub) >= 0
+
+fun proj_c_first_word(s)=
+    i := 1
+    out := []
+    while i <= len(s):
+        c := Lua.string.byte(s, i)
+        if (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95:
+            push_back(out, Lua.string.sub(s, i, i))
+            i = i + 1
+        else:
+            break
+    return join(out, "")
+
+fun proj_c_skip_line(s)=
+    w := proj_c_first_word(s)
+    return w == "if" or w == "for" or w == "while" or w == "switch" or w == "return" or w == "else" or w == "sizeof" or w == "typedef" or w == "struct" or w == "enum" or w == "union" or w == "static" or proj_starts_with(s, "#") or proj_starts_with(s, "//") or proj_starts_with(s, "/*") or proj_starts_with(s, "*")
+
+fun proj_c_type(words)=
+    w := " " + words + " "
+    if proj_c_has(w, " char ") and proj_c_has(w, "*"):
+        return ["const char *", "string"]
+    if proj_c_has(w, " void "):
+        return ["void", "void"]
+    if proj_c_has(w, " double "):
+        return ["double", "number"]
+    if proj_c_has(w, " float "):
+        return ["float", "number"]
+    if proj_c_has(w, " long long "):
+        return ["long long", "integer"]
+    if proj_c_has(w, " unsigned long "):
+        return ["unsigned long", "integer"]
+    if proj_c_has(w, " unsigned int "):
+        return ["unsigned int", "integer"]
+    if proj_c_has(w, " unsigned "):
+        return ["unsigned int", "integer"]
+    if proj_c_has(w, " long "):
+        return ["long", "integer"]
+    if proj_c_has(w, " short "):
+        return ["short", "integer"]
+    if proj_c_has(w, " size_t "):
+        return ["size_t", "integer"]
+    if proj_c_has(w, " int "):
+        return ["int", "integer"]
+    return []
+
+fun proj_c_parse_param(param)=
+    p := proj_trim(param)
+    if p == "" or p == "void":
+        return []
+    t := proj_c_type(p)
+    if len(t) == 0:
+        fail("unsupported C parameter type " + p)
+    return t
+
+fun proj_c_parse_line(line)=
+    s := proj_trim(line)
+    if len(s) == 0 or proj_c_skip_line(s):
+        return []
+    open_at := proj_find_byte(s, 40, 1)
+    if open_at <= 1:
+        return []
+    e := open_at - 1
+    while e >= 1 and (Lua.string.byte(s, e) == 32 or Lua.string.byte(s, e) == 9):
+        e = e - 1
+    start := e
+    while start >= 1:
+        c := Lua.string.byte(s, start)
+        if (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95:
+            start = start - 1
+        else:
+            break
+    name := Lua.string.sub(s, start + 1, e)
+    if name == "":
+        return []
+    close_at := proj_find_byte(s, 41, open_at + 1)
+    if close_at < 0:
+        return []
+    after := proj_trim(Lua.string.sub(s, close_at + 1, len(s)))
+    if after != "" and not proj_starts_with(after, "\{") and not proj_starts_with(after, ";"):
+        return []
+    ret := proj_c_type(proj_trim(Lua.string.sub(s, 1, start)))
+    if len(ret) == 0:
+        return []
+    params := []
+    ptext := proj_trim(Lua.string.sub(s, open_at + 1, close_at - 1))
+    if ptext != "" and ptext != "void":
+        pstart := 1
+        i := 1
+        while i <= len(ptext):
+            if Lua.string.byte(ptext, i) == 44:
+                part := proj_trim(Lua.string.sub(ptext, pstart, i - 1))
+                if part != "":
+                    push_back(params, proj_c_parse_param(part))
+                pstart = i + 1
+            i = i + 1
+        part := proj_trim(Lua.string.sub(ptext, pstart, len(ptext)))
+        if part != "":
+            push_back(params, proj_c_parse_param(part))
+    return [name, ret[0], ret[1], params]
+
+fun proj_c_functions(src)=
+    functions := []
+    seen := []
+    for line in proj_split_lines(src):
+        parsed := proj_c_parse_line(line)
+        if len(parsed) > 0 and not proj_name_in_list(seen, parsed[0]):
+            push_back(seen, parsed[0])
+            push_back(functions, parsed)
+    return functions
+
+fun proj_install_c_dep(alias, dir, entry, cdef_extra, ctx)=
+    if entry == "" or len(entry) < 3 or Lua.string.sub(entry, len(entry) - 1, len(entry)) != ".c" or proj_find_sub(entry, "..") >= 0 or proj_starts_with(entry, "/"):
+        fail("invalid C entry " + entry)
+    path := dir + "/" + entry
+    res := read_file(path)
+    if is_err(res):
+        fail("missing C dependency entry " + path)
+    src := unwrap(res)
+    functions := proj_c_functions(src)
+    if len(functions) == 0:
+        fail("no C functions found in " + path)
+    cache_dir := proj_cache_root() + "/c/" + sha256(src)
+    make_dir(cache_dir)
+    libpath := cache_dir + "/lib.so"
+    if not path_exists(libpath):
+        cc := proj_env_value("CC")
+        if cc == "":
+            cc = "cc"
+        cmd := cc + " -shared -fPIC -O2 -o " + shell_quote(libpath) + " " + shell_quote(path) + " -lm"
+        cc_res := run_command(cmd)
+        if cc_res[0] != 0:
+            remove_tree(cache_dir)
+            fail("compile C dependency " + alias + ": " + proj_trim(cc_res[1]))
+    cdef_lines := []
+    for fn in functions:
+        ptypes := []
+        for p in fn[3]:
+            push_back(ptypes, p[0])
+        if len(ptypes) == 0:
+            push_back(ptypes, "void")
+        push_back(cdef_lines, fn[1] + " " + fn[0] + "(" + join(ptypes, ", ") + ");")
+    if cdef_extra != "":
+        cdef_lines = [cdef_extra]
+    cdef_text := join(cdef_lines, "\n")
+    var := proj_alloc_var(ctx, "dep")
+    proj_add_external_binding(ctx, alias, var)
+    proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
+    proj_add_prelude_line(ctx, "do")
+    proj_add_prelude_line(ctx, "    local ok, ffi = pcall(require, 'ffi')")
+    proj_add_prelude_line(ctx, "    assert(ok, 'C dependency requires LuaJIT FFI')")
+    proj_add_prelude_line(ctx, "    ffi.cdef(" + proj_lua_quote(cdef_text) + ")")
+    proj_add_prelude_line(ctx, "    local lib = ffi.load(" + proj_lua_quote(libpath) + ")")
+    proj_add_prelude_line(ctx, "    local function wrap(name)")
+    proj_add_prelude_line(ctx, "        return function(...) return R.cvalue(lib[name](R.cargs(...))) end")
+    proj_add_prelude_line(ctx, "    end")
+    for fn in functions:
+        proj_add_prelude_line(ctx, "    " + var + "[\"" + fn[0] + "\"] = wrap(\"" + fn[0] + "\")")
+    proj_add_prelude_line(ctx, "end")
+    return None
+
 fun project_load_packages(root, manifest, ctx)=
     local_dirs := project_local_dirs(root, manifest)
+    lock_res := read_file(root + "/simp.lock")
+    lock_text := ""
+    if not is_err(lock_res):
+        lock_text = unwrap(lock_res)
     pkg_units := []
     for dep in manifest[1]:
         alias := dep[0]
         repo := dep[1]
+        version := dep[2]
         kind := dep[3]
-        if kind == "lua" or kind == "c":
-            fail("dependency " + alias + " requires foreign build support")
+        entry := dep[4]
+        cdef_decl := ""
+        if len(dep) > 5:
+            cdef_decl = dep[5]
         dir := project_lookup_local(local_dirs, repo)
         if dir == "":
-            fail("dependency " + repo + " is not available locally")
-        lib_res := read_file(dir + "/src/lib.simp")
-        if is_err(lib_res):
-            fail("missing package source " + dir + "/src/lib.simp")
-        push_back(ctx[14], alias)
-        push_back(pkg_units, [alias, dir + "/src", unwrap(lib_res)])
+            expected := proj_lock_get_hash(lock_text, repo, version)
+            fetched := proj_fetch_module(repo, version, expected)
+            dir = fetched[0]
+        if kind == "lua":
+            proj_install_lua_dep(alias, dir, entry, ctx)
+        elif kind == "c":
+            proj_install_c_dep(alias, dir, entry, cdef_decl, ctx)
+        else:
+            lib_res := read_file(dir + "/src/lib.simp")
+            if is_err(lib_res):
+                fail("missing package source " + dir + "/src/lib.simp")
+            push_back(ctx[14], alias)
+            push_back(pkg_units, [alias, dir + "/src", unwrap(lib_res)])
+    for ext in manifest[6]:
+        alias := ext[0]
+        host := ext[1]
+        var := proj_alloc_var(ctx, "dep")
+        proj_add_external_binding(ctx, alias, var)
+        proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
+        proj_add_prelude_line(ctx, "do")
+        proj_add_prelude_line(ctx, "    local x = _G")
+        parts := []
+        start := 1
+        i := 1
+        while i <= len(host):
+            if Lua.string.byte(host, i) == 46:
+                push_back(parts, Lua.string.sub(host, start, i - 1))
+                start = i + 1
+            i = i + 1
+        push_back(parts, Lua.string.sub(host, start, len(host)))
+        for part in parts:
+            proj_add_prelude_line(ctx, "    x = x[" + proj_lua_quote(part) + "]")
+        proj_add_prelude_line(ctx, "    for k, v in pairs(x) do " + var + "[tostring(k)] = v end")
+        proj_add_prelude_line(ctx, "end")
     for pkg in pkg_units:
         stmts := project_parse_units(pkg[2], pkg[1], ctx)
         push_back(ctx[3], [pkg[0], stmts, pkg[2]])
@@ -243,16 +616,33 @@ fun proj_sorted_strings(items)=
         remove(rest, min_i)
     return out
 
+fun proj_hash_ignored(name)=
+    return name == ".git" or name == "simp.lock" or name == "vendor" or name == "dist" or name == "target"
+
 fun proj_is_ignored(name)=
-    return name == ".git" or name == "simp.lock" or name == "vendor" or name == "dist" or name == "target" or name == ".simp" or proj_starts_with(name, ".simp-")
+    return proj_hash_ignored(name) or name == ".simp" or proj_starts_with(name, ".simp-")
 
 fun proj_tree_hash(dir)=
     parts := []
-    project_hash_tree_walk(dir, "", parts)
-    return proj_hash_text(join(parts, "\n"))
+    proj_tree_hash_walk(dir, "", parts)
+    return sha256(join(parts, ""))
 
-fun project_hash_tree_walk(dir, base, out)=
-    for name in list_dir(dir):
+fun proj_tree_hash_walk(dir, base, out)=
+    for name in proj_sorted_strings(list_dir(dir)):
+        if not proj_hash_ignored(name):
+            path := dir + "/" + name
+            rel := name
+            if base != "":
+                rel = base + "/" + name
+            res := read_file(path)
+            if is_err(res):
+                proj_tree_hash_walk(path, rel, out)
+            else:
+                push_back(out, rel + Lua.string.char(0) + sha256(unwrap(res), true))
+    return None
+
+fun proj_collect_file_hashes(dir, base, out)=
+    for name in proj_sorted_strings(list_dir(dir)):
         if not proj_is_ignored(name):
             path := dir + "/" + name
             rel := name
@@ -260,9 +650,9 @@ fun project_hash_tree_walk(dir, base, out)=
                 rel = base + "/" + name
             res := read_file(path)
             if is_err(res):
-                project_hash_tree_walk(path, rel, out)
+                proj_collect_file_hashes(path, rel, out)
             else:
-                push_back(out, rel + ":" + proj_hash_text(unwrap(res)))
+                push_back(out, [rel, sha256(unwrap(res))])
     return None
 
 fun proj_copy_tree(src, dst)=
@@ -292,11 +682,224 @@ fun proj_hash_find(hashes, repo, version)=
                     return pair[1]
     return ""
 
-fun proj_collect_deps(root, manifest, local_dirs, selected, hashes)=
+fun proj_env_value(name)=
+    res := env(name)
+    if is_some(res):
+        return unwrap(res)
+    return ""
+
+fun proj_cache_root()=
+    c := proj_env_value("SIMP_CACHE")
+    if c == "":
+        home := proj_env_value("HOME")
+        if home != "":
+            c = home + "/.cache/simp/mod"
+        else:
+            c = ".simp-cache/mod"
+    if not proj_starts_with(c, "/"):
+        c = cwd() + "/" + c
+    return c
+
+fun proj_repo_url(repo)=
+    if proj_starts_with(repo, "github.com/"):
+        return "https://" + repo
+    if proj_starts_with(repo, "https://") or proj_starts_with(repo, "file:///"):
+        return repo
+    fail("unsupported module URL " + repo)
+    return ""
+
+fun proj_valid_version(version)=
+    if len(version) < 2 or Lua.string.byte(version, 1) != 118:
+        return false
+    i := 2
+    has_digit := false
+    while i <= len(version):
+        c := Lua.string.byte(version, i)
+        if c >= 48 and c <= 57:
+            has_digit = true
+        elif not ((c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 46 or c == 45 or c == 43):
+            return false
+        i = i + 1
+    return has_digit
+
+fun proj_clean_ignored(dir)=
+    for name in list_dir(dir):
+        path := dir + "/" + name
+        if proj_hash_ignored(name):
+            remove_tree(path)
+        else:
+            res := read_file(path)
+            if is_err(res):
+                proj_clean_ignored(path)
+    return None
+
+fun proj_run(cmd, what)=
+    res := run_command(cmd)
+    if res[0] != 0:
+        fail(what + ": " + proj_trim(res[1]))
+    return proj_trim(res[1])
+
+fun proj_check_cached_module(entry, src, expected)=
+    stamp_res := read_file(entry + "/sha256")
+    if is_err(stamp_res):
+        fail("corrupt module cache: missing hash")
+    stored := proj_trim(unwrap(stamp_res))
+    actual := proj_tree_hash(src)
+    if stored != actual:
+        fail("corrupt module cache: hash mismatch")
+    if expected != "" and expected != actual:
+        fail("module hash mismatch: expected " + expected + ", got " + actual)
+    return [src, actual]
+
+fun proj_fetch_module(repo, version, expected)=
+    if not proj_valid_version(version):
+        fail("invalid module version " + version)
+    url := proj_repo_url(repo)
+    key := sha256(url + Lua.string.char(0) + version)
+    cache := proj_cache_root()
+    make_dir(cache)
+    entry := cache + "/" + key
+    src := entry + "/src"
+    if path_exists(entry):
+        return proj_check_cached_module(entry, src, expected)
+    tmp := cache + "/.fetch-" + key
+    if path_exists(tmp):
+        remove_tree(tmp)
+    make_dir(tmp)
+    dst := tmp + "/src"
+    cmd := "git -c core.hooksPath=/dev/null clone --quiet --depth 1 --branch " + shell_quote(version) + " --single-branch " + shell_quote(url) + " " + shell_quote(dst)
+    res := run_command(cmd)
+    if res[0] != 0:
+        remove_tree(tmp)
+        fail("fetch " + repo + "@" + version + ": " + proj_trim(res[1]))
+    proj_clean_ignored(dst)
+    if path_exists(dst + "/.git"):
+        remove_tree(dst + "/.git")
+    h := proj_tree_hash(dst)
+    if expected != "" and expected != h:
+        remove_tree(tmp)
+        fail("module hash mismatch: expected " + expected + ", got " + h)
+    unwrap(write_file(tmp + "/sha256", h))
+    mv := run_command("mv " + shell_quote(tmp) + " " + shell_quote(entry))
+    if mv[0] != 0:
+        remove_tree(tmp)
+        if path_exists(entry):
+            return proj_check_cached_module(entry, src, expected)
+        fail("cannot install module cache " + repo + "@" + version + ": " + proj_trim(mv[1]))
+    return [src, h]
+
+fun proj_lock_get_hash(lock, repo, version)=
+    if lock == "":
+        return ""
+    needle := "\"" + repo + "\": \{"
+    p := proj_find_sub(lock, needle)
+    if p < 0:
+        return ""
+    tail := Lua.string.sub(lock, p + len(needle), len(lock))
+    vneedle := "\"" + version + "\": \""
+    q := proj_find_sub(tail, vneedle)
+    if q < 0:
+        return ""
+    start := q + len(vneedle)
+    end_at := proj_find_byte(tail, 34, start)
+    if end_at < 0:
+        return ""
+    return Lua.string.sub(tail, start, end_at - 1)
+
+fun proj_cmp_num_text(a, b)=
+    i := 1
+    while i < len(a) and Lua.string.byte(a, i) == 48:
+        i = i + 1
+    aa := Lua.string.sub(a, i, len(a))
+    j := 1
+    while j < len(b) and Lua.string.byte(b, j) == 48:
+        j = j + 1
+    bb := Lua.string.sub(b, j, len(b))
+    if len(aa) != len(bb):
+        if len(aa) > len(bb):
+            return 1
+        return -1
+    if aa == bb:
+        return 0
+    if aa > bb:
+        return 1
+    return -1
+
+fun proj_version_gt(a, b)=
+    if b == "":
+        return true
+    if a == b:
+        return false
+    sa := a
+    if len(sa) > 0 and Lua.string.byte(sa, 1) == 118:
+        sa = Lua.string.sub(sa, 2, len(sa))
+    sb := b
+    if len(sb) > 0 and Lua.string.byte(sb, 1) == 118:
+        sb = Lua.string.sub(sb, 2, len(sb))
+    pa := pro_split_ver(sa)
+    pb := pro_split_ver(sb)
+    i := 0
+    while i < len(pa) or i < len(pb):
+        xa := "0"
+        xb := "0"
+        if i < len(pa):
+            xa = pa[i]
+        if i < len(pb):
+            xb = pb[i]
+        c := proj_cmp_num_text(xa, xb)
+        if c != 0:
+            return c > 0
+        i = i + 1
+    return a > b
+
+fun pro_split_ver(s)=
+    out := []
+    start := 1
+    i := 1
+    while i <= len(s):
+        c := Lua.string.byte(s, i)
+        if c == 46 or c == 45:
+            push_back(out, Lua.string.sub(s, start, i - 1))
+            start = i + 1
+        i = i + 1
+    if start <= len(s):
+        push_back(out, Lua.string.sub(s, start, len(s)))
+    return out
+
+fun proj_record_hash(hashes, repo, version, h)=
+    for entry in hashes:
+        if entry[0] == repo:
+            for pair in entry[1]:
+                if pair[0] == version:
+                    return None
+            push_back(entry[1], [version, h])
+            return None
+    push_back(hashes, [repo, [[version, h]]])
+    return None
+
+fun proj_record_selected(selected, repo, version)=
+    old := proj_pair_find(selected, repo)
+    if old == "":
+        push_back(selected, [repo, version])
+    elif proj_version_gt(version, old):
+        for pair in selected:
+            if pair[0] == repo:
+                pair[1] = version
+    return None
+
+fun proj_record_dir(dirs, repo, dir)=
+    for pair in dirs:
+        if pair[0] == repo:
+            return None
+    push_back(dirs, [repo, dir])
+    return None
+
+fun proj_collect_deps(root, manifest, local_dirs, selected, hashes, lock_text, locked)=
     pending := []
     for dep in manifest[1]:
         push_back(pending, dep)
     seen := []
+    dirs := []
     i := 0
     while i < len(pending):
         dep := pending[i]
@@ -311,96 +914,111 @@ fun proj_collect_deps(root, manifest, local_dirs, selected, hashes)=
         key := repo + "@" + version
         if proj_pair_find(seen, key) == "":
             push_back(seen, [key, "1"])
+            expected := ""
+            if locked:
+                expected = proj_lock_get_hash(lock_text, repo, version)
+                if expected == "":
+                    fail("simp.lock missing " + repo + "@" + version)
             dir := project_lookup_local(local_dirs, repo)
-            if dir == "":
-                fail("dependency " + repo + " is not available locally")
-            old := proj_pair_find(selected, repo)
-            if old == "":
-                push_back(selected, [repo, version])
-            elif version > old:
-                for pair in selected:
-                    if pair[0] == repo:
-                        pair[1] = version
-            h := proj_tree_hash(dir)
-            repo_hashes := []
-            for entry in hashes:
-                if entry[0] == repo:
-                    repo_hashes = entry[1]
-            if proj_pair_find(repo_hashes, version) == "":
-                push_back(repo_hashes, [version, h])
-            has_hash := false
-            for entry in hashes:
-                if entry[0] == repo:
-                    entry[1] = repo_hashes
-                    has_hash = true
-            if not has_hash:
-                push_back(hashes, [repo, repo_hashes])
-            if kind != "lua" and kind != "c":
-                child_manifest := project_manifest(dir)
+            h := ""
+            if dir != "":
+                h = proj_tree_hash(dir)
+                if expected != "" and expected != h:
+                    fail("module hash mismatch: expected " + expected + ", got " + h)
+            else:
+                fetched := proj_fetch_module(repo, version, expected)
+                dir = fetched[0]
+                h = fetched[1]
+            proj_record_dir(dirs, repo, dir)
+            proj_record_selected(selected, repo, version)
+            proj_record_hash(hashes, repo, version, h)
+            child_manifest := project_manifest(dir)
+            if len(child_manifest) > 0:
                 for child in child_manifest[1]:
                     push_back(pending, child)
         i = i + 1
-    return [selected, hashes]
+    return [selected, hashes, dirs]
 
-fun proj_lock_has_all(text, selected)=
+fun proj_build_lock(root, manifest, selected, hashes)=
+    root_hash := sha256(project_normalized_manifest(root))
+    repos := []
     for pair in selected:
-        if proj_find_sub(text, "\"" + pair[0] + "\"") < 0 or proj_find_sub(text, "\"" + pair[1] + "\"") < 0:
-            return false
-    return true
+        push_back(repos, pair[0])
+    repos = proj_sorted_strings(repos)
+    lines := ["\{", `  "format": 1,`, "  \"root\": \"" + root_hash + "\","]
+    if len(repos) == 0:
+        push_back(lines, `  "selected": {},`)
+    else:
+        push_back(lines, `  "selected": {`)
+        i := 0
+        while i < len(repos):
+            repo := repos[i]
+            comma := ","
+            if i == len(repos) - 1:
+                comma = ""
+            push_back(lines, "    \"" + repo + "\": \"" + proj_pair_find(selected, repo) + "\"" + comma)
+            i = i + 1
+        push_back(lines, `  },`)
+    hash_repos := []
+    for entry in hashes:
+        push_back(hash_repos, entry[0])
+    hash_repos = proj_sorted_strings(hash_repos)
+    if len(hash_repos) == 0:
+        push_back(lines, `  "hashes": {}`)
+    else:
+        push_back(lines, `  "hashes": {`)
+        i := 0
+        while i < len(hash_repos):
+            repo := hash_repos[i]
+            repo_comma := ","
+            if i == len(hash_repos) - 1:
+                repo_comma = ""
+            push_back(lines, "    \"" + repo + "\": \{")
+            versions := []
+            for entry in hashes:
+                if entry[0] == repo:
+                    for pair in entry[1]:
+                        push_back(versions, pair[0])
+            versions = proj_sorted_strings(versions)
+            j := 0
+            while j < len(versions):
+                version := versions[j]
+                vcomma := ","
+                if j == len(versions) - 1:
+                    vcomma = ""
+                h := proj_hash_find(hashes, repo, version)
+                push_back(lines, "      \"" + version + "\": \"" + h + "\"" + vcomma)
+                j = j + 1
+            push_back(lines, "    \}" + repo_comma)
+            i = i + 1
+        push_back(lines, `  }`)
+    push_back(lines, "\}")
+    return join(lines, "\n") + "\n"
 
 fun project_sync(root, locked)=
     manifest := project_manifest(root)
     if len(manifest) == 0:
         fail("not a Simp project: " + root)
     local_dirs := project_local_dirs(root, manifest)
-    selected := []
-    hashes := []
-    collected := proj_collect_deps(root, manifest, local_dirs, selected, hashes)
-    selected = collected[0]
-    hashes = collected[1]
-    repos := []
-    for pair in selected:
-        push_back(repos, pair[0])
-    repos = proj_sorted_strings(repos)
     lock_path := root + "/simp.lock"
     lock_res := read_file(lock_path)
     existing := ""
     if not is_err(lock_res):
         existing = unwrap(lock_res)
+    selected := []
+    hashes := []
+    collected := proj_collect_deps(root, manifest, local_dirs, selected, hashes, existing, locked)
+    selected = collected[0]
+    hashes = collected[1]
+    expected := proj_build_lock(root, manifest, selected, hashes)
     if locked:
         if existing == "":
             fail("simp.lock is missing")
-        if proj_find_sub(existing, `"format": 1`) < 0:
-            fail("invalid simp.lock format")
-        if not proj_lock_has_all(existing, selected):
-            fail("simp.lock is out of date")
+        if existing != expected:
+            fail("simp.lock differs from resolved graph")
         return None
-    if existing != "" and proj_lock_has_all(existing, selected):
-        return None
-    manifest_res := read_file(root + "/simp.toml")
-    root_hash := ""
-    if not is_err(manifest_res):
-        root_hash = proj_hash_text(unwrap(manifest_res))
-    lines := ["\{", `  "format": 1,`, "  \"root\": \"" + root_hash + "\",", "  \"selected\": \{"]
-    for repo in repos:
-        comma := ","
-        if repo == repos[len(repos) - 1]:
-            comma = ""
-        push_back(lines, "    \"" + repo + "\": \"" + proj_pair_find(selected, repo) + "\"" + comma)
-    push_back(lines, "  \},")
-    push_back(lines, "  \"hashes\": \{")
-    for repo in repos:
-        version := proj_pair_find(selected, repo)
-        h := proj_hash_find(hashes, repo, version)
-        comma := ","
-        if repo == repos[len(repos) - 1]:
-            comma = ""
-        push_back(lines, "    \"" + repo + "\": \{")
-        push_back(lines, "      \"" + version + "\": \"" + h + "\"")
-        push_back(lines, "    \}" + comma)
-    push_back(lines, "  \}")
-    push_back(lines, "\}")
-    unwrap(write_file(lock_path, join(lines, "\n") + "\n"))
+    if existing != expected:
+        unwrap(write_file(lock_path, expected))
     return None
 
 fun project_init(root, module)=
@@ -534,10 +1152,12 @@ fun project_vendor(root)=
     project_sync(root, true)
     manifest := project_manifest(root)
     local_dirs := project_local_dirs(root, manifest)
+    lock_text := unwrap(read_file(root + "/simp.lock"))
     selected := []
     hashes := []
-    collected := proj_collect_deps(root, manifest, local_dirs, selected, hashes)
+    collected := proj_collect_deps(root, manifest, local_dirs, selected, hashes, lock_text, true)
     selected = collected[0]
+    dirs := collected[2]
     vendor_dir := root + "/vendor"
     if path_exists(vendor_dir):
         fail("refusing to overwrite existing " + vendor_dir)
@@ -546,11 +1166,18 @@ fun project_vendor(root)=
     for pair in selected:
         repo := pair[0]
         version := pair[1]
-        dir := project_lookup_local(local_dirs, repo)
-        name := proj_hash_text(repo)
+        dir := proj_pair_find(dirs, repo)
+        if dir == "":
+            fail("missing resolved directory for " + repo)
+        name := sha256(repo)
         proj_copy_tree(dir, vendor_dir + "/" + name)
         push_back(lines, `[packages."` + repo + `"]`)
         push_back(lines, "dir = \"" + name + "\"")
         push_back(lines, "version = \"" + version + "\"")
+        file_hashes := []
+        proj_collect_file_hashes(dir, "", file_hashes)
+        push_back(lines, `[packages."` + repo + `".files]`)
+        for pair in file_hashes:
+            push_back(lines, "\"" + pair[0] + "\" = '" + pair[1] + "'")
     unwrap(write_file(vendor_dir + "/index.toml", join(lines, "\n") + "\n"))
     return None

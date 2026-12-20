@@ -1,19 +1,22 @@
 // Entry point for the bootstrap Simp compiler project.
 use Lexer.{lex, set_lex_file}
-use Parser.{parse_program, fail, set_source_file}
+use Parser.{parse_program, fail, set_source_file, parser_clear, parser_error_count, print_parser_diagnostics}
 use Modules.resolve_uses
 use Codegen.gen_program
 use Runtime.runtime_bundle
 use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages, project_sync, project_tidy, project_init, project_add_dependency, project_vendor, proj_hash_text}
 
 fun new_ctx()=
-    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], []]
+    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], []]
 
 fun ctx_digest(src, ctx)=
     parts := [src]
     for unit in ctx[3]:
         if len(unit) > 2:
             push_back(parts, unit[2])
+    if len(ctx) > 15:
+        for line in ctx[15]:
+            push_back(parts, line)
     return proj_hash_text(join(parts, "\n"))
 
 fun build_cache_read(root, output, digest)=
@@ -28,7 +31,47 @@ fun build_cache_write(root, output, digest)=
     unwrap(write_file(root + "/.simp/cache/build.json", digest + "\n" + output + "\n"))
     return None
 
+fun abort_parse_errors()=
+    if parser_error_count() > 0:
+        print_parser_diagnostics()
+        exit(1)
+    return None
+
+fun is_simp_file(name)=
+    return len(name) >= 5 and Lua.string.sub(name, len(name) - 4, len(name)) == ".simp"
+
+fun collect_simp_files(dir, out)=
+    for name in list_dir(dir):
+        if name != "packages" and name != "vendor" and name != "target" and name != "node_modules" and name != ".git" and name != ".simp":
+            path := dir + "/" + name
+            res := read_file(path)
+            if is_err(res):
+                collect_simp_files(path, out)
+            elif is_simp_file(name):
+                if not proj_name_in_list_main(out, path):
+                    push_back(out, path)
+    return None
+
+fun proj_name_in_list_main(items, want)=
+    for item in items:
+        if item == want:
+            return true
+    return false
+
+fun parse_all_sources(files)=
+    for path in files:
+        res := read_file(path)
+        if is_err(res):
+            fail("cannot read " + path + ": " + str(unwrap_err(res)))
+        set_lex_file(path)
+        set_source_file(path)
+        toks := lex(unwrap(res))
+        ps := [toks, 0, false, []]
+        parse_program(ps)
+    return None
+
 fun compile_file(input, output)=
+    parser_clear()
     res := read_file(input)
     if is_err(res):
         fail("cannot read " + input + ": " + str(unwrap_err(res)))
@@ -38,13 +81,16 @@ fun compile_file(input, output)=
     toks := lex(src)
     ps := [toks, 0, false, []]
     stmts := parse_program(ps)
+    abort_parse_errors()
     ctx := new_ctx()
     resolve_uses(stmts, path_dirname(input), ctx)
+    abort_parse_errors()
     code := gen_program(stmts, ctx)
     unwrap(write_file(output, runtime_bundle() + "\n" + code + "\n"))
     return None
 
 fun compile_project(root, output)=
+    parser_clear()
     manifest := project_manifest(root)
     if len(manifest) == 0:
         fail("not a Simp project: " + root)
@@ -60,6 +106,7 @@ fun compile_project(root, output)=
     ctx := new_ctx()
     project_load_packages(root, manifest, ctx)
     resolve_uses(stmts, root + "/src", ctx)
+    abort_parse_errors()
     digest := ctx_digest(src, ctx)
     if build_cache_read(root, output, digest):
         return None
@@ -82,34 +129,79 @@ fun output_name(input)=
         return input + "/main.lua"
     return input + ".lua"
 
+fun check_project_syntax(root, manifest)=
+    files := []
+    if path_exists(root + "/src"):
+        collect_simp_files(root + "/src", files)
+    if path_exists(root + "/lib.simp"):
+        if not proj_name_in_list_main(files, root + "/lib.simp"):
+            push_back(files, root + "/lib.simp")
+    for member in manifest[3]:
+        mdir := root + "/" + member
+        if path_exists(mdir + "/src"):
+            collect_simp_files(mdir + "/src", files)
+    for pair in manifest[2]:
+        pdir := root + "/" + pair[1]
+        if path_exists(pdir + "/src"):
+            collect_simp_files(pdir + "/src", files)
+    parse_all_sources(files)
+    abort_parse_errors()
+    return None
+
+fun check_project_semantics(root, manifest)=
+    parser_clear()
+    src := project_entry_source(root)
+    entry_file := root + "/src/main.simp"
+    if not path_exists(entry_file):
+        entry_file = root + "/src/lib.simp"
+    set_lex_file(entry_file)
+    set_source_file(entry_file)
+    toks := lex(src)
+    ps := [toks, 0, false, []]
+    stmts := parse_program(ps)
+    ctx := new_ctx()
+    project_load_packages(root, manifest, ctx)
+    resolve_uses(stmts, root + "/src", ctx)
+    abort_parse_errors()
+    gen_program(stmts, ctx)
+    return None
+
+fun check_single_file(input)=
+    parser_clear()
+    parse_all_sources([input])
+    abort_parse_errors()
+    parser_clear()
+    res := read_file(input)
+    if is_err(res):
+        fail("cannot read " + input + ": " + str(unwrap_err(res)))
+    set_lex_file(input)
+    set_source_file(input)
+    toks := lex(unwrap(res))
+    ps := [toks, 0, false, []]
+    stmts := parse_program(ps)
+    ctx := new_ctx()
+    resolve_uses(stmts, path_dirname(input), ctx)
+    abort_parse_errors()
+    gen_program(stmts, ctx)
+    return None
+
 fun check_input(input)=
     if project_is_dir(input):
         manifest := project_manifest(input)
-        src := project_entry_source(input)
-        entry_file := input + "/src/main.simp"
-        if not path_exists(entry_file):
-            entry_file = input + "/src/lib.simp"
-        set_lex_file(entry_file)
-        set_source_file(entry_file)
-        toks := lex(src)
-        ps := [toks, 0, false, []]
-        stmts := parse_program(ps)
-        ctx := new_ctx()
-        project_load_packages(input, manifest, ctx)
-        resolve_uses(stmts, input + "/src", ctx)
-        gen_program(stmts, ctx)
+        parser_clear()
+        check_project_syntax(input, manifest)
+        check_project_semantics(input, manifest)
     else:
-        res := read_file(input)
-        if is_err(res):
-            fail("cannot read " + input + ": " + str(unwrap_err(res)))
-        set_lex_file(input)
-        set_source_file(input)
-        toks := lex(unwrap(res))
-        ps := [toks, 0, false, []]
-        stmts := parse_program(ps)
-        ctx := new_ctx()
-        resolve_uses(stmts, path_dirname(input), ctx)
-        gen_program(stmts, ctx)
+        dir := path_dirname(input)
+        if path_basename(dir) == "src":
+            root := path_dirname(dir)
+            if project_is_dir(root):
+                manifest := project_manifest(root)
+                parser_clear()
+                check_project_syntax(root, manifest)
+                check_project_semantics(root, manifest)
+                return None
+        check_single_file(input)
     return None
 
 fun run_build_cli(args)=

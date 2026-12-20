@@ -398,7 +398,7 @@ luajit bootstrap/simpc_seed.lua build --bundle -o /tmp/selfhost.lua selfhost
 luajit bootstrap/simpc_seed.lua check selfhost
 ```
 
-自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖与 `.simp/cache/build.json` 增量缓存。完整错误恢复、LSP、原生 clx 与 `kind = "lua"`/`"c"` 外部依赖仍由 Go 版 `simp` 提供。
+自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖、远端 git 依赖缓存同步、SHA-256 锁文件校验、`kind = "lua"`/`"c"` 外部依赖、vendor 快照与 `.simp/cache/build.json` 增量缓存。解析器支持语句级错误恢复与多诊断收集，`simpc check` 会汇总项目所有源码文件的诊断。LSP、原生 clx 与完整语义检查仍由 Go 版 `simp` 提供。
 
 ## 能力边界
 

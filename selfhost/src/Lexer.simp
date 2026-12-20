@@ -1,6 +1,8 @@
 // Lexical scanner for the bootstrap Simp compiler.
 use Macros.expand_macros
+use Parser.add_diagnostic
 $lex_file := ""
+$lex_failed := false
 
 fun set_lex_file(name)=
     $lex_file = name
@@ -62,11 +64,8 @@ fun lex_fail(src, pos, msg)=
         else:
             col = col + 1
         i = i + 1
-    if $lex_file != "":
-        print("simpc: " + $lex_file + ":" + str(line) + ":" + str(col) + ": " + msg)
-    else:
-        print("simpc: " + str(line) + ":" + str(col) + ": " + msg)
-    exit(1)
+    add_diagnostic($lex_file, line, col, msg)
+    $lex_failed = true
     return None
 
 fun lex_at_line_start(st)=
@@ -142,6 +141,7 @@ fun scan_one(st)=
             j = j + 1
         if j + 1 > n:
             lex_fail(src, i, "unterminated block comment")
+            return None
         st[1] = j + 2
         return None
     if c == 40 and i + 2 <= n and Lua.string.byte(src, i + 1) == 42 and (Lua.string.byte(src, i + 2) == 32 or Lua.string.byte(src, i + 2) == 9 or Lua.string.byte(src, i + 2) == 10 or Lua.string.byte(src, i + 2) == 13):
@@ -150,6 +150,7 @@ fun scan_one(st)=
             j = j + 1
         if j + 1 > n:
             lex_fail(src, i, "unterminated doc comment")
+            return None
         push_token(st, "doc", Lua.string.sub(src, i + 2, j - 1), i)
         st[1] = j + 2
         return None
@@ -167,6 +168,7 @@ fun scan_one(st)=
                 j = j + 1
         if not closed:
             lex_fail(src, i, "unterminated multiline string")
+            return None
         push_token(st, "str", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
@@ -185,6 +187,7 @@ fun scan_one(st)=
                 j = j + 1
         if not closed:
             lex_fail(src, i, "unterminated string")
+            return None
         push_token(st, "str", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
         return None
@@ -194,6 +197,7 @@ fun scan_one(st)=
             j = j + 1
         if j > n:
             lex_fail(src, i, "unterminated raw string")
+            return None
         j = j + 1
         push_token(st, "str", Lua.string.sub(src, i, j - 1), i)
         st[1] = j
@@ -262,12 +266,15 @@ fun scan_one(st)=
     return None
 
 fun lex(src)=
+    $lex_failed = false
     src = expand_macros(src)
     st := [src, 1, len(src), true, 0, [], [0], lex_line_starts(src)]
-    while st[1] <= st[2]:
+    while st[1] <= st[2] and not $lex_failed:
         ready := lex_at_line_start(st)
-        if ready and st[1] <= st[2]:
+        if ready and st[1] <= st[2] and not $lex_failed:
             scan_one(st)
+    if $lex_failed:
+        return [["eof", "", 1, 1]]
     toks := st[5]
     if len(toks) == 0 or toks[len(toks) - 1][0] != "nl":
         push_token(st, "nl", "\n", st[2] + 1)
