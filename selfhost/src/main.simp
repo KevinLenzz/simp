@@ -3,11 +3,12 @@ use Lexer.{lex, set_lex_file}
 use Parser.{parse_program, fail, set_source_file, parser_clear, parser_error_count, print_parser_diagnostics}
 use Modules.resolve_uses
 use Codegen.gen_program
+use Check.{check_loaded_program}
 use Runtime.runtime_bundle
 use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages, project_sync, project_tidy, project_init, project_add_dependency, project_vendor, proj_hash_text}
 
 fun new_ctx()=
-    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], [], []]
+    return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], [], [], {}]
 
 fun ctx_digest(src, ctx)=
     parts := [src]
@@ -61,6 +62,23 @@ fun abort_parse_errors()=
         exit(1)
     return None
 
+fun opaque_aliases(ctx)=
+    out := []
+    if len(ctx) > 14:
+        for alias in ctx[14]:
+            known := false
+            for unit in ctx[3]:
+                if unit[0] == alias:
+                    known = true
+            if not known and not proj_name_in_list_main(out, alias):
+                push_back(out, alias)
+    return out
+
+fun check_program(stmts, ctx, file)=
+    check_loaded_program(stmts, ctx[3], opaque_aliases(ctx), file)
+    abort_parse_errors()
+    return None
+
 fun is_simp_file(name)=
     return len(name) >= 5 and Lua.string.sub(name, len(name) - 4, len(name)) == ".simp"
 
@@ -109,6 +127,7 @@ fun compile_file(input, output)=
     ctx := new_ctx()
     resolve_uses(stmts, path_dirname(input), ctx)
     abort_parse_errors()
+    check_program(stmts, ctx, input)
     runtime_src := runtime_bundle(path_dirname(input))
     code := gen_program(stmts, ctx)
     unwrap(write_file(output, runtime_src + "\n" + code + "\n"))
@@ -132,6 +151,7 @@ fun compile_project(root, output)=
     project_load_packages(root, manifest, ctx)
     resolve_uses(stmts, root + "/src", ctx)
     abort_parse_errors()
+    check_program(stmts, ctx, entry_file)
     runtime_src := runtime_bundle(root)
     digest := proj_hash_text(join([ctx_digest(src, ctx), runtime_src], "\n"))
     if build_cache_read(root, output, digest):
@@ -188,7 +208,7 @@ fun check_project_semantics(root, manifest)=
     ctx := new_ctx()
     project_load_packages(root, manifest, ctx)
     resolve_uses(stmts, root + "/src", ctx)
-    abort_parse_errors()
+    check_program(stmts, ctx, entry_file)
     gen_program(stmts, ctx)
     return None
 
@@ -207,7 +227,7 @@ fun check_single_file(input)=
     stmts := parse_program(ps)
     ctx := new_ctx()
     resolve_uses(stmts, path_dirname(input), ctx)
-    abort_parse_errors()
+    check_program(stmts, ctx, input)
     gen_program(stmts, ctx)
     return None
 

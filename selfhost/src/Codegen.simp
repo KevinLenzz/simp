@@ -255,6 +255,11 @@ fun fresh_name(ctx, prefix)=
     counter[0] = id + 1
     return "_" + prefix + str(id)
 
+fun ctx_exports(ctx)=
+    if len(ctx) > 17:
+        return ctx[17]
+    return {}
+
 fun child_ctx(ctx, extra)=
     names := copy_list(ctx_extra(ctx, 5))
     for n in extra:
@@ -263,7 +268,7 @@ fun child_ctx(ctx, extra)=
     states := []
     if len(ctx_extra(ctx, 16)) > 0:
         states = copy_list(ctx_extra(ctx, 16))
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12)), copy_list(ctx_extra(ctx, 13)), copy_list(ctx_extra(ctx, 14)), copy_list(ctx_extra(ctx, 15)), states]
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12)), copy_list(ctx_extra(ctx, 13)), copy_list(ctx_extra(ctx, 14)), copy_list(ctx_extra(ctx, 15)), states, ctx_exports(ctx)]
 
 fun child_label_ctx(ctx, label)=
     labels := copy_list(ctx_extra(ctx, 6))
@@ -272,7 +277,7 @@ fun child_label_ctx(ctx, label)=
     states := []
     if len(ctx_extra(ctx, 16)) > 0:
         states = copy_list(ctx_extra(ctx, 16))
-    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12)), copy_list(ctx_extra(ctx, 13)), copy_list(ctx_extra(ctx, 14)), copy_list(ctx_extra(ctx, 15)), states]
+    return [ctx[0], ctx[1], ctx[2], ctx[3], ctx[4], names, labels, copy_list(ctx_extra(ctx, 7)), copy_list(ctx_extra(ctx, 8)), copy_list(ctx_extra(ctx, 9)), copy_list(ctx_extra(ctx, 10)), ctx_extra(ctx, 11), copy_list(ctx_extra(ctx, 12)), copy_list(ctx_extra(ctx, 13)), copy_list(ctx_extra(ctx, 14)), copy_list(ctx_extra(ctx, 15)), states, ctx_exports(ctx)]
 
 fun actor_state_read(name)=
     return "R.get(_state, R.atom(" + lua_quote(name) + "))"
@@ -1044,6 +1049,8 @@ fun cg_stmt(lines, node, level, ctx)=
         return None
     elif tag == "typedef":
         return None
+    elif tag == "error_stmt":
+        push_back(lines, pad + "error(" + lua_quote("simp: " + node[1]) + ")")
     else:
         fail("unsupported statement " + tag)
     return None
@@ -1463,6 +1470,49 @@ fun clause_ctx(ctx, clause)=
         cctx[8] = []
     return cctx
 
+fun collect_export_pattern(pat, out)=
+    tag := pat[0]
+    if tag == "pann":
+        collect_export_pattern(pat[1], out)
+    elif tag == "pvar":
+        if pat[1] != "_" and not is_private_name(pat[1]) and not in_list(out, pat[1]):
+            push_back(out, pat[1])
+    elif tag == "plist" or tag == "ptuple" or tag == "ptag":
+        items := pat[1]
+        if tag == "ptag":
+            items = pat[2]
+        for item in items:
+            collect_export_pattern(item, out)
+        if tag == "plist" and len(pat) > 2:
+            for rest in pat[2]:
+                collect_export_pattern(rest, out)
+    elif tag == "pmap":
+        for child in pat[3]:
+            collect_export_pattern(child, out)
+    return None
+
+fun collect_export_names(stmts)=
+    out := []
+    for st in stmts:
+        tag := st[0]
+        if tag == "fun" or tag == "actor" or tag == "effect" or tag == "mod" or tag == "decl" or tag == "decl_typed":
+            if not is_private_name(st[1]) and not in_list(out, st[1]):
+                push_back(out, st[1])
+        elif tag == "destructure":
+            names := []
+            collect_export_pattern(st[1], names)
+            for name in names:
+                if not in_list(out, name):
+                    push_back(out, name)
+    return out
+
+fun collect_module_exports(stmts, path, out)=
+    out[path] = collect_export_names(stmts)
+    for st in stmts:
+        if st[0] == "mod":
+            collect_module_exports(st[2], path + "." + st[1], out)
+    return None
+
 fun resolve_use_segments(segments, ctx)=
     if len(segments) == 0:
         return None
@@ -1476,11 +1526,14 @@ fun resolve_use_segments(segments, ctx)=
             fail("unknown module " + root)
     if len(segments) == 1 and root != "FunTools":
         return None
+    path := root
+    exports := ctx_exports(ctx)
     i := 1
     while i < len(segments):
         seg := segments[i]
         kind := seg[0]
         if kind == "name":
+            path = path + "." + seg[1]
             if i == len(segments) - 1:
                 add_binding(ctx, seg[1], "R.field(" + base + ", " + lua_quote(seg[1]) + ")")
             else:
@@ -1489,7 +1542,10 @@ fun resolve_use_segments(segments, ctx)=
             for member in seg[1]:
                 add_binding(ctx, member, "R.field(" + base + ", " + lua_quote(member) + ")")
         elif kind == "all":
-            fail("use ... is not supported for module " + root)
+            if not has_key(exports, path):
+                fail("use ... is not supported for module " + path)
+            for member in exports[path]:
+                add_binding(ctx, member, "R.field(" + base + ", " + lua_quote(member) + ")")
         i = i + 1
     return None
 
@@ -1587,6 +1643,15 @@ fun gen_program(stmts, ctx)=
     for st in stmts:
         if st[0] == "fun" or st[0] == "actor":
             push_back(ctx[0], st[1])
+    while len(ctx) <= 17:
+        push_back(ctx, {})
+    exports := {}
+    for unit in ctx[3]:
+        collect_module_exports(unit[1], unit[0], exports)
+    for st in stmts:
+        if st[0] == "mod":
+            collect_module_exports(st[2], st[1], exports)
+    ctx[17] = exports
     ctx[4] = []
     ctx[5] = []
     ctx[7] = []

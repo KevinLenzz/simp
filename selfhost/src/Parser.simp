@@ -3,6 +3,8 @@ $diag_tok := ["", "", 1, 1]
 $diag_file := ""
 $diags := []
 $failed := false
+$node_pos := {}
+$last_error_msg := ""
 
 fun set_source_file(name)=
     $diag_file = name
@@ -13,12 +15,42 @@ fun parser_clear()=
     $diag_file = ""
     $diags = []
     $failed = false
+    $node_pos = {}
+    $last_error_msg = ""
     return None
+
+fun record_node(node, tok)=
+    if len(node) == 0:
+        return None
+    line := 1
+    col := 1
+    if len(tok) > 3 and tok[2] > 0:
+        line = tok[2]
+        col = tok[3]
+    $node_pos[node] = [line, col, $diag_file]
+    return None
+
+fun node_has_pos(node)=
+    return has_key($node_pos, node)
+
+fun node_line(node)=
+    if not has_key($node_pos, node):
+        return 1
+    return $node_pos[node][0]
+
+fun node_col(node)=
+    if not has_key($node_pos, node):
+        return 1
+    return $node_pos[node][1]
+
+fun node_file(node, fallback)=
+    if not has_key($node_pos, node):
+        return fallback
+    return $node_pos[node][2]
 
 fun add_diagnostic(file, line, col, msg)=
     entry := [file, line, col, msg]
-    if len($diags) > 0:
-        prev := $diags[len($diags) - 1]
+    for prev in $diags:
         if prev[0] == file and prev[1] == line and prev[2] == col and prev[3] == msg:
             return None
     push_back($diags, entry)
@@ -39,6 +71,7 @@ fun print_parser_diagnostics()=
     return None
 
 fun pfail(msg)=
+    $last_error_msg = msg
     tok := $diag_tok
     line := 1
     col := 1
@@ -220,8 +253,12 @@ fun parse_program(ps)=
             adv(ps)
         else:
             start := ps[1]
+            start_tok := tk(ps)
             stmt := parse_statement(ps)
             if $failed:
+                err_node := ["error_stmt", $last_error_msg]
+                record_node(err_node, start_tok)
+                push_back(stmts, err_node)
                 clear_pending_doc(ps)
                 recover_statement(ps, start)
             else:
@@ -241,8 +278,12 @@ fun parse_block(ps)=
             adv(ps)
         else:
             start := ps[1]
+            start_tok := tk(ps)
             stmt := parse_statement(ps)
             if $failed:
+                err_node := ["error_stmt", $last_error_msg]
+                record_node(err_node, start_tok)
+                push_back(stmts, err_node)
                 clear_pending_doc(ps)
                 recover_statement(ps, start)
             else:
@@ -355,7 +396,7 @@ fun parse_map_pattern(ps, typ)=
                 break
     return ["pmap", typ, map_keys, pats]
 
-fun parse_pattern(ps)=
+fun parse_pattern_inner(ps)=
     if $failed:
         return ["pwild"]
     t := tk(ps)
@@ -577,6 +618,7 @@ fun parse_function(ps, decorators, doc)=
     while true:
         if $failed:
             break
+        clause_tok := tk(ps)
         gens := parse_clause_generics(ps)
         if tt(ps) != "(":
             pfail("expected function parameters")
@@ -600,7 +642,9 @@ fun parse_function(ps, decorators, doc)=
             guard = [parse_expr(ps)]
         need(ps, "=")
         body := parse_block(ps)
-        push_back(clauses, [params, defaults, guard, body, result_tokens, gens, rest, kw, effects])
+        clause_node := [params, defaults, guard, body, result_tokens, gens, rest, kw, effects]
+        record_node(clause_node, clause_tok)
+        push_back(clauses, clause_node)
         if (tt(ps) == "fun" or tt(ps) == "op") and tt(ps) == kind and next_tt(ps) == name:
             adv(ps)
             adv(ps)
@@ -806,17 +850,25 @@ fun parse_effect(ps)=
             if tk_kind(ps) != "name":
                 pfail("expected operation name")
                 break
+            op_tok := tk(ps)
             op_name := tt(ps)
             adv(ps)
             if tt(ps) != "(":
                 pfail("expected ( after operation name")
                 break
             parsed := parse_params(ps, ")")
+            for d in parsed[1]:
+                if len(d) > 0:
+                    pfail("effect operations do not support default arguments")
+            if len(parsed[2]) > 0 or len(parsed[3]) > 0:
+                pfail("effect operations do not support *args or **kwargs")
             result := []
             if eat(ps, ":"):
                 result = read_annotation(ps, "return")
             end_statement(ps)
-            push_back(ops, [op_name, parsed[0], result])
+            op_node := [op_name, parsed[0], result]
+            record_node(op_node, op_tok)
+            push_back(ops, op_node)
     need_kind(ps, "dedent")
     return ["effect", name, ops]
 
@@ -840,12 +892,18 @@ fun parse_handle(ps)=
             if tk_kind(ps) != "name":
                 pfail("expected operation name in handler")
                 break
+            op_tok := tk(ps)
             op_name := tt(ps)
             adv(ps)
             if tt(ps) != "(":
                 pfail("expected ( after handler operation")
                 break
             parsed := parse_params(ps, ")")
+            for d in parsed[1]:
+                if len(d) > 0:
+                    pfail("handler clauses do not support default arguments")
+            if len(parsed[2]) > 0 or len(parsed[3]) > 0:
+                pfail("handler clauses do not support *args or **kwargs")
             params := parsed[0]
             guard := []
             if eat(ps, "when"):
@@ -858,7 +916,9 @@ fun parse_handle(ps)=
                 e := parse_expr(ps)
                 end_statement(ps)
                 body = [["expr", e]]
-            push_back(clauses, [op_name, params, guard, body])
+            clause_node := [op_name, params, guard, body]
+            record_node(clause_node, op_tok)
+            push_back(clauses, clause_node)
     need_kind(ps, "dedent")
     if len(clauses) == 0:
         pfail("effect handler needs at least one operation clause")
@@ -906,6 +966,7 @@ fun parse_actor(ps)=
             if seen_handler:
                 pfail("actor state fields must be declared before on handlers")
                 break
+            state_tok := tk(ps)
             adv(ps)
             if tk_kind(ps) != "name":
                 pfail("expected state name")
@@ -919,9 +980,12 @@ fun parse_actor(ps)=
                 need(ps, "=")
             val := parse_expr(ps)
             end_statement(ps)
-            push_back(states, [sname, typ, val])
+            state_node := [sname, typ, val]
+            record_node(state_node, state_tok)
+            push_back(states, state_node)
         elif tt(ps) == "on":
             seen_handler = true
+            on_tok := tk(ps)
             adv(ps)
             pat := parse_pattern_multi(ps)
             guard := []
@@ -929,7 +993,9 @@ fun parse_actor(ps)=
                 guard = [parse_expr(ps)]
             need(ps, ":")
             body := parse_block(ps)
-            push_back(handlers, [pat, guard, body])
+            handler_node := [pat, guard, body]
+            record_node(handler_node, on_tok)
+            push_back(handlers, handler_node)
         else:
             pfail("expected state or on in actor body, got " + token_label(ps))
             break
@@ -937,6 +1003,30 @@ fun parse_actor(ps)=
     return ["actor", name, params, states, handlers]
 
 fun parse_statement(ps)=
+    t := tk(ps)
+    node := parse_statement_inner(ps)
+    record_node(node, t)
+    return node
+
+fun parse_expr(ps)=
+    t := tk(ps)
+    node := parse_expr_inner(ps)
+    record_node(node, t)
+    return node
+
+fun parse_primary(ps)=
+    t := tk(ps)
+    node := parse_primary_inner(ps)
+    record_node(node, t)
+    return node
+
+fun parse_pattern(ps)=
+    t := tk(ps)
+    node := parse_pattern_inner(ps)
+    record_node(node, t)
+    return node
+
+fun parse_statement_inner(ps)=
     if $failed:
         return ["error"]
     t := tk(ps)
@@ -1063,7 +1153,7 @@ fun parse_statement(ps)=
     end_statement(ps)
     return ["expr", e]
 
-fun parse_expr(ps)=
+fun parse_expr_inner(ps)=
     if $failed:
         return ["none"]
     return parse_binary(ps, 1)
@@ -1209,7 +1299,7 @@ fun parse_match_expr(ps)=
             body := []
             if tk_kind(ps) == "nl":
                 body = parse_block(ps)
-            elif tt(ps) == "_" and next_tt(ps) == "":
+            elif tt(ps) == "_" and (next_tt(ps) == "" or next_tt(ps) == "\n"):
                 adv(ps)
                 need_kind(ps, "nl")
             else:
@@ -1304,7 +1394,7 @@ fun parse_closure_body(ps)=
             break
     return body
 
-fun parse_primary(ps)=
+fun parse_primary_inner(ps)=
     if $failed:
         return ["none"]
     t := tk(ps)
