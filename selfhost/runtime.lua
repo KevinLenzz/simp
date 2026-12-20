@@ -526,9 +526,32 @@ function R.cargs(...)
     for i=1,n do a[i]=cplain((select(i,...))) end
     return unpack(a,1,n)
 end
+local common_cdefs_ready=false
+local function ensure_common_cdefs()
+    if common_cdefs_ready then return end
+    native().cdef[[
+int abs(int);
+long labs(long);
+double fabs(double);
+double sqrt(double);
+double pow(double, double);
+double floor(double);
+double ceil(double);
+double exp(double);
+double log(double);
+double sin(double);
+double cos(double);
+double tan(double);
+size_t strlen(const char *);
+int strcmp(const char *, const char *);
+int toupper(int);
+int tolower(int);
+]]
+    common_cdefs_ready=true
+end
 R.C=setmetatable({}, {
-    __index=function(_,name) return function(...) return R.cvalue(native().C[name](R.cargs(...))) end end,
-    __call=function(_,name,...) return R.cvalue(native().C[name](R.cargs(...))) end
+    __index=function(_,name) return function(...) ensure_common_cdefs(); return R.cvalue(native().C[name](R.cargs(...))) end end,
+    __call=function(_,name,...) ensure_common_cdefs(); return R.cvalue(native().C[name](R.cargs(...))) end
 })
 end
 

@@ -11,6 +11,7 @@ selfhost/
     Parser.simp     递归下降 / Pratt 解析器
     Codegen.simp    Lua 代码生成、模式匹配和默认参数包装
     Types.simp      类型标注规范化、别名展开与运行期类型描述编码
+    Macros.simp     模板宏预处理（占位符、if/for、可变参数）
     Modules.simp    use 模块依赖解析与加载
     Project.simp    项目清单、工作区与本地依赖解析
     Runtime.simp    内嵌 Lua 运行时和 Prelude

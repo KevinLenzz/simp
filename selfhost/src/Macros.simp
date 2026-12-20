@@ -1,0 +1,634 @@
+// Textual mac preprocessor for the bootstrap Simp compiler.
+// Supports `mac name(params, *rest) =` definitions, balanced calls,
+// `{{expr}}` placeholders, and indentation-based `{% if %}` / `{% else %}` /
+// `{% for %}` directives.
+
+fun macro_fail(msg)=
+    print("simpc: " + msg)
+    exit(1)
+    return None
+
+fun m_startswith(s, prefix)=
+    return len(s) >= len(prefix) and Lua.string.sub(s, 1, len(prefix)) == prefix
+
+fun m_endswith(s, suffix)=
+    return len(s) >= len(suffix) and Lua.string.sub(s, len(s) - len(suffix) + 1, len(s)) == suffix
+
+fun m_trim(s)=
+    a := 1
+    b := len(s)
+    while a <= b and (Lua.string.byte(s, a) == 32 or Lua.string.byte(s, a) == 9 or Lua.string.byte(s, a) == 13 or Lua.string.byte(s, a) == 10):
+        a = a + 1
+    while b >= a and (Lua.string.byte(s, b) == 32 or Lua.string.byte(s, b) == 9 or Lua.string.byte(s, b) == 13 or Lua.string.byte(s, b) == 10):
+        b = b - 1
+    if b < a:
+        return ""
+    return Lua.string.sub(s, a, b)
+
+fun m_indent(s)=
+    i := 1
+    n := len(s)
+    while i <= n and (Lua.string.byte(s, i) == 32 or Lua.string.byte(s, i) == 9):
+        i = i + 1
+    if i == 1:
+        return ""
+    return Lua.string.sub(s, 1, i - 1)
+
+fun m_find_char(s, target, from)=
+    i := from
+    n := len(s)
+    while i <= n:
+        if Lua.string.byte(s, i) == target:
+            return i
+        i = i + 1
+    return -1
+
+fun m_find_sub(s, needle, from)=
+    n := len(s)
+    m := len(needle)
+    if m == 0:
+        return from
+    i := from
+    while i + m - 1 <= n:
+        if Lua.string.sub(s, i, i + m - 1) == needle:
+            return i
+        i = i + 1
+    return -1
+
+fun m_split_lines(src)=
+    lines := []
+    start := 1
+    i := 1
+    n := len(src)
+    while i <= n:
+        c := Lua.string.byte(src, i)
+        if c == 10 or c == 13:
+            push_back(lines, Lua.string.sub(src, start, i - 1))
+            if c == 13 and i + 1 <= n and Lua.string.byte(src, i + 1) == 10:
+                i = i + 1
+            start = i + 1
+        i = i + 1
+    if start <= n or n == 0:
+        push_back(lines, Lua.string.sub(src, start, n))
+    return lines
+
+fun m_is_word_start(c)=
+    return (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95 or c >= 128
+
+fun m_is_word_char(c)=
+    return m_is_word_start(c) or (c >= 48 and c <= 57)
+
+fun m_word_at(s, i)=
+    out := []
+    while i <= len(s) and m_is_word_char(Lua.string.byte(s, i)):
+        push_back(out, Lua.string.sub(s, i, i))
+        i = i + 1
+    return join(out, "")
+
+fun m_parse_header(line)=
+    s := m_trim(line)
+    if not m_startswith(s, "macro ") and not m_startswith(s, `macro\t`):
+        return []
+    rest := m_trim(Lua.string.sub(s, 6, len(s)))
+    if len(rest) == 0:
+        return []
+    i := 1
+    while i <= len(rest) and m_is_word_char(Lua.string.byte(rest, i)):
+        i = i + 1
+    name := Lua.string.sub(rest, 1, i - 1)
+    if len(name) == 0:
+        return []
+    while i <= len(rest) and (Lua.string.byte(rest, i) == 32 or Lua.string.byte(rest, i) == 9):
+        i = i + 1
+    if i > len(rest) or Lua.string.byte(rest, i) != 40:
+        return []
+    close_at := m_find_char(rest, 41, i + 1)
+    if close_at < 0:
+        return []
+    after := m_trim(Lua.string.sub(rest, close_at + 1, len(rest)))
+    if after != "=":
+        return []
+    param_text := Lua.string.sub(rest, i + 1, close_at - 1)
+    params := []
+    rest_param := ""
+    if m_trim(param_text) != "":
+        start := 1
+        n := len(param_text)
+        p := 1
+        while p <= n:
+            if Lua.string.byte(param_text, p) == 44:
+                part := m_trim(Lua.string.sub(param_text, start, p - 1))
+                if m_startswith(part, "*"):
+                    rest_param = m_trim(Lua.string.sub(part, 2, len(part)))
+                else:
+                    push_back(params, part)
+                start = p + 1
+            p = p + 1
+        part := m_trim(Lua.string.sub(param_text, start, n))
+        if part != "":
+            if m_startswith(part, "*"):
+                rest_param = m_trim(Lua.string.sub(part, 2, len(part)))
+            else:
+                push_back(params, part)
+    return [name, params, rest_param]
+
+fun m_find_macro(defs, name)=
+    for mac in defs:
+        if mac[0] == name:
+            return mac
+    return []
+
+fun m_collect(src)=
+    lines := m_split_lines(src)
+    defs := []
+    cleaned := []
+    i := 0
+    while i < len(lines):
+        header := []
+        if m_startswith(m_trim(lines[i]), "macro ") or m_startswith(m_trim(lines[i]), `macro\t`):
+            header = m_parse_header(lines[i])
+            if len(header) == 0:
+                macro_fail("invalid mac definition")
+        if len(header) == 0:
+            push_back(cleaned, lines[i])
+            i = i + 1
+        else:
+            base := m_indent(lines[i])
+            prefix := ""
+            body := []
+            i = i + 1
+            while i < len(lines):
+                line := lines[i]
+                trimmed := m_trim(line)
+                if trimmed == "":
+                    push_back(body, "")
+                    i = i + 1
+                else:
+                    ind := m_indent(line)
+                    if len(ind) <= len(base):
+                        break
+                    if prefix == "":
+                        prefix = ind
+                    if not m_startswith(ind, prefix):
+                        macro_fail("inconsistent mac indentation")
+                    push_back(body, Lua.string.sub(line, len(prefix) + 1, len(line)))
+                    i = i + 1
+            remove_trailing_empty(body)
+            if len(body) == 0:
+                macro_fail("expected indented mac body")
+            push_back(defs, [header[0], header[1], header[2], body])
+            push_back(cleaned, "")
+    return [defs, join(cleaned, "\n")]
+
+fun remove_trailing_empty(items)=
+    while len(items) > 0 and m_trim(items[len(items) - 1]) == "":
+        remove(items, len(items) - 1)
+    return None
+
+fun m_env_get(env, name)=
+    i := len(env) - 1
+    while i >= 0:
+        if env[i][0] == name:
+            return env[i][1]
+        i = i - 1
+    return []
+
+fun m_env_set(env, name, value)=
+    out := []
+    for pair in env:
+        push_back(out, pair)
+    push_back(out, [name, value])
+    return out
+
+fun m_bool(b)=
+    if b:
+        return ["str", "true"]
+    return ["str", "false"]
+
+fun m_truth(v)=
+    if len(v) == 0:
+        return false
+    if v[0] == "list":
+        return len(v[1]) > 0
+    s := v[1]
+    return s != "" and s != "false" and s != "nil" and s != "0"
+
+fun m_repr(v)=
+    if len(v) == 0:
+        return ""
+    if v[0] == "list":
+        return join(v[1], ",")
+    return v[1]
+
+fun m_skip_string(s, i, quote)=
+    n := len(s)
+    j := i + 1
+    while j <= n:
+        c := Lua.string.byte(s, j)
+        if c == 92 and quote != 96:
+            j = j + 2
+        elif c == quote:
+            return j + 1
+        else:
+            j = j + 1
+    return n + 1
+
+fun m_find_op(s, op, word)=
+    i := 1
+    n := len(s)
+    depth := 0
+    while i <= n:
+        c := Lua.string.byte(s, i)
+        if c == 34 or c == 39 or c == 96:
+            i = m_skip_string(s, i, c)
+        elif c == 40 or c == 91 or c == 123:
+            depth = depth + 1
+            i = i + 1
+        elif c == 41 or c == 93 or c == 125:
+            depth = depth - 1
+            i = i + 1
+        elif depth == 0 and m_startswith(Lua.string.sub(s, i, n), op):
+            ok := true
+            if word:
+                before_ok := i == 1 or not m_is_word_char(Lua.string.byte(s, i - 1))
+                after_pos := i + len(op)
+                after_ok := after_pos > n or not m_is_word_char(Lua.string.byte(s, after_pos))
+                ok = before_ok and after_ok
+            if ok:
+                return i
+            i = i + 1
+        else:
+            i = i + 1
+    return -1
+
+fun m_split_list(s)=
+    out := []
+    start := 1
+    depth := 0
+    i := 1
+    n := len(s)
+    while i <= n:
+        c := Lua.string.byte(s, i)
+        if c == 34 or c == 39 or c == 96:
+            i = m_skip_string(s, i, c)
+        elif c == 40 or c == 91 or c == 123:
+            depth = depth + 1
+            i = i + 1
+        elif c == 41 or c == 93 or c == 125:
+            depth = depth - 1
+            i = i + 1
+        elif c == 44 and depth == 0:
+            push_back(out, m_trim(Lua.string.sub(s, start, i - 1)))
+            start = i + 1
+            i = i + 1
+        else:
+            i = i + 1
+    tail := m_trim(Lua.string.sub(s, start, n))
+    if tail != "":
+        push_back(out, tail)
+    return out
+
+fun m_unquote(s)=
+    if len(s) >= 2:
+        q := Lua.string.byte(s, 1)
+        if q == 34 or q == 39 or q == 96:
+            return Lua.string.sub(s, 2, len(s) - 1)
+    return s
+
+fun m_eval(expr, env)=
+    s := m_trim(expr)
+    pos := m_find_op(s, "||", false)
+    if pos < 0:
+        pos = m_find_op(s, " or ", true)
+    if pos > 0:
+        left := m_eval(Lua.string.sub(s, 1, pos - 1), env)
+        if m_truth(left):
+            return m_bool(true)
+        right := m_eval(Lua.string.sub(s, pos + 2, len(s)), env)
+        return m_bool(m_truth(right))
+    pos = m_find_op(s, "&&", false)
+    if pos < 0:
+        pos = m_find_op(s, " and ", true)
+    if pos > 0:
+        left := m_eval(Lua.string.sub(s, 1, pos - 1), env)
+        if not m_truth(left):
+            return m_bool(false)
+        right := m_eval(Lua.string.sub(s, pos + 2, len(s)), env)
+        return m_bool(m_truth(right))
+    pos = m_find_op(s, "==", false)
+    if pos > 0:
+        left := m_eval(Lua.string.sub(s, 1, pos - 1), env)
+        right := m_eval(Lua.string.sub(s, pos + 2, len(s)), env)
+        return m_bool(m_repr(left) == m_repr(right))
+    pos = m_find_op(s, "!=", false)
+    if pos > 0:
+        left := m_eval(Lua.string.sub(s, 1, pos - 1), env)
+        right := m_eval(Lua.string.sub(s, pos + 2, len(s)), env)
+        return m_bool(m_repr(left) != m_repr(right))
+    if m_startswith(s, "not "):
+        return m_bool(not m_truth(m_eval(Lua.string.sub(s, 5, len(s)), env)))
+    if m_startswith(s, "!"):
+        return m_bool(not m_truth(m_eval(Lua.string.sub(s, 2, len(s)), env)))
+    if len(s) >= 2 and Lua.string.byte(s, 1) == 34:
+        return ["str", m_unquote(s)]
+    if len(s) >= 2 and Lua.string.byte(s, 1) == 39:
+        return ["str", m_unquote(s)]
+    if len(s) >= 2 and Lua.string.byte(s, 1) == 96:
+        return ["str", m_unquote(s)]
+    if m_startswith(s, "[") and m_endswith(s, "]"):
+        items := m_split_list(Lua.string.sub(s, 2, len(s) - 1))
+        vals := []
+        for item in items:
+            push_back(vals, m_repr(m_eval(item, env)))
+        return ["list", vals]
+    if s == "true":
+        return m_bool(true)
+    if s == "false" or s == "nil" or s == "None":
+        return m_bool(false)
+    found := m_env_get(env, s)
+    if len(found) == 0:
+        macro_fail("unknown template name " + s)
+    return found
+
+fun m_strip_block(lines, start, stop, base)=
+    out := []
+    prefix := ""
+    for k in range(start, stop):
+        line := lines[k]
+        if m_trim(line) != "" and prefix == "":
+            prefix = m_indent(line)
+    k := start
+    while k < stop:
+        line := lines[k]
+        if m_trim(line) == "":
+            push_back(out, "")
+        else:
+            push_back(out, base + Lua.string.sub(line, len(prefix) + 1, len(line)))
+        k = k + 1
+    return out
+
+fun m_subst_line(line, env)=
+    out := []
+    i := 1
+    n := len(line)
+    while i <= n:
+        c := Lua.string.byte(line, i)
+        if c == 34 or c == 39 or c == 96:
+            end_at := m_skip_string(line, i, c)
+            push_back(out, Lua.string.sub(line, i, end_at - 1))
+            i = end_at
+        elif c == 35 or (c == 47 and i < n and Lua.string.byte(line, i + 1) == 47):
+            push_back(out, Lua.string.sub(line, i, n))
+            i = n + 1
+        elif c == 123 and i < n and Lua.string.byte(line, i + 1) == 123:
+            close_at := m_find_sub(line, `}}`, i + 2)
+            if close_at < 0:
+                macro_fail("unterminated template placeholder")
+            inner := m_trim(Lua.string.sub(line, i + 2, close_at - 1))
+            val := m_eval(inner, env)
+            push_back(out, m_repr(val))
+            i = close_at + 2
+        else:
+            push_back(out, Lua.string.sub(line, i, i))
+            i = i + 1
+    return join(out, "")
+
+fun m_block_end(lines, start, base)=
+    j := start
+    while j < len(lines):
+        line := lines[j]
+        if m_trim(line) == "":
+            j = j + 1
+        elif len(m_indent(line)) > len(base):
+            j = j + 1
+        else:
+            break
+    return j
+
+fun m_render(lines, env, depth)=
+    if depth > 64:
+        macro_fail("template nesting limit exceeded")
+    out := []
+    i := 0
+    while i < len(lines):
+        line := lines[i]
+        trimmed := m_trim(line)
+        base := m_indent(line)
+        if m_startswith(trimmed, `{%`) and m_endswith(trimmed, `%}`):
+            tag := m_trim(Lua.string.sub(trimmed, 3, len(trimmed) - 2))
+            if m_startswith(tag, "if "):
+                j := m_block_end(lines, i + 1, base)
+                then_body := m_strip_block(lines, i + 1, j, base)
+                else_body := []
+                if j < len(lines) and m_startswith(m_trim(lines[j]), `{% else`):
+                    k := m_block_end(lines, j + 1, base)
+                    else_body = m_strip_block(lines, j + 1, k, base)
+                    j = k
+                cond := m_eval(Lua.string.sub(tag, 4, len(tag)), env)
+                chosen := []
+                if m_truth(cond):
+                    chosen = then_body
+                else:
+                    chosen = else_body
+                for rendered in m_render(chosen, env, depth + 1):
+                    push_back(out, rendered)
+                i = j
+            elif m_startswith(tag, "for "):
+                rest := Lua.string.sub(tag, 5, len(tag))
+                in_pos := m_find_sub(rest, " in ", 1)
+                if in_pos < 1:
+                    macro_fail("invalid for directive")
+                key := m_trim(Lua.string.sub(rest, 1, in_pos - 1))
+                expr := m_trim(Lua.string.sub(rest, in_pos + 4, len(rest)))
+                j := m_block_end(lines, i + 1, base)
+                body := m_strip_block(lines, i + 1, j, base)
+                val := m_eval(expr, env)
+                if val[0] != "list":
+                    macro_fail("for directive expects a list")
+                for item in val[1]:
+                    env2 := m_env_set(env, key, ["str", item])
+                    for rendered in m_render(body, env2, depth + 1):
+                        push_back(out, rendered)
+                i = j
+            elif m_startswith(tag, "else"):
+                macro_fail("unexpected else directive")
+            else:
+                macro_fail("invalid template directive")
+        else:
+            push_back(out, m_subst_line(line, env))
+            i = i + 1
+    return out
+
+fun m_parse_call_args(src, open_at)=
+    n := len(src)
+    args := []
+    start := open_at + 1
+    i := start
+    depth := 0
+    while i <= n:
+        c := Lua.string.byte(src, i)
+        if c == 34 or c == 39 or c == 96:
+            i = m_skip_string(src, i, c)
+        elif c == 47 and i < n and Lua.string.byte(src, i + 1) == 47:
+            while i <= n and Lua.string.byte(src, i) != 10:
+                i = i + 1
+        elif c == 35:
+            while i <= n and Lua.string.byte(src, i) != 10:
+                i = i + 1
+        elif c == 40 or c == 91 or c == 123:
+            depth = depth + 1
+            i = i + 1
+        elif c == 41 or c == 93 or c == 125:
+            if depth == 0:
+                if c != 41:
+                    macro_fail("mismatched mac argument delimiter")
+                arg := m_trim(Lua.string.sub(src, start, i - 1))
+                if arg != "":
+                    push_back(args, arg)
+                return [args, i + 1]
+            depth = depth - 1
+            i = i + 1
+        elif c == 44 and depth == 0:
+            arg := m_trim(Lua.string.sub(src, start, i - 1))
+            if arg == "":
+                macro_fail("empty mac argument")
+            push_back(args, arg)
+            start = i + 1
+            i = i + 1
+        else:
+            i = i + 1
+    macro_fail("unterminated mac call")
+    return [args, n + 1]
+
+fun m_line_indent_at(src, start)=
+    line_start := start
+    while line_start > 1 and Lua.string.byte(src, line_start - 1) != 10:
+        line_start = line_start - 1
+    i := line_start
+    while i < start and (Lua.string.byte(src, i) == 32 or Lua.string.byte(src, i) == 9):
+        i = i + 1
+    return Lua.string.sub(src, line_start, i - 1)
+
+fun m_render_call(mac, args)=
+    params := mac[1]
+    rest_name := mac[2]
+    if len(args) < len(params) or (rest_name == "" and len(args) != len(params)):
+        macro_fail("wrong argument count for mac " + mac[0])
+    env := []
+    i := 0
+    while i < len(params):
+        env = m_env_set(env, params[i], ["str", args[i]])
+        i = i + 1
+    if rest_name != "":
+        rest := []
+        j := len(params)
+        while j < len(args):
+            push_back(rest, args[j])
+            j = j + 1
+        env = m_env_set(env, rest_name, ["list", rest])
+    rendered := m_render(mac[3], env, 0)
+    return join(rendered, "\n")
+
+fun m_expand_calls(src, defs, depth)=
+    if depth > 64:
+        macro_fail("mac recursion limit exceeded")
+    out := []
+    i := 1
+    n := len(src)
+    while i <= n:
+        c := Lua.string.byte(src, i)
+        if c == 34:
+            if i + 2 <= n and Lua.string.byte(src, i + 1) == 34 and Lua.string.byte(src, i + 2) == 34:
+                j := i + 3
+                while j + 2 <= n and not (Lua.string.byte(src, j) == 34 and Lua.string.byte(src, j + 1) == 34 and Lua.string.byte(src, j + 2) == 34):
+                    if Lua.string.byte(src, j) == 92:
+                        j = j + 2
+                    else:
+                        j = j + 1
+                if j + 2 <= n:
+                    j = j + 3
+                push_back(out, Lua.string.sub(src, i, j - 1))
+                i = j
+            else:
+                end_at := m_skip_string(src, i, 34)
+                push_back(out, Lua.string.sub(src, i, end_at - 1))
+                i = end_at
+        elif c == 96:
+            end_at := m_skip_string(src, i, 96)
+            push_back(out, Lua.string.sub(src, i, end_at - 1))
+            i = end_at
+        elif c == 47 and i < n and Lua.string.byte(src, i + 1) == 47:
+            j := i
+            while j <= n and Lua.string.byte(src, j) != 10:
+                j = j + 1
+            push_back(out, Lua.string.sub(src, i, j - 1))
+            i = j
+        elif c == 35:
+            j := i
+            while j <= n and Lua.string.byte(src, j) != 10:
+                j = j + 1
+            push_back(out, Lua.string.sub(src, i, j - 1))
+            i = j
+        elif c == 47 and i < n and Lua.string.byte(src, i + 1) == 42:
+            j := i + 2
+            while j + 1 <= n and not (Lua.string.byte(src, j) == 42 and Lua.string.byte(src, j + 1) == 47):
+                j = j + 1
+            push_back(out, Lua.string.sub(src, i, j + 1))
+            i = j + 2
+        elif c == 40 and i + 2 <= n and Lua.string.byte(src, i + 1) == 42 and (Lua.string.byte(src, i + 2) == 32 or Lua.string.byte(src, i + 2) == 9 or Lua.string.byte(src, i + 2) == 10 or Lua.string.byte(src, i + 2) == 13):
+            j := i + 2
+            while j + 1 <= n and not (Lua.string.byte(src, j) == 42 and Lua.string.byte(src, j + 1) == 41):
+                j = j + 1
+            push_back(out, Lua.string.sub(src, i, j + 1))
+            i = j + 2
+        elif m_is_word_start(c):
+            start := i
+            word := m_word_at(src, i)
+            i = i + len(word)
+            mac := m_find_macro(defs, word)
+            prev_dot := start > 1 and Lua.string.byte(src, start - 1) == 46
+            if len(mac) > 0 and not prev_dot:
+                k := i
+                while k <= n and (Lua.string.byte(src, k) == 32 or Lua.string.byte(src, k) == 9):
+                    k = k + 1
+                if k <= n and Lua.string.byte(src, k) == 40:
+                    parsed := m_parse_call_args(src, k)
+                    args := parsed[0]
+                    end_at := parsed[1]
+                    repl := m_expand_calls(m_render_call(mac, args), defs, depth + 1)
+                    indent := m_line_indent_at(src, start)
+                    if indent != "":
+                        repl = m_replace_newline(repl, indent)
+                    push_back(out, repl)
+                    i = end_at
+                else:
+                    push_back(out, word)
+            else:
+                push_back(out, word)
+        else:
+            push_back(out, Lua.string.sub(src, i, i))
+            i = i + 1
+    return join(out, "")
+
+fun m_replace_newline(text, indent)=
+    out := []
+    i := 1
+    n := len(text)
+    while i <= n:
+        c := Lua.string.byte(text, i)
+        if c == 10:
+            push_back(out, "\n" + indent)
+        else:
+            push_back(out, Lua.string.sub(text, i, i))
+        i = i + 1
+    return join(out, "")
+
+fun expand_macros(src)=
+    collected := m_collect(src)
+    defs := collected[0]
+    if len(defs) == 0:
+        return src
+    cleaned := collected[1]
+    if m_endswith(src, "\n"):
+        cleaned = cleaned + "\n"
+    return m_expand_calls(cleaned, defs, 0)

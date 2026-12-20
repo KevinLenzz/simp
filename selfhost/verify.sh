@@ -80,6 +80,30 @@ test "$(luajit "$tmp/trail.lua")" = "$(printf 'Lake: 6000 m\nRidge: 10000 m')"
 luajit bootstrap/simpc_stage2.lua build --bundle -o "$tmp/selfhost.lua" selfhost
 cmp "$tmp/selfhost.lua" bootstrap/simpc_stage2.lua
 
+luajit bootstrap/simpc_stage2.lua bootstrap/macros.simp "$tmp/macros.lua"
+test "$(luajit "$tmp/macros.lua")" = "$(printf 'a\n3\noff\n10')"
+
+luajit bootstrap/simpc_stage2.lua examples/functions/log_calls.simp "$tmp/log_calls.lua"
+test "$(luajit "$tmp/log_calls.lua")" = "$(printf '两数相加\ncalling addTwo\n3')"
+
+luajit bootstrap/simpc_stage2.lua examples/functions/wrapper_metadata.simp "$tmp/wrapper.lua"
+test "$(luajit "$tmp/wrapper.lua")" = "$(printf 'addTwo 两数相加 addTwo\ntrue 7\ncalling addTwo\n3')"
+
+luajit bootstrap/simpc_stage2.lua examples/functions/operator_overload.simp "$tmp/operator.lua"
+test "$(luajit "$tmp/operator.lua")" = "14"
+
+luajit bootstrap/simpc_stage2.lua examples/basics/multiline_and_raw_strings.simp "$tmp/strings.lua"
+test "$(luajit "$tmp/strings.lua")" = "$(printf 'Hello, Ada!\nWelcome to Simp.\nScore: 42\nHello, {name}!\\n')"
+
+luajit bootstrap/simpc_stage2.lua examples/concurrency/select_cases.simp "$tmp/select.lua"
+test "$(luajit "$tmp/select.lua")" = "$(printf '2\nfalse\n9\ntrue\n4')"
+
+luajit bootstrap/simpc_stage2.lua examples/effects/lazy_page_preview.simp "$tmp/generator.lua"
+test "$(luajit "$tmp/generator.lua")" = "$(printf 'preview\nload 1\nshow 1\nload 2\nshow 2')"
+
+luajit bootstrap/simpc_stage2.lua examples/showcase/decorated_pipeline.simp "$tmp/pipeline.lua"
+test "$(luajit "$tmp/pipeline.lua")" = "$(printf 'calling plus\n5\nOk(10) Err(@missing)\n0 0\n1 1\n2 4\n42')"
+
 luajit bootstrap/simpc_stage2.lua check selfhost
 luajit bootstrap/simpc_stage2.lua check examples/projects/trail_report
 

@@ -1,0 +1,12 @@
+macro twice(x)=
+    ({{x}} + {{x}})
+
+macro show(flag, *items) =
+    {% if flag %}
+        {% for item in items %}
+            print({{item}})
+    {% else %}
+        print("off")
+show(true, "a", 1 + 2)
+show(false, "never evaluated")
+print(twice(5))

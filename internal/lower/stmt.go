@@ -244,10 +244,26 @@ func (l *lowerer) modDecl(m *ast.Mod) {
 	outer := l.module
 	l.module = v
 	l.push()
-	l.predeclareFunctions(m.Body)
-	l.block(m.Body)
+	if hasNestedMod(m.Body) {
+		l.predeclareFunctions(m.Body)
+		l.block(m.Body)
+	} else {
+		l.emit("do")
+		l.predeclareFunctions(m.Body)
+		l.block(m.Body)
+		l.emit("end")
+	}
 	l.pop()
 	l.module = outer
+}
+
+func hasNestedMod(stmts []ast.Stmt) bool {
+	for _, s := range stmts {
+		if _, ok := s.(*ast.Mod); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // useDecl lowers use Root, use Root..., use Root.path and use Root.{a, b}.

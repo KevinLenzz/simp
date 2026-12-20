@@ -62,6 +62,34 @@ fun end_statement(ps)=
         need_kind(ps, "nl")
     return None
 
+fun trim_doc(s)=
+    a := 1
+    b := len(s)
+    while a <= b and (Lua.string.byte(s, a) == 32 or Lua.string.byte(s, a) == 9 or Lua.string.byte(s, a) == 10 or Lua.string.byte(s, a) == 13):
+        a = a + 1
+    while b >= a and (Lua.string.byte(s, b) == 32 or Lua.string.byte(s, b) == 9 or Lua.string.byte(s, b) == 10 or Lua.string.byte(s, b) == 13):
+        b = b - 1
+    if b < a:
+        return ""
+    return Lua.string.sub(s, a, b)
+
+fun pending_doc(ps)=
+    if len(ps) > 4:
+        return ps[4]
+    return ""
+
+fun set_pending_doc(ps, text)=
+    while len(ps) <= 4:
+        push_back(ps, "")
+    ps[4] = text
+    return None
+
+fun clear_pending_doc(ps)=
+    while len(ps) <= 4:
+        push_back(ps, "")
+    ps[4] = ""
+    return None
+
 fun prec(oper)=
     if oper == "or" or oper == "||":
         return 1
@@ -80,8 +108,12 @@ fun parse_program(ps)=
     while tk_kind(ps) != "eof":
         if tk_kind(ps) == "nl":
             adv(ps)
+        elif tk_kind(ps) == "doc":
+            set_pending_doc(ps, trim_doc(tk(ps)[1]))
+            adv(ps)
         else:
             push_back(stmts, parse_statement(ps))
+            clear_pending_doc(ps)
     return stmts
 
 fun parse_block(ps)=
@@ -91,8 +123,12 @@ fun parse_block(ps)=
     while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
         if tk_kind(ps) == "nl":
             adv(ps)
+        elif tk_kind(ps) == "doc":
+            set_pending_doc(ps, trim_doc(tk(ps)[1]))
+            adv(ps)
         else:
             push_back(stmts, parse_statement(ps))
+            clear_pending_doc(ps)
     need_kind(ps, "dedent")
     return stmts
 
@@ -306,24 +342,63 @@ fun parse_params(ps, closing)=
     need(ps, "(")
     params := []
     defaults := []
+    rest := []
+    kw := []
     shared := 0
     if not eat(ps, ")"):
         while true:
-            push_back(params, parse_pattern(ps))
-            push_back(defaults, [])
-            if eat(ps, ":"):
-                toks := read_annotation(ps, "param")
-                j := shared
-                while j < len(params):
-                    params[j] = ["pann", params[j], toks]
-                    j = j + 1
-                shared = len(params)
-            if eat(ps, `\\`):
-                defaults[len(defaults) - 1] = [parse_expr(ps)]
+            if tt(ps) == "*" or tt(ps) == "**":
+                star := tt(ps)
+                adv(ps)
+                pat := parse_pattern(ps)
+                if eat(ps, ":"):
+                    pat = ["pann", pat, read_annotation(ps, "param")]
+                if star == "**":
+                    kw = pat
+                else:
+                    rest = pat
+            else:
+                push_back(params, parse_pattern(ps))
+                push_back(defaults, [])
+                if eat(ps, ":"):
+                    toks := read_annotation(ps, "param")
+                    j := shared
+                    while j < len(params):
+                        params[j] = ["pann", params[j], toks]
+                        j = j + 1
+                    shared = len(params)
+                if eat(ps, `\\`):
+                    defaults[len(defaults) - 1] = [parse_expr(ps)]
             if not eat(ps, ","):
                 need(ps, closing)
                 break
-    return [params, defaults]
+    return [params, defaults, rest, kw]
+
+fun parse_closure_params(ps)=
+    params := []
+    rest := []
+    kw := []
+    if tt(ps) == "|":
+        adv(ps)
+        return [params, rest, kw]
+    while true:
+        if tt(ps) == "*" or tt(ps) == "**":
+            star := tt(ps)
+            adv(ps)
+            pat := parse_pattern(ps)
+            if star == "**":
+                kw = pat
+            else:
+                rest = pat
+        else:
+            pat := parse_pattern(ps)
+            if eat(ps, ":"):
+                pat = ["pann", pat, read_annotation(ps, "closure_param")]
+            push_back(params, pat)
+        if not eat(ps, ","):
+            need(ps, "|")
+            break
+    return [params, rest, kw]
 
 fun parse_clause_generics(ps)=
     gens := []
@@ -334,7 +409,8 @@ fun parse_clause_generics(ps)=
         push_back(gens, "'" + name)
     return gens
 
-fun parse_function(ps)=
+fun parse_function(ps, decorators, doc)=
+    kind := tt(ps)
     adv(ps)
     name := tt(ps)
     adv(ps)
@@ -347,6 +423,8 @@ fun parse_function(ps)=
         parsed := parse_params(ps, ")")
         params := parsed[0]
         defaults := parsed[1]
+        rest := parsed[2]
+        kw := parsed[3]
         result_tokens := []
         if eat(ps, ":"):
             result_tokens = read_annotation(ps, "return")
@@ -355,13 +433,13 @@ fun parse_function(ps)=
             guard = [parse_expr(ps)]
         need(ps, "=")
         body := parse_block(ps)
-        push_back(clauses, [params, defaults, guard, body, result_tokens, gens])
-        if tt(ps) == "fun" and next_tt(ps) == name:
+        push_back(clauses, [params, defaults, guard, body, result_tokens, gens, rest, kw])
+        if (tt(ps) == "fun" or tt(ps) == "op") and tt(ps) == kind and next_tt(ps) == name:
             adv(ps)
             adv(ps)
         else:
             break
-    return ["fun", name, clauses]
+    return [kind, name, clauses, decorators, doc]
 
 fun parse_typedef(ps)=
     adv(ps)
@@ -443,17 +521,156 @@ fun scan_top_assign(ps, want)=
         i = i + 1
     return false
 
+fun parse_arg_list(ps)=
+    args := []
+    if eat(ps, ")"):
+        return args
+    while true:
+        if eat(ps, "*"):
+            push_back(args, ["spread", parse_expr(ps)])
+        elif eat(ps, "**"):
+            push_back(args, ["kwspread", parse_expr(ps)])
+        elif tk_kind(ps) == "name" and next_tt(ps) == "=":
+            arg_name := tt(ps)
+            adv(ps)
+            adv(ps)
+            push_back(args, ["named", arg_name, parse_expr(ps)])
+        else:
+            push_back(args, parse_expr(ps))
+        if eat(ps, ","):
+            if eat(ps, ")"):
+                break
+        else:
+            need(ps, ")")
+            break
+    return args
+
+fun parse_decorator_expr(ps)=
+    t := tk(ps)
+    adv(ps)
+    node := ["var", Lua.string.sub(t[1], 2, len(t[1]))]
+    if tt(ps) == "(":
+        adv(ps)
+        node = ["call", node, parse_arg_list(ps)]
+    return node
+
+fun scan_send(ps)=
+    toks := ps[0]
+    i := ps[1]
+    depth := 0
+    first := true
+    while i < len(toks):
+        t := toks[i]
+        kind := t[0]
+        text := t[1]
+        if kind == "nl" or kind == "eof" or kind == "indent" or kind == "dedent":
+            return false
+        if depth == 0:
+            if text == ":=" or text == "=":
+                return false
+            if text == "<-":
+                if first:
+                    return false
+                prev := toks[i - 1][1]
+                if prec(prev) != 0 or prev == "not" or prev == "!":
+                    None
+                else:
+                    return true
+        if text == "(" or text == "[" or text == `{`:
+            depth = depth + 1
+        elif text == ")" or text == "]" or text == `}`:
+            depth = depth - 1
+        first = false
+        i = i + 1
+    return false
+
+fun parse_select(ps)=
+    adv(ps)
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    cases := []
+    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        elif tt(ps) == "default":
+            adv(ps)
+            need(ps, ":")
+            body := parse_block(ps)
+            push_back(cases, ["default", body])
+        else:
+            need(ps, "case")
+            if tk_kind(ps) == "name" and next_tt(ps) == ":=":
+                bind := tt(ps)
+                adv(ps)
+                adv(ps)
+                recv := parse_expr(ps)
+                need(ps, ":")
+                body := parse_block(ps)
+                push_back(cases, ["recv", bind, recv[1], body])
+            else:
+                first := parse_expr(ps)
+                if tt(ps) == "<-":
+                    adv(ps)
+                    val := parse_expr(ps)
+                    need(ps, ":")
+                    body := parse_block(ps)
+                    push_back(cases, ["send", first, val, body])
+                else:
+                    need(ps, ":")
+                    body := parse_block(ps)
+                    if first[0] == "receive":
+                        push_back(cases, ["recv", "", first[1], body])
+                    else:
+                        fail("invalid select case")
+    need_kind(ps, "dedent")
+    return ["select", cases]
+
 fun parse_statement(ps)=
     t := tk(ps)
     text := t[1]
+    doc := pending_doc(ps)
+    decorators := []
+    if t[0] == "atom" and len(text) > 1 and Lua.string.sub(text, 1, 1) == "@":
+        while tk_kind(ps) == "atom" and len(tt(ps)) > 1 and Lua.string.sub(tt(ps), 1, 1) == "@":
+            push_back(decorators, parse_decorator_expr(ps))
+            if eat(ps, ";"):
+                None
+            while tk_kind(ps) == "nl":
+                adv(ps)
+        if tt(ps) == "fun" or tt(ps) == "op":
+            return parse_function(ps, decorators, doc)
+        if tk_kind(ps) == "name" and next_tt(ps) == ":=":
+            name := tt(ps)
+            adv(ps)
+            adv(ps)
+            val := parse_expr(ps)
+            end_statement(ps)
+            return ["decl", name, ["decorate", decorators, val]]
+        fail("expected function or declaration after decorator")
     if text == "use":
         return parse_use(ps)
     if text == "typedef":
         return parse_typedef(ps)
+    if text == "select":
+        return parse_select(ps)
     if text == "mod":
         return parse_mod(ps)
-    if text == "fun":
-        return parse_function(ps)
+    if text == "fun" or text == "op":
+        return parse_function(ps, decorators, doc)
+    if text == "yield":
+        adv(ps)
+        if tk_kind(ps) == "nl":
+            need_kind(ps, "nl")
+            return ["yield", ["none"]]
+        e := parse_expr(ps)
+        end_statement(ps)
+        return ["yield", e]
+    if text == "go":
+        adv(ps)
+        e := parse_expr(ps)
+        end_statement(ps)
+        return ["go", e]
     if (t[0] == "name" or text == "block") and next_tt(ps) == ":" and tok_at(ps, 2)[0] == "nl":
         label := text
         adv(ps)
@@ -497,6 +714,12 @@ fun parse_statement(ps)=
         e := parse_expr(ps)
         end_statement(ps)
         return ["decl", text, e]
+    if scan_send(ps):
+        ch := parse_expr(ps)
+        need(ps, "<-")
+        val := parse_expr(ps)
+        end_statement(ps)
+        return ["send", ch, val]
     if t[0] == "name" and next_tt(ps) == ":":
         adv(ps)
         adv(ps)
@@ -545,6 +768,9 @@ fun parse_unary(ps)=
     if t == "-" or t == "not" or t == "!":
         adv(ps)
         return ["unary", t, parse_unary(ps)]
+    if t == "<-":
+        adv(ps)
+        return ["receive", parse_postfix(ps)]
     return parse_postfix(ps)
 
 fun parse_postfix(ps)=
@@ -552,16 +778,7 @@ fun parse_postfix(ps)=
     while true:
         if tt(ps) == "(":
             adv(ps)
-            args := []
-            if not eat(ps, ")"):
-                while true:
-                    push_back(args, parse_expr(ps))
-                    if eat(ps, ","):
-                        if eat(ps, ")"):
-                            break
-                    else:
-                        need(ps, ")")
-                        break
+            args := parse_arg_list(ps)
             e = ["call", e, args]
         elif tt(ps) == ".":
             adv(ps)
@@ -711,7 +928,23 @@ fun parse_closure_body(ps)=
     while true:
         t := tk(ps)
         text := t[1]
-        if text == "return":
+        decorators := []
+        while t[0] == "atom" and len(text) > 1 and Lua.string.sub(text, 1, 1) == "@":
+            push_back(decorators, parse_decorator_expr(ps))
+            if eat(ps, ";"):
+                None
+            t = tk(ps)
+            text = t[1]
+        if len(decorators) > 0:
+            if t[0] == "name" and next_tt(ps) == ":=":
+                adv(ps)
+                adv(ps)
+                push_back(body, ["decl", text, ["decorate", decorators, parse_expr(ps)]])
+            else:
+                fail("expected decorated declaration in closure")
+        elif t[0] == "doc":
+            adv(ps)
+        elif text == "return":
             adv(ps)
             if tt(ps) == `}` or tt(ps) == ";":
                 push_back(body, ["return", ["none"]])
@@ -727,6 +960,11 @@ fun parse_closure_body(ps)=
             adv(ps)
             adv(ps)
             push_back(body, ["decl", text, parse_expr(ps)])
+        elif scan_send(ps):
+            ch := parse_expr(ps)
+            need(ps, "<-")
+            val := parse_expr(ps)
+            push_back(body, ["send", ch, val])
         else:
             e := parse_expr(ps)
             if tt(ps) == "=":
@@ -801,18 +1039,18 @@ fun parse_primary(ps)=
     if text == "|" or text == "||":
         adv(ps)
         params := []
-        if text == "|" and not eat(ps, "|"):
-            while true:
-                push_back(params, parse_pattern(ps))
-                if eat(ps, ":"):
-                    while tt(ps) != "," and tt(ps) != "|" and tt(ps) != "":
-                        adv(ps)
-                if not eat(ps, ","):
-                    need(ps, "|")
-                    break
+        rest := []
+        kw := []
+        if text == "|":
+            parsed := parse_closure_params(ps)
+            params = parsed[0]
+            rest = parsed[1]
+            kw = parsed[2]
+        while tk_kind(ps) == "nl":
+            adv(ps)
         need(ps, `{`)
         body := parse_closure_body(ps)
-        return ["closure", params, body]
+        return ["closure", params, body, rest, kw]
     adv(ps)
     if kind == "num":
         return ["num", text]

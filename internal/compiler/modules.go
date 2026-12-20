@@ -67,10 +67,38 @@ func (p *parser) modDecl() {
 	p.export(id)
 	outer := p.module
 	p.module = v
+	nested := p.moduleHasNestedMod()
 	p.push()
+	if !nested {
+		p.emit("do")
+	}
 	p.block()
+	if !nested {
+		p.emit("end")
+	}
 	p.pop()
 	p.module = outer
+}
+
+func (p *parser) moduleHasNestedMod() bool {
+	depth := 0
+	for i := p.i; i < len(p.t); i++ {
+		tok := p.t[i]
+		switch tok {
+		case "INDENT":
+			depth++
+		case "DEDENT":
+			depth--
+			if depth == 0 {
+				return false
+			}
+		case "mod":
+			if depth > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (p *parser) useDecl() {
