@@ -28,7 +28,7 @@ fun load_module(root, dir, ctx)=
     path := dir + "/" + root + ".simp"
     src := unwrap(read_file(path))
     toks := lex(src)
-    ps := [toks, 0]
+    ps := [toks, 0, false]
     mstmts := parse_program(ps)
     fnames := []
     for st in mstmts:

@@ -1,0 +1,55 @@
+fun classify(n)=
+    value := if n > 0:
+        n * 2
+    elif n < 0:
+        -1
+    else:
+        0
+    return value
+
+fun label(n)=
+    return if n == 0: "zero" else: "other"
+
+fun find_pair(n)=
+    result := for i in range(3, 8):
+        if i * i > n:
+            break (i, i * i)
+    return result
+
+fun sum_until(items, stop)=
+    total := 0
+    loop_value := loop:
+        if len(items) == 0:
+            break total
+        head := items[0]
+        items = items.slice(1, len(items))
+        total = total + head
+        if total >= stop:
+            break total
+    return (total, loop_value)
+
+fun choose(value)=
+    return match value:
+        0 => "zero"
+        (a, b) => "pair:" + str(a + b)
+        n when n < 0 => "negative"
+        _ =>
+            prefix := "value:"
+            prefix + str(value)
+
+print(classify(3), classify(-2), classify(0))
+print(label(0), label(4))
+print(find_pair(20), find_pair(100))
+print(sum_until([1, 2, 3, 4], 4))
+print(choose(0), choose(-3), choose((2, 5)), choose(9))
+matched := match 1, 2:
+    a, b when a == b => "same"
+    a, b => "diff:" + str(a + b)
+print(matched)
+
+items := ["a", "b", "c"]
+for i, item in enumerate(items):
+    print("{i}:{item}")
+efor j, item in items:
+    print(j, item)
+print("escaped \{x\}", `raw {x}`)

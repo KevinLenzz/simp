@@ -2093,44 +2093,71 @@ local v34 = v27
 while (R.bin("<=",v34,v26) and R.call(v4,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v34))) do
 v34 = R.assign(v34,R.bin("+",v34,R.num("1")))
 end
+if ((R.bin("<=",R.bin("+",v34,R.num("1")),v26) and R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v34),R.num("46"))) and R.call(v4,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,R.bin("+",v34,R.num("1"))))) then
+v34 = R.assign(v34,R.bin("+",v34,R.num("1")))
+while (R.bin("<=",v34,v26) and R.call(v4,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v34))) do
+v34 = R.assign(v34,R.bin("+",v34,R.num("1")))
+end
+end
+if (R.bin("<=",v34,v26) and (R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v34),R.num("101")) or R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v34),R.num("69")))) then
+local v35 = R.bin("+",v34,R.num("1"))
+if (R.bin("<=",v35,v26) and (R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v35),R.num("43")) or R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v35),R.num("45")))) then
+v35 = R.assign(v35,R.bin("+",v35,R.num("1")))
+end
+if (R.bin("<=",v35,v26) and R.call(v4,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v35))) then
+v34 = R.assign(v34,v35)
+while (R.bin("<=",v34,v26) and R.call(v4,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v34))) do
+v34 = R.assign(v34,R.bin("+",v34,R.num("1")))
+end
+end
+end
 R.call(P["push_back"],R.get(v24,R.num("5")),R.list("num",R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,R.bin("-",v34,R.num("1")))))
 R.set(v24,R.num("1"),v34)
 do return R["None"] end
 end
 if ((R.bin("==",v28,R.num("64")) and R.bin("<=",R.bin("+",v27,R.num("1")),v26)) and R.call(v2,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,R.bin("+",v27,R.num("1"))))) then
-local v35 = R.bin("+",v27,R.num("1"))
-while (R.bin("<=",v35,v26) and (R.call(v2,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v35)) or R.call(v4,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v35)))) do
-v35 = R.assign(v35,R.bin("+",v35,R.num("1")))
-end
-R.call(P["push_back"],R.get(v24,R.num("5")),R.list("atom",R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,R.bin("-",v35,R.num("1")))))
-R.set(v24,R.num("1"),v35)
-do return R["None"] end
-end
-if R.call(v2,v28) then
-local v36 = v27
+local v36 = R.bin("+",v27,R.num("1"))
 while (R.bin("<=",v36,v26) and (R.call(v2,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v36)) or R.call(v4,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v36)))) do
 v36 = R.assign(v36,R.bin("+",v36,R.num("1")))
 end
-R.call(P["push_back"],R.get(v24,R.num("5")),R.list("name",R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,R.bin("-",v36,R.num("1")))))
+R.call(P["push_back"],R.get(v24,R.num("5")),R.list("atom",R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,R.bin("-",v36,R.num("1")))))
 R.set(v24,R.num("1"),v36)
 do return R["None"] end
 end
-local v37 = ""
-if R.bin("<=",R.bin("+",v27,R.num("1")),v26) then
-v37 = R.assign(v37,R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,R.bin("+",v27,R.num("1"))))
+if R.call(v2,v28) then
+local v37 = v27
+while (R.bin("<=",v37,v26) and (R.call(v2,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v37)) or R.call(v4,R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v25,v37)))) do
+v37 = R.assign(v37,R.bin("+",v37,R.num("1")))
 end
-if ((((((((R.bin("==",v37,":=") or R.bin("==",v37,"==")) or R.bin("==",v37,"!=")) or R.bin("==",v37,">=")) or R.bin("==",v37,"<=")) or R.bin("==",v37,"&&")) or R.bin("==",v37,"||")) or R.bin("==",v37,"->")) or R.bin("==",v37,"\\\\")) then
-R.call(P["push_back"],R.get(v24,R.num("5")),R.list("op",v37))
+R.call(P["push_back"],R.get(v24,R.num("5")),R.list("name",R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,R.bin("-",v37,R.num("1")))))
+R.set(v24,R.num("1"),v37)
+do return R["None"] end
+end
+local v38 = ""
+if R.bin("<=",R.bin("+",v27,R.num("2")),v26) then
+v38 = R.assign(v38,R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,R.bin("+",v27,R.num("2"))))
+end
+if R.bin("==",v38,"...") then
+R.call(P["push_back"],R.get(v24,R.num("5")),R.list("op",v38))
+R.set(v24,R.num("1"),R.bin("+",v27,R.num("3")))
+do return R["None"] end
+end
+local v39 = ""
+if R.bin("<=",R.bin("+",v27,R.num("1")),v26) then
+v39 = R.assign(v39,R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,R.bin("+",v27,R.num("1"))))
+end
+if ((((((((((((((R.bin("==",v39,":=") or R.bin("==",v39,"=>")) or R.bin("==",v39,"==")) or R.bin("==",v39,"!=")) or R.bin("==",v39,">=")) or R.bin("==",v39,"<=")) or R.bin("==",v39,"&&")) or R.bin("==",v39,"||")) or R.bin("==",v39,"->")) or R.bin("==",v39,"<-")) or R.bin("==",v39,"..")) or R.bin("==",v39,"**")) or R.bin("==",v39,"<>")) or R.bin("==",v39,"::")) or R.bin("==",v39,"\\\\")) then
+R.call(P["push_back"],R.get(v24,R.num("5")),R.list("op",v39))
 R.set(v24,R.num("1"),R.bin("+",v27,R.num("2")))
 do return R["None"] end
 end
-local v38 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,v27)
-if ((R.bin("==",v38,"(") or R.bin("==",v38,"[")) or R.bin("==",v38,"{")) then
+local v40 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v25,v27,v27)
+if ((R.bin("==",v40,"(") or R.bin("==",v40,"[")) or R.bin("==",v40,"{")) then
 R.set(v24,R.num("4"),R.bin("+",R.get(v24,R.num("4")),R.num("1")))
-elseif ((R.bin("==",v38,")") or R.bin("==",v38,"]")) or R.bin("==",v38,"}")) then
+elseif ((R.bin("==",v40,")") or R.bin("==",v40,"]")) or R.bin("==",v40,"}")) then
 R.set(v24,R.num("4"),R.bin("-",R.get(v24,R.num("4")),R.num("1")))
 end
-R.call(P["push_back"],R.get(v24,R.num("5")),R.list("op",v38))
+R.call(P["push_back"],R.get(v24,R.num("5")),R.list("op",v40))
 R.set(v24,R.num("1"),R.bin("+",v27,R.num("1")))
 do return R["None"] end
 
@@ -2139,40 +2166,38 @@ return R.None
 end end
 error("no matching clause for scan_one") end)
 v1["scan_one"] = v23
-local v39
-v39 = R.fn("lex",function(...) local A,K=R.args(...)
+local v41
+v41 = R.fn("lex",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"src"},false,false) then
-local v40 = R.patternArg(A,K,0,"src")
+local v42 = R.patternArg(A,K,0,"src")
 
 do
-local v41 = R.list(v40,R.num("1"),R.call(P["len"],v40),true,R.num("0"),R.list(),R.list(R.num("0")))
-while R.bin("<=",R.get(v41,R.num("1")),R.get(v41,R.num("2"))) do
-local v42 = R.call(v14,v41)
-if (v42 and R.bin("<=",R.get(v41,R.num("1")),R.get(v41,R.num("2")))) then
-R.call(v23,v41)
+local v43 = R.list(v42,R.num("1"),R.call(P["len"],v42),true,R.num("0"),R.list(),R.list(R.num("0")))
+while R.bin("<=",R.get(v43,R.num("1")),R.get(v43,R.num("2"))) do
+local v44 = R.call(v14,v43)
+if (v44 and R.bin("<=",R.get(v43,R.num("1")),R.get(v43,R.num("2")))) then
+R.call(v23,v43)
 end
 end
-local v43 = R.get(v41,R.num("5"))
-if (R.bin("==",R.call(P["len"],v43),R.num("0")) or R.bin("!=",R.get(R.get(v43,R.bin("-",R.call(P["len"],v43),R.num("1"))),R.num("0")),"nl")) then
-R.call(P["push_back"],v43,R.list("nl","\n"))
+local v45 = R.get(v43,R.num("5"))
+if (R.bin("==",R.call(P["len"],v45),R.num("0")) or R.bin("!=",R.get(R.get(v45,R.bin("-",R.call(P["len"],v45),R.num("1"))),R.num("0")),"nl")) then
+R.call(P["push_back"],v45,R.list("nl","\n"))
 end
-local v44 = R.get(v41,R.num("6"))
-while R.bin(">",R.call(P["len"],v44),R.num("1")) do
-R.call(P["remove"],v44,R.bin("-",R.call(P["len"],v44),R.num("1")))
-R.call(P["push_back"],v43,R.list("dedent",""))
+local v46 = R.get(v43,R.num("6"))
+while R.bin(">",R.call(P["len"],v46),R.num("1")) do
+R.call(P["remove"],v46,R.bin("-",R.call(P["len"],v46),R.num("1")))
+R.call(P["push_back"],v45,R.list("dedent",""))
 end
-R.call(P["push_back"],v43,R.list("eof",""))
-do return v43 end
+R.call(P["push_back"],v45,R.list("eof",""))
+do return v45 end
 
 end
 return R.None
 end end
 error("no matching clause for lex") end)
-v1["lex"] = v39
-local v45 = {__module=true}
-local v46
-local v47
+v1["lex"] = v41
+local v47 = {__module=true}
 local v48
 local v49
 local v50
@@ -2199,13 +2224,22 @@ local v70
 local v71
 local v72
 local v73
-v46 = R.fn("fail",function(...) local A,K=R.args(...)
+local v74
+local v75
+local v76
+local v77
+local v78
+local v79
+local v80
+local v81
+local v82
+v48 = R.fn("fail",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"msg"},false,false) then
-local v74 = R.patternArg(A,K,0,"msg")
+local v83 = R.patternArg(A,K,0,"msg")
 
 do
-R.call(R["print"],R.bin("+","simpc: ",v74))
+R.call(R["print"],R.bin("+","simpc: ",v83))
 R.call(P["exit"],R.num("1"))
 do return R["None"] end
 
@@ -2213,78 +2247,15 @@ end
 return R.None
 end end
 error("no matching clause for fail") end)
-v45["fail"] = v46
-v47 = R.fn("tk",function(...) local A,K=R.args(...)
+v47["fail"] = v48
+v49 = R.fn("tk",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v75 = R.patternArg(A,K,0,"ps")
+local v84 = R.patternArg(A,K,0,"ps")
 
 do
-local v76 = R.get(v75,R.num("0"))
-local v77 = R.get(v75,R.num("1"))
-if R.bin("<",v77,R.call(P["len"],v76)) then
-do return R.get(v76,v77) end
-end
-do return R.list("eof","") end
-
-end
-return R.None
-end end
-error("no matching clause for tk") end)
-v45["tk"] = v47
-v48 = R.fn("tt",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps"},false,false) then
-local v78 = R.patternArg(A,K,0,"ps")
-
-do
-do return R.get(R.call(v47,v78),R.num("1")) end
-
-end
-return R.None
-end end
-error("no matching clause for tt") end)
-v45["tt"] = v48
-v49 = R.fn("tk_kind",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps"},false,false) then
-local v79 = R.patternArg(A,K,0,"ps")
-
-do
-do return R.get(R.call(v47,v79),R.num("0")) end
-
-end
-return R.None
-end end
-error("no matching clause for tk_kind") end)
-v45["tk_kind"] = v49
-v50 = R.fn("next_tt",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps"},false,false) then
-local v80 = R.patternArg(A,K,0,"ps")
-
-do
-local v81 = R.get(v80,R.num("0"))
-local v82 = R.bin("+",R.get(v80,R.num("1")),R.num("1"))
-if R.bin("<",v82,R.call(P["len"],v81)) then
-do return R.get(R.get(v81,v82),R.num("1")) end
-end
-do return "" end
-
-end
-return R.None
-end end
-error("no matching clause for next_tt") end)
-v45["next_tt"] = v50
-v51 = R.fn("tok_at",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps","offset"},false,false) then
-local v83 = R.patternArg(A,K,0,"ps")
-local v84 = R.patternArg(A,K,1,"offset")
-
-do
-local v85 = R.get(v83,R.num("0"))
-local v86 = R.bin("+",R.get(v83,R.num("1")),v84)
+local v85 = R.get(v84,R.num("0"))
+local v86 = R.get(v84,R.num("1"))
 if R.bin("<",v86,R.call(P["len"],v85)) then
 do return R.get(v85,v86) end
 end
@@ -2293,31 +2264,94 @@ do return R.list("eof","") end
 end
 return R.None
 end end
-error("no matching clause for tok_at") end)
-v45["tok_at"] = v51
-v52 = R.fn("adv",function(...) local A,K=R.args(...)
+error("no matching clause for tk") end)
+v47["tk"] = v49
+v50 = R.fn("tt",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
 local v87 = R.patternArg(A,K,0,"ps")
 
 do
-R.set(v87,R.num("1"),R.bin("+",R.get(v87,R.num("1")),R.num("1")))
+do return R.get(R.call(v49,v87),R.num("1")) end
+
+end
+return R.None
+end end
+error("no matching clause for tt") end)
+v47["tt"] = v50
+v51 = R.fn("tk_kind",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v88 = R.patternArg(A,K,0,"ps")
+
+do
+do return R.get(R.call(v49,v88),R.num("0")) end
+
+end
+return R.None
+end end
+error("no matching clause for tk_kind") end)
+v47["tk_kind"] = v51
+v52 = R.fn("next_tt",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v89 = R.patternArg(A,K,0,"ps")
+
+do
+local v90 = R.get(v89,R.num("0"))
+local v91 = R.bin("+",R.get(v89,R.num("1")),R.num("1"))
+if R.bin("<",v91,R.call(P["len"],v90)) then
+do return R.get(R.get(v90,v91),R.num("1")) end
+end
+do return "" end
+
+end
+return R.None
+end end
+error("no matching clause for next_tt") end)
+v47["next_tt"] = v52
+v53 = R.fn("tok_at",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps","offset"},false,false) then
+local v92 = R.patternArg(A,K,0,"ps")
+local v93 = R.patternArg(A,K,1,"offset")
+
+do
+local v94 = R.get(v92,R.num("0"))
+local v95 = R.bin("+",R.get(v92,R.num("1")),v93)
+if R.bin("<",v95,R.call(P["len"],v94)) then
+do return R.get(v94,v95) end
+end
+do return R.list("eof","") end
+
+end
+return R.None
+end end
+error("no matching clause for tok_at") end)
+v47["tok_at"] = v53
+v54 = R.fn("adv",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v96 = R.patternArg(A,K,0,"ps")
+
+do
+R.set(v96,R.num("1"),R.bin("+",R.get(v96,R.num("1")),R.num("1")))
 do return R["None"] end
 
 end
 return R.None
 end end
 error("no matching clause for adv") end)
-v45["adv"] = v52
-v53 = R.fn("eat",function(...) local A,K=R.args(...)
+v47["adv"] = v54
+v55 = R.fn("eat",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps","text"},false,false) then
-local v88 = R.patternArg(A,K,0,"ps")
-local v89 = R.patternArg(A,K,1,"text")
+local v97 = R.patternArg(A,K,0,"ps")
+local v98 = R.patternArg(A,K,1,"text")
 
 do
-if R.bin("==",R.call(v48,v88),v89) then
-R.call(v52,v88)
+if R.bin("==",R.call(v50,v97),v98) then
+R.call(v54,v97)
 do return true end
 end
 do return false end
@@ -2326,16 +2360,16 @@ end
 return R.None
 end end
 error("no matching clause for eat") end)
-v45["eat"] = v53
-v54 = R.fn("need",function(...) local A,K=R.args(...)
+v47["eat"] = v55
+v56 = R.fn("need",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps","text"},false,false) then
-local v90 = R.patternArg(A,K,0,"ps")
-local v91 = R.patternArg(A,K,1,"text")
+local v99 = R.patternArg(A,K,0,"ps")
+local v100 = R.patternArg(A,K,1,"text")
 
 do
-if (not R.call(v53,v90,v91)) then
-R.call(v46,R.bin("+",R.bin("+",R.bin("+","expected ",v91)," got "),R.call(v48,v90)))
+if (not R.call(v55,v99,v100)) then
+R.call(v48,R.bin("+",R.bin("+",R.bin("+","expected ",v100)," got "),R.call(v50,v99)))
 end
 do return R["None"] end
 
@@ -2343,44 +2377,64 @@ end
 return R.None
 end end
 error("no matching clause for need") end)
-v45["need"] = v54
-v55 = R.fn("need_kind",function(...) local A,K=R.args(...)
+v47["need"] = v56
+v57 = R.fn("need_kind",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps","kind"},false,false) then
-local v92 = R.patternArg(A,K,0,"ps")
-local v93 = R.patternArg(A,K,1,"kind")
+local v101 = R.patternArg(A,K,0,"ps")
+local v102 = R.patternArg(A,K,1,"kind")
 
 do
-if R.bin("!=",R.call(v49,v92),v93) then
-R.call(v46,R.bin("+",R.bin("+",R.bin("+","expected ",v93)," token got "),R.call(v49,v92)))
+if R.bin("!=",R.call(v51,v101),v102) then
+R.call(v48,R.bin("+",R.bin("+",R.bin("+","expected ",v102)," token got "),R.call(v51,v101)))
 end
-R.call(v52,v92)
+R.call(v54,v101)
 do return R["None"] end
 
 end
 return R.None
 end end
 error("no matching clause for need_kind") end)
-v45["need_kind"] = v55
-v56 = R.fn("prec",function(...) local A,K=R.args(...)
+v47["need_kind"] = v57
+v58 = R.fn("end_statement",function(...) local A,K=R.args(...)
 do local G={}
-if R.patternArgs(A,K,{"oper"},false,false) then
-local v94 = R.patternArg(A,K,0,"oper")
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v103 = R.patternArg(A,K,0,"ps")
 
 do
-if (R.bin("==",v94,"or") or R.bin("==",v94,"||")) then
+if R.bin("==",R.call(v51,v103),"nl") then
+R.call(v54,v103)
+elseif (R.bin(">",R.call(P["len"],v103),R.num("2")) and R.get(v103,R.num("2"))) then
+R.set(v103,R.num("2"),false)
+else
+R.call(v57,v103,"nl")
+end
+do return R["None"] end
+
+end
+return R.None
+end end
+error("no matching clause for end_statement") end)
+v47["end_statement"] = v58
+v59 = R.fn("prec",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"oper"},false,false) then
+local v104 = R.patternArg(A,K,0,"oper")
+
+do
+if (R.bin("==",v104,"or") or R.bin("==",v104,"||")) then
 do return R.num("1") end
 end
-if (R.bin("==",v94,"and") or R.bin("==",v94,"&&")) then
+if (R.bin("==",v104,"and") or R.bin("==",v104,"&&")) then
 do return R.num("2") end
 end
-if (((((R.bin("==",v94,"==") or R.bin("==",v94,"!=")) or R.bin("==",v94,"<")) or R.bin("==",v94,"<=")) or R.bin("==",v94,">")) or R.bin("==",v94,">=")) then
+if (((((R.bin("==",v104,"==") or R.bin("==",v104,"!=")) or R.bin("==",v104,"<")) or R.bin("==",v104,"<=")) or R.bin("==",v104,">")) or R.bin("==",v104,">=")) then
 do return R.num("3") end
 end
-if (R.bin("==",v94,"+") or R.bin("==",v94,"-")) then
+if (R.bin("==",v104,"+") or R.bin("==",v104,"-")) then
 do return R.num("4") end
 end
-if ((R.bin("==",v94,"*") or R.bin("==",v94,"/")) or R.bin("==",v94,"%")) then
+if ((R.bin("==",v104,"*") or R.bin("==",v104,"/")) or R.bin("==",v104,"%")) then
 do return R.num("5") end
 end
 do return R.num("0") end
@@ -2389,611 +2443,643 @@ end
 return R.None
 end end
 error("no matching clause for prec") end)
-v45["prec"] = v56
-v57 = R.fn("parse_program",function(...) local A,K=R.args(...)
+v47["prec"] = v59
+v60 = R.fn("parse_program",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v95 = R.patternArg(A,K,0,"ps")
+local v105 = R.patternArg(A,K,0,"ps")
 
 do
-local v96 = R.list()
-while R.bin("!=",R.call(v49,v95),"eof") do
-if R.bin("==",R.call(v49,v95),"nl") then
-R.call(v52,v95)
+local v106 = R.list()
+while R.bin("!=",R.call(v51,v105),"eof") do
+if R.bin("==",R.call(v51,v105),"nl") then
+R.call(v54,v105)
 else
-R.call(P["push_back"],v96,R.call(v67,v95))
+R.call(P["push_back"],v106,R.call(v71,v105))
 end
 end
-do return v96 end
+do return v106 end
 
 end
 return R.None
 end end
 error("no matching clause for parse_program") end)
-v45["parse_program"] = v57
-v58 = R.fn("parse_block",function(...) local A,K=R.args(...)
+v47["parse_program"] = v60
+v61 = R.fn("parse_block",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v97 = R.patternArg(A,K,0,"ps")
+local v107 = R.patternArg(A,K,0,"ps")
 
 do
-R.call(v55,v97,"nl")
-R.call(v55,v97,"indent")
-local v98 = R.list()
-while (R.bin("!=",R.call(v49,v97),"dedent") and R.bin("!=",R.call(v49,v97),"eof")) do
-if R.bin("==",R.call(v49,v97),"nl") then
-R.call(v52,v97)
+R.call(v57,v107,"nl")
+R.call(v57,v107,"indent")
+local v108 = R.list()
+while (R.bin("!=",R.call(v51,v107),"dedent") and R.bin("!=",R.call(v51,v107),"eof")) do
+if R.bin("==",R.call(v51,v107),"nl") then
+R.call(v54,v107)
 else
-R.call(P["push_back"],v98,R.call(v67,v97))
+R.call(P["push_back"],v108,R.call(v71,v107))
 end
 end
-R.call(v55,v97,"dedent")
-do return v98 end
+R.call(v57,v107,"dedent")
+do return v108 end
 
 end
 return R.None
 end end
 error("no matching clause for parse_block") end)
-v45["parse_block"] = v58
-v59 = R.fn("parse_if",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps"},false,false) then
-local v99 = R.patternArg(A,K,0,"ps")
-
-do
-R.call(v52,v99)
-local v100 = R.list()
-local v101 = R.call(v68,v99)
-R.call(v54,v99,":")
-local v102 = R.call(v58,v99)
-R.call(P["push_back"],v100,R.list(v101,v102))
-while R.bin("==",R.call(v48,v99),"elif") do
-R.call(v52,v99)
-local v103 = R.call(v68,v99)
-R.call(v54,v99,":")
-local v104 = R.call(v58,v99)
-R.call(P["push_back"],v100,R.list(v103,v104))
-end
-local v105 = R.list()
-if R.bin("==",R.call(v48,v99),"else") then
-R.call(v52,v99)
-R.call(v54,v99,":")
-v105 = R.assign(v105,R.call(v58,v99))
-end
-do return R.list("if",v100,v105) end
-
-end
-return R.None
-end end
-error("no matching clause for parse_if") end)
-v45["parse_if"] = v59
-v60 = R.fn("parse_while",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps"},false,false) then
-local v106 = R.patternArg(A,K,0,"ps")
-
-do
-R.call(v52,v106)
-local v107 = R.call(v68,v106)
-R.call(v54,v106,":")
-local v108 = R.call(v58,v106)
-do return R.list("while",v107,v108) end
-
-end
-return R.None
-end end
-error("no matching clause for parse_while") end)
-v45["parse_while"] = v60
-v61 = R.fn("parse_for",function(...) local A,K=R.args(...)
+v47["parse_block"] = v61
+v62 = R.fn("parse_if",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
 local v109 = R.patternArg(A,K,0,"ps")
 
 do
-R.call(v52,v109)
-local v110 = R.call(v48,v109)
-R.call(v52,v109)
-R.call(v54,v109,"in")
-local v111 = R.call(v68,v109)
-R.call(v54,v109,":")
-local v112 = R.call(v58,v109)
-do return R.list("for",v110,v111,v112) end
+R.call(v54,v109)
+local v110 = R.list()
+local v111 = R.call(v72,v109)
+R.call(v56,v109,":")
+local v112 = R.call(v61,v109)
+R.call(P["push_back"],v110,R.list(v111,v112))
+while R.bin("==",R.call(v50,v109),"elif") do
+R.call(v54,v109)
+local v113 = R.call(v72,v109)
+R.call(v56,v109,":")
+local v114 = R.call(v61,v109)
+R.call(P["push_back"],v110,R.list(v113,v114))
+end
+local v115 = R.list()
+if R.bin("==",R.call(v50,v109),"else") then
+R.call(v54,v109)
+R.call(v56,v109,":")
+v115 = R.assign(v115,R.call(v61,v109))
+end
+do return R.list("if",v110,v115) end
+
+end
+return R.None
+end end
+error("no matching clause for parse_if") end)
+v47["parse_if"] = v62
+v63 = R.fn("parse_while",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v116 = R.patternArg(A,K,0,"ps")
+
+do
+R.call(v54,v116)
+local v117 = R.call(v72,v116)
+R.call(v56,v116,":")
+local v118 = R.call(v61,v116)
+do return R.list("while",v117,v118) end
+
+end
+return R.None
+end end
+error("no matching clause for parse_while") end)
+v47["parse_while"] = v63
+v64 = R.fn("parse_pattern_multi",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v119 = R.patternArg(A,K,0,"ps")
+
+do
+local v120 = R.call(v67,v119)
+if (not R.call(v55,v119,",")) then
+do return v120 end
+end
+local v121 = R.list(v120)
+while true do
+R.call(P["push_back"],v121,R.call(v67,v119))
+if (not R.call(v55,v119,",")) then
+break
+end
+end
+do return R.list("ptuple",v121) end
+
+end
+return R.None
+end end
+error("no matching clause for parse_pattern_multi") end)
+v47["parse_pattern_multi"] = v64
+v65 = R.fn("parse_for",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps","kind"},false,false) then
+local v122 = R.patternArg(A,K,0,"ps")
+local v123 = R.patternArg(A,K,1,"kind")
+
+do
+R.call(v54,v122)
+local v124 = R.call(v64,v122)
+R.call(v56,v122,"in")
+local v125 = R.call(v72,v122)
+R.call(v56,v122,":")
+local v126 = R.call(v61,v122)
+if R.bin("==",v123,"efor") then
+do return R.list("for",v124,v125,v126,true) end
+end
+do return R.list("for",v124,v125,v126,false) end
 
 end
 return R.None
 end end
 error("no matching clause for parse_for") end)
-v45["parse_for"] = v61
-v62 = R.fn("parse_map_pattern",function(...) local A,K=R.args(...)
+v47["parse_for"] = v65
+v66 = R.fn("parse_map_pattern",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps","typ"},false,false) then
-local v113 = R.patternArg(A,K,0,"ps")
-local v114 = R.patternArg(A,K,1,"typ")
+local v127 = R.patternArg(A,K,0,"ps")
+local v128 = R.patternArg(A,K,1,"typ")
 
 do
-local v115 = R.list()
-local v116 = R.list()
-if (not R.call(v53,v113,"}")) then
+local v129 = R.list()
+local v130 = R.list()
+if (not R.call(v55,v127,"}")) then
 while true do
-local v117 = R.call(v47,v113)
-local v118 = R.get(v117,R.num("0"))
-local v119 = R.get(v117,R.num("1"))
-if R.bin("==",v118,"atom") then
-R.call(v52,v113)
-local v120 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v119,R.num("2"),R.call(P["len"],v119))
-R.call(P["push_back"],v115,R.list("atom",v120))
-if R.call(v53,v113,":") then
-R.call(P["push_back"],v116,R.call(v63,v113))
+local v131 = R.call(v49,v127)
+local v132 = R.get(v131,R.num("0"))
+local v133 = R.get(v131,R.num("1"))
+if R.bin("==",v132,"atom") then
+R.call(v54,v127)
+local v134 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v133,R.num("2"),R.call(P["len"],v133))
+R.call(P["push_back"],v129,R.list("atom",v134))
+if R.call(v55,v127,":") then
+R.call(P["push_back"],v130,R.call(v67,v127))
 else
-R.call(P["push_back"],v116,R.list("pvar",v120))
+R.call(P["push_back"],v130,R.list("pvar",v134))
 end
-elseif R.bin("==",v118,"str") then
-R.call(v52,v113)
-R.call(P["push_back"],v115,R.list("str",v119))
-R.call(v54,v113,":")
-R.call(P["push_back"],v116,R.call(v63,v113))
-elseif R.bin("==",v119,"[") then
-R.call(v52,v113)
-local v121 = R.call(v68,v113)
-R.call(v54,v113,"]")
-R.call(v54,v113,":")
-R.call(P["push_back"],v115,v121)
-R.call(P["push_back"],v116,R.call(v63,v113))
-elseif R.bin("==",v118,"name") then
-R.call(v52,v113)
-R.call(P["push_back"],v115,R.list("atom",v119))
-if R.call(v53,v113,":") then
-R.call(P["push_back"],v116,R.call(v63,v113))
+elseif R.bin("==",v132,"str") then
+R.call(v54,v127)
+R.call(P["push_back"],v129,R.list("str",v133))
+R.call(v56,v127,":")
+R.call(P["push_back"],v130,R.call(v67,v127))
+elseif R.bin("==",v133,"[") then
+R.call(v54,v127)
+local v135 = R.call(v72,v127)
+R.call(v56,v127,"]")
+R.call(v56,v127,":")
+R.call(P["push_back"],v129,v135)
+R.call(P["push_back"],v130,R.call(v67,v127))
+elseif R.bin("==",v132,"name") then
+R.call(v54,v127)
+R.call(P["push_back"],v129,R.list("atom",v133))
+if R.call(v55,v127,":") then
+R.call(P["push_back"],v130,R.call(v67,v127))
 else
-R.call(P["push_back"],v116,R.list("pvar",v119))
+R.call(P["push_back"],v130,R.list("pvar",v133))
 end
 else
-R.call(v46,R.bin("+","bad map pattern key ",v119))
+R.call(v48,R.bin("+","bad map pattern key ",v133))
 break
 end
-if (not R.call(v53,v113,",")) then
-R.call(v54,v113,"}")
+if (not R.call(v55,v127,",")) then
+R.call(v56,v127,"}")
 break
 end
 end
 end
-do return R.list("pmap",v114,v115,v116) end
+do return R.list("pmap",v128,v129,v130) end
 
 end
 return R.None
 end end
 error("no matching clause for parse_map_pattern") end)
-v45["parse_map_pattern"] = v62
-v63 = R.fn("parse_pattern",function(...) local A,K=R.args(...)
+v47["parse_map_pattern"] = v66
+v67 = R.fn("parse_pattern",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v122 = R.patternArg(A,K,0,"ps")
+local v136 = R.patternArg(A,K,0,"ps")
 
 do
-local v123 = R.call(v47,v122)
-local v124 = R.get(v123,R.num("0"))
-local v125 = R.get(v123,R.num("1"))
-if R.bin("==",v125,"{") then
-R.call(v52,v122)
-do return R.call(v62,v122,"") end
+local v137 = R.call(v49,v136)
+local v138 = R.get(v137,R.num("0"))
+local v139 = R.get(v137,R.num("1"))
+if R.bin("==",v139,"{") then
+R.call(v54,v136)
+do return R.call(v66,v136,"") end
 end
-if ((R.bin("==",v124,"name") and R.bin("==",R.call(v50,v122),"%")) and R.bin("==",R.get(R.call(v51,v122,R.num("2")),R.num("1")),"{")) then
-R.call(v52,v122)
-R.call(v52,v122)
-R.call(v52,v122)
-do return R.call(v62,v122,v125) end
+if ((R.bin("==",v138,"name") and R.bin("==",R.call(v52,v136),"%")) and R.bin("==",R.get(R.call(v53,v136,R.num("2")),R.num("1")),"{")) then
+R.call(v54,v136)
+R.call(v54,v136)
+R.call(v54,v136)
+do return R.call(v66,v136,v139) end
 end
-if R.bin("==",v125,"_") then
-R.call(v52,v122)
+if R.bin("==",v139,"_") then
+R.call(v54,v136)
 do return R.list("pwild") end
 end
-if R.bin("==",v124,"num") then
-R.call(v52,v122)
-do return R.list("plit",R.list("num",v125)) end
+if R.bin("==",v138,"num") then
+R.call(v54,v136)
+do return R.list("plit",R.list("num",v139)) end
 end
-if R.bin("==",v124,"str") then
-R.call(v52,v122)
-do return R.list("plit",R.list("str",v125)) end
+if R.bin("==",v138,"str") then
+R.call(v54,v136)
+do return R.list("plit",R.list("str",v139)) end
 end
-if R.bin("==",v124,"atom") then
-R.call(v52,v122)
-local v126 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v125,R.num("2"),R.call(P["len"],v125))
-do return R.list("plit",R.list("atom",v126)) end
+if R.bin("==",v138,"atom") then
+R.call(v54,v136)
+local v140 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v139,R.num("2"),R.call(P["len"],v139))
+do return R.list("plit",R.list("atom",v140)) end
 end
-if (R.bin("==",v125,"true") or R.bin("==",v125,"false")) then
-R.call(v52,v122)
-do return R.list("plit",R.list("bool",v125)) end
+if (R.bin("==",v139,"true") or R.bin("==",v139,"false")) then
+R.call(v54,v136)
+do return R.list("plit",R.list("bool",v139)) end
 end
-if R.bin("==",v125,"None") then
-R.call(v52,v122)
+if R.bin("==",v139,"None") then
+R.call(v54,v136)
 do return R.list("plit",R.list("none")) end
 end
-if R.bin("==",v125,"[") then
-R.call(v52,v122)
-local v127 = R.list()
-local v128 = R.list()
-if (not R.call(v53,v122,"]")) then
+if R.bin("==",v139,"[") then
+R.call(v54,v136)
+local v141 = R.list()
+local v142 = R.list()
+if (not R.call(v55,v136,"]")) then
 while true do
-R.call(P["push_back"],v127,R.call(v63,v122))
-if R.call(v53,v122,"|") then
-v128 = R.assign(v128,R.list(R.call(v63,v122)))
-R.call(v54,v122,"]")
+R.call(P["push_back"],v141,R.call(v67,v136))
+if R.call(v55,v136,"|") then
+v142 = R.assign(v142,R.list(R.call(v67,v136)))
+R.call(v56,v136,"]")
 break
 end
-if (not R.call(v53,v122,",")) then
-R.call(v54,v122,"]")
+if (not R.call(v55,v136,",")) then
+R.call(v56,v136,"]")
 break
 end
 end
 end
-do return R.list("plist",v127,v128) end
+do return R.list("plist",v141,v142) end
 end
-if R.bin("==",v125,"(") then
-R.call(v52,v122)
-local v129 = R.list()
-if (not R.call(v53,v122,")")) then
+if R.bin("==",v139,"(") then
+R.call(v54,v136)
+local v143 = R.list()
+if (not R.call(v55,v136,")")) then
 while true do
-R.call(P["push_back"],v129,R.call(v63,v122))
-if (not R.call(v53,v122,",")) then
-R.call(v54,v122,")")
+R.call(P["push_back"],v143,R.call(v67,v136))
+if (not R.call(v55,v136,",")) then
+R.call(v56,v136,")")
 break
 end
 end
 end
-do return R.list("ptuple",v129) end
+do return R.list("ptuple",v143) end
 end
-if R.bin("==",v124,"name") then
-R.call(v52,v122)
-if R.bin("==",R.call(v48,v122),"(") then
-R.call(v52,v122)
-local v130 = R.list()
-if (not R.call(v53,v122,")")) then
+if R.bin("==",v138,"name") then
+R.call(v54,v136)
+if R.bin("==",R.call(v50,v136),"(") then
+R.call(v54,v136)
+local v144 = R.list()
+if (not R.call(v55,v136,")")) then
 while true do
-R.call(P["push_back"],v130,R.call(v63,v122))
-if (not R.call(v53,v122,",")) then
-R.call(v54,v122,")")
+R.call(P["push_back"],v144,R.call(v67,v136))
+if (not R.call(v55,v136,",")) then
+R.call(v56,v136,")")
 break
 end
 end
 end
-do return R.list("ptag",v125,v130) end
+do return R.list("ptag",v139,v144) end
 end
-do return R.list("pvar",v125) end
+do return R.list("pvar",v139) end
 end
-R.call(v46,R.bin("+","bad pattern token ",v125))
+R.call(v48,R.bin("+","bad pattern token ",v139))
 do return R.list("pwild") end
 
 end
 return R.None
 end end
 error("no matching clause for parse_pattern") end)
-v45["parse_pattern"] = v63
-v64 = R.fn("parse_params",function(...) local A,K=R.args(...)
+v47["parse_pattern"] = v67
+v68 = R.fn("parse_params",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v131 = R.patternArg(A,K,0,"ps")
+local v145 = R.patternArg(A,K,0,"ps")
 
 do
-R.call(v54,v131,"(")
-local v132 = R.list()
-local v133 = R.list()
-if (not R.call(v53,v131,")")) then
+R.call(v56,v145,"(")
+local v146 = R.list()
+local v147 = R.list()
+if (not R.call(v55,v145,")")) then
 while true do
-R.call(P["push_back"],v132,R.call(v63,v131))
-if R.call(v53,v131,":") then
-while (((R.bin("!=",R.call(v48,v131),",") and R.bin("!=",R.call(v48,v131),")")) and R.bin("!=",R.call(v48,v131),"")) and R.bin("!=",R.call(v48,v131),"\\\\")) do
-R.call(v52,v131)
+R.call(P["push_back"],v146,R.call(v67,v145))
+if R.call(v55,v145,":") then
+while (((R.bin("!=",R.call(v50,v145),",") and R.bin("!=",R.call(v50,v145),")")) and R.bin("!=",R.call(v50,v145),"")) and R.bin("!=",R.call(v50,v145),"\\\\")) do
+R.call(v54,v145)
 end
 end
-if R.call(v53,v131,"\\\\") then
-R.call(P["push_back"],v133,R.list(R.call(v68,v131)))
+if R.call(v55,v145,"\\\\") then
+R.call(P["push_back"],v147,R.list(R.call(v72,v145)))
 else
-R.call(P["push_back"],v133,R.list())
+R.call(P["push_back"],v147,R.list())
 end
-if (not R.call(v53,v131,",")) then
-R.call(v54,v131,")")
+if (not R.call(v55,v145,",")) then
+R.call(v56,v145,")")
 break
 end
 end
 end
-do return R.list(v132,v133) end
+do return R.list(v146,v147) end
 
 end
 return R.None
 end end
 error("no matching clause for parse_params") end)
-v45["parse_params"] = v64
-v65 = R.fn("parse_function",function(...) local A,K=R.args(...)
+v47["parse_params"] = v68
+v69 = R.fn("parse_function",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v134 = R.patternArg(A,K,0,"ps")
+local v148 = R.patternArg(A,K,0,"ps")
 
 do
-R.call(v52,v134)
-local v135 = R.call(v48,v134)
-R.call(v52,v134)
-local v136 = R.list()
+R.call(v54,v148)
+local v149 = R.call(v50,v148)
+R.call(v54,v148)
+local v150 = R.list()
 while true do
-if R.bin("==",R.call(v48,v134),"(") then
-local v137 = R.call(v64,v134)
-local v138 = R.get(v137,R.num("0"))
-local v139 = R.get(v137,R.num("1"))
-local v140 = R.list()
-if R.call(v53,v134,"when") then
-v140 = R.assign(v140,R.list(R.call(v68,v134)))
+if R.bin("==",R.call(v50,v148),"(") then
+local v151 = R.call(v68,v148)
+local v152 = R.get(v151,R.num("0"))
+local v153 = R.get(v151,R.num("1"))
+local v154 = R.list()
+if R.call(v55,v148,"when") then
+v154 = R.assign(v154,R.list(R.call(v72,v148)))
 end
-if R.call(v53,v134,":") then
-while (R.bin("!=",R.call(v48,v134),"=") and R.bin("!=",R.call(v48,v134),"")) do
-R.call(v52,v134)
+if R.call(v55,v148,":") then
+while (R.bin("!=",R.call(v50,v148),"=") and R.bin("!=",R.call(v50,v148),"")) do
+R.call(v54,v148)
 end
 end
-R.call(v54,v134,"=")
-local v141 = R.call(v58,v134)
-R.call(P["push_back"],v136,R.list(v138,v139,v140,v141))
+R.call(v56,v148,"=")
+local v155 = R.call(v61,v148)
+R.call(P["push_back"],v150,R.list(v152,v153,v154,v155))
 else
-R.call(v46,"expected function parameters")
+R.call(v48,"expected function parameters")
 break
 end
-if (R.bin("==",R.call(v48,v134),"fun") and R.bin("==",R.call(v50,v134),v135)) then
-R.call(v52,v134)
-R.call(v52,v134)
+if (R.bin("==",R.call(v50,v148),"fun") and R.bin("==",R.call(v52,v148),v149)) then
+R.call(v54,v148)
+R.call(v54,v148)
 else
 break
 end
 end
-do return R.list("fun",v135,v136) end
+do return R.list("fun",v149,v150) end
 
 end
 return R.None
 end end
 error("no matching clause for parse_function") end)
-v45["parse_function"] = v65
-v66 = R.fn("parse_use",function(...) local A,K=R.args(...)
+v47["parse_function"] = v69
+v70 = R.fn("parse_use",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v142 = R.patternArg(A,K,0,"ps")
+local v156 = R.patternArg(A,K,0,"ps")
 
 do
-R.call(v52,v142)
-local v143 = R.call(v48,v142)
-R.call(v52,v142)
-local v144 = "module"
-local v145 = R.list()
-if R.bin("==",R.call(v48,v142),"...") then
-R.call(v52,v142)
-v144 = R.assign(v144,"all")
-elseif R.call(v53,v142,".") then
-if R.bin("==",R.call(v48,v142),"...") then
-R.call(v52,v142)
-v144 = R.assign(v144,"all")
-elseif R.call(v53,v142,"{") then
-v144 = R.assign(v144,"group")
-if (not R.call(v53,v142,"}")) then
+R.call(v54,v156)
+local v157 = R.call(v50,v156)
+R.call(v54,v156)
+local v158 = "module"
+local v159 = R.list()
+if R.bin("==",R.call(v50,v156),"...") then
+R.call(v54,v156)
+v158 = R.assign(v158,"all")
+elseif R.call(v55,v156,".") then
+if R.bin("==",R.call(v50,v156),"...") then
+R.call(v54,v156)
+v158 = R.assign(v158,"all")
+elseif R.call(v55,v156,"{") then
+v158 = R.assign(v158,"group")
+if (not R.call(v55,v156,"}")) then
 while true do
-R.call(P["push_back"],v145,R.call(v48,v142))
-R.call(v52,v142)
-if (not R.call(v53,v142,",")) then
-R.call(v54,v142,"}")
+R.call(P["push_back"],v159,R.call(v50,v156))
+R.call(v54,v156)
+if (not R.call(v55,v156,",")) then
+R.call(v56,v156,"}")
 break
 end
 end
 end
 else
-v144 = R.assign(v144,"member")
-R.call(P["push_back"],v145,R.call(v48,v142))
-R.call(v52,v142)
+v158 = R.assign(v158,"member")
+R.call(P["push_back"],v159,R.call(v50,v156))
+R.call(v54,v156)
 end
 end
-R.call(v55,v142,"nl")
-do return R.list("use",v143,v144,v145) end
+R.call(v58,v156)
+do return R.list("use",v157,v158,v159) end
 
 end
 return R.None
 end end
 error("no matching clause for parse_use") end)
-v45["parse_use"] = v66
-v67 = R.fn("parse_statement",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps"},false,false) then
-local v146 = R.patternArg(A,K,0,"ps")
-
-do
-local v147 = R.call(v47,v146)
-local v148 = R.get(v147,R.num("1"))
-if R.bin("==",v148,"use") then
-do return R.call(v66,v146) end
-end
-if R.bin("==",v148,"fun") then
-do return R.call(v65,v146) end
-end
-if R.bin("==",v148,"if") then
-do return R.call(v59,v146) end
-end
-if R.bin("==",v148,"while") then
-do return R.call(v60,v146) end
-end
-if R.bin("==",v148,"for") then
-do return R.call(v61,v146) end
-end
-if R.bin("==",v148,"return") then
-R.call(v52,v146)
-if R.bin("==",R.call(v49,v146),"nl") then
-R.call(v55,v146,"nl")
-do return R.list("return",R.list("none")) end
-end
-local v149 = R.call(v68,v146)
-R.call(v55,v146,"nl")
-do return R.list("return",v149) end
-end
-if R.bin("==",v148,"break") then
-R.call(v52,v146)
-R.call(v55,v146,"nl")
-do return R.list("break") end
-end
-if (R.bin("==",R.get(v147,R.num("0")),"name") and R.bin("==",R.call(v50,v146),":=")) then
-R.call(v52,v146)
-R.call(v52,v146)
-local v150 = R.call(v68,v146)
-R.call(v55,v146,"nl")
-do return R.list("decl",v148,v150) end
-end
-local v151 = R.call(v68,v146)
-if R.bin("==",R.call(v48,v146),"=") then
-R.call(v52,v146)
-local v152 = R.call(v68,v146)
-R.call(v55,v146,"nl")
-do return R.list("assign",v151,v152) end
-end
-R.call(v55,v146,"nl")
-do return R.list("expr",v151) end
-
-end
-return R.None
-end end
-error("no matching clause for parse_statement") end)
-v45["parse_statement"] = v67
-v68 = R.fn("parse_expr",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps"},false,false) then
-local v153 = R.patternArg(A,K,0,"ps")
-
-do
-do return R.call(v69,v153,R.num("1")) end
-
-end
-return R.None
-end end
-error("no matching clause for parse_expr") end)
-v45["parse_expr"] = v68
-v69 = R.fn("parse_binary",function(...) local A,K=R.args(...)
-do local G={}
-if R.patternArgs(A,K,{"ps","minp"},false,false) then
-local v154 = R.patternArg(A,K,0,"ps")
-local v155 = R.patternArg(A,K,1,"minp")
-
-do
-local v156 = R.call(v70,v154)
-while true do
-local v157 = R.call(v48,v154)
-local v158 = R.call(v56,v157)
-if (R.bin("==",v158,R.num("0")) or R.bin("<",v158,v155)) then
-break
-end
-R.call(v52,v154)
-local v159 = R.call(v69,v154,R.bin("+",v158,R.num("1")))
-v156 = R.assign(v156,R.list("binary",v157,v156,v159))
-end
-do return v156 end
-
-end
-return R.None
-end end
-error("no matching clause for parse_binary") end)
-v45["parse_binary"] = v69
-v70 = R.fn("parse_unary",function(...) local A,K=R.args(...)
+v47["parse_use"] = v70
+v71 = R.fn("parse_statement",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
 local v160 = R.patternArg(A,K,0,"ps")
 
 do
-local v161 = R.call(v48,v160)
-if ((R.bin("==",v161,"-") or R.bin("==",v161,"not")) or R.bin("==",v161,"!")) then
-R.call(v52,v160)
-do return R.list("unary",v161,R.call(v70,v160)) end
+local v161 = R.call(v49,v160)
+local v162 = R.get(v161,R.num("1"))
+if R.bin("==",v162,"use") then
+do return R.call(v70,v160) end
 end
-do return R.call(v71,v160) end
+if R.bin("==",v162,"fun") then
+do return R.call(v69,v160) end
+end
+if R.bin("==",v162,"if") then
+do return R.call(v62,v160) end
+end
+if R.bin("==",v162,"while") then
+do return R.call(v63,v160) end
+end
+if (R.bin("==",v162,"for") or R.bin("==",v162,"efor")) then
+do return R.call(v65,v160,v162) end
+end
+if R.bin("==",v162,"return") then
+R.call(v54,v160)
+if R.bin("==",R.call(v51,v160),"nl") then
+R.call(v57,v160,"nl")
+do return R.list("return",R.list("none")) end
+end
+local v163 = R.call(v72,v160)
+R.call(v58,v160)
+do return R.list("return",v163) end
+end
+if R.bin("==",v162,"break") then
+R.call(v54,v160)
+if R.bin("==",R.call(v51,v160),"nl") then
+R.call(v57,v160,"nl")
+do return R.list("break") end
+end
+local v164 = R.call(v72,v160)
+R.call(v58,v160)
+do return R.list("break_value",v164) end
+end
+if (R.bin("==",R.get(v161,R.num("0")),"name") and R.bin("==",R.call(v52,v160),":=")) then
+R.call(v54,v160)
+R.call(v54,v160)
+local v165 = R.call(v72,v160)
+R.call(v58,v160)
+do return R.list("decl",v162,v165) end
+end
+local v166 = R.call(v72,v160)
+if R.bin("==",R.call(v50,v160),"=") then
+R.call(v54,v160)
+local v167 = R.call(v72,v160)
+R.call(v58,v160)
+do return R.list("assign",v166,v167) end
+end
+R.call(v58,v160)
+do return R.list("expr",v166) end
+
+end
+return R.None
+end end
+error("no matching clause for parse_statement") end)
+v47["parse_statement"] = v71
+v72 = R.fn("parse_expr",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v168 = R.patternArg(A,K,0,"ps")
+
+do
+do return R.call(v73,v168,R.num("1")) end
+
+end
+return R.None
+end end
+error("no matching clause for parse_expr") end)
+v47["parse_expr"] = v72
+v73 = R.fn("parse_binary",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps","minp"},false,false) then
+local v169 = R.patternArg(A,K,0,"ps")
+local v170 = R.patternArg(A,K,1,"minp")
+
+do
+local v171 = R.call(v74,v169)
+while true do
+local v172 = R.call(v50,v169)
+local v173 = R.call(v59,v172)
+if (R.bin("==",v173,R.num("0")) or R.bin("<",v173,v170)) then
+break
+end
+R.call(v54,v169)
+local v174 = R.call(v73,v169,R.bin("+",v173,R.num("1")))
+v171 = R.assign(v171,R.list("binary",v172,v171,v174))
+end
+do return v171 end
+
+end
+return R.None
+end end
+error("no matching clause for parse_binary") end)
+v47["parse_binary"] = v73
+v74 = R.fn("parse_unary",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v175 = R.patternArg(A,K,0,"ps")
+
+do
+local v176 = R.call(v50,v175)
+if ((R.bin("==",v176,"-") or R.bin("==",v176,"not")) or R.bin("==",v176,"!")) then
+R.call(v54,v175)
+do return R.list("unary",v176,R.call(v74,v175)) end
+end
+do return R.call(v75,v175) end
 
 end
 return R.None
 end end
 error("no matching clause for parse_unary") end)
-v45["parse_unary"] = v70
-v71 = R.fn("parse_postfix",function(...) local A,K=R.args(...)
+v47["parse_unary"] = v74
+v75 = R.fn("parse_postfix",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v162 = R.patternArg(A,K,0,"ps")
+local v177 = R.patternArg(A,K,0,"ps")
 
 do
-local v163 = R.call(v73,v162)
+local v178 = R.call(v82,v177)
 while true do
-if R.bin("==",R.call(v48,v162),"(") then
-R.call(v52,v162)
-local v164 = R.list()
-if (not R.call(v53,v162,")")) then
+if R.bin("==",R.call(v50,v177),"(") then
+R.call(v54,v177)
+local v179 = R.list()
+if (not R.call(v55,v177,")")) then
 while true do
-R.call(P["push_back"],v164,R.call(v68,v162))
-if (not R.call(v53,v162,",")) then
-R.call(v54,v162,")")
+R.call(P["push_back"],v179,R.call(v72,v177))
+if (not R.call(v55,v177,",")) then
+R.call(v56,v177,")")
 break
 end
 end
 end
-v163 = R.assign(v163,R.list("call",v163,v164))
-elseif R.bin("==",R.call(v48,v162),".") then
-R.call(v52,v162)
-local v165 = R.call(v48,v162)
-R.call(v52,v162)
-v163 = R.assign(v163,R.list("field",v163,v165))
-elseif R.bin("==",R.call(v48,v162),"[") then
-R.call(v52,v162)
-local v166 = R.call(v68,v162)
-R.call(v54,v162,"]")
-v163 = R.assign(v163,R.list("index",v163,v166))
+v178 = R.assign(v178,R.list("call",v178,v179))
+elseif R.bin("==",R.call(v50,v177),".") then
+R.call(v54,v177)
+local v180 = R.call(v50,v177)
+R.call(v54,v177)
+v178 = R.assign(v178,R.list("field",v178,v180))
+elseif R.bin("==",R.call(v50,v177),"[") then
+R.call(v54,v177)
+local v181 = R.call(v72,v177)
+R.call(v56,v177,"]")
+v178 = R.assign(v178,R.list("index",v178,v181))
 else
 break
 end
 end
-do return v163 end
+do return v178 end
 
 end
 return R.None
 end end
 error("no matching clause for parse_postfix") end)
-v45["parse_postfix"] = v71
-v72 = R.fn("parse_map_entries",function(...) local A,K=R.args(...)
+v47["parse_postfix"] = v75
+v76 = R.fn("parse_map_entries",function(...) local A,K=R.args(...)
 do local G={}
-if R.patternArgs(A,K,{"ps","keys","vals"},false,false) then
-local v167 = R.patternArg(A,K,0,"ps")
-local v168 = R.patternArg(A,K,1,"keys")
-local v169 = R.patternArg(A,K,2,"vals")
+if R.patternArgs(A,K,{"ps","map_keys","vals"},false,false) then
+local v182 = R.patternArg(A,K,0,"ps")
+local v183 = R.patternArg(A,K,1,"map_keys")
+local v184 = R.patternArg(A,K,2,"vals")
 
 do
-while (not R.call(v53,v167,"}")) do
-local v170 = R.call(v47,v167)
-local v171 = R.get(v170,R.num("0"))
-local v172 = R.get(v170,R.num("1"))
-if R.bin("==",v171,"atom") then
-R.call(v52,v167)
-local v173 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v172,R.num("2"),R.call(P["len"],v172))
-R.call(P["push_back"],v168,R.list("atom",v173))
-if R.call(v53,v167,":") then
-R.call(P["push_back"],v169,R.call(v68,v167))
+while (not R.call(v55,v182,"}")) do
+local v185 = R.call(v49,v182)
+local v186 = R.get(v185,R.num("0"))
+local v187 = R.get(v185,R.num("1"))
+if R.bin("==",v186,"atom") then
+R.call(v54,v182)
+local v188 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v187,R.num("2"),R.call(P["len"],v187))
+R.call(P["push_back"],v183,R.list("atom",v188))
+if R.call(v55,v182,":") then
+R.call(P["push_back"],v184,R.call(v72,v182))
 else
-R.call(P["push_back"],v169,R.list("var",v173))
+R.call(P["push_back"],v184,R.list("var",v188))
 end
-elseif R.bin("==",v171,"str") then
-R.call(v52,v167)
-R.call(P["push_back"],v168,R.list("str",v172))
-R.call(v54,v167,":")
-R.call(P["push_back"],v169,R.call(v68,v167))
-elseif R.bin("==",v172,"[") then
-R.call(v52,v167)
-local v174 = R.call(v68,v167)
-R.call(v54,v167,"]")
-R.call(v54,v167,":")
-R.call(P["push_back"],v168,v174)
-R.call(P["push_back"],v169,R.call(v68,v167))
-elseif R.bin("==",v171,"name") then
-R.call(v52,v167)
-R.call(P["push_back"],v168,R.list("atom",v172))
-R.call(v54,v167,":")
-R.call(P["push_back"],v169,R.call(v68,v167))
+elseif R.bin("==",v186,"str") then
+R.call(v54,v182)
+R.call(P["push_back"],v183,R.list("str",v187))
+R.call(v56,v182,":")
+R.call(P["push_back"],v184,R.call(v72,v182))
+elseif R.bin("==",v187,"[") then
+R.call(v54,v182)
+local v189 = R.call(v72,v182)
+R.call(v56,v182,"]")
+R.call(v56,v182,":")
+R.call(P["push_back"],v183,v189)
+R.call(P["push_back"],v184,R.call(v72,v182))
+elseif R.bin("==",v186,"name") then
+R.call(v54,v182)
+R.call(P["push_back"],v183,R.list("atom",v187))
+R.call(v56,v182,":")
+R.call(P["push_back"],v184,R.call(v72,v182))
 else
-R.call(v46,R.bin("+","bad map key ",v172))
+R.call(v48,R.bin("+","bad map key ",v187))
 break
 end
-if (not R.call(v53,v167,",")) then
-R.call(v54,v167,"}")
+if (not R.call(v55,v182,",")) then
+R.call(v56,v182,"}")
 break
 end
 end
@@ -3003,142 +3089,379 @@ end
 return R.None
 end end
 error("no matching clause for parse_map_entries") end)
-v45["parse_map_entries"] = v72
-v73 = R.fn("parse_primary",function(...) local A,K=R.args(...)
+v47["parse_map_entries"] = v76
+v77 = R.fn("parse_branch_body",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"ps"},false,false) then
-local v175 = R.patternArg(A,K,0,"ps")
+local v190 = R.patternArg(A,K,0,"ps")
 
 do
-local v176 = R.call(v47,v175)
-local v177 = R.get(v176,R.num("0"))
-local v178 = R.get(v176,R.num("1"))
-if R.bin("==",v178,"{") then
-R.call(v52,v175)
-local v179 = R.list()
-local v180 = R.list()
-R.call(v72,v175,v179,v180)
-do return R.list("maplit","",v179,v180) end
+if R.bin("==",R.call(v51,v190),"nl") then
+do return R.list(R.call(v61,v190),true) end
 end
-if ((R.bin("==",v177,"name") and R.bin("==",R.call(v50,v175),"%")) and R.bin("==",R.get(R.call(v51,v175,R.num("2")),R.num("1")),"{")) then
-R.call(v52,v175)
-R.call(v52,v175)
-R.call(v52,v175)
-local v181 = R.list()
-local v182 = R.list()
-R.call(v72,v175,v181,v182)
-do return R.list("maplit",v178,v181,v182) end
+local v191 = R.call(v72,v190)
+do return R.list(R.list(R.list("expr",v191)),false) end
+
 end
-if R.bin("==",v178,"(") then
-R.call(v52,v175)
-local v183 = R.call(v68,v175)
-R.call(v54,v175,")")
-do return v183 end
+return R.None
+end end
+error("no matching clause for parse_branch_body") end)
+v47["parse_branch_body"] = v77
+v78 = R.fn("parse_if_expr",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v192 = R.patternArg(A,K,0,"ps")
+
+do
+R.call(v54,v192)
+local v193 = R.list()
+local v194 = R.call(v72,v192)
+R.call(v56,v192,":")
+local v195 = R.call(v77,v192)
+R.call(P["push_back"],v193,R.list(v194,R.get(v195,R.num("0"))))
+local v196 = R.get(v195,R.num("1"))
+while R.bin("==",R.call(v50,v192),"elif") do
+R.call(v54,v192)
+local v197 = R.call(v72,v192)
+R.call(v56,v192,":")
+local v198 = R.call(v77,v192)
+R.call(P["push_back"],v193,R.list(v197,R.get(v198,R.num("0"))))
+v196 = R.assign(v196,R.get(v198,R.num("1")))
 end
-if R.bin("==",v178,"[") then
-R.call(v52,v175)
-local v184 = R.list()
-if (not R.call(v53,v175,"]")) then
+local v199 = R.list()
+if R.bin("==",R.call(v50,v192),"else") then
+R.call(v54,v192)
+R.call(v56,v192,":")
+local v200 = R.call(v77,v192)
+v199 = R.assign(v199,R.get(v200,R.num("0")))
+v196 = R.assign(v196,R.get(v200,R.num("1")))
+end
+if v196 then
+R.set(v192,R.num("2"),true)
+end
+do return R.list("ifexpr",v193,v199) end
+
+end
+return R.None
+end end
+error("no matching clause for parse_if_expr") end)
+v47["parse_if_expr"] = v78
+v79 = R.fn("parse_match_expr",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v201 = R.patternArg(A,K,0,"ps")
+
+do
+R.call(v54,v201)
+local v202 = R.list(R.call(v72,v201))
+while R.call(v55,v201,",") do
+R.call(P["push_back"],v202,R.call(v72,v201))
+end
+R.call(v56,v201,":")
+R.call(v57,v201,"nl")
+R.call(v57,v201,"indent")
+local v203 = R.list()
+while (R.bin("!=",R.call(v51,v201),"dedent") and R.bin("!=",R.call(v51,v201),"eof")) do
+if R.bin("==",R.call(v51,v201),"nl") then
+R.call(v54,v201)
+else
+local v204 = R.call(v64,v201)
+local v205 = R.list()
+if R.call(v55,v201,"when") then
+v205 = R.assign(v205,R.list(R.call(v72,v201)))
+end
+R.call(v56,v201,"=>")
+local v206 = R.list()
+if R.bin("==",R.call(v51,v201),"nl") then
+v206 = R.assign(v206,R.call(v61,v201))
+elseif (R.bin("==",R.call(v50,v201),"_") and R.bin("==",R.call(v52,v201),"")) then
+R.call(v54,v201)
+R.call(v57,v201,"nl")
+else
+local v207 = R.call(v72,v201)
+v206 = R.assign(v206,R.list(R.list("expr",v207)))
+R.call(v58,v201)
+end
+R.call(P["push_back"],v203,R.list(v204,v205,v206))
+end
+end
+R.call(v57,v201,"dedent")
+R.set(v201,R.num("2"),true)
+do return R.list("matchexpr",v202,v203) end
+
+end
+return R.None
+end end
+error("no matching clause for parse_match_expr") end)
+v47["parse_match_expr"] = v79
+v80 = R.fn("parse_loop_expr",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps","kind"},false,false) then
+local v208 = R.patternArg(A,K,0,"ps")
+local v209 = R.patternArg(A,K,1,"kind")
+
+do
+R.call(v54,v208)
+if R.bin("==",v209,"while") then
+local v210 = R.call(v72,v208)
+R.call(v56,v208,":")
+local v211 = R.call(v61,v208)
+R.set(v208,R.num("2"),true)
+do return R.list("loopexpr","while",v210,R.list(),R.list(),v211) end
+end
+if (R.bin("==",v209,"for") or R.bin("==",v209,"efor")) then
+local v212 = R.call(v64,v208)
+R.call(v56,v208,"in")
+local v213 = R.call(v72,v208)
+R.call(v56,v208,":")
+local v214 = R.call(v61,v208)
+R.set(v208,R.num("2"),true)
+do return R.list("loopexpr",v209,R.list("none"),v212,v213,v214) end
+end
+R.call(v56,v208,":")
+local v215 = R.call(v61,v208)
+R.set(v208,R.num("2"),true)
+do return R.list("loopexpr","loop",R.list("none"),R.list(),R.list(),v215) end
+
+end
+return R.None
+end end
+error("no matching clause for parse_loop_expr") end)
+v47["parse_loop_expr"] = v80
+v81 = R.fn("parse_closure_body",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v216 = R.patternArg(A,K,0,"ps")
+
+do
+local v217 = R.list()
+if R.call(v55,v216,"}") then
+do return v217 end
+end
 while true do
-R.call(P["push_back"],v184,R.call(v68,v175))
-if (not R.call(v53,v175,",")) then
-R.call(v54,v175,"]")
+local v218 = R.call(v49,v216)
+local v219 = R.get(v218,R.num("1"))
+if R.bin("==",v219,"return") then
+R.call(v54,v216)
+if (R.bin("==",R.call(v50,v216),"}") or R.bin("==",R.call(v50,v216),";")) then
+R.call(P["push_back"],v217,R.list("return",R.list("none")))
+else
+R.call(P["push_back"],v217,R.list("return",R.call(v72,v216)))
+end
+elseif R.bin("==",v219,"break") then
+R.call(v54,v216)
+if (R.bin("==",R.call(v50,v216),"}") or R.bin("==",R.call(v50,v216),";")) then
+R.call(P["push_back"],v217,R.list("break"))
+else
+R.call(P["push_back"],v217,R.list("break_value",R.call(v72,v216)))
+end
+elseif (R.bin("==",R.get(v218,R.num("0")),"name") and R.bin("==",R.call(v52,v216),":=")) then
+R.call(v54,v216)
+R.call(v54,v216)
+R.call(P["push_back"],v217,R.list("decl",v219,R.call(v72,v216)))
+else
+local v220 = R.call(v72,v216)
+if R.bin("==",R.call(v50,v216),"=") then
+R.call(v54,v216)
+R.call(P["push_back"],v217,R.list("assign",v220,R.call(v72,v216)))
+else
+R.call(P["push_back"],v217,R.list("expr",v220))
+end
+end
+if R.call(v55,v216,"}") then
+break
+end
+R.call(v56,v216,";")
+if R.call(v55,v216,"}") then
+break
+end
+end
+do return v217 end
+
+end
+return R.None
+end end
+error("no matching clause for parse_closure_body") end)
+v47["parse_closure_body"] = v81
+v82 = R.fn("parse_primary",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ps"},false,false) then
+local v221 = R.patternArg(A,K,0,"ps")
+
+do
+local v222 = R.call(v49,v221)
+local v223 = R.get(v222,R.num("0"))
+local v224 = R.get(v222,R.num("1"))
+if R.bin("==",v224,"if") then
+do return R.call(v78,v221) end
+end
+if R.bin("==",v224,"match") then
+do return R.call(v79,v221) end
+end
+if (((R.bin("==",v224,"loop") or R.bin("==",v224,"while")) or R.bin("==",v224,"for")) or R.bin("==",v224,"efor")) then
+do return R.call(v80,v221,v224) end
+end
+if R.bin("==",v224,"{") then
+R.call(v54,v221)
+local v225 = R.list()
+local v226 = R.list()
+R.call(v76,v221,v225,v226)
+do return R.list("maplit","",v225,v226) end
+end
+if ((R.bin("==",v223,"name") and R.bin("==",R.call(v52,v221),"%")) and R.bin("==",R.get(R.call(v53,v221,R.num("2")),R.num("1")),"{")) then
+R.call(v54,v221)
+R.call(v54,v221)
+R.call(v54,v221)
+local v227 = R.list()
+local v228 = R.list()
+R.call(v76,v221,v227,v228)
+do return R.list("maplit",v224,v227,v228) end
+end
+if R.bin("==",v224,"(") then
+R.call(v54,v221)
+if R.call(v55,v221,")") then
+do return R.list("tuple",R.list()) end
+end
+local v229 = R.call(v72,v221)
+if R.call(v55,v221,")") then
+do return v229 end
+end
+R.call(v56,v221,",")
+local v230 = R.list(v229)
+if (not R.call(v55,v221,")")) then
+while true do
+R.call(P["push_back"],v230,R.call(v72,v221))
+if (not R.call(v55,v221,",")) then
+R.call(v56,v221,")")
 break
 end
 end
 end
-do return R.list("list",v184) end
+do return R.list("tuple",v230) end
 end
-if R.bin("==",v178,"|") then
-R.call(v52,v175)
-local v185 = R.list()
-if (not R.call(v53,v175,"|")) then
+if R.bin("==",v224,"[") then
+R.call(v54,v221)
+local v231 = R.list()
+if (not R.call(v55,v221,"]")) then
 while true do
-R.call(P["push_back"],v185,R.call(v48,v175))
-R.call(v52,v175)
-if (not R.call(v53,v175,",")) then
-R.call(v54,v175,"|")
+R.call(P["push_back"],v231,R.call(v72,v221))
+if (not R.call(v55,v221,",")) then
+R.call(v56,v221,"]")
 break
 end
 end
 end
-R.call(v54,v175,"{")
-local v186 = R.call(v68,v175)
-R.call(v54,v175,"}")
-do return R.list("closure",v185,v186) end
+do return R.list("list",v231) end
 end
-R.call(v52,v175)
-if R.bin("==",v177,"num") then
-do return R.list("num",v178) end
+if (R.bin("==",v224,"|") or R.bin("==",v224,"||")) then
+R.call(v54,v221)
+local v232 = R.list()
+if (R.bin("==",v224,"|") and (not R.call(v55,v221,"|"))) then
+while true do
+R.call(P["push_back"],v232,R.call(v67,v221))
+if R.call(v55,v221,":") then
+while ((R.bin("!=",R.call(v50,v221),",") and R.bin("!=",R.call(v50,v221),"|")) and R.bin("!=",R.call(v50,v221),"")) do
+R.call(v54,v221)
 end
-if R.bin("==",v177,"str") then
-do return R.list("str",v178) end
 end
-if (R.bin("==",v178,"true") or R.bin("==",v178,"false")) then
-do return R.list("bool",v178) end
+if (not R.call(v55,v221,",")) then
+R.call(v56,v221,"|")
+break
 end
-if R.bin("==",v178,"None") then
+end
+end
+R.call(v56,v221,"{")
+local v233 = R.call(v81,v221)
+do return R.list("closure",v232,v233) end
+end
+R.call(v54,v221)
+if R.bin("==",v223,"num") then
+do return R.list("num",v224) end
+end
+if R.bin("==",v223,"str") then
+do return R.list("str",v224) end
+end
+if (R.bin("==",v224,"true") or R.bin("==",v224,"false")) then
+do return R.list("bool",v224) end
+end
+if R.bin("==",v224,"None") then
 do return R.list("none") end
 end
-if R.bin("==",v177,"atom") then
-local v187 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v178,R.num("2"),R.call(P["len"],v178))
-do return R.list("atom",v187) end
+if R.bin("==",v223,"atom") then
+local v234 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v224,R.num("2"),R.call(P["len"],v224))
+do return R.list("atom",v234) end
 end
-if R.bin("==",v177,"name") then
-do return R.list("var",v178) end
+if R.bin("==",v223,"name") then
+do return R.list("var",v224) end
 end
-R.call(v46,R.bin("+","unexpected token ",v178))
+R.call(v48,R.bin("+","unexpected token ",v224))
 do return R.list("none") end
 
 end
 return R.None
 end end
 error("no matching clause for parse_primary") end)
-v45["parse_primary"] = v73
-local v188 = {__module=true}
-local v189
-local v190
-local v191
-local v192
-local v193
-local v194
-local v195
-local v196
-local v197
-local v198
-local v199
-local v200
-local v201
-local v202
-local v203
-local v204
-local v205
-local v206
-local v207
-v189 = R.fn("builtin_list",function(...) local A,K=R.args(...)
+v47["parse_primary"] = v82
+local v235 = {__module=true}
+local v236
+local v237
+local v238
+local v239
+local v240
+local v241
+local v242
+local v243
+local v244
+local v245
+local v246
+local v247
+local v248
+local v249
+local v250
+local v251
+local v252
+local v253
+local v254
+local v255
+local v256
+local v257
+local v258
+local v259
+local v260
+local v261
+local v262
+local v263
+local v264
+local v265
+local v266
+local v267
+local v268
+local v269
+local v270
+v236 = R.fn("builtin_list",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{},false,false) then
 
 do
-do return R.list("Lua","print","str","len","read_file","write_file","unwrap","push_back","push","join","remove","cli_args","exit","env","slice","is_some","contains","range","Some","Ok","Err","path_dirname") end
+do return R.list("Lua","print","str","Some","Ok","Err","filter","map","transform","size","len","empty","all","any","for_each","sum","reduce","fold","collect","enumerate","range","zip","keys","values","at","front","back","capacity","reserve","shrink_to_fit","insert","push_back","push_front","push","append","emplace_back","remove","pop_back","pop_front","pop","erase","clear","resize","extend","assign","slice","swap","reverse","sort","sorted","find_if","find","contains","count","split","join","lower","upper","trim","trim_start","trim_end","starts_with","ends_with","replace","utf8_len","utf8_chars","utf8_slice","is_some","is_none","is_ok","is_err","ok","err","unwrap","unwrap_err","expect","expect_err","unwrap_or","unwrap_or_else","map_err","and_then","or_else","or","ok_or","ok_or_else","is_some_and","is_ok_and","inspect","map_or","map_or_else","flatten","flat_map","filter_map","partition","group_by","unique","take","skip","take_while","skip_while","min_by","max_by","sort_by","index_of","sum_by","entries","has_key","get_or","merge","map_values","put","update","abs","min","max","clamp","floor","ceil","round","gcd","divmod","parse_int","parse_decimal","sqrt","pow","random","random_int","random_seed","cli_args","env","read_file","write_file","read_stdin","exit","path_join","path_dirname","path_basename","path_ext") end
 
 end
 return R.None
 end end
 error("no matching clause for builtin_list") end)
-v188["builtin_list"] = v189
-v190 = R.fn("in_list",function(...) local A,K=R.args(...)
+v235["builtin_list"] = v236
+v237 = R.fn("in_list",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"items","want"},false,false) then
-local v208 = R.patternArg(A,K,0,"items")
-local v209 = R.patternArg(A,K,1,"want")
+local v271 = R.patternArg(A,K,0,"items")
+local v272 = R.patternArg(A,K,1,"want")
 
 do
-for v210 in R.iter(v208) do
+for v273 in R.iter(v271) do
 if true then
-local v211 = v210
+local v274 = v273
 
-if R.bin("==",v211,v209) then
+if R.bin("==",v274,v272) then
 do return true end
 end
 end end
@@ -3148,55 +3471,326 @@ end
 return R.None
 end end
 error("no matching clause for in_list") end)
-v188["in_list"] = v190
-v191 = R.fn("is_builtin",function(...) local A,K=R.args(...)
+v235["in_list"] = v237
+v238 = R.fn("is_builtin",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"name"},false,false) then
-local v212 = R.patternArg(A,K,0,"name")
+local v275 = R.patternArg(A,K,0,"name")
 
 do
-do return R.call(v190,R.call(v189),v212) end
+do return R.call(v237,R.call(v236),v275) end
 
 end
 return R.None
 end end
 error("no matching clause for is_builtin") end)
-v188["is_builtin"] = v191
-v192 = R.fn("is_user_fn",function(...) local A,K=R.args(...)
+v235["is_builtin"] = v238
+v239 = R.fn("builtin_ref",function(...) local A,K=R.args(...)
 do local G={}
-if R.patternArgs(A,K,{"name","ctx"},false,false) then
-local v213 = R.patternArg(A,K,0,"name")
-local v214 = R.patternArg(A,K,1,"ctx")
+if R.patternArgs(A,K,{"name"},false,false) then
+local v276 = R.patternArg(A,K,0,"name")
 
 do
-do return R.call(v190,R.get(v214,R.num("0")),v213) end
+if (((((R.bin("==",v276,"Lua") or R.bin("==",v276,"print")) or R.bin("==",v276,"str")) or R.bin("==",v276,"Some")) or R.bin("==",v276,"Ok")) or R.bin("==",v276,"Err")) then
+do return R.bin("+",R.bin("+","R[",R.call(v248,v276)),"]") end
+end
+do return R.bin("+",R.bin("+","P[",R.call(v248,v276)),"]") end
+
+end
+return R.None
+end end
+error("no matching clause for builtin_ref") end)
+v235["builtin_ref"] = v239
+v240 = R.fn("is_user_fn",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"name","ctx"},false,false) then
+local v277 = R.patternArg(A,K,0,"name")
+local v278 = R.patternArg(A,K,1,"ctx")
+
+do
+do return R.call(v237,R.get(v278,R.num("0")),v277) end
 
 end
 return R.None
 end end
 error("no matching clause for is_user_fn") end)
-v188["is_user_fn"] = v192
-v193 = R.fn("alias_target",function(...) local A,K=R.args(...)
+v235["is_user_fn"] = v240
+v241 = R.fn("add_local_name",function(...) local A,K=R.args(...)
 do local G={}
-if R.patternArgs(A,K,{"name","ctx"},false,false) then
-local v215 = R.patternArg(A,K,0,"name")
-local v216 = R.patternArg(A,K,1,"ctx")
+if R.patternArgs(A,K,{"out","name"},false,false) then
+local v279 = R.patternArg(A,K,0,"out")
+local v280 = R.patternArg(A,K,1,"name")
 
 do
-for v217 in R.iter(R.get(v216,R.num("4"))) do
-if true then
-local v218 = v217
+if (not R.call(v237,v279,v280)) then
+R.call(P["push_back"],v279,v280)
+end
+do return R["None"] end
 
-if R.bin("==",R.get(v218,R.num("0")),v215) then
-do return R.get(v218,R.num("1")) end
+end
+return R.None
+end end
+error("no matching clause for add_local_name") end)
+v235["add_local_name"] = v241
+v242 = R.fn("collect_pat_locals",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"pat","out"},false,false) then
+local v281 = R.patternArg(A,K,0,"pat")
+local v282 = R.patternArg(A,K,1,"out")
+
+do
+local v283 = R.get(v281,R.num("0"))
+if R.bin("==",v283,"pvar") then
+R.call(v241,v282,R.get(v281,R.num("1")))
+elseif R.bin("==",v283,"plist") then
+for v284 in R.iter(R.get(v281,R.num("1"))) do
+if true then
+local v285 = v284
+
+R.call(v242,v285,v282)
+end end
+for v286 in R.iter(R.get(v281,R.num("2"))) do
+if true then
+local v287 = v286
+
+R.call(v242,v287,v282)
+end end
+elseif R.bin("==",v283,"ptag") then
+for v288 in R.iter(R.get(v281,R.num("2"))) do
+if true then
+local v289 = v288
+
+R.call(v242,v289,v282)
+end end
+elseif R.bin("==",v283,"ptuple") then
+for v290 in R.iter(R.get(v281,R.num("1"))) do
+if true then
+local v291 = v290
+
+R.call(v242,v291,v282)
+end end
+elseif R.bin("==",v283,"pmap") then
+for v292 in R.iter(R.get(v281,R.num("2"))) do
+if true then
+local v293 = v292
+
+R.call(v243,v293,v282)
+end end
+for v294 in R.iter(R.get(v281,R.num("3"))) do
+if true then
+local v295 = v294
+
+R.call(v242,v295,v282)
+end end
+end
+do return R["None"] end
+
+end
+return R.None
+end end
+error("no matching clause for collect_pat_locals") end)
+v235["collect_pat_locals"] = v242
+v243 = R.fn("collect_expr_locals",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"node","out"},false,false) then
+local v296 = R.patternArg(A,K,0,"node")
+local v297 = R.patternArg(A,K,1,"out")
+
+do
+local v298 = R.get(v296,R.num("0"))
+if R.bin("==",v298,"closure") then
+for v299 in R.iter(R.get(v296,R.num("1"))) do
+if true then
+local v300 = v299
+
+R.call(v242,v300,v297)
+end end
+R.call(v244,R.get(v296,R.num("2")),v297)
+elseif R.bin("==",v298,"ifexpr") then
+for v301 in R.iter(R.get(v296,R.num("1"))) do
+if true then
+local v302 = v301
+
+R.call(v243,R.get(v302,R.num("0")),v297)
+R.call(v244,R.get(v302,R.num("1")),v297)
+end end
+R.call(v244,R.get(v296,R.num("2")),v297)
+elseif R.bin("==",v298,"matchexpr") then
+for v303 in R.iter(R.get(v296,R.num("1"))) do
+if true then
+local v304 = v303
+
+R.call(v243,v304,v297)
+end end
+for v305 in R.iter(R.get(v296,R.num("2"))) do
+if true then
+local v306 = v305
+
+R.call(v242,R.get(v306,R.num("0")),v297)
+for v307 in R.iter(R.get(v306,R.num("1"))) do
+if true then
+local v308 = v307
+
+R.call(v243,v308,v297)
+end end
+R.call(v244,R.get(v306,R.num("2")),v297)
+end end
+elseif R.bin("==",v298,"loopexpr") then
+R.call(v243,R.get(v296,R.num("2")),v297)
+if R.bin(">",R.call(P["len"],R.get(v296,R.num("3"))),R.num("0")) then
+R.call(v242,R.get(v296,R.num("3")),v297)
+end
+if R.bin(">",R.call(P["len"],R.get(v296,R.num("4"))),R.num("0")) then
+R.call(v243,R.get(v296,R.num("4")),v297)
+end
+R.call(v244,R.get(v296,R.num("5")),v297)
+elseif R.bin("==",v298,"call") then
+R.call(v243,R.get(v296,R.num("1")),v297)
+for v309 in R.iter(R.get(v296,R.num("2"))) do
+if true then
+local v310 = v309
+
+R.call(v243,v310,v297)
+end end
+elseif R.bin("==",v298,"field") then
+R.call(v243,R.get(v296,R.num("1")),v297)
+elseif R.bin("==",v298,"index") then
+R.call(v243,R.get(v296,R.num("1")),v297)
+R.call(v243,R.get(v296,R.num("2")),v297)
+elseif (R.bin("==",v298,"list") or R.bin("==",v298,"tuple")) then
+for v311 in R.iter(R.get(v296,R.num("1"))) do
+if true then
+local v312 = v311
+
+R.call(v243,v312,v297)
+end end
+elseif R.bin("==",v298,"maplit") then
+for v313 in R.iter(R.get(v296,R.num("2"))) do
+if true then
+local v314 = v313
+
+R.call(v243,v314,v297)
+end end
+for v315 in R.iter(R.get(v296,R.num("3"))) do
+if true then
+local v316 = v315
+
+R.call(v243,v316,v297)
+end end
+elseif R.bin("==",v298,"unary") then
+R.call(v243,R.get(v296,R.num("2")),v297)
+elseif R.bin("==",v298,"binary") then
+R.call(v243,R.get(v296,R.num("2")),v297)
+R.call(v243,R.get(v296,R.num("3")),v297)
+end
+do return R["None"] end
+
+end
+return R.None
+end end
+error("no matching clause for collect_expr_locals") end)
+v235["collect_expr_locals"] = v243
+v244 = R.fn("collect_stmt_locals",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"stmts","out"},false,false) then
+local v317 = R.patternArg(A,K,0,"stmts")
+local v318 = R.patternArg(A,K,1,"out")
+
+do
+for v319 in R.iter(v317) do
+if true then
+local v320 = v319
+
+local v321 = R.get(v320,R.num("0"))
+if R.bin("==",v321,"decl") then
+R.call(v241,v318,R.get(v320,R.num("1")))
+R.call(v243,R.get(v320,R.num("2")),v318)
+elseif R.bin("==",v321,"assign") then
+if R.bin("==",R.get(R.get(v320,R.num("1")),R.num("0")),"var") then
+R.call(v241,v318,R.get(R.get(v320,R.num("1")),R.num("1")))
+end
+R.call(v243,R.get(v320,R.num("2")),v318)
+elseif R.bin("==",v321,"expr") then
+R.call(v243,R.get(v320,R.num("1")),v318)
+elseif R.bin("==",v321,"return") then
+R.call(v243,R.get(v320,R.num("1")),v318)
+elseif R.bin("==",v321,"break_value") then
+R.call(v243,R.get(v320,R.num("1")),v318)
+elseif R.bin("==",v321,"if") then
+for v322 in R.iter(R.get(v320,R.num("1"))) do
+if true then
+local v323 = v322
+
+R.call(v243,R.get(v323,R.num("0")),v318)
+R.call(v244,R.get(v323,R.num("1")),v318)
+end end
+R.call(v244,R.get(v320,R.num("2")),v318)
+elseif R.bin("==",v321,"while") then
+R.call(v243,R.get(v320,R.num("1")),v318)
+R.call(v244,R.get(v320,R.num("2")),v318)
+elseif R.bin("==",v321,"for") then
+R.call(v242,R.get(v320,R.num("1")),v318)
+R.call(v243,R.get(v320,R.num("2")),v318)
+R.call(v244,R.get(v320,R.num("3")),v318)
 end
 end end
-for v219 in R.iter(R.get(v216,R.num("1"))) do
-if true then
-local v220 = v219
+do return R["None"] end
 
-if R.bin("==",R.get(v220,R.num("0")),v215) then
-do return R.get(v220,R.num("1")) end
+end
+return R.None
+end end
+error("no matching clause for collect_stmt_locals") end)
+v235["collect_stmt_locals"] = v244
+v245 = R.fn("child_ctx",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"ctx","extra"},false,false) then
+local v324 = R.patternArg(A,K,0,"ctx")
+local v325 = R.patternArg(A,K,1,"extra")
+
+do
+local v326 = R.list()
+if R.bin(">",R.call(P["len"],v324),R.num("5")) then
+for v327 in R.iter(R.get(v324,R.num("5"))) do
+if true then
+local v328 = v327
+
+R.call(P["push_back"],v326,v328)
+end end
+end
+for v329 in R.iter(v325) do
+if true then
+local v330 = v329
+
+R.call(v241,v326,v330)
+end end
+do return R.list(R.get(v324,R.num("0")),R.get(v324,R.num("1")),R.get(v324,R.num("2")),R.get(v324,R.num("3")),R.get(v324,R.num("4")),v326) end
+
+end
+return R.None
+end end
+error("no matching clause for child_ctx") end)
+v235["child_ctx"] = v245
+v246 = R.fn("alias_target",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"name","ctx"},false,false) then
+local v331 = R.patternArg(A,K,0,"name")
+local v332 = R.patternArg(A,K,1,"ctx")
+
+do
+for v333 in R.iter(R.get(v332,R.num("4"))) do
+if true then
+local v334 = v333
+
+if R.bin("==",R.get(v334,R.num("0")),v331) then
+do return R.get(v334,R.num("1")) end
+end
+end end
+for v335 in R.iter(R.get(v332,R.num("1"))) do
+if true then
+local v336 = v335
+
+if R.bin("==",R.get(v336,R.num("0")),v331) then
+do return R.get(v336,R.num("1")) end
 end
 end end
 do return "" end
@@ -3205,22 +3799,22 @@ end
 return R.None
 end end
 error("no matching clause for alias_target") end)
-v188["alias_target"] = v193
-v194 = R.fn("module_field_target",function(...) local A,K=R.args(...)
+v235["alias_target"] = v246
+v247 = R.fn("module_field_target",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"root","field","ctx"},false,false) then
-local v221 = R.patternArg(A,K,0,"root")
-local v222 = R.patternArg(A,K,1,"field")
-local v223 = R.patternArg(A,K,2,"ctx")
+local v337 = R.patternArg(A,K,0,"root")
+local v338 = R.patternArg(A,K,1,"field")
+local v339 = R.patternArg(A,K,2,"ctx")
 
 do
-for v224 in R.iter(R.get(v223,R.num("2"))) do
+for v340 in R.iter(R.get(v339,R.num("2"))) do
 if true then
-local v225 = v224
+local v341 = v340
 
-if R.bin("==",R.get(v225,R.num("0")),v221) then
-if R.call(v190,R.get(v225,R.num("1")),v222) then
-do return R.bin("+",R.bin("+",R.bin("+","simp_",v221),"__"),v222) end
+if R.bin("==",R.get(v341,R.num("0")),v337) then
+if R.call(v237,R.get(v341,R.num("1")),v338) then
+do return R.bin("+",R.bin("+",R.bin("+","simp_",v337),"__"),v338) end
 end
 end
 end end
@@ -3230,200 +3824,476 @@ end
 return R.None
 end end
 error("no matching clause for module_field_target") end)
-v188["module_field_target"] = v194
-v195 = R.fn("lua_quote",function(...) local A,K=R.args(...)
+v235["module_field_target"] = v247
+v248 = R.fn("lua_quote",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"s"},false,false) then
-local v226 = R.patternArg(A,K,0,"s")
+local v342 = R.patternArg(A,K,0,"s")
 
 do
-local v227 = R.list()
-R.call(P["push_back"],v227,"\"")
-local v228 = R.num("1")
-local v229 = R.call(P["len"],v226)
-while R.bin("<=",v228,v229) do
-local v230 = R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v226,v228)
-if R.bin("==",v230,R.num("34")) then
-R.call(P["push_back"],v227,"\\\"")
-elseif R.bin("==",v230,R.num("92")) then
-R.call(P["push_back"],v227,"\\\\")
-elseif R.bin("==",v230,R.num("10")) then
-R.call(P["push_back"],v227,"\\n")
-elseif R.bin("==",v230,R.num("13")) then
-R.call(P["push_back"],v227,"\\r")
-elseif R.bin("==",v230,R.num("9")) then
-R.call(P["push_back"],v227,"\\t")
+local v343 = R.list()
+R.call(P["push_back"],v343,"\"")
+local v344 = R.num("1")
+local v345 = R.call(P["len"],v342)
+while R.bin("<=",v344,v345) do
+local v346 = R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v342,v344)
+if R.bin("==",v346,R.num("34")) then
+R.call(P["push_back"],v343,"\\\"")
+elseif R.bin("==",v346,R.num("92")) then
+R.call(P["push_back"],v343,"\\\\")
+elseif R.bin("==",v346,R.num("10")) then
+R.call(P["push_back"],v343,"\\n")
+elseif R.bin("==",v346,R.num("13")) then
+R.call(P["push_back"],v343,"\\r")
+elseif R.bin("==",v346,R.num("9")) then
+R.call(P["push_back"],v343,"\\t")
 else
-R.call(P["push_back"],v227,R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v226,v228,v228))
+R.call(P["push_back"],v343,R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v342,v344,v344))
 end
-v228 = R.assign(v228,R.bin("+",v228,R.num("1")))
+v344 = R.assign(v344,R.bin("+",v344,R.num("1")))
 end
-R.call(P["push_back"],v227,"\"")
-do return R.call(P["join"],v227,"") end
+R.call(P["push_back"],v343,"\"")
+do return R.call(P["join"],v343,"") end
 
 end
 return R.None
 end end
 error("no matching clause for lua_quote") end)
-v188["lua_quote"] = v195
-v196 = R.fn("spaces",function(...) local A,K=R.args(...)
+v235["lua_quote"] = v248
+v249 = R.fn("trim_text",function(...) local A,K=R.args(...)
 do local G={}
-if R.patternArgs(A,K,{"level"},false,false) then
-local v231 = R.patternArg(A,K,0,"level")
+if R.patternArgs(A,K,{"s"},false,false) then
+local v347 = R.patternArg(A,K,0,"s")
 
 do
-local v232 = R.list()
-local v233 = R.num("0")
-while R.bin("<",v233,v231) do
-R.call(P["push_back"],v232,"    ")
-v233 = R.assign(v233,R.bin("+",v233,R.num("1")))
+local v348 = R.num("1")
+local v349 = R.call(P["len"],v347)
+while (R.bin("<=",v348,v349) and (((R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v347,v348),R.num("32")) or R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v347,v348),R.num("9"))) or R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v347,v348),R.num("10"))) or R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v347,v348),R.num("13")))) do
+v348 = R.assign(v348,R.bin("+",v348,R.num("1")))
 end
-do return R.call(P["join"],v232,"") end
+while (R.bin(">=",v349,v348) and (((R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v347,v349),R.num("32")) or R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v347,v349),R.num("9"))) or R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v347,v349),R.num("10"))) or R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v347,v349),R.num("13")))) do
+v349 = R.assign(v349,R.bin("-",v349,R.num("1")))
+end
+if R.bin("<",v349,v348) then
+do return "" end
+end
+do return R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v347,v348,v349) end
+
+end
+return R.None
+end end
+error("no matching clause for trim_text") end)
+v235["trim_text"] = v249
+v250 = R.fn("interpolation_end",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"raw","open_at","last"},false,false) then
+local v350 = R.patternArg(A,K,0,"raw")
+local v351 = R.patternArg(A,K,1,"open_at")
+local v352 = R.patternArg(A,K,2,"last")
+
+do
+local v353 = R.num("1")
+local v354 = R.bin("+",v351,R.num("1"))
+local v355 = R.num("0")
+while R.bin("<=",v354,v352) do
+local v356 = R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v350,v354)
+if R.bin("!=",v355,R.num("0")) then
+if R.bin("==",v356,R.num("92")) then
+v354 = R.assign(v354,R.bin("+",v354,R.num("2")))
+elseif R.bin("==",v356,v355) then
+v355 = R.assign(v355,R.num("0"))
+v354 = R.assign(v354,R.bin("+",v354,R.num("1")))
+else
+v354 = R.assign(v354,R.bin("+",v354,R.num("1")))
+end
+elseif (R.bin("==",v356,R.num("34")) or R.bin("==",v356,R.num("96"))) then
+v355 = R.assign(v355,v356)
+v354 = R.assign(v354,R.bin("+",v354,R.num("1")))
+elseif R.bin("==",v356,R.num("123")) then
+v353 = R.assign(v353,R.bin("+",v353,R.num("1")))
+v354 = R.assign(v354,R.bin("+",v354,R.num("1")))
+elseif R.bin("==",v356,R.num("125")) then
+v353 = R.assign(v353,R.bin("-",v353,R.num("1")))
+if R.bin("==",v353,R.num("0")) then
+do return v354 end
+end
+v354 = R.assign(v354,R.bin("+",v354,R.num("1")))
+else
+v354 = R.assign(v354,R.bin("+",v354,R.num("1")))
+end
+end
+R.call(v47["fail"],"unterminated string interpolation")
+do return v352 end
+
+end
+return R.None
+end end
+error("no matching clause for interpolation_end") end)
+v235["interpolation_end"] = v250
+v251 = R.fn("cg_string",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"raw","ctx"},false,false) then
+local v357 = R.patternArg(A,K,0,"raw")
+local v358 = R.patternArg(A,K,1,"ctx")
+
+do
+local v359 = R.bin("-",R.call(P["len"],v357),R.num("1"))
+local v360 = R.list()
+local v361 = R.list()
+local v362 = R.num("2")
+while R.bin("<=",v362,v359) do
+local v363 = R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v357,v362)
+if R.bin("==",v363,R.num("92")) then
+if R.bin(">",R.bin("+",v362,R.num("1")),v359) then
+R.call(v47["fail"],"unterminated string escape")
+end
+local v364 = R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v357,R.bin("+",v362,R.num("1")))
+if R.bin("==",v364,R.num("110")) then
+R.call(P["push_back"],v361,R.dot(R.field(R["Lua"],"string"),"char",R["char"],R.num("10")))
+elseif R.bin("==",v364,R.num("116")) then
+R.call(P["push_back"],v361,R.dot(R.field(R["Lua"],"string"),"char",R["char"],R.num("9")))
+elseif R.bin("==",v364,R.num("114")) then
+R.call(P["push_back"],v361,R.dot(R.field(R["Lua"],"string"),"char",R["char"],R.num("13")))
+elseif ((((((R.bin("==",v364,R.num("92")) or R.bin("==",v364,R.num("34"))) or R.bin("==",v364,R.num("39"))) or R.bin("==",v364,R.num("123"))) or R.bin("==",v364,R.num("125"))) or R.bin("==",v364,R.num("36"))) or R.bin("==",v364,R.num("35"))) then
+R.call(P["push_back"],v361,R.dot(R.field(R["Lua"],"string"),"char",R["char"],v364))
+else
+R.call(v47["fail"],R.bin("+","invalid string escape near ",R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v357,v362,R.bin("+",v362,R.num("1")))))
+end
+v362 = R.assign(v362,R.bin("+",v362,R.num("2")))
+elseif (R.bin("==",v363,R.num("123")) or (((R.bin("==",v363,R.num("36")) or R.bin("==",v363,R.num("35"))) and R.bin("<=",R.bin("+",v362,R.num("1")),v359)) and R.bin("==",R.dot(R.field(R["Lua"],"string"),"byte",R["byte"],v357,R.bin("+",v362,R.num("1"))),R.num("123")))) then
+local v365 = v362
+if (R.bin("==",v363,R.num("36")) or R.bin("==",v363,R.num("35"))) then
+v365 = R.assign(v365,R.bin("+",v362,R.num("1")))
+end
+if R.bin(">",R.call(P["len"],v361),R.num("0")) then
+R.call(P["push_back"],v360,R.call(v248,R.call(P["join"],v361,"")))
+v361 = R.assign(v361,R.list())
+end
+local v366 = R.call(v250,v357,v365,v359)
+local v367 = R.call(v249,R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v357,R.bin("+",v365,R.num("1")),R.bin("-",v366,R.num("1"))))
+if R.bin("==",v367,"") then
+R.call(v47["fail"],"empty string interpolation")
+end
+local v368 = R.call(v1["lex"],v367)
+local v369 = R.list(v368,R.num("0"),false)
+local v370 = R.call(v47["parse_expr"],v369)
+R.call(P["push_back"],v360,R.bin("+",R.bin("+","R.str(",R.call(v256,v370,v358)),")"))
+v362 = R.assign(v362,R.bin("+",v366,R.num("1")))
+else
+R.call(P["push_back"],v361,R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v357,v362,v362))
+v362 = R.assign(v362,R.bin("+",v362,R.num("1")))
+end
+end
+if R.bin(">",R.call(P["len"],v361),R.num("0")) then
+R.call(P["push_back"],v360,R.call(v248,R.call(P["join"],v361,"")))
+end
+if R.bin("==",R.call(P["len"],v360),R.num("0")) then
+do return "\"\"" end
+end
+if R.bin("==",R.call(P["len"],v360),R.num("1")) then
+do return R.get(v360,R.num("0")) end
+end
+do return R.bin("+",R.bin("+","(",R.call(P["join"],v360," .. ")),")") end
+
+end
+return R.None
+end end
+error("no matching clause for cg_string") end)
+v235["cg_string"] = v251
+v252 = R.fn("spaces",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"level"},false,false) then
+local v371 = R.patternArg(A,K,0,"level")
+
+do
+local v372 = R.list()
+local v373 = R.num("0")
+while R.bin("<",v373,v371) do
+R.call(P["push_back"],v372,"    ")
+v373 = R.assign(v373,R.bin("+",v373,R.num("1")))
+end
+do return R.call(P["join"],v372,"") end
 
 end
 return R.None
 end end
 error("no matching clause for spaces") end)
-v188["spaces"] = v196
-v197 = R.fn("cg_args",function(...) local A,K=R.args(...)
+v235["spaces"] = v252
+v253 = R.fn("cg_closure_body",function(...) local A,K=R.args(...)
 do local G={}
-if R.patternArgs(A,K,{"args","ctx"},false,false) then
-local v234 = R.patternArg(A,K,0,"args")
-local v235 = R.patternArg(A,K,1,"ctx")
+if R.patternArgs(A,K,{"lines","body","level","ctx"},false,false) then
+local v374 = R.patternArg(A,K,0,"lines")
+local v375 = R.patternArg(A,K,1,"body")
+local v376 = R.patternArg(A,K,2,"level")
+local v377 = R.patternArg(A,K,3,"ctx")
 
 do
-if R.bin("==",R.call(P["len"],v234),R.num("0")) then
+local v378 = R.num("0")
+while R.bin("<",v378,R.call(P["len"],v375)) do
+local v379 = R.get(v375,v378)
+if (R.bin("==",v378,R.bin("-",R.call(P["len"],v375),R.num("1"))) and R.bin("==",R.get(v379,R.num("0")),"expr")) then
+R.call(P["push_back"],v374,R.bin("+",R.bin("+",R.bin("+",R.call(v252,v376),"do return "),R.call(v256,R.get(v379,R.num("1")),v377))," end"))
+else
+R.call(v258,v374,v379,v376,v377)
+end
+v378 = R.assign(v378,R.bin("+",v378,R.num("1")))
+end
+R.call(P["push_back"],v374,R.bin("+",R.call(v252,v376),"do return R.None end"))
+do return R["None"] end
+
+end
+return R.None
+end end
+error("no matching clause for cg_closure_body") end)
+v235["cg_closure_body"] = v253
+v254 = R.fn("cg_closure",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"node","ctx"},false,false) then
+local v380 = R.patternArg(A,K,0,"node")
+local v381 = R.patternArg(A,K,1,"ctx")
+
+do
+local v382 = R.get(v380,R.num("1"))
+local v383 = R.get(v380,R.num("2"))
+local v384 = R.list()
+for v385 in R.iter(v382) do
+if true then
+local v386 = v385
+
+R.call(v242,v386,v384)
+end end
+R.call(v244,v383,v384)
+local v387 = R.call(v245,v381,v384)
+local v388 = R.list()
+for v389 in R.iter(v382) do
+if true then
+local v390 = v389
+
+R.call(P["push_back"],v388,R.call(v264,v390))
+end end
+local v391 = R.bin("+",R.bin("+","{",R.call(P["join"],v388,", ")),"}")
+local v392 = R.list()
+local v393 = R.list()
+local v394 = R.list()
+local v395 = R.num("0")
+while R.bin("<",v395,R.call(P["len"],v382)) do
+local v396 = R.call(v264,R.get(v382,v395))
+local v397 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternArg(A,K,",R.call(R["str"],v395)),", "),v396),")")
+local v398 = R.call(v265,R.get(v382,v395),v397,v394,v387)
+if R.bin("!=",R.get(v398,R.num("0")),"true") then
+R.call(P["push_back"],v392,R.get(v398,R.num("0")))
+end
+for v399 in R.iter(R.get(v398,R.num("1"))) do
+if true then
+local v400 = v399
+
+R.call(P["push_back"],v393,v400)
+end end
+v395 = R.assign(v395,R.bin("+",v395,R.num("1")))
+end
+local v401 = R.bin("+",R.bin("+","R.patternArgs(A,K,",v391),",false,false)")
+if R.bin(">",R.call(P["len"],v392),R.num("0")) then
+v401 = R.assign(v401,R.bin("+",R.bin("+",v401," and "),R.call(P["join"],v392," and ")))
+end
+local v402 = R.list(R.bin("+",R.bin("+","R.fn(",R.call(v248,"<closure>")),",function(...) local A,K=R.args(...)"))
+R.call(P["push_back"],v402,"    local G={}")
+R.call(P["push_back"],v402,R.bin("+",R.bin("+","    if ",v401)," then"))
+for v403 in R.iter(v393) do
+if true then
+local v404 = v403
+
+R.call(P["push_back"],v402,R.bin("+","        ",v404))
+end end
+R.call(v253,v402,v383,R.num("3"),v387)
+R.call(P["push_back"],v402,"    end")
+R.call(P["push_back"],v402,R.bin("+",R.bin("+","    error(",R.call(v248,"no matching clause for <closure>")),")"))
+R.call(P["push_back"],v402,"end)")
+do return R.call(P["join"],v402,"\n") end
+
+end
+return R.None
+end end
+error("no matching clause for cg_closure") end)
+v235["cg_closure"] = v254
+v255 = R.fn("cg_args",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"args","ctx"},false,false) then
+local v405 = R.patternArg(A,K,0,"args")
+local v406 = R.patternArg(A,K,1,"ctx")
+
+do
+if R.bin("==",R.call(P["len"],v405),R.num("0")) then
 do return "" end
 end
-local v236 = R.list()
-for v237 in R.iter(v234) do
+local v407 = R.list()
+for v408 in R.iter(v405) do
 if true then
-local v238 = v237
+local v409 = v408
 
-R.call(P["push_back"],v236,R.call(v198,v238,v235))
+R.call(P["push_back"],v407,R.call(v256,v409,v406))
 end end
-do return R.bin("+",", ",R.call(P["join"],v236,", ")) end
+do return R.bin("+",", ",R.call(P["join"],v407,", ")) end
 
 end
 return R.None
 end end
 error("no matching clause for cg_args") end)
-v188["cg_args"] = v197
-v198 = R.fn("cg_expr",function(...) local A,K=R.args(...)
+v235["cg_args"] = v255
+v256 = R.fn("cg_expr",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"node","ctx"},false,false) then
-local v239 = R.patternArg(A,K,0,"node")
-local v240 = R.patternArg(A,K,1,"ctx")
+local v410 = R.patternArg(A,K,0,"node")
+local v411 = R.patternArg(A,K,1,"ctx")
 
 do
-local v241 = R.get(v239,R.num("0"))
-if R.bin("==",v241,"num") then
-do return R.bin("+",R.bin("+","R.num(",R.call(v195,R.get(v239,R.num("1")))),")") end
+local v412 = R.get(v410,R.num("0"))
+if R.bin("==",v412,"num") then
+do return R.bin("+",R.bin("+","R.num(",R.call(v248,R.get(v410,R.num("1")))),")") end
 end
-if R.bin("==",v241,"str") then
-local v242 = R.get(v239,R.num("1"))
-if R.bin("==",R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v242,R.num("1"),R.num("1")),"`") then
-local v243 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v242,R.num("2"),R.bin("-",R.call(P["len"],v242),R.num("1")))
-do return R.call(v195,v243) end
+if R.bin("==",v412,"str") then
+local v413 = R.get(v410,R.num("1"))
+if R.bin("==",R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v413,R.num("1"),R.num("1")),"`") then
+local v414 = R.dot(R.field(R["Lua"],"string"),"sub",R["sub"],v413,R.num("2"),R.bin("-",R.call(P["len"],v413),R.num("1")))
+do return R.call(v248,v414) end
 end
-do return v242 end
+do return R.call(v251,v413,v411) end
 end
-if R.bin("==",v241,"bool") then
-do return R.get(v239,R.num("1")) end
+if R.bin("==",v412,"bool") then
+do return R.get(v410,R.num("1")) end
 end
-if R.bin("==",v241,"none") then
+if R.bin("==",v412,"none") then
 do return "R.None" end
 end
-if R.bin("==",v241,"atom") then
-do return R.bin("+",R.bin("+","R.atom(",R.call(v195,R.get(v239,R.num("1")))),")") end
+if R.bin("==",v412,"atom") then
+do return R.bin("+",R.bin("+","R.atom(",R.call(v248,R.get(v410,R.num("1")))),")") end
 end
-if R.bin("==",v241,"var") then
-local v244 = R.get(v239,R.num("1"))
-local v245 = R.call(v193,v244,v240)
-if R.bin("!=",v245,"") then
-do return v245 end
+if R.bin("==",v412,"var") then
+local v415 = R.get(v410,R.num("1"))
+if (R.bin(">",R.call(P["len"],v411),R.num("5")) and R.call(v237,R.get(v411,R.num("5")),v415)) then
+do return R.bin("+","v_",v415) end
 end
-if R.call(v192,v244,v240) then
-do return R.bin("+","simp_",v244) end
+local v416 = R.call(v246,v415,v411)
+if R.bin("!=",v416,"") then
+do return v416 end
 end
-if R.call(v191,v244) then
-do return R.bin("+",R.bin("+","R[",R.call(v195,v244)),"]") end
+if R.call(v240,v415,v411) then
+do return R.bin("+","simp_",v415) end
 end
-do return R.bin("+","v_",v244) end
+if R.call(v238,v415) then
+do return R.call(v239,v415) end
 end
-if R.bin("==",v241,"list") then
-local v246 = R.get(v239,R.num("1"))
-local v247 = R.list()
-for v248 in R.iter(v246) do
+do return R.bin("+","v_",v415) end
+end
+if R.bin("==",v412,"list") then
+local v417 = R.get(v410,R.num("1"))
+local v418 = R.list()
+for v419 in R.iter(v417) do
 if true then
-local v249 = v248
+local v420 = v419
 
-R.call(P["push_back"],v247,R.call(v198,v249,v240))
+R.call(P["push_back"],v418,R.call(v256,v420,v411))
 end end
-do return R.bin("+",R.bin("+","R.list(",R.call(P["join"],v247,", ")),")") end
+do return R.bin("+",R.bin("+","R.list(",R.call(P["join"],v418,", ")),")") end
 end
-if R.bin("==",v241,"field") then
-local v250 = R.get(v239,R.num("1"))
-if R.bin("==",R.get(v250,R.num("0")),"var") then
-local v251 = R.call(v194,R.get(v250,R.num("1")),R.get(v239,R.num("2")),v240)
-if R.bin("!=",v251,"") then
-do return v251 end
-end
-end
-do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.field(",R.call(v198,R.get(v239,R.num("1")),v240)),", "),R.call(v195,R.get(v239,R.num("2")))),")") end
-end
-if R.bin("==",v241,"index") then
-do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.get(",R.call(v198,R.get(v239,R.num("1")),v240)),", "),R.call(v198,R.get(v239,R.num("2")),v240)),")") end
-end
-if R.bin("==",v241,"call") then
-do return R.bin("+",R.bin("+",R.bin("+","R.call(",R.call(v198,R.get(v239,R.num("1")),v240)),R.call(v197,R.get(v239,R.num("2")),v240)),")") end
-end
-if R.bin("==",v241,"closure") then
-local v252 = R.get(v239,R.num("1"))
-local v253 = R.list()
-for v254 in R.iter(v252) do
+if R.bin("==",v412,"tuple") then
+local v421 = R.get(v410,R.num("1"))
+local v422 = R.list()
+for v423 in R.iter(v421) do
 if true then
-local v255 = v254
+local v424 = v423
 
-R.call(P["push_back"],v253,R.bin("+","v_",v255))
+R.call(P["push_back"],v422,R.call(v256,v424,v411))
 end end
-do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","(function(",R.call(P["join"],v253,", ")),") do return "),R.call(v198,R.get(v239,R.num("2")),v240))," end end)") end
+do return R.bin("+",R.bin("+","R.tuple(",R.call(P["join"],v422,", ")),")") end
 end
-if R.bin("==",v241,"maplit") then
-local v256 = R.get(v239,R.num("1"))
-local v257 = R.get(v239,R.num("2"))
-local v258 = R.get(v239,R.num("3"))
-local v259 = R.list()
-local v260 = R.num("0")
-while R.bin("<",v260,R.call(P["len"],v257)) do
-R.call(P["push_back"],v259,R.call(v198,R.get(v257,v260),v240))
-R.call(P["push_back"],v259,R.call(v198,R.get(v258,v260),v240))
-v260 = R.assign(v260,R.bin("+",v260,R.num("1")))
+if R.bin("==",v412,"field") then
+local v425 = R.get(v410,R.num("1"))
+if (R.bin("==",R.get(v425,R.num("0")),"var") and (not (R.bin(">",R.call(P["len"],v411),R.num("5")) and R.call(v237,R.get(v411,R.num("5")),R.get(v425,R.num("1")))))) then
+local v426 = R.call(v247,R.get(v425,R.num("1")),R.get(v410,R.num("2")),v411)
+if R.bin("!=",v426,"") then
+do return v426 end
 end
-do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.map(",R.call(v195,v256)),",{"),R.call(P["join"],v259,",")),"})") end
 end
-if R.bin("==",v241,"unary") then
-local v261 = R.get(v239,R.num("1"))
-local v262 = R.call(v198,R.get(v239,R.num("2")),v240)
-if (R.bin("==",v261,"not") or R.bin("==",v261,"!")) then
-do return R.bin("+",R.bin("+","(not ",v262),")") end
+do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.field(",R.call(v256,R.get(v410,R.num("1")),v411)),", "),R.call(v248,R.get(v410,R.num("2")))),")") end
 end
-if R.bin("==",v261,"-") then
-do return R.bin("+",R.bin("+","R.neg(",v262),")") end
+if R.bin("==",v412,"index") then
+do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.get(",R.call(v256,R.get(v410,R.num("1")),v411)),", "),R.call(v256,R.get(v410,R.num("2")),v411)),")") end
 end
-do return v262 end
+if R.bin("==",v412,"call") then
+local v427 = R.get(v410,R.num("1"))
+if R.bin("==",R.get(v427,R.num("0")),"field") then
+local v428 = R.get(v427,R.num("1"))
+local v429 = R.get(v427,R.num("2"))
+if (R.bin("==",R.get(v428,R.num("0")),"var") and (not (R.bin(">",R.call(P["len"],v411),R.num("5")) and R.call(v237,R.get(v411,R.num("5")),R.get(v428,R.num("1")))))) then
+local v430 = R.call(v247,R.get(v428,R.num("1")),v429,v411)
+if R.bin("!=",v430,"") then
+do return R.bin("+",R.bin("+",R.bin("+","R.call(",v430),R.call(v255,R.get(v410,R.num("2")),v411)),")") end
 end
-if R.bin("==",v241,"binary") then
-local v263 = R.get(v239,R.num("1"))
-local v264 = R.call(v198,R.get(v239,R.num("2")),v240)
-local v265 = R.call(v198,R.get(v239,R.num("3")),v240)
-if (R.bin("==",v263,"and") or R.bin("==",v263,"&&")) then
-do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","(",v264)," and "),v265),")") end
 end
-if (R.bin("==",v263,"or") or R.bin("==",v263,"||")) then
-do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","(",v264)," or "),v265),")") end
+local v431 = R.bin("+","v_",v429)
+if (R.bin(">",R.call(P["len"],v411),R.num("5")) and R.call(v237,R.get(v411,R.num("5")),v429)) then
+v431 = R.assign(v431,R.bin("+","v_",v429))
+else
+local v432 = R.call(v246,v429,v411)
+if R.bin("!=",v432,"") then
+v431 = R.assign(v431,v432)
+elseif R.call(v240,v429,v411) then
+v431 = R.assign(v431,R.bin("+","simp_",v429))
+elseif R.call(v238,v429) then
+v431 = R.assign(v431,R.call(v239,v429))
 end
-do return R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.bin(",R.call(v195,v263)),", "),v264),", "),v265),")") end
+end
+do return R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.dot(",R.call(v256,v428,v411)),", "),R.call(v248,v429)),", "),v431),R.call(v255,R.get(v410,R.num("2")),v411)),")") end
+end
+do return R.bin("+",R.bin("+",R.bin("+","R.call(",R.call(v256,v427,v411)),R.call(v255,R.get(v410,R.num("2")),v411)),")") end
+end
+if R.bin("==",v412,"closure") then
+do return R.call(v254,v410,v411) end
+end
+if R.bin("==",v412,"maplit") then
+local v433 = R.get(v410,R.num("1"))
+local v434 = R.get(v410,R.num("2"))
+local v435 = R.get(v410,R.num("3"))
+local v436 = R.list()
+local v437 = R.num("0")
+while R.bin("<",v437,R.call(P["len"],v434)) do
+R.call(P["push_back"],v436,R.call(v256,R.get(v434,v437),v411))
+R.call(P["push_back"],v436,R.call(v256,R.get(v435,v437),v411))
+v437 = R.assign(v437,R.bin("+",v437,R.num("1")))
+end
+do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.map(",R.call(v248,v433)),",{"),R.call(P["join"],v436,",")),"})") end
+end
+if R.bin("==",v412,"ifexpr") then
+do return R.call(v260,v410,v411) end
+end
+if R.bin("==",v412,"matchexpr") then
+do return R.call(v261,v410,v411) end
+end
+if R.bin("==",v412,"loopexpr") then
+do return R.call(v262,v410,v411) end
+end
+if R.bin("==",v412,"unary") then
+local v438 = R.get(v410,R.num("1"))
+local v439 = R.call(v256,R.get(v410,R.num("2")),v411)
+if (R.bin("==",v438,"not") or R.bin("==",v438,"!")) then
+do return R.bin("+",R.bin("+","(not ",v439),")") end
+end
+if R.bin("==",v438,"-") then
+do return R.bin("+",R.bin("+","R.neg(",v439),")") end
+end
+do return v439 end
+end
+if R.bin("==",v412,"binary") then
+local v440 = R.get(v410,R.num("1"))
+local v441 = R.call(v256,R.get(v410,R.num("2")),v411)
+local v442 = R.call(v256,R.get(v410,R.num("3")),v411)
+if (R.bin("==",v440,"and") or R.bin("==",v440,"&&")) then
+do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","(",v441)," and "),v442),")") end
+end
+if (R.bin("==",v440,"or") or R.bin("==",v440,"||")) then
+do return R.bin("+",R.bin("+",R.bin("+",R.bin("+","(",v441)," or "),v442),")") end
+end
+do return R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.bin(",R.call(v248,v440)),", "),v441),", "),v442),")") end
 end
 do return "R.None" end
 
@@ -3431,21 +4301,21 @@ end
 return R.None
 end end
 error("no matching clause for cg_expr") end)
-v188["cg_expr"] = v198
-v199 = R.fn("cg_body",function(...) local A,K=R.args(...)
+v235["cg_expr"] = v256
+v257 = R.fn("cg_body",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"lines","stmts","level","ctx"},false,false) then
-local v266 = R.patternArg(A,K,0,"lines")
-local v267 = R.patternArg(A,K,1,"stmts")
-local v268 = R.patternArg(A,K,2,"level")
-local v269 = R.patternArg(A,K,3,"ctx")
+local v443 = R.patternArg(A,K,0,"lines")
+local v444 = R.patternArg(A,K,1,"stmts")
+local v445 = R.patternArg(A,K,2,"level")
+local v446 = R.patternArg(A,K,3,"ctx")
 
 do
-for v270 in R.iter(v267) do
+for v447 in R.iter(v444) do
 if true then
-local v271 = v270
+local v448 = v447
 
-R.call(v200,v266,v271,v268,v269)
+R.call(v258,v443,v448,v445,v446)
 end end
 do return R["None"] end
 
@@ -3453,71 +4323,96 @@ end
 return R.None
 end end
 error("no matching clause for cg_body") end)
-v188["cg_body"] = v199
-v200 = R.fn("cg_stmt",function(...) local A,K=R.args(...)
+v235["cg_body"] = v257
+v258 = R.fn("cg_stmt",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"lines","node","level","ctx"},false,false) then
-local v272 = R.patternArg(A,K,0,"lines")
-local v273 = R.patternArg(A,K,1,"node")
-local v274 = R.patternArg(A,K,2,"level")
-local v275 = R.patternArg(A,K,3,"ctx")
+local v449 = R.patternArg(A,K,0,"lines")
+local v450 = R.patternArg(A,K,1,"node")
+local v451 = R.patternArg(A,K,2,"level")
+local v452 = R.patternArg(A,K,3,"ctx")
 
 do
-local v276 = R.call(v196,v274)
-local v277 = R.get(v273,R.num("0"))
-if R.bin("==",v277,"decl") then
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",R.bin("+",v276,"local v_"),R.get(v273,R.num("1")))," = "),R.call(v198,R.get(v273,R.num("2")),v275)))
-elseif R.bin("==",v277,"assign") then
-local v278 = R.get(v273,R.num("1"))
-if R.bin("==",R.get(v278,R.num("0")),"var") then
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",R.bin("+",v276,"v_"),R.get(v278,R.num("1")))," = "),R.call(v198,R.get(v273,R.num("2")),v275)))
-elseif R.bin("==",R.get(v278,R.num("0")),"index") then
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",v276,"R.set("),R.call(v198,R.get(v278,R.num("1")),v275)),", "),R.call(v198,R.get(v278,R.num("2")),v275)),", "),R.call(v198,R.get(v273,R.num("2")),v275)),")"))
+local v453 = R.call(v252,v451)
+local v454 = R.get(v450,R.num("0"))
+if R.bin("==",v454,"decl") then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",R.bin("+",v453,"local v_"),R.get(v450,R.num("1")))," = "),R.call(v256,R.get(v450,R.num("2")),v452)))
+elseif R.bin("==",v454,"assign") then
+local v455 = R.get(v450,R.num("1"))
+if R.bin("==",R.get(v455,R.num("0")),"var") then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",R.bin("+",v453,"v_"),R.get(v455,R.num("1")))," = "),R.call(v256,R.get(v450,R.num("2")),v452)))
+elseif R.bin("==",R.get(v455,R.num("0")),"index") then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",v453,"R.set("),R.call(v256,R.get(v455,R.num("1")),v452)),", "),R.call(v256,R.get(v455,R.num("2")),v452)),", "),R.call(v256,R.get(v450,R.num("2")),v452)),")"))
 else
-R.call(v45["fail"],"unsupported assignment target")
+R.call(v47["fail"],"unsupported assignment target")
 end
-elseif R.bin("==",v277,"expr") then
-R.call(P["push_back"],v272,R.bin("+",v276,R.call(v198,R.get(v273,R.num("1")),v275)))
-elseif R.bin("==",v277,"return") then
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",v276,"do return "),R.call(v198,R.get(v273,R.num("1")),v275))," end"))
-elseif R.bin("==",v277,"break") then
-R.call(P["push_back"],v272,R.bin("+",v276,"do break end"))
-elseif R.bin("==",v277,"if") then
-local v279 = R.get(v273,R.num("1"))
-local v280 = R.get(v273,R.num("2"))
-local v281 = true
-for v282 in R.iter(v279) do
+elseif R.bin("==",v454,"expr") then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",v453,"do local unused = "),R.call(v256,R.get(v450,R.num("1")),v452))," end"))
+elseif R.bin("==",v454,"return") then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",v453,"do return "),R.call(v256,R.get(v450,R.num("1")),v452))," end"))
+elseif R.bin("==",v454,"break") then
+R.call(P["push_back"],v449,R.bin("+",v453,"do break end"))
+elseif R.bin("==",v454,"break_value") then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",v453,"do _result = "),R.call(v256,R.get(v450,R.num("1")),v452)),"; break end"))
+elseif R.bin("==",v454,"if") then
+local v456 = R.get(v450,R.num("1"))
+local v457 = R.get(v450,R.num("2"))
+local v458 = true
+for v459 in R.iter(v456) do
 if true then
-local v283 = v282
+local v460 = v459
 
-if v281 then
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",v276,"if "),R.call(v198,R.get(v283,R.num("0")),v275))," then"))
-v281 = R.assign(v281,false)
+if v458 then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",v453,"if "),R.call(v256,R.get(v460,R.num("0")),v452))," then"))
+v458 = R.assign(v458,false)
 else
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",v276,"elseif "),R.call(v198,R.get(v283,R.num("0")),v275))," then"))
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",v453,"elseif "),R.call(v256,R.get(v460,R.num("0")),v452))," then"))
 end
-R.call(v199,v272,R.get(v283,R.num("1")),R.bin("+",v274,R.num("1")),v275)
+R.call(v257,v449,R.get(v460,R.num("1")),R.bin("+",v451,R.num("1")),v452)
 end end
-if R.bin(">",R.call(P["len"],v280),R.num("0")) then
-R.call(P["push_back"],v272,R.bin("+",v276,"else"))
-R.call(v199,v272,v280,R.bin("+",v274,R.num("1")),v275)
+if R.bin(">",R.call(P["len"],v457),R.num("0")) then
+R.call(P["push_back"],v449,R.bin("+",v453,"else"))
+R.call(v257,v449,v457,R.bin("+",v451,R.num("1")),v452)
 end
-R.call(P["push_back"],v272,R.bin("+",v276,"end"))
-elseif R.bin("==",v277,"while") then
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",v276,"while "),R.call(v198,R.get(v273,R.num("1")),v275))," do"))
-R.call(v199,v272,R.get(v273,R.num("2")),R.bin("+",v274,R.num("1")),v275)
-R.call(P["push_back"],v272,R.bin("+",v276,"end"))
-elseif R.bin("==",v277,"for") then
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",v276,"for _item in R.iter("),R.call(v198,R.get(v273,R.num("2")),v275)),") do"))
-R.call(P["push_back"],v272,R.bin("+",R.bin("+",R.bin("+",v276,"    local v_"),R.get(v273,R.num("1")))," = _item"))
-R.call(v199,v272,R.get(v273,R.num("3")),R.bin("+",v274,R.num("1")),v275)
-R.call(P["push_back"],v272,R.bin("+",v276,"end"))
-elseif R.bin("==",v277,"fun") then
+R.call(P["push_back"],v449,R.bin("+",v453,"end"))
+elseif R.bin("==",v454,"while") then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",v453,"while "),R.call(v256,R.get(v450,R.num("1")),v452))," do"))
+R.call(v257,v449,R.get(v450,R.num("2")),R.bin("+",v451,R.num("1")),v452)
+R.call(P["push_back"],v449,R.bin("+",v453,"end"))
+elseif R.bin("==",v454,"for") then
+local v461 = R.call(v256,R.get(v450,R.num("2")),v452)
+if (R.bin(">",R.call(P["len"],v450),R.num("4")) and R.get(v450,R.num("4"))) then
+v461 = R.assign(v461,R.bin("+",R.bin("+","R.call(P[\"enumerate\"],",v461),")"))
+end
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",v453,"for _item in R.iter("),v461),") do"))
+local v462 = R.list()
+local v463 = R.call(v265,R.get(v450,R.num("1")),"_item",v462,v452)
+if R.bin("!=",R.get(v463,R.num("0")),"true") then
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",R.bin("+",v453,"    if "),R.get(v463,R.num("0")))," then"))
+for v464 in R.iter(R.get(v463,R.num("1"))) do
+if true then
+local v465 = v464
+
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",v453,"        "),v465))
+end end
+R.call(v257,v449,R.get(v450,R.num("3")),R.bin("+",v451,R.num("2")),v452)
+R.call(P["push_back"],v449,R.bin("+",v453,"    end"))
+else
+for v466 in R.iter(R.get(v463,R.num("1"))) do
+if true then
+local v467 = v466
+
+R.call(P["push_back"],v449,R.bin("+",R.bin("+",v453,"    "),v467))
+end end
+R.call(v257,v449,R.get(v450,R.num("3")),R.bin("+",v451,R.num("1")),v452)
+end
+R.call(P["push_back"],v449,R.bin("+",v453,"end"))
+elseif R.bin("==",v454,"fun") then
 do return R["None"] end
-elseif R.bin("==",v277,"use") then
+elseif R.bin("==",v454,"use") then
 do return R["None"] end
 else
-R.call(v45["fail"],R.bin("+","unsupported statement ",v277))
+R.call(v47["fail"],R.bin("+","unsupported statement ",v454))
 end
 do return R["None"] end
 
@@ -3525,20 +4420,201 @@ end
 return R.None
 end end
 error("no matching clause for cg_stmt") end)
-v188["cg_stmt"] = v200
-v201 = R.fn("seen_find",function(...) local A,K=R.args(...)
+v235["cg_stmt"] = v258
+v259 = R.fn("cg_branch_body",function(...) local A,K=R.args(...)
 do local G={}
-if R.patternArgs(A,K,{"seen","name"},false,false) then
-local v284 = R.patternArg(A,K,0,"seen")
-local v285 = R.patternArg(A,K,1,"name")
+if R.patternArgs(A,K,{"lines","stmts","level","ctx"},false,false) then
+local v468 = R.patternArg(A,K,0,"lines")
+local v469 = R.patternArg(A,K,1,"stmts")
+local v470 = R.patternArg(A,K,2,"level")
+local v471 = R.patternArg(A,K,3,"ctx")
 
 do
-for v286 in R.iter(v284) do
-if true then
-local v287 = v286
+local v472 = R.num("0")
+while R.bin("<",v472,R.call(P["len"],v469)) do
+if (R.bin("==",v472,R.bin("-",R.call(P["len"],v469),R.num("1"))) and R.bin("==",R.get(R.get(v469,v472),R.num("0")),"expr")) then
+R.call(P["push_back"],v468,R.bin("+",R.bin("+",R.bin("+",R.call(v252,v470),"do return "),R.call(v256,R.get(R.get(v469,v472),R.num("1")),v471))," end"))
+else
+R.call(v258,v468,R.get(v469,v472),v470,v471)
+end
+v472 = R.assign(v472,R.bin("+",v472,R.num("1")))
+end
+R.call(P["push_back"],v468,R.bin("+",R.call(v252,v470),"do return R.None end"))
+do return R["None"] end
 
-if R.bin("==",R.get(v287,R.num("0")),v285) then
-do return R.get(v287,R.num("1")) end
+end
+return R.None
+end end
+error("no matching clause for cg_branch_body") end)
+v235["cg_branch_body"] = v259
+v260 = R.fn("cg_if_expr",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"node","ctx"},false,false) then
+local v473 = R.patternArg(A,K,0,"node")
+local v474 = R.patternArg(A,K,1,"ctx")
+
+do
+local v475 = R.list("(function()")
+local v476 = R.get(v473,R.num("1"))
+local v477 = R.get(v473,R.num("2"))
+local v478 = true
+for v479 in R.iter(v476) do
+if true then
+local v480 = v479
+
+if v478 then
+R.call(P["push_back"],v475,R.bin("+",R.bin("+","    if ",R.call(v256,R.get(v480,R.num("0")),v474))," then"))
+v478 = R.assign(v478,false)
+else
+R.call(P["push_back"],v475,R.bin("+",R.bin("+","    elseif ",R.call(v256,R.get(v480,R.num("0")),v474))," then"))
+end
+R.call(v259,v475,R.get(v480,R.num("1")),R.num("2"),v474)
+end end
+if R.bin(">",R.call(P["len"],v477),R.num("0")) then
+R.call(P["push_back"],v475,"    else")
+R.call(v259,v475,v477,R.num("2"),v474)
+end
+R.call(P["push_back"],v475,"    end")
+R.call(P["push_back"],v475,"    do return R.None end")
+R.call(P["push_back"],v475,"end)()")
+do return R.call(P["join"],v475,"\n") end
+
+end
+return R.None
+end end
+error("no matching clause for cg_if_expr") end)
+v235["cg_if_expr"] = v260
+v261 = R.fn("cg_match_expr",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"node","ctx"},false,false) then
+local v481 = R.patternArg(A,K,0,"node")
+local v482 = R.patternArg(A,K,1,"ctx")
+
+do
+local v483 = R.list("(function()")
+local v484 = R.get(v481,R.num("1"))
+local v485 = R.call(v256,R.get(v484,R.num("0")),v482)
+if R.bin(">",R.call(P["len"],v484),R.num("1")) then
+local v486 = R.list()
+for v487 in R.iter(v484) do
+if true then
+local v488 = v487
+
+R.call(P["push_back"],v486,R.call(v256,v488,v482))
+end end
+v485 = R.assign(v485,R.bin("+",R.bin("+","R.tuple(",R.call(P["join"],v486,", ")),")"))
+end
+R.call(P["push_back"],v483,R.bin("+","    local _match_val = ",v485))
+for v489 in R.iter(R.get(v481,R.num("2"))) do
+if true then
+local v490 = v489
+
+local v491 = R.get(v490,R.num("0"))
+local v492 = R.get(v490,R.num("1"))
+local v493 = R.get(v490,R.num("2"))
+local v494 = R.list()
+local v495 = R.call(v265,v491,"_match_val",v494,v482)
+local v496 = R.get(v495,R.num("0"))
+local v497 = R.get(v495,R.num("1"))
+R.call(P["push_back"],v483,R.bin("+",R.bin("+","    if ",v496)," then"))
+for v498 in R.iter(v497) do
+if true then
+local v499 = v498
+
+R.call(P["push_back"],v483,R.bin("+","        ",v499))
+end end
+if R.bin(">",R.call(P["len"],v492),R.num("0")) then
+R.call(P["push_back"],v483,R.bin("+",R.bin("+","        if ",R.call(v256,R.get(v492,R.num("0")),v482))," then"))
+R.call(v259,v483,v493,R.num("3"),v482)
+R.call(P["push_back"],v483,"        end")
+else
+R.call(v259,v483,v493,R.num("2"),v482)
+end
+R.call(P["push_back"],v483,"    end")
+end end
+R.call(P["push_back"],v483,"    do return R.None end")
+R.call(P["push_back"],v483,"end)()")
+do return R.call(P["join"],v483,"\n") end
+
+end
+return R.None
+end end
+error("no matching clause for cg_match_expr") end)
+v235["cg_match_expr"] = v261
+v262 = R.fn("cg_loop_expr",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"node","ctx"},false,false) then
+local v500 = R.patternArg(A,K,0,"node")
+local v501 = R.patternArg(A,K,1,"ctx")
+
+do
+local v502 = R.list("(function()","    local _result = R.None")
+local v503 = R.get(v500,R.num("1"))
+local v504 = R.get(v500,R.num("2"))
+local v505 = R.get(v500,R.num("3"))
+local v506 = R.get(v500,R.num("4"))
+local v507 = R.get(v500,R.num("5"))
+if R.bin("==",v503,"while") then
+R.call(P["push_back"],v502,R.bin("+",R.bin("+","    while ",R.call(v256,v504,v501))," do"))
+R.call(v257,v502,v507,R.num("2"),v501)
+R.call(P["push_back"],v502,"    end")
+elseif R.bin("==",v503,"loop") then
+R.call(P["push_back"],v502,"    while true do")
+R.call(v257,v502,v507,R.num("2"),v501)
+R.call(P["push_back"],v502,"    end")
+else
+local v508 = R.call(v256,v506,v501)
+if R.bin("==",v503,"efor") then
+v508 = R.assign(v508,R.bin("+",R.bin("+","R.call(P[\"enumerate\"],",v508),")"))
+end
+R.call(P["push_back"],v502,R.bin("+",R.bin("+","    for _item in R.iter(",v508),") do"))
+local v509 = R.list()
+local v510 = R.call(v265,v505,"_item",v509,v501)
+local v511 = R.get(v510,R.num("0"))
+local v512 = R.get(v510,R.num("1"))
+if R.bin("!=",v511,"true") then
+R.call(P["push_back"],v502,R.bin("+",R.bin("+","        if ",v511)," then"))
+for v513 in R.iter(v512) do
+if true then
+local v514 = v513
+
+R.call(P["push_back"],v502,R.bin("+","            ",v514))
+end end
+R.call(v257,v502,v507,R.num("3"),v501)
+R.call(P["push_back"],v502,"        end")
+else
+for v515 in R.iter(v512) do
+if true then
+local v516 = v515
+
+R.call(P["push_back"],v502,R.bin("+","        ",v516))
+end end
+R.call(v257,v502,v507,R.num("2"),v501)
+end
+R.call(P["push_back"],v502,"    end")
+end
+R.call(P["push_back"],v502,"    do return _result end")
+R.call(P["push_back"],v502,"end)()")
+do return R.call(P["join"],v502,"\n") end
+
+end
+return R.None
+end end
+error("no matching clause for cg_loop_expr") end)
+v235["cg_loop_expr"] = v262
+v263 = R.fn("seen_find",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"seen","name"},false,false) then
+local v517 = R.patternArg(A,K,0,"seen")
+local v518 = R.patternArg(A,K,1,"name")
+
+do
+for v519 in R.iter(v517) do
+if true then
+local v520 = v519
+
+if R.bin("==",R.get(v520,R.num("0")),v518) then
+do return R.get(v520,R.num("1")) end
 end
 end end
 do return "" end
@@ -3547,15 +4623,15 @@ end
 return R.None
 end end
 error("no matching clause for seen_find") end)
-v188["seen_find"] = v201
-v202 = R.fn("pat_arg_name",function(...) local A,K=R.args(...)
+v235["seen_find"] = v263
+v264 = R.fn("pat_arg_name",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"pat"},false,false) then
-local v288 = R.patternArg(A,K,0,"pat")
+local v521 = R.patternArg(A,K,0,"pat")
 
 do
-if R.bin("==",R.get(v288,R.num("0")),"pvar") then
-do return R.call(v195,R.get(v288,R.num("1"))) end
+if R.bin("==",R.get(v521,R.num("0")),"pvar") then
+do return R.call(v248,R.get(v521,R.num("1"))) end
 end
 do return "false" end
 
@@ -3563,139 +4639,139 @@ end
 return R.None
 end end
 error("no matching clause for pat_arg_name") end)
-v188["pat_arg_name"] = v202
-v203 = R.fn("pat_code",function(...) local A,K=R.args(...)
+v235["pat_arg_name"] = v264
+v265 = R.fn("pat_code",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"pat","val","seen","ctx"},false,false) then
-local v289 = R.patternArg(A,K,0,"pat")
-local v290 = R.patternArg(A,K,1,"val")
-local v291 = R.patternArg(A,K,2,"seen")
-local v292 = R.patternArg(A,K,3,"ctx")
+local v522 = R.patternArg(A,K,0,"pat")
+local v523 = R.patternArg(A,K,1,"val")
+local v524 = R.patternArg(A,K,2,"seen")
+local v525 = R.patternArg(A,K,3,"ctx")
 
 do
-local v293 = R.get(v289,R.num("0"))
-if R.bin("==",v293,"pwild") then
+local v526 = R.get(v522,R.num("0"))
+if R.bin("==",v526,"pwild") then
 do return R.list("true",R.list()) end
 end
-if R.bin("==",v293,"pvar") then
-local v294 = R.get(v289,R.num("1"))
-local v295 = R.call(v201,v291,v294)
-if R.bin("!=",v295,"") then
-do return R.list(R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.eq(",v290),", "),v295),")"),R.list()) end
+if R.bin("==",v526,"pvar") then
+local v527 = R.get(v522,R.num("1"))
+local v528 = R.call(v263,v524,v527)
+if R.bin("!=",v528,"") then
+do return R.list(R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.eq(",v523),", "),v528),")"),R.list()) end
 end
-R.call(P["push_back"],v291,R.list(v294,v290))
-do return R.list("true",R.list(R.bin("+",R.bin("+",R.bin("+","local v_",v294)," = "),v290))) end
+R.call(P["push_back"],v524,R.list(v527,v523))
+do return R.list("true",R.list(R.bin("+",R.bin("+",R.bin("+","local v_",v527)," = "),v523))) end
 end
-if R.bin("==",v293,"plit") then
-do return R.list(R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.eq(",v290),", "),R.call(v198,R.get(v289,R.num("1")),v292)),")"),R.list()) end
+if R.bin("==",v526,"plit") then
+do return R.list(R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.eq(",v523),", "),R.call(v256,R.get(v522,R.num("1")),v525)),")"),R.list()) end
 end
-if R.bin("==",v293,"plist") then
-local v296 = R.get(v289,R.num("1"))
-local v297 = R.get(v289,R.num("2"))
-local v298 = R.list()
-local v299 = R.list()
-if R.bin(">",R.call(P["len"],v297),R.num("0")) then
-R.call(P["push_back"],v298,R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternList(",v290),", "),R.call(R["str"],R.call(P["len"],v296))),")"))
+if R.bin("==",v526,"plist") then
+local v529 = R.get(v522,R.num("1"))
+local v530 = R.get(v522,R.num("2"))
+local v531 = R.list()
+local v532 = R.list()
+if R.bin(">",R.call(P["len"],v530),R.num("0")) then
+R.call(P["push_back"],v531,R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternList(",v523),", "),R.call(R["str"],R.call(P["len"],v529))),")"))
 else
-R.call(P["push_back"],v298,R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.is(",v290),", "),R.call(v195,"List")),", "),R.call(R["str"],R.call(P["len"],v296))),")"))
+R.call(P["push_back"],v531,R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.is(",v523),", "),R.call(v248,"List")),", "),R.call(R["str"],R.call(P["len"],v529))),")"))
 end
-R.call(P["push_back"],v298,R.bin("+",R.bin("+","R.patternShape(",v290),", false)"))
-local v300 = R.num("0")
-for v301 in R.iter(v296) do
+R.call(P["push_back"],v531,R.bin("+",R.bin("+","R.patternShape(",v523),", false)"))
+local v533 = R.num("0")
+for v534 in R.iter(v529) do
 if true then
-local v302 = v301
+local v535 = v534
 
-local v303 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.get(",v290),", "),R.call(R["str"],v300)),")")
-local v304 = R.call(v203,v302,v303,v291,v292)
-if R.bin("!=",R.get(v304,R.num("0")),"true") then
-R.call(P["push_back"],v298,R.get(v304,R.num("0")))
+local v536 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.get(",v523),", "),R.call(R["str"],v533)),")")
+local v537 = R.call(v265,v535,v536,v524,v525)
+if R.bin("!=",R.get(v537,R.num("0")),"true") then
+R.call(P["push_back"],v531,R.get(v537,R.num("0")))
 end
-for v305 in R.iter(R.get(v304,R.num("1"))) do
+for v538 in R.iter(R.get(v537,R.num("1"))) do
 if true then
-local v306 = v305
+local v539 = v538
 
-R.call(P["push_back"],v299,v306)
+R.call(P["push_back"],v532,v539)
 end end
-v300 = R.assign(v300,R.bin("+",v300,R.num("1")))
+v533 = R.assign(v533,R.bin("+",v533,R.num("1")))
 end end
-if R.bin(">",R.call(P["len"],v297),R.num("0")) then
-local v307 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternRest(",v290),", "),R.call(R["str"],R.call(P["len"],v296))),")")
-local v308 = R.call(v203,R.get(v297,R.num("0")),v307,v291,v292)
-if R.bin("!=",R.get(v308,R.num("0")),"true") then
-R.call(P["push_back"],v298,R.get(v308,R.num("0")))
+if R.bin(">",R.call(P["len"],v530),R.num("0")) then
+local v540 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternRest(",v523),", "),R.call(R["str"],R.call(P["len"],v529))),")")
+local v541 = R.call(v265,R.get(v530,R.num("0")),v540,v524,v525)
+if R.bin("!=",R.get(v541,R.num("0")),"true") then
+R.call(P["push_back"],v531,R.get(v541,R.num("0")))
 end
-for v309 in R.iter(R.get(v308,R.num("1"))) do
+for v542 in R.iter(R.get(v541,R.num("1"))) do
 if true then
-local v310 = v309
+local v543 = v542
 
-R.call(P["push_back"],v299,v310)
+R.call(P["push_back"],v532,v543)
 end end
 end
-do return R.list(R.call(P["join"],v298," and "),v299) end
+do return R.list(R.call(P["join"],v531," and "),v532) end
 end
-if (R.bin("==",v293,"ptag") or R.bin("==",v293,"ptuple")) then
-local v311 = "Tuple"
-local v312 = false
-if R.bin("==",v293,"ptag") then
-v311 = R.assign(v311,R.get(v289,R.num("1")))
-v312 = R.assign(v312,true)
+if (R.bin("==",v526,"ptag") or R.bin("==",v526,"ptuple")) then
+local v544 = "Tuple"
+local v545 = false
+if R.bin("==",v526,"ptag") then
+v544 = R.assign(v544,R.get(v522,R.num("1")))
+v545 = R.assign(v545,true)
 end
-local v313 = R.get(v289,R.num("1"))
-if R.bin("==",v293,"ptag") then
-v313 = R.assign(v313,R.get(v289,R.num("2")))
+local v546 = R.get(v522,R.num("1"))
+if R.bin("==",v526,"ptag") then
+v546 = R.assign(v546,R.get(v522,R.num("2")))
 end
-local v314 = R.list()
-local v315 = R.list()
-R.call(P["push_back"],v314,R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.is(",v290),", "),R.call(v195,v311)),", "),R.call(R["str"],R.call(P["len"],v313))),")"))
-if v312 then
-R.call(P["push_back"],v314,R.bin("+",R.bin("+","R.patternShape(",v290),", true)"))
+local v547 = R.list()
+local v548 = R.list()
+R.call(P["push_back"],v547,R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.is(",v523),", "),R.call(v248,v544)),", "),R.call(R["str"],R.call(P["len"],v546))),")"))
+if v545 then
+R.call(P["push_back"],v547,R.bin("+",R.bin("+","R.patternShape(",v523),", true)"))
 else
-R.call(P["push_back"],v314,R.bin("+",R.bin("+","R.patternShape(",v290),", false)"))
+R.call(P["push_back"],v547,R.bin("+",R.bin("+","R.patternShape(",v523),", false)"))
 end
-local v316 = R.num("0")
-for v317 in R.iter(v313) do
+local v549 = R.num("0")
+for v550 in R.iter(v546) do
 if true then
-local v318 = v317
+local v551 = v550
 
-local v319 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.get(",v290),", "),R.call(R["str"],v316)),")")
-local v320 = R.call(v203,v318,v319,v291,v292)
-if R.bin("!=",R.get(v320,R.num("0")),"true") then
-R.call(P["push_back"],v314,R.get(v320,R.num("0")))
+local v552 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.get(",v523),", "),R.call(R["str"],v549)),")")
+local v553 = R.call(v265,v551,v552,v524,v525)
+if R.bin("!=",R.get(v553,R.num("0")),"true") then
+R.call(P["push_back"],v547,R.get(v553,R.num("0")))
 end
-for v321 in R.iter(R.get(v320,R.num("1"))) do
+for v554 in R.iter(R.get(v553,R.num("1"))) do
 if true then
-local v322 = v321
+local v555 = v554
 
-R.call(P["push_back"],v315,v322)
+R.call(P["push_back"],v548,v555)
 end end
-v316 = R.assign(v316,R.bin("+",v316,R.num("1")))
+v549 = R.assign(v549,R.bin("+",v549,R.num("1")))
 end end
-do return R.list(R.call(P["join"],v314," and "),v315) end
+do return R.list(R.call(P["join"],v547," and "),v548) end
 end
-if R.bin("==",v293,"pmap") then
-local v323 = R.get(v289,R.num("1"))
-local v324 = R.get(v289,R.num("2"))
-local v325 = R.get(v289,R.num("3"))
-local v326 = R.list()
-local v327 = R.list()
-R.call(P["push_back"],v326,R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternMap(",v290),", "),R.call(v195,v323)),")"))
-local v328 = R.num("0")
-while R.bin("<",v328,R.call(P["len"],v324)) do
-local v329 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.get(",v290),", "),R.call(v198,R.get(v324,v328),v292)),")")
-R.call(P["push_back"],v326,R.bin("+",v329," ~= nil"))
-local v330 = R.call(v203,R.get(v325,v328),v329,v291,v292)
-if R.bin("!=",R.get(v330,R.num("0")),"true") then
-R.call(P["push_back"],v326,R.get(v330,R.num("0")))
+if R.bin("==",v526,"pmap") then
+local v556 = R.get(v522,R.num("1"))
+local v557 = R.get(v522,R.num("2"))
+local v558 = R.get(v522,R.num("3"))
+local v559 = R.list()
+local v560 = R.list()
+R.call(P["push_back"],v559,R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternMap(",v523),", "),R.call(v248,v556)),")"))
+local v561 = R.num("0")
+while R.bin("<",v561,R.call(P["len"],v557)) do
+local v562 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.get(",v523),", "),R.call(v256,R.get(v557,v561),v525)),")")
+R.call(P["push_back"],v559,R.bin("+",v562," ~= nil"))
+local v563 = R.call(v265,R.get(v558,v561),v562,v524,v525)
+if R.bin("!=",R.get(v563,R.num("0")),"true") then
+R.call(P["push_back"],v559,R.get(v563,R.num("0")))
 end
-for v331 in R.iter(R.get(v330,R.num("1"))) do
+for v564 in R.iter(R.get(v563,R.num("1"))) do
 if true then
-local v332 = v331
+local v565 = v564
 
-R.call(P["push_back"],v327,v332)
+R.call(P["push_back"],v560,v565)
 end end
-v328 = R.assign(v328,R.bin("+",v328,R.num("1")))
+v561 = R.assign(v561,R.bin("+",v561,R.num("1")))
 end
-do return R.list(R.call(P["join"],v326," and "),v327) end
+do return R.list(R.call(P["join"],v559," and "),v560) end
 end
 do return R.list("true",R.list()) end
 
@@ -3703,173 +4779,173 @@ end
 return R.None
 end end
 error("no matching clause for pat_code") end)
-v188["pat_code"] = v203
-v204 = R.fn("cg_clause",function(...) local A,K=R.args(...)
+v235["pat_code"] = v265
+v266 = R.fn("cg_clause",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"lines","clause","level","ctx"},false,false) then
-local v333 = R.patternArg(A,K,0,"lines")
-local v334 = R.patternArg(A,K,1,"clause")
-local v335 = R.patternArg(A,K,2,"level")
-local v336 = R.patternArg(A,K,3,"ctx")
+local v566 = R.patternArg(A,K,0,"lines")
+local v567 = R.patternArg(A,K,1,"clause")
+local v568 = R.patternArg(A,K,2,"level")
+local v569 = R.patternArg(A,K,3,"ctx")
 
 do
-local v337 = R.get(v334,R.num("0"))
-local v338 = R.get(v334,R.num("2"))
-local v339 = R.get(v334,R.num("3"))
-local v340 = R.list()
-for v341 in R.iter(v337) do
+local v570 = R.get(v567,R.num("0"))
+local v571 = R.get(v567,R.num("2"))
+local v572 = R.get(v567,R.num("3"))
+local v573 = R.list()
+for v574 in R.iter(v570) do
 if true then
-local v342 = v341
+local v575 = v574
 
-R.call(P["push_back"],v340,R.call(v202,v342))
+R.call(P["push_back"],v573,R.call(v264,v575))
 end end
-local v343 = R.bin("+",R.bin("+","{",R.call(P["join"],v340,", ")),"}")
-local v344 = R.list()
-local v345 = R.list()
-local v346 = R.list()
-R.call(P["push_back"],v344,R.bin("+",R.bin("+","R.patternArgs(A,K,",v343),",false,false)"))
-local v347 = R.num("0")
-for v348 in R.iter(v337) do
+local v576 = R.bin("+",R.bin("+","{",R.call(P["join"],v573,", ")),"}")
+local v577 = R.list()
+local v578 = R.list()
+local v579 = R.list()
+R.call(P["push_back"],v577,R.bin("+",R.bin("+","R.patternArgs(A,K,",v576),",false,false)"))
+local v580 = R.num("0")
+for v581 in R.iter(v570) do
 if true then
-local v349 = v348
+local v582 = v581
 
-local v350 = R.call(v202,v349)
-local v351 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternArg(A,K,",R.call(R["str"],v347)),", "),v350),")")
-local v352 = R.call(v203,v349,v351,v346,v336)
-if R.bin("!=",R.get(v352,R.num("0")),"true") then
-R.call(P["push_back"],v344,R.get(v352,R.num("0")))
+local v583 = R.call(v264,v582)
+local v584 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternArg(A,K,",R.call(R["str"],v580)),", "),v583),")")
+local v585 = R.call(v265,v582,v584,v579,v569)
+if R.bin("!=",R.get(v585,R.num("0")),"true") then
+R.call(P["push_back"],v577,R.get(v585,R.num("0")))
 end
-for v353 in R.iter(R.get(v352,R.num("1"))) do
+for v586 in R.iter(R.get(v585,R.num("1"))) do
 if true then
-local v354 = v353
+local v587 = v586
 
-R.call(P["push_back"],v345,v354)
+R.call(P["push_back"],v578,v587)
 end end
-v347 = R.assign(v347,R.bin("+",v347,R.num("1")))
+v580 = R.assign(v580,R.bin("+",v580,R.num("1")))
 end end
-local v355 = R.call(v196,v335)
-local v356 = R.call(v196,R.bin("+",v335,R.num("1")))
-local v357 = R.call(v196,R.bin("+",v335,R.num("2")))
-R.call(P["push_back"],v333,R.bin("+",v355,"do"))
-R.call(P["push_back"],v333,R.bin("+",v356,"local G={}"))
-R.call(P["push_back"],v333,R.bin("+",R.bin("+",R.bin("+",v356,"if "),R.call(P["join"],v344," and "))," then"))
-for v358 in R.iter(v345) do
+local v588 = R.call(v252,v568)
+local v589 = R.call(v252,R.bin("+",v568,R.num("1")))
+local v590 = R.call(v252,R.bin("+",v568,R.num("2")))
+R.call(P["push_back"],v566,R.bin("+",v588,"do"))
+R.call(P["push_back"],v566,R.bin("+",v589,"local G={}"))
+R.call(P["push_back"],v566,R.bin("+",R.bin("+",R.bin("+",v589,"if "),R.call(P["join"],v577," and "))," then"))
+for v591 in R.iter(v578) do
 if true then
-local v359 = v358
+local v592 = v591
 
-R.call(P["push_back"],v333,R.bin("+",v357,v359))
+R.call(P["push_back"],v566,R.bin("+",v590,v592))
 end end
-if R.bin(">",R.call(P["len"],v338),R.num("0")) then
-R.call(P["push_back"],v333,R.bin("+",R.bin("+",R.bin("+",v357,"if "),R.call(v198,R.get(v338,R.num("0")),v336))," then"))
-R.call(v199,v333,v339,R.bin("+",v335,R.num("3")),v336)
-R.call(P["push_back"],v333,R.bin("+",R.call(v196,R.bin("+",v335,R.num("3"))),"do return R.None end"))
-R.call(P["push_back"],v333,R.bin("+",v357,"end"))
+if R.bin(">",R.call(P["len"],v571),R.num("0")) then
+R.call(P["push_back"],v566,R.bin("+",R.bin("+",R.bin("+",v590,"if "),R.call(v256,R.get(v571,R.num("0")),v569))," then"))
+R.call(v257,v566,v572,R.bin("+",v568,R.num("3")),v569)
+R.call(P["push_back"],v566,R.bin("+",R.call(v252,R.bin("+",v568,R.num("3"))),"do return R.None end"))
+R.call(P["push_back"],v566,R.bin("+",v590,"end"))
 else
-R.call(v199,v333,v339,R.bin("+",v335,R.num("2")),v336)
-R.call(P["push_back"],v333,R.bin("+",v357,"do return R.None end"))
+R.call(v257,v566,v572,R.bin("+",v568,R.num("2")),v569)
+R.call(P["push_back"],v566,R.bin("+",v590,"do return R.None end"))
 end
-R.call(P["push_back"],v333,R.bin("+",v356,"end"))
-R.call(P["push_back"],v333,R.bin("+",v355,"end"))
+R.call(P["push_back"],v566,R.bin("+",v589,"end"))
+R.call(P["push_back"],v566,R.bin("+",v588,"end"))
 do return R["None"] end
 
 end
 return R.None
 end end
 error("no matching clause for cg_clause") end)
-v188["cg_clause"] = v204
-v205 = R.fn("cg_wrappers",function(...) local A,K=R.args(...)
+v235["cg_clause"] = v266
+v267 = R.fn("cg_wrappers",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"lines","name","clause","level","ctx"},false,false) then
-local v360 = R.patternArg(A,K,0,"lines")
-local v361 = R.patternArg(A,K,1,"name")
-local v362 = R.patternArg(A,K,2,"clause")
-local v363 = R.patternArg(A,K,3,"level")
-local v364 = R.patternArg(A,K,4,"ctx")
+local v593 = R.patternArg(A,K,0,"lines")
+local v594 = R.patternArg(A,K,1,"name")
+local v595 = R.patternArg(A,K,2,"clause")
+local v596 = R.patternArg(A,K,3,"level")
+local v597 = R.patternArg(A,K,4,"ctx")
 
 do
-local v365 = R.get(v362,R.num("0"))
-local v366 = R.get(v362,R.num("1"))
-local v367 = R.call(P["len"],v365)
-local v368 = R.neg(R.num("1"))
-local v369 = R.num("0")
-while R.bin("<",v369,v367) do
-if (R.bin(">",R.call(P["len"],R.get(v366,v369)),R.num("0")) and R.bin("<",v368,R.num("0"))) then
-v368 = R.assign(v368,v369)
+local v598 = R.get(v595,R.num("0"))
+local v599 = R.get(v595,R.num("1"))
+local v600 = R.call(P["len"],v598)
+local v601 = R.neg(R.num("1"))
+local v602 = R.num("0")
+while R.bin("<",v602,v600) do
+if (R.bin(">",R.call(P["len"],R.get(v599,v602)),R.num("0")) and R.bin("<",v601,R.num("0"))) then
+v601 = R.assign(v601,v602)
 end
-v369 = R.assign(v369,R.bin("+",v369,R.num("1")))
+v602 = R.assign(v602,R.bin("+",v602,R.num("1")))
 end
-if R.bin("<",v368,R.num("0")) then
+if R.bin("<",v601,R.num("0")) then
 do return R["None"] end
 end
-local v370 = v368
-while R.bin("<",v370,v367) do
-local v371 = R.list()
-local v372 = R.num("0")
-while R.bin("<",v372,v370) do
-R.call(P["push_back"],v371,R.call(v202,R.get(v365,v372)))
-v372 = R.assign(v372,R.bin("+",v372,R.num("1")))
+local v603 = v601
+while R.bin("<",v603,v600) do
+local v604 = R.list()
+local v605 = R.num("0")
+while R.bin("<",v605,v603) do
+R.call(P["push_back"],v604,R.call(v264,R.get(v598,v605)))
+v605 = R.assign(v605,R.bin("+",v605,R.num("1")))
 end
-local v373 = R.bin("+",R.bin("+","{",R.call(P["join"],v371,", ")),"}")
-local v374 = R.list()
-local v375 = R.list()
-local v376 = R.list()
-R.call(P["push_back"],v374,R.bin("+",R.bin("+","R.patternArgs(A,K,",v373),",false,false)"))
-v372 = R.assign(v372,R.num("0"))
-while R.bin("<",v372,v370) do
-local v377 = R.call(v202,R.get(v365,v372))
-local v378 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternArg(A,K,",R.call(R["str"],v372)),", "),v377),")")
-local v379 = R.call(v203,R.get(v365,v372),v378,v376,v364)
-if R.bin("!=",R.get(v379,R.num("0")),"true") then
-R.call(P["push_back"],v374,R.get(v379,R.num("0")))
+local v606 = R.bin("+",R.bin("+","{",R.call(P["join"],v604,", ")),"}")
+local v607 = R.list()
+local v608 = R.list()
+local v609 = R.list()
+R.call(P["push_back"],v607,R.bin("+",R.bin("+","R.patternArgs(A,K,",v606),",false,false)"))
+v605 = R.assign(v605,R.num("0"))
+while R.bin("<",v605,v603) do
+local v610 = R.call(v264,R.get(v598,v605))
+local v611 = R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternArg(A,K,",R.call(R["str"],v605)),", "),v610),")")
+local v612 = R.call(v265,R.get(v598,v605),v611,v609,v597)
+if R.bin("!=",R.get(v612,R.num("0")),"true") then
+R.call(P["push_back"],v607,R.get(v612,R.num("0")))
 end
-for v380 in R.iter(R.get(v379,R.num("1"))) do
+for v613 in R.iter(R.get(v612,R.num("1"))) do
 if true then
-local v381 = v380
+local v614 = v613
 
-R.call(P["push_back"],v375,v381)
+R.call(P["push_back"],v608,v614)
 end end
-v372 = R.assign(v372,R.bin("+",v372,R.num("1")))
+v605 = R.assign(v605,R.bin("+",v605,R.num("1")))
 end
-local v382 = R.call(v196,v363)
-local v383 = R.call(v196,R.bin("+",v363,R.num("1")))
-local v384 = R.call(v196,R.bin("+",v363,R.num("2")))
-R.call(P["push_back"],v360,R.bin("+",v382,"do"))
-R.call(P["push_back"],v360,R.bin("+",v383,"local G={}"))
-R.call(P["push_back"],v360,R.bin("+",R.bin("+",R.bin("+",v383,"if "),R.call(P["join"],v374," and "))," then"))
-for v385 in R.iter(v375) do
+local v615 = R.call(v252,v596)
+local v616 = R.call(v252,R.bin("+",v596,R.num("1")))
+local v617 = R.call(v252,R.bin("+",v596,R.num("2")))
+R.call(P["push_back"],v593,R.bin("+",v615,"do"))
+R.call(P["push_back"],v593,R.bin("+",v616,"local G={}"))
+R.call(P["push_back"],v593,R.bin("+",R.bin("+",R.bin("+",v616,"if "),R.call(P["join"],v607," and "))," then"))
+for v618 in R.iter(v608) do
 if true then
-local v386 = v385
+local v619 = v618
 
-R.call(P["push_back"],v360,R.bin("+",v384,v386))
+R.call(P["push_back"],v593,R.bin("+",v617,v619))
 end end
-local v387 = R.list()
-v372 = R.assign(v372,R.num("0"))
-while R.bin("<",v372,v370) do
-local v388 = R.call(v202,R.get(v365,v372))
-R.call(P["push_back"],v387,R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternArg(A,K,",R.call(R["str"],v372)),", "),v388),")"))
-v372 = R.assign(v372,R.bin("+",v372,R.num("1")))
+local v620 = R.list()
+v605 = R.assign(v605,R.num("0"))
+while R.bin("<",v605,v603) do
+local v621 = R.call(v264,R.get(v598,v605))
+R.call(P["push_back"],v620,R.bin("+",R.bin("+",R.bin("+",R.bin("+","R.patternArg(A,K,",R.call(R["str"],v605)),", "),v621),")"))
+v605 = R.assign(v605,R.bin("+",v605,R.num("1")))
 end
-local v389 = v370
-while R.bin("<",v389,v367) do
-local v390 = R.get(v365,v389)
-if R.bin("!=",R.get(v390,R.num("0")),"pvar") then
-R.call(v45["fail"],"default parameter must be a simple name")
+local v622 = v603
+while R.bin("<",v622,v600) do
+local v623 = R.get(v598,v622)
+if R.bin("!=",R.get(v623,R.num("0")),"pvar") then
+R.call(v47["fail"],"default parameter must be a simple name")
 end
-local v391 = R.get(v390,R.num("1"))
-local v392 = R.call(v198,R.get(R.get(v366,v389),R.num("0")),v364)
-R.call(P["push_back"],v360,R.bin("+",R.bin("+",R.bin("+",R.bin("+",v384,"local v_"),v391)," = "),v392))
-R.call(P["push_back"],v387,R.bin("+","v_",v391))
-v389 = R.assign(v389,R.bin("+",v389,R.num("1")))
+local v624 = R.get(v623,R.num("1"))
+local v625 = R.call(v256,R.get(R.get(v599,v622),R.num("0")),v597)
+R.call(P["push_back"],v593,R.bin("+",R.bin("+",R.bin("+",R.bin("+",v617,"local v_"),v624)," = "),v625))
+R.call(P["push_back"],v620,R.bin("+","v_",v624))
+v622 = R.assign(v622,R.bin("+",v622,R.num("1")))
 end
-local v393 = R.bin("+","R.call(",v361)
-if R.bin(">",R.call(P["len"],v387),R.num("0")) then
-v393 = R.assign(v393,R.bin("+",R.bin("+",v393,", "),R.call(P["join"],v387,", ")))
+local v626 = R.bin("+","R.call(",v594)
+if R.bin(">",R.call(P["len"],v620),R.num("0")) then
+v626 = R.assign(v626,R.bin("+",R.bin("+",v626,", "),R.call(P["join"],v620,", ")))
 end
-v393 = R.assign(v393,R.bin("+",v393,")"))
-R.call(P["push_back"],v360,R.bin("+",R.bin("+",R.bin("+",v384,"do return "),v393)," end"))
-R.call(P["push_back"],v360,R.bin("+",v383,"end"))
-R.call(P["push_back"],v360,R.bin("+",v382,"end"))
-v370 = R.assign(v370,R.bin("+",v370,R.num("1")))
+v626 = R.assign(v626,R.bin("+",v626,")"))
+R.call(P["push_back"],v593,R.bin("+",R.bin("+",R.bin("+",v617,"do return "),v626)," end"))
+R.call(P["push_back"],v593,R.bin("+",v616,"end"))
+R.call(P["push_back"],v593,R.bin("+",v615,"end"))
+v603 = R.assign(v603,R.bin("+",v603,R.num("1")))
 end
 do return R["None"] end
 
@@ -3877,118 +4953,154 @@ end
 return R.None
 end end
 error("no matching clause for cg_wrappers") end)
-v188["cg_wrappers"] = v205
-v206 = R.fn("cg_fun",function(...) local A,K=R.args(...)
+v235["cg_wrappers"] = v267
+v268 = R.fn("clause_ctx",function(...) local A,K=R.args(...)
 do local G={}
-if R.patternArgs(A,K,{"lines","node","prefix","ctx"},false,false) then
-local v394 = R.patternArg(A,K,0,"lines")
-local v395 = R.patternArg(A,K,1,"node")
-local v396 = R.patternArg(A,K,2,"prefix")
-local v397 = R.patternArg(A,K,3,"ctx")
+if R.patternArgs(A,K,{"ctx","clause"},false,false) then
+local v627 = R.patternArg(A,K,0,"ctx")
+local v628 = R.patternArg(A,K,1,"clause")
 
 do
-local v398 = R.get(v395,R.num("1"))
-local v399 = R.get(v395,R.num("2"))
-local v400 = R.bin("+",v396,v398)
-R.call(P["push_back"],v394,R.bin("+",R.bin("+","function ",v400),"(...) local A,K=R.args(...)"))
-for v401 in R.iter(v399) do
+local v629 = R.list()
+for v630 in R.iter(R.get(v628,R.num("0"))) do
 if true then
-local v402 = v401
+local v631 = v630
 
-R.call(v204,v394,v402,R.num("1"),v397)
+R.call(v242,v631,v629)
 end end
-for v403 in R.iter(v399) do
+for v632 in R.iter(R.get(v628,R.num("1"))) do
 if true then
-local v404 = v403
+local v633 = v632
 
-R.call(v205,v394,v400,v404,R.num("1"),v397)
+if R.bin(">",R.call(P["len"],v633),R.num("0")) then
+R.call(v243,R.get(v633,R.num("0")),v629)
+end
 end end
-R.call(P["push_back"],v394,R.bin("+",R.bin("+","    error(",R.call(v195,R.bin("+","no matching clause for ",v398))),")"))
-R.call(P["push_back"],v394,"end")
+R.call(v244,R.get(v628,R.num("3")),v629)
+do return R.call(v245,v627,v629) end
+
+end
+return R.None
+end end
+error("no matching clause for clause_ctx") end)
+v235["clause_ctx"] = v268
+v269 = R.fn("cg_fun",function(...) local A,K=R.args(...)
+do local G={}
+if R.patternArgs(A,K,{"lines","node","prefix","ctx"},false,false) then
+local v634 = R.patternArg(A,K,0,"lines")
+local v635 = R.patternArg(A,K,1,"node")
+local v636 = R.patternArg(A,K,2,"prefix")
+local v637 = R.patternArg(A,K,3,"ctx")
+
+do
+local v638 = R.get(v635,R.num("1"))
+local v639 = R.get(v635,R.num("2"))
+local v640 = R.bin("+",v636,v638)
+R.call(P["push_back"],v634,R.bin("+",R.bin("+","function ",v640),"(...) local A,K=R.args(...)"))
+for v641 in R.iter(v639) do
+if true then
+local v642 = v641
+
+local v643 = R.call(v268,v637,v642)
+R.call(v266,v634,v642,R.num("1"),v643)
+end end
+for v644 in R.iter(v639) do
+if true then
+local v645 = v644
+
+local v646 = R.call(v268,v637,v645)
+R.call(v267,v634,v640,v645,R.num("1"),v646)
+end end
+R.call(P["push_back"],v634,R.bin("+",R.bin("+","    error(",R.call(v248,R.bin("+","no matching clause for ",v638))),")"))
+R.call(P["push_back"],v634,"end")
 do return R["None"] end
 
 end
 return R.None
 end end
 error("no matching clause for cg_fun") end)
-v188["cg_fun"] = v206
-v207 = R.fn("gen_program",function(...) local A,K=R.args(...)
+v235["cg_fun"] = v269
+v270 = R.fn("gen_program",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"stmts","ctx"},false,false) then
-local v405 = R.patternArg(A,K,0,"stmts")
-local v406 = R.patternArg(A,K,1,"ctx")
+local v647 = R.patternArg(A,K,0,"stmts")
+local v648 = R.patternArg(A,K,1,"ctx")
 
 do
-R.set(v406,R.num("0"),R.list())
-for v407 in R.iter(v405) do
+R.set(v648,R.num("0"),R.list())
+for v649 in R.iter(v647) do
 if true then
-local v408 = v407
+local v650 = v649
 
-if R.bin("==",R.get(v408,R.num("0")),"fun") then
-R.call(P["push_back"],R.get(v406,R.num("0")),R.get(v408,R.num("1")))
+if R.bin("==",R.get(v650,R.num("0")),"fun") then
+R.call(P["push_back"],R.get(v648,R.num("0")),R.get(v650,R.num("1")))
 end
 end end
-local v409 = R.list()
-for v410 in R.iter(R.get(v406,R.num("3"))) do
+local v651 = R.list()
+for v652 in R.iter(R.get(v648,R.num("3"))) do
 if true then
-local v411 = v410
+local v653 = v652
 
-local v412 = R.get(v411,R.num("0"))
-local v413 = R.get(v411,R.num("1"))
-R.set(v406,R.num("4"),R.list())
-for v414 in R.iter(v413) do
+local v654 = R.get(v653,R.num("0"))
+local v655 = R.get(v653,R.num("1"))
+R.set(v648,R.num("4"),R.list())
+R.set(v648,R.num("5"),R.list())
+R.call(v244,v655,R.get(v648,R.num("5")))
+for v656 in R.iter(v655) do
 if true then
-local v415 = v414
+local v657 = v656
 
-if R.bin("==",R.get(v415,R.num("0")),"fun") then
-R.call(P["push_back"],R.get(v406,R.num("4")),R.list(R.get(v415,R.num("1")),R.bin("+",R.bin("+",R.bin("+","simp_",v412),"__"),R.get(v415,R.num("1")))))
+if R.bin("==",R.get(v657,R.num("0")),"fun") then
+R.call(P["push_back"],R.get(v648,R.num("4")),R.list(R.get(v657,R.num("1")),R.bin("+",R.bin("+",R.bin("+","simp_",v654),"__"),R.get(v657,R.num("1")))))
 end
 end end
-for v416 in R.iter(v413) do
+for v658 in R.iter(v655) do
 if true then
-local v417 = v416
+local v659 = v658
 
-if R.bin("==",R.get(v417,R.num("0")),"fun") then
-R.call(v206,v409,v417,R.bin("+",R.bin("+","simp_",v412),"__"),v406)
+if R.bin("==",R.get(v659,R.num("0")),"fun") then
+R.call(v269,v651,v659,R.bin("+",R.bin("+","simp_",v654),"__"),v648)
 end
 end end
-R.set(v406,R.num("4"),R.list())
+R.set(v648,R.num("4"),R.list())
 end end
-for v418 in R.iter(v405) do
+R.set(v648,R.num("5"),R.list())
+R.call(v244,v647,R.get(v648,R.num("5")))
+for v660 in R.iter(v647) do
 if true then
-local v419 = v418
+local v661 = v660
 
-if R.bin("==",R.get(v419,R.num("0")),"fun") then
-R.call(v206,v409,v419,"simp_",v406)
+if R.bin("==",R.get(v661,R.num("0")),"fun") then
+R.call(v269,v651,v661,"simp_",v648)
 else
-R.call(v200,v409,v419,R.num("0"),v406)
+R.call(v258,v651,v661,R.num("0"),v648)
 end
 end end
-do return R.call(P["join"],v409,"\n") end
+do return R.call(P["join"],v651,"\n") end
 
 end
 return R.None
 end end
 error("no matching clause for gen_program") end)
-v188["gen_program"] = v207
-local v420 = {__module=true}
-local v421
-local v422
-local v423
-local v424
-local v425
-v421 = R.fn("module_loaded",function(...) local A,K=R.args(...)
+v235["gen_program"] = v270
+local v662 = {__module=true}
+local v663
+local v664
+local v665
+local v666
+local v667
+v663 = R.fn("module_loaded",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"root","ctx"},false,false) then
-local v426 = R.patternArg(A,K,0,"root")
-local v427 = R.patternArg(A,K,1,"ctx")
+local v668 = R.patternArg(A,K,0,"root")
+local v669 = R.patternArg(A,K,1,"ctx")
 
 do
-for v428 in R.iter(R.get(v427,R.num("3"))) do
+for v670 in R.iter(R.get(v669,R.num("3"))) do
 if true then
-local v429 = v428
+local v671 = v670
 
-if R.bin("==",R.get(v429,R.num("0")),v426) then
+if R.bin("==",R.get(v671,R.num("0")),v668) then
 do return true end
 end
 end end
@@ -3998,20 +5110,20 @@ end
 return R.None
 end end
 error("no matching clause for module_loaded") end)
-v420["module_loaded"] = v421
-v422 = R.fn("module_function_names",function(...) local A,K=R.args(...)
+v662["module_loaded"] = v663
+v664 = R.fn("module_function_names",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"root","ctx"},false,false) then
-local v430 = R.patternArg(A,K,0,"root")
-local v431 = R.patternArg(A,K,1,"ctx")
+local v672 = R.patternArg(A,K,0,"root")
+local v673 = R.patternArg(A,K,1,"ctx")
 
 do
-for v432 in R.iter(R.get(v431,R.num("2"))) do
+for v674 in R.iter(R.get(v673,R.num("2"))) do
 if true then
-local v433 = v432
+local v675 = v674
 
-if R.bin("==",R.get(v433,R.num("0")),v430) then
-do return R.get(v433,R.num("1")) end
+if R.bin("==",R.get(v675,R.num("0")),v672) then
+do return R.get(v675,R.num("1")) end
 end
 end end
 do return R.list() end
@@ -4020,93 +5132,93 @@ end
 return R.None
 end end
 error("no matching clause for module_function_names") end)
-v420["module_function_names"] = v422
-v423 = R.fn("add_import",function(...) local A,K=R.args(...)
+v662["module_function_names"] = v664
+v665 = R.fn("add_import",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"root","member","ctx"},false,false) then
-local v434 = R.patternArg(A,K,0,"root")
-local v435 = R.patternArg(A,K,1,"member")
-local v436 = R.patternArg(A,K,2,"ctx")
+local v676 = R.patternArg(A,K,0,"root")
+local v677 = R.patternArg(A,K,1,"member")
+local v678 = R.patternArg(A,K,2,"ctx")
 
 do
-local v437 = R.call(v422,v434,v436)
-if (not R.call(v188["in_list"],v437,v435)) then
-R.call(v45["fail"],R.bin("+",R.bin("+",R.bin("+","unknown module member ",v434),"."),v435))
+local v679 = R.call(v664,v676,v678)
+if (not R.call(v235["in_list"],v679,v677)) then
+R.call(v47["fail"],R.bin("+",R.bin("+",R.bin("+","unknown module member ",v676),"."),v677))
 end
-R.call(P["push_back"],R.get(v436,R.num("1")),R.list(v435,R.bin("+",R.bin("+",R.bin("+","simp_",v434),"__"),v435)))
+R.call(P["push_back"],R.get(v678,R.num("1")),R.list(v677,R.bin("+",R.bin("+",R.bin("+","simp_",v676),"__"),v677)))
 do return R["None"] end
 
 end
 return R.None
 end end
 error("no matching clause for add_import") end)
-v420["add_import"] = v423
-v424 = R.fn("load_module",function(...) local A,K=R.args(...)
+v662["add_import"] = v665
+v666 = R.fn("load_module",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"root","dir","ctx"},false,false) then
-local v438 = R.patternArg(A,K,0,"root")
-local v439 = R.patternArg(A,K,1,"dir")
-local v440 = R.patternArg(A,K,2,"ctx")
+local v680 = R.patternArg(A,K,0,"root")
+local v681 = R.patternArg(A,K,1,"dir")
+local v682 = R.patternArg(A,K,2,"ctx")
 
 do
-if R.call(v421,v438,v440) then
+if R.call(v663,v680,v682) then
 do return R["None"] end
 end
-local v441 = R.bin("+",R.bin("+",R.bin("+",v439,"/"),v438),".simp")
-local v442 = R.call(P["unwrap"],R.call(P["read_file"],v441))
-local v443 = R.call(v1["lex"],v442)
-local v444 = R.list(v443,R.num("0"))
-local v445 = R.call(v45["parse_program"],v444)
-local v446 = R.list()
-for v447 in R.iter(v445) do
+local v683 = R.bin("+",R.bin("+",R.bin("+",v681,"/"),v680),".simp")
+local v684 = R.call(P["unwrap"],R.call(P["read_file"],v683))
+local v685 = R.call(v1["lex"],v684)
+local v686 = R.list(v685,R.num("0"),false)
+local v687 = R.call(v47["parse_program"],v686)
+local v688 = R.list()
+for v689 in R.iter(v687) do
 if true then
-local v448 = v447
+local v690 = v689
 
-if R.bin("==",R.get(v448,R.num("0")),"fun") then
-R.call(P["push_back"],v446,R.get(v448,R.num("1")))
+if R.bin("==",R.get(v690,R.num("0")),"fun") then
+R.call(P["push_back"],v688,R.get(v690,R.num("1")))
 end
 end end
-R.call(P["push_back"],R.get(v440,R.num("3")),R.list(v438,v445))
-R.call(P["push_back"],R.get(v440,R.num("2")),R.list(v438,v446))
-R.call(v425,v445,v439,v440)
+R.call(P["push_back"],R.get(v682,R.num("3")),R.list(v680,v687))
+R.call(P["push_back"],R.get(v682,R.num("2")),R.list(v680,v688))
+R.call(v667,v687,v681,v682)
 do return R["None"] end
 
 end
 return R.None
 end end
 error("no matching clause for load_module") end)
-v420["load_module"] = v424
-v425 = R.fn("resolve_uses",function(...) local A,K=R.args(...)
+v662["load_module"] = v666
+v667 = R.fn("resolve_uses",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{"stmts","dir","ctx"},false,false) then
-local v449 = R.patternArg(A,K,0,"stmts")
-local v450 = R.patternArg(A,K,1,"dir")
-local v451 = R.patternArg(A,K,2,"ctx")
+local v691 = R.patternArg(A,K,0,"stmts")
+local v692 = R.patternArg(A,K,1,"dir")
+local v693 = R.patternArg(A,K,2,"ctx")
 
 do
-for v452 in R.iter(v449) do
+for v694 in R.iter(v691) do
 if true then
-local v453 = v452
+local v695 = v694
 
-if R.bin("==",R.get(v453,R.num("0")),"use") then
-local v454 = R.get(v453,R.num("1"))
-local v455 = R.get(v453,R.num("2"))
-local v456 = R.get(v453,R.num("3"))
-R.call(v424,v454,v450,v451)
-if R.bin("==",v455,"all") then
-local v457 = R.call(v422,v454,v451)
-for v458 in R.iter(v457) do
+if R.bin("==",R.get(v695,R.num("0")),"use") then
+local v696 = R.get(v695,R.num("1"))
+local v697 = R.get(v695,R.num("2"))
+local v698 = R.get(v695,R.num("3"))
+R.call(v666,v696,v692,v693)
+if R.bin("==",v697,"all") then
+local v699 = R.call(v664,v696,v693)
+for v700 in R.iter(v699) do
 if true then
-local v459 = v458
+local v701 = v700
 
-R.call(P["push_back"],R.get(v451,R.num("1")),R.list(v459,R.bin("+",R.bin("+",R.bin("+","simp_",v454),"__"),v459)))
+R.call(P["push_back"],R.get(v693,R.num("1")),R.list(v701,R.bin("+",R.bin("+",R.bin("+","simp_",v696),"__"),v701)))
 end end
-elseif (R.bin("==",v455,"group") or R.bin("==",v455,"member")) then
-for v460 in R.iter(v456) do
+elseif (R.bin("==",v697,"group") or R.bin("==",v697,"member")) then
+for v702 in R.iter(v698) do
 if true then
-local v461 = v460
+local v703 = v702
 
-R.call(v423,v454,v461,v451)
+R.call(v665,v696,v703,v693)
 end end
 end
 end
@@ -4117,10 +5229,10 @@ end
 return R.None
 end end
 error("no matching clause for resolve_uses") end)
-v420["resolve_uses"] = v425
-local v462 = {__module=true}
-local v463
-v463 = R.fn("runtime_bundle",function(...) local A,K=R.args(...)
+v662["resolve_uses"] = v667
+local v704 = {__module=true}
+local v705
+v705 = R.fn("runtime_bundle",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{},false,false) then
 
@@ -4131,33 +5243,33 @@ end
 return R.None
 end end
 error("no matching clause for runtime_bundle") end)
-v462["runtime_bundle"] = v463
-local v464
-v464 = R.fn("main",function(...) local A,K=R.args(...)
+v704["runtime_bundle"] = v705
+local v706
+v706 = R.fn("main",function(...) local A,K=R.args(...)
 do local G={}
 if R.patternArgs(A,K,{},false,false) then
 
 do
-local v465 = R.call(P["cli_args"])
-if R.bin("<",R.call(P["len"],v465),R.num("2")) then
+local v707 = R.call(P["cli_args"])
+if R.bin("<",R.call(P["len"],v707),R.num("2")) then
 R.call(R["print"],"usage: simpc INPUT.simp OUTPUT.lua")
 R.call(P["exit"],R.num("1"))
 do return R["None"] end
 end
-local v466 = R.call(P["unwrap"],R.call(P["read_file"],R.get(v465,R.num("0"))))
-local v467 = R.call(v1["lex"],v466)
-local v468 = R.list(v467,R.num("0"))
-local v469 = R.call(v45["parse_program"],v468)
-local v470 = R.list(R.list(),R.list(),R.list(),R.list(),R.list())
-R.call(v420["resolve_uses"],v469,R.call(P["path_dirname"],R.get(v465,R.num("0"))),v470)
-local v471 = R.call(v188["gen_program"],v469,v470)
-R.call(P["unwrap"],R.call(P["write_file"],R.get(v465,R.num("1")),R.bin("+",R.bin("+",R.bin("+",R.call(v462["runtime_bundle"]),"\n"),v471),"\n")))
+local v708 = R.call(P["unwrap"],R.call(P["read_file"],R.get(v707,R.num("0"))))
+local v709 = R.call(v1["lex"],v708)
+local v710 = R.list(v709,R.num("0"),false)
+local v711 = R.call(v47["parse_program"],v710)
+local v712 = R.list(R.list(),R.list(),R.list(),R.list(),R.list(),R.list())
+R.call(v662["resolve_uses"],v711,R.call(P["path_dirname"],R.get(v707,R.num("0"))),v712)
+local v713 = R.call(v235["gen_program"],v711,v712)
+R.call(P["unwrap"],R.call(P["write_file"],R.get(v707,R.num("1")),R.bin("+",R.bin("+",R.bin("+",R.call(v704["runtime_bundle"]),"\n"),v713),"\n")))
 do return R["None"] end
 
 end
 return R.None
 end end
 error("no matching clause for main") end)
-R.call(v464)
+R.call(v706)
 
 end

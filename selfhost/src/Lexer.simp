@@ -108,6 +108,18 @@ fun scan_one(st)=
         j := i
         while j <= n and is_digit(Lua.string.byte(src, j)):
             j = j + 1
+        if j + 1 <= n and Lua.string.byte(src, j) == 46 and is_digit(Lua.string.byte(src, j + 1)):
+            j = j + 1
+            while j <= n and is_digit(Lua.string.byte(src, j)):
+                j = j + 1
+        if j <= n and (Lua.string.byte(src, j) == 101 or Lua.string.byte(src, j) == 69):
+            k := j + 1
+            if k <= n and (Lua.string.byte(src, k) == 43 or Lua.string.byte(src, k) == 45):
+                k = k + 1
+            if k <= n and is_digit(Lua.string.byte(src, k)):
+                j = k
+                while j <= n and is_digit(Lua.string.byte(src, j)):
+                    j = j + 1
         push_back(st[5], ["num", Lua.string.sub(src, i, j - 1)])
         st[1] = j
         return None
@@ -125,10 +137,17 @@ fun scan_one(st)=
         push_back(st[5], ["name", Lua.string.sub(src, i, j - 1)])
         st[1] = j
         return None
+    three := ""
+    if i + 2 <= n:
+        three = Lua.string.sub(src, i, i + 2)
+    if three == "...":
+        push_back(st[5], ["op", three])
+        st[1] = i + 3
+        return None
     two := ""
     if i + 1 <= n:
         two = Lua.string.sub(src, i, i + 1)
-    if two == ":=" or two == "==" or two == "!=" or two == ">=" or two == "<=" or two == "&&" or two == "||" or two == "->" or two == `\\`:
+    if two == ":=" or two == "=>" or two == "==" or two == "!=" or two == ">=" or two == "<=" or two == "&&" or two == "||" or two == "->" or two == "<-" or two == ".." or two == "**" or two == "<>" or two == "::" or two == `\\`:
         push_back(st[5], ["op", two])
         st[1] = i + 2
         return None
