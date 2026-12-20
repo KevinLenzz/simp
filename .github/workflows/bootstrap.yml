@@ -1,0 +1,24 @@
+name: bootstrap
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+      - name: Go tests
+        run: go test ./... -count=1
+      - name: Self-host fixed point and regressions
+        run: ./selfhost/verify.sh
+      - name: Frozen bootstrap seed check
+        run: ./selfhost/verify_seed.sh

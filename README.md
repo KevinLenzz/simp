@@ -381,6 +381,25 @@ select:
 
 `go f(x)` 先求值再排队，`chan()` 无缓冲、`chan(n)` 容量为 n，旧 `channel()` 无界。`select` 还可写 `case ch <- value:`、`case <-ch:` 或 `default:`，多个就绪分支按声明顺序选择。`<-ch` 在关闭并排空后得到 `None`。运行时通过 `coroutine.resume` 和 `coroutine.yield` 切换，等待者挂到通道队列，一个分支唤醒后移除其它登记。只在阻塞、主动让出或 `join` 时调度，主程序退出不会自动等待所有任务。`spawn` + `join` 可取回任务结果或错误。编译器检查部分内联排序回调的阻塞操作，未做完整的闭包捕获或跨函数阻塞分析。
 
+## 自举编译器与固定点
+
+`selfhost/` 是一个标准 Simp 项目，使用 `simp.toml` 和 `src/` 模块管理自举编译器（Lexer、Parser、Codegen、Types、Macros、Modules、Project、Runtime、main）。构建与固定点验证：
+
+```bash
+./selfhost/verify.sh
+./selfhost/verify_seed.sh
+```
+
+`bootstrap/simpc_seed.lua` 是冻结的纯 Lua bootstrap seed，可独立运行：
+
+```bash
+luajit bootstrap/simpc_seed.lua selfhost/src/main.simp /tmp/simpc.lua
+luajit bootstrap/simpc_seed.lua build --bundle -o /tmp/selfhost.lua selfhost
+luajit bootstrap/simpc_seed.lua check selfhost
+```
+
+自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖与 `.simp/cache/build.json` 增量缓存。完整错误恢复、LSP、原生 clx 与 `kind = "lua"`/`"c"` 外部依赖仍由 Go 版 `simp` 提供。
+
 ## 能力边界
 
 - 类型标注用于运行时匹配与检查；命名 Map 按类型名区分，允许动态扩展。Char 使用单个 UTF-8 字符的字符串表示，字符串下标仍按字节。复合 Map 键按对象身份检索。

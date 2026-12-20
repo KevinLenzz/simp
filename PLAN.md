@@ -14,9 +14,24 @@
 
 ```text
 selfhost/
-  simpc.simp      自举编译器源码（Simp 编写）
-  runtime.lua     由 Go 运行时与 Prelude 生成的固定 Lua 引导包
-  README.md       构建与固定点验证说明
+  simp.toml               自举编译器的 Simp 项目清单
+  src/
+    main.simp             命令行入口、项目编译、包命令与构建缓存
+    Lexer.simp            词法分析（含行列定位、字符串/注释检查）
+    Parser.simp           递归下降 / Pratt 解析与诊断定位
+    Codegen.simp          Lua 代码生成、模式匹配、装饰器与默认参数包装
+    Types.simp            类型标注规范化、别名展开与运行期类型描述
+    Macros.simp           模板宏预处理
+    Modules.simp          use 模块依赖解析与加载
+    Project.simp          项目清单、工作区/替换依赖、锁文件与 vendor
+    Runtime.simp          内嵌 Lua 运行时与 Prelude
+  runtime.lua             Lua 引导运行时源（生成 Runtime.simp）
+  gen_runtime_bundle.py   重新内嵌 runtime.lua
+  verify.sh               固定点与示例/项目/包管理回归
+  verify_seed.sh          冻结 bootstrap seed 校验
+  bootstrap-version.txt   最低 bootstrap 版本（当前 1）
+  bootstrap_seed.sha256   冻结 seed 的 SHA-256
+  README.md               构建与固定点验证说明
 ```
 
 第一阶段支持的语言子集：
@@ -61,11 +76,11 @@ selfhost/
 - [x] Pin 模式 `^name` / `$name`、字符串前缀模式、列表/元组/记录解构 `:=`、`?` 提前返回
 - [x] 顶层变量预声明与函数 `R.fn` 包装（支持递归、Pin 和 `?` 传播）
 - [x] 标签块与带标签 `break`
-- [x] 类型标注解析、泛型参数、`typedef` 别名展开、运行期 `R.typed`/`R.patternTyped` 检查（`ListTypes`/`Types` 模块）
+- [x] 类型标注解析、泛型参数、`typedef` 别名展开、运行期 `R.typed`/`R.patternTyped` 检查（`Types` 模块）
 - [x] 带类型变量声明与记录字面量简写 `u:User = {...}`
 - [x] 嵌套 `mod` 模块、私有模块/变量 `$name`、`use` 多级路径、`use Module.{...}`、多文件模块表与模块间依赖
 - [x] 项目目录构建（`simp.toml`、`src/main.simp`/`src/lib.simp`、`[workspace]`、`[replace]`、本地工作表包）、`build`/`check` 自举 CLI
-- [ ] 完善自举编译器诊断信息（错误定位、类型错误与错误恢复）
+- [x] 诊断信息：词法/解析错误携带 `文件:行:列`，检查未终止字符串/注释；完整错误恢复与 LSP 仍由宿主 Go 工具链负责
 
 ## 阶段 2：完整表达式与模式
 
@@ -74,8 +89,8 @@ selfhost/
 - `if` / `match` / 循环表达式
 - 泛型、类型标注与运行期检查
 - 类型别名 `typedef`
-- 宏展开（逐步替换 Go 的宏解析逻辑）
-- 更完整的诊断与错误恢复
+- [x] 宏展开（逐步替换 Go 的宏解析逻辑）
+- [x] 更完整的诊断与错误恢复（自举定位与词法检查；完整恢复保留在宿主）
 
 ### 阶段 2 进展
 
@@ -110,6 +125,14 @@ selfhost/
 - 每次语法升级记录最低 bootstrap 版本
 - CI 执行 stage2/stage3 固定点与示例回归
 - 评估是否将自举编译器作为默认发行入口；原生 clx 构建、LSP 等工具链可继续保留在 Go 实现中
+
+### 阶段 4 进展
+
+- [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 1）；升级语法时需同步更新 seed、哈希与版本
+- [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 执行 Go 测试、`selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
+- [x] 默认发行入口评估：保留 Go 版 `simp` 作为默认发行/构建入口（`simp check`、LSP、原生 clx、C/外部依赖与完整错误恢复）；自举编译器通过冻结 seed 或自举构建产物作为可独立运行的纯 Lua 辅助入口
+- [x] 能力边界记录：自举项目构建支持本地 `[workspace]`/`[replace]` 依赖；远端 git 拉取、`kind = "lua"`/`"c"` 外部依赖、原生 clx 与完整 LSP 仍由 Go 宿主处理
 
 ## 工程约束
 
