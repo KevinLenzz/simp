@@ -1,18 +1,22 @@
 // Stdio language server. Disk files are indexed lazily, buffers take precedence.
-use Lexer.{lex, set_lex_file}
+use Lexer.{scan_tokens, set_lex_file}
+use Highlight.{fragments, classify}
 use Parser.parser_clear
 use Codegen.builtin_list
+use Infer.infer_document
+use Catalog.catalog
 
 $opened := {}
 $index := {}
 $checker := None
 $shutdown := false
 $roots := []
-$legend := ["variable", "function", "keyword", "string", "number", "atom", "namespace", "operator", "parameter", "builtinFunction"]
-$words := split("actor state on as spawn effect handle handler do abort use if elif else while loop for in match when break return yield and or not is true false None fun macro mod typedef op", " ")
+$docs := {}
+$legend := ["variable", "function", "keyword", "string", "number", "atom", "namespace", "operator", "parameter", "builtinFunction", "type", "typeParameter", "integer", "decimal", "boolean", "builtinConstant", "keywordDeclaration", "keywordControl", "keywordOperator", "wildcard", "punctuationBracket", "punctuationDelimiter", "mapKey", "namedArgument", "stringDelimiter", "stringEscape", "formatStringBrace", "stringRaw", "stringMultiline", "commentLine", "commentBlock", "commentDoc", "commentDelimiter", "tag", "property", "label", "formatStringPrefix"]
+$words := split("actor state on as spawn effect handle handler do abort use if elif else while loop for efor in match when break return yield and or not is true false None fun macro mod typedef op", " ")
 
 fun caps()=
-    return {textDocumentSync:{openClose:true, change:2, save:true}, definitionProvider:true, declarationProvider:true, referencesProvider:true, documentHighlightProvider:true, hoverProvider:true, completionProvider:{triggerCharacters:["."]}, signatureHelpProvider:{triggerCharacters:["(", ","]}, documentSymbolProvider:true, workspaceSymbolProvider:true, renameProvider:{prepareProvider:true}, semanticTokensProvider:{legend:{tokenTypes:$legend, tokenModifiers:[]}, full:true}}
+    return {textDocumentSync:{openClose:true, change:2, save:true}, definitionProvider:true, declarationProvider:true, referencesProvider:true, documentHighlightProvider:true, hoverProvider:true, completionProvider:{triggerCharacters:[".", `{`, ","]}, signatureHelpProvider:{triggerCharacters:["(", ","]}, documentSymbolProvider:true, workspaceSymbolProvider:true, renameProvider:{prepareProvider:true}, semanticTokensProvider:{legend:{tokenTypes:$legend, tokenModifiers:["declaration","private","readonly"]}, full:true}}
 
 fun byte_offset(lines, point)=
     row := point["line"]
@@ -71,7 +75,7 @@ fun build_index(file, text)=
     parser_clear()
     set_lex_file(file)
     lines := split(text, "\n")
-    toks := lex(text)
+    toks := scan_tokens(text,1,1,true)
     items := []
     locals_map := {}
     imports := {}
@@ -81,10 +85,29 @@ fun build_index(file, text)=
     level := 0
     prev := ""
     root := ""
+    import_stack := []
+    visible := {}
     prefix := file + ":"
     namespaces := [prefix]
     pending := ""
     params := false
+    param_depth := 0
+    patterns := {}
+    closure := false
+    captures := []
+    arm_scope := []
+    start := 0
+    j := 0
+    for tok in toks:
+        if contains(["nl","indent","dedent"], tok[0]):
+            start = j + 1
+        elif contains([":=", "in", "=>"], tok[1]):
+            k := start
+            while k < j:
+                if toks[k][0] == "name" and toks[k][1] != "_" and not contains(["(",":", "%", "."], toks[k + 1][1]) and (k == start or toks[k - 1][1] != ":"):
+                    patterns[k] = true
+                k = k + 1
+        j = j + 1
     builtins := {}
     keywords := {}
     for keyword in $words:
@@ -97,9 +120,15 @@ fun build_index(file, text)=
         kind := tok[0]
         name := tok[1]
         if kind == "indent":
-            push_back(scopes, [scope, locals_map])
-            if scope != "":
+            if len(arm_scope) > 0:
+                push_back(scopes,[arm_scope[1],arm_scope[0]])
+                arm_scope = []
+            else:
+                push_back(scopes, [scope, locals_map])
+            if scope != "" or pending == "":
                 locals_map = merge(locals_map, {})
+                if scope == "":
+                    scope = prefix + "block:"
                 scope = scope + str(i) + ":"
             level = level + 1
             if pending != "":
@@ -117,10 +146,19 @@ fun build_index(file, text)=
                 scope = ""
                 locals_map = {}
         elif kind == "nl":
+            if len(arm_scope) > 0 and toks[i][0] != "indent":
+                locals_map = arm_scope[0]
+                scope = arm_scope[1]
+                arm_scope = []
             prev = ""
             root = ""
+            import_stack = []
             params = false
-        elif kind != "eof" and kind != "doc":
+        elif kind == "str" or kind == "doc" or kind == "comment":
+            fragments(items,kind,name,tok[2]-1,units(lines[tok[2]-1],tok[3]-1),locals_map,imports,prefix)
+            if kind == "str":
+                prev = name
+        elif kind != "eof":
             row := tok[2] - 1
             line := lines[row]
             col := units(line, tok[3] - 1)
@@ -129,9 +167,36 @@ fun build_index(file, text)=
             role := 7
             binding := ""
             decl := false
-            if kind == "str":
-                role = 3
-            elif kind == "num":
+            if root != "" and name == `{`:
+                push_back(import_stack,root)
+            elif root != "" and name == `}` and len(import_stack) > 0:
+                pop_back(import_stack)
+                if len(import_stack) > 0:
+                    root = back(import_stack)
+            elif root != "" and name == "," and len(import_stack) > 0:
+                root = back(import_stack)
+            if name == "|" and not closure and next_text != `{`:
+                push_back(captures,[scope,locals_map,0])
+                scope = prefix + "closure:" + str(i) + ":"
+                locals_map = merge(locals_map,{})
+                closure = true
+            elif name == "|" and closure:
+                closure = false
+            elif len(captures) > 0 and name == `{`:
+                capture := back(captures)
+                capture[2] = capture[2] + 1
+            elif len(captures) > 0 and name == `}`:
+                state := back(captures)
+                state[2] = state[2] - 1
+                if state[2] == 0:
+                    pop_back(captures)
+                    scope = state[0]
+                    locals_map = state[1]
+            if (name == "for" or name == "efor" or (has_key(patterns,i-1) and Lua.string.match(line,"=>") != None)) and len(arm_scope) == 0:
+                arm_scope = [locals_map,scope]
+                locals_map = merge(locals_map,{})
+                scope = prefix + "branch:" + str(i) + ":"
+            if kind == "num":
                 role = 4
             elif kind == "atom":
                 role = 5
@@ -159,23 +224,26 @@ fun build_index(file, text)=
                     binding = prefix + name
                     if prev == "mod":
                         pending = binding + ":"
-                    if next_text == "(":
+                    if next_text == "(" or next_text == "'":
                         scope = binding + ":" + str(row) + ":"
                         locals_map = {}
                         params = true
+                        param_depth = 0
                 elif prev == "." and len(items) >= 2:
                     receiver := items[len(items) - 2]
                     binding = get_or(imports, receiver[0], path_dirname(file) + "/" + receiver[0] + ".simp") + ":" + name
-                    if receiver[5] == 1:
+                    if receiver[5] == 1 or receiver[5] == 34:
                         binding = receiver[4] + ":" + name
                     role = 1
-                elif next_text == ":=" or (params and (prev == "(" or prev == ",")):
+                elif prev == "'":
+                    role = 11
+                elif next_text == ":=" or closure or has_key(patterns, i - 1) or (next_text == ":" and prev == "" and contains(line,"=")) or (params and param_depth > 0 and contains(["(", ",", "[", "<>", ":", "|"], prev) and not contains(["(", "%"], next_text) and Lua.string.match(name,"^%l") != None):
                     decl = true
                     binding = prefix + name
                     if scope != "":
                         binding = scope + name
                         locals_map[name] = binding
-                    if params:
+                    if params or closure:
                         role = 8
                 else:
                     binding = get_or(locals_map, name, get_or(imports, name, prefix + name))
@@ -183,17 +251,39 @@ fun build_index(file, text)=
                         role = 1
                     if has_key(builtins, name) and not has_key(locals_map, name) and not has_key(imports, name):
                         role = 9
-            elif name == ")":
-                params = false
+            elif params and name == "(":
+                param_depth = param_depth + 1
+            elif params and name == ")":
+                param_depth = param_depth - 1
+                params = param_depth > 0
             header := ""
             if decl:
                 header = trim(line)
                 if row > 0 and ends_with(trim(lines[row - 1]), "*)"):
                     header = header + "\n" + trim(lines[row - 1])
+            if role == 11 and len(items) > 0 and back(items)[0] == "'":
+                pop_back(items)
+                col = col - 1
+                width = width + 1
+            if role == 8 and next_text == ":" and prev == `{`:
+                role = 22
+            if root == "" and prev != "use":
+                role = classify(name,role,prev,next_text)
+            visible[row] = locals_map
             push_back(items, [name, row, col, width, binding, role, decl, header])
             prev = name
-    $index[file] = [items, deps, lines, imports]
+    $index[file] = [items, deps, lines, imports, None, visible]
     return None
+
+fun detail(file, t)=
+    doc := $index[file]
+    if t[5] == 0 or t[5] == 8:
+        if doc[4] == None:
+            doc[4] = infer_document(file, doc[1], doc[3])
+        key := str(t[1] + 1) + ":" + t[0]
+        if has_key(doc[4], key) and doc[4][key][0] != "":
+            return doc[4][key][0]
+    return t[7]
 
 fun load_index(file)=
     if not has_key($index, file):
@@ -202,7 +292,7 @@ fun load_index(file)=
             build_index(file, unwrap(src))
     return None
 
-fun publish(file)=
+fun diagnostics(file)=
     ds := []
     lines := $index[file][2]
     for d in $checker(file):
@@ -213,10 +303,16 @@ fun publish(file)=
             if d[4] == "warning":
                 severity = 2
             push_back(ds, {["range"]:span(row, col, 1), severity:severity, code:d[5], source:"simp", message:d[3]})
-    Lua.rpc.send({jsonrpc:"2.0", method:"textDocument/publishDiagnostics", params:{uri:$opened[file], diagnostics:ds}})
+    return ds
+
+fun publish(file)=
+    Lua.rpc.send({jsonrpc:"2.0", method:"textDocument/publishDiagnostics", params:{uri:$opened[file], diagnostics:diagnostics(file)}})
     return None
 
 fun refresh(file)=
+    for path in keys($index):
+        if contains($index[path][1], file):
+            $index[path][4] = None
     if has_key($index, file):
         erase($index, file)
     if ends_with(file, ".simp") or has_key($opened, file):
@@ -242,13 +338,71 @@ fun semantic(items)=
         if t[3] > 0:
             if t[1] != row:
                 col = 0
-            extend(data, [t[1] - row, t[2] - col, t[3], t[5], 0])
+            mods := 0
+            if t[6]:
+                mods = 1
+            if starts_with(t[0],"$") and t[4] != "":
+                mods = mods + 2
+            extend(data, [t[1] - row, t[2] - col, t[3], t[5], mods])
             row = t[1]
             col = t[2]
     return {data:data}
 
+fun import_items(file, before)=
+    out := []
+    if len(before) <= 2:
+        dir := path_dirname(file)
+        for name in list_dir(dir):
+            if ends_with(name,".simp") and dir + "/" + name != file:
+                push_back(out,{label:Lua.string.sub(name,1,len(name)-5),kind:9})
+        return out
+    source := module_path(file,before[1][0])
+    load_index(source)
+    if not has_key($index,source):
+        return out
+    prefix := source + ":"
+    stack := [[prefix,{}]]
+    current := ""
+    for i in range(2,len(before)):
+        word := before[i][0]
+        if word == ".":
+            if current != "":
+                prefix = prefix + current + ":"
+            current = ""
+        elif word == `{`:
+            push_back(stack,[prefix,{}])
+        elif word == `}` and len(stack) > 1:
+            closed := pop_back(stack)
+            current = back(split(Lua.string.sub(closed[0],1,len(closed[0])-1),":"))
+            prefix = back(stack)[0]
+        elif word == ",":
+            frame := back(stack)
+            frame[1][current] = true
+            prefix = back(stack)[0]
+            current = ""
+        else:
+            current = word
+    for t in $index[source][0]:
+        if t[6] and t[4] == prefix + t[0] and not has_key(back(stack)[1],t[0]) and not starts_with(t[0],"$"):
+            push_back(out,{label:t[0],detail:t[7],documentation:t[7]})
+    return out
+
+fun signature(label, doc, active)=
+    params := []
+    args := Lua.string.match(label,"%((.*)%)")
+    if args != None and args != "":
+        for arg in split(args,","):
+            push_back(params,{label:trim(arg)})
+    return {signatures:[{label:label,documentation:doc,parameters:params}],activeSignature:0,activeParameter:min(active,max(0,len(params)-1))}
+
+fun suggest(name, key)=
+    if has_key($docs,key):
+        entry := $docs[key]
+        return {label:name,kind:3,detail:"fun " + entry[0],labelDetails:{detail:Lua.string.sub(entry[0],len(name)+1,len(entry[0]))},documentation:entry[1]}
+    return {label:name,kind:3}
+
 fun request(method, p, file)=
-    if method == "workspace/symbol":
+    if method == "workspace/symbol" or ends_with(method,"/rename") or ends_with(method,"/references"):
         for dir in $roots:
             index_folder(dir, 0)
     items := []
@@ -277,20 +431,55 @@ fun request(method, p, file)=
         n := len(before)
         if n > 0 and before[n - 1][0] != ".":
             n = n - 1
+        if has_key($index,file):
+            lines := $index[file][2]
+            if row < len(lines):
+                start := row
+                while start > 0 and starts_with(lines[start]," ") and not starts_with(trim(lines[start]),"use "):
+                    start = start - 1
+                if starts_with(trim(lines[start]),"use "):
+                    path_items := []
+                    for t in items:
+                        if t[1] >= start and (t[1] < row or (t[1] == row and t[2] < col)):
+                            push_back(path_items,t)
+                    if len(path_items) > 0:
+                        return import_items(file,path_items)
         if n >= 2 and before[n - 1][0] == ".":
             recv := before[n - 2]
+            library := recv[0] + "."
+            if n >= 4 and before[n-4][0] == "Lua":
+                library = "Lua." + library
+            if library == "Lua.":
+                return [{label:"string"},{label:"math"},{label:"table"}]
+            if starts_with(library,"Lua.") or library == "C.":
+                for k in keys($docs):
+                    if starts_with(k,library):
+                        push_back(out,suggest(back(split(k,".")),k))
+                return out
             key := get_or($index[file][3], recv[0], module_path(file, recv[0]))
             source = split(key, ":")[0]
             prefix = key + ":"
+            if not has_key($index,source):
+                for k in keys($docs):
+                    if not contains(k,"."):
+                        push_back(out,suggest(k,k))
+                return out
         else:
             for name in builtin_list():
-                push_back(out, {label:name, kind:3})
+                push_back(out, suggest(name,name))
+            for word in $words:
+                push_back(out,{label:word,kind:14})
             for name in keys($index[file][3]):
                 push_back(out, {label:name})
         if has_key($index, source):
+            locals_map := get_or($index[source][5],row,{})
             for t in $index[source][0]:
-                if t[6] and (file == source or (t[4] == prefix + t[0] and not starts_with(t[0], "$"))):
-                    push_back(out, {label:t[0], detail:t[7]})
+                local_ok := file == source and (t[4] == source + ":" + t[0] or get_or(locals_map,t[0],"") == t[4])
+                if t[6] and (local_ok or (t[4] == prefix + t[0] and not starts_with(t[0], "$"))):
+                    kind := 6
+                    if t[5] == 1:
+                        kind = 3
+                    push_back(out, {label:t[0], kind:kind, detail:detail(source,t), documentation:t[7]})
         return out
     active := 0
     if method == "textDocument/signatureHelp":
@@ -299,10 +488,10 @@ fun request(method, p, file)=
         i := len(before) - 1
         while i > 0:
             word := before[i][0]
-            if word == ")" :
+            if contains([")","]",`}`],word):
                 depth = depth + 1
-            elif word == "(":
-                if depth == 0:
+            elif contains(["(","[",`{`],word):
+                if depth == 0 and word == "(":
                     target = before[i - 1]
                     break
                 depth = depth - 1
@@ -325,9 +514,19 @@ fun request(method, p, file)=
                     if method == "textDocument/definition" or method == "textDocument/declaration":
                         return location(path, t)
                     if method == "textDocument/hover":
-                        return {contents:{kind:"plaintext", value:t[7]}, ["range"]:token_span(target)}
+                        text := detail(path,t)
+                        if t[5] == 1:
+                            for other in $index[path][0]:
+                                if other[6] and other[4] == t[4] and other[1] != t[1]:
+                                    text = text + "\n" + other[7]
+                        elif text != t[7]:
+                            text = t[0] + ": " + text + "\n" + t[7]
+                        return {contents:{kind:"plaintext", value:text}, ["range"]:token_span(target)}
                     if method == "textDocument/signatureHelp":
-                        return {signatures:[{label:t[7]}], activeSignature:0, activeParameter:active}
+                        label := trim(split(split(t[7],"\n")[0],"=")[0])
+                        if starts_with(label,"fun "):
+                            label = Lua.string.sub(label,5,len(label))
+                        return signature(label,t[7],active)
                     if method == "textDocument/prepareRename":
                         return token_span(target)
                 if method == "textDocument/references":
@@ -340,6 +539,26 @@ fun request(method, p, file)=
                     if not has_key(edits, uri):
                         edits[uri] = []
                     push_back(edits[uri], {["range"]:token_span(t), newText:p["newName"]})
+    if len(target) > 0 and (ends_with(method,"/hover") or ends_with(method,"/signatureHelp")):
+        key := target[0]
+        line := $index[file][2][target[1]]
+        if contains(line,"Lua.math." + key):
+            key = "Lua.math." + key
+        elif contains(line,"Lua.string." + key):
+            key = "Lua.string." + key
+        elif contains(line,"Lua.table." + key):
+            key = "Lua.table." + key
+        elif contains(line,"C." + key):
+            key = "C." + key
+        if has_key($docs,key):
+            entry := $docs[key]
+            if ends_with(method,"/signatureHelp"):
+                return signature(entry[0],entry[1],active)
+            return {contents:{kind:"plaintext",value:"fun " + entry[0] + "\n" + entry[1]},["range"]:token_span(target)}
+        if ends_with(method,"/hover"):
+            labels := {[3]:"String literal",[5]:"Atom",[7]:"Operator",[12]:"Int",[13]:"Decimal",[14]:"Bool",[27]:"String literal",[28]:"String literal"}
+            if has_key(labels,target[5]):
+                return {contents:{kind:"plaintext",value:labels[target[5]] + ": " + target[0]},["range"]:token_span(target)}
     if method == "textDocument/rename" and found:
         if Lua.string.match(p["newName"], "^%$?[%a_][%w_]*$") != None and not contains($words, p["newName"]):
             return {changes:edits}
@@ -366,6 +585,12 @@ fun dispatch(msg)=
         result = {capabilities:caps(), serverInfo:{name:"simp"}}
     elif method == "shutdown":
         $shutdown = true
+    elif method == "simp/checkFile" and not $shutdown:
+        file := Lua.rpc.path(msg["params"]["uri"])
+        if not has_key($opened,file) and ends_with(file,".simp"):
+            load_index(file)
+            if has_key($index,file):
+                result = diagnostics(file)
     elif not $shutdown and (starts_with(method, "textDocument/") or method == "workspace/symbol"):
         p := msg["params"]
         doc := get_or(p, "textDocument", {})
@@ -398,6 +623,8 @@ fun dispatch(msg)=
     return false
 
 fun serve_stdio(checker)=
+    $docs = catalog()
+    push_back($legend,"decorator")
     $checker = checker
     Lua.rpc.listen(dispatch)
     return None

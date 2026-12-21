@@ -1,0 +1,124 @@
+use Lexer.lex
+
+fun classify(name, role, prev, after)=
+    if role == 4:
+        if contains(name, ".") or contains(lower(name), "e"):
+            return 13
+        return 12
+    if role == 5 and prev == "":
+        return 37
+    if role == 2:
+        if name == "true" or name == "false":
+            return 14
+        if name == "None":
+            return 15
+        if contains(["and","or","not","is","in"], name):
+            return 18
+        if contains(["fun","op","macro","mod","use","typedef","actor","state","handler","effect"], name):
+            return 16
+        return 17
+    if role == 7:
+        if contains(["(",")","[","]",`{`,`}`], name):
+            return 20
+        if contains([",",":",".",";"], name):
+            return 21
+    if name == "_":
+        return 19
+    if role == 0 or role == 1:
+        if after == ":" and (prev == `{` or prev == ","):
+            return 22
+        if after == "=" and (prev == "(" or prev == ","):
+            return 23
+        if after == "(" and contains(["Some","Ok","Err"], name):
+            return 33
+        if Lua.string.match(name, "^%u") != None and after != ".":
+            return 10
+        if prev == "." and after != "(":
+            return 34
+    return role
+
+fun piece(items, text, row, col, role, binding)=
+    width := Lua.rpc.units(text)
+    if width > 0:
+        push_back(items, [text,row,col,width,binding,role,false,""])
+    return col + width
+
+fun interpolated(items, body, row, col, locals_map, imports, prefix)=
+    i := 1
+    start := 1
+    while i <= len(body):
+        c := Lua.string.byte(body,i)
+        if c == 92 or c == 123:
+            col = piece(items,Lua.string.sub(body,start,i-1),row,col,3,"")
+            if c == 92:
+                col = piece(items,Lua.string.sub(body,i,i+1),row,col,25,"")
+                i = i + 2
+            else:
+                last := Lua.string.find(body,`}`,i+1,true)
+                if last == None:
+                    return piece(items,Lua.string.sub(body,i,len(body)),row,col,3,"")
+                col = piece(items,`{`,row,col,26,"")
+                expr := Lua.string.sub(body,i+1,last-1)
+                toks := lex(expr)
+                j := 0
+                for tok in toks:
+                    j = j + 1
+                    if not contains(["nl","indent","dedent","eof"],tok[0]):
+                        role := 7
+                        key := ""
+                        if tok[0] == "name":
+                            role = 0
+                            if toks[j][1] == "(":
+                                role = 1
+                            key = get_or(locals_map,tok[1],get_or(imports,tok[1],prefix + tok[1]))
+                        elif tok[0] == "num":
+                            role = 4
+                        piece(items,tok[1],row,col + Lua.rpc.units(Lua.string.sub(expr,1,tok[3]-1)),classify(tok[1],role,"",toks[j][1]),key)
+                col = piece(items,`}`,row,col + Lua.rpc.units(expr),26,"")
+                i = last + 1
+            start = i
+        elif c == 36 and i < len(body) and Lua.string.byte(body,i+1) == 123:
+            col = piece(items,Lua.string.sub(body,start,i-1),row,col,3,"")
+            col = piece(items,"$",row,col,36,"")
+            i = i + 1
+            start = i
+        else:
+            i = i + 1
+    return piece(items,Lua.string.sub(body,start,len(body)),row,col,3,"")
+
+fun fragments(items, kind, text, row, col, locals_map, imports, prefix)=
+    size := 1
+    role := 3
+    delim := 24
+    close := true
+    if kind != "str":
+        size = 2
+        delim = 32
+        role = 30
+        if kind == "doc":
+            text = "(*" + text + "*)"
+            role = 31
+        elif starts_with(text,"//"):
+            role = 29
+            close = false
+    elif starts_with(text,"`"):
+        role = 27
+    elif starts_with(text,`"""`):
+        size = 3
+        role = 28
+    col = piece(items,Lua.string.sub(text,1,size),row,col,delim,"")
+    last := len(text)
+    if close:
+        last = last - size
+    first := row
+    for line in split(Lua.string.sub(text,size+1,last),"\n"):
+        if row != first:
+            col = 0
+        if role == 3:
+            col = interpolated(items,line,row,col,locals_map,imports,prefix)
+        else:
+            col = piece(items,line,row,col,role,"")
+        row = row + 1
+    if close:
+        piece(items,Lua.string.sub(text,last+1,len(text)),row-1,col,delim,"")
+    return None

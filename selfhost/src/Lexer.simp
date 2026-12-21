@@ -92,8 +92,11 @@ fun lex_at_line_start(st)=
         st[1] = i
         return false
     if c == 47 and i + 1 <= n and Lua.string.byte(src, i + 1) == 47:
+        start := i
         while i <= n and not is_newline(Lua.string.byte(src, i)):
             i = i + 1
+        if st[9]:
+            push_token(st, "comment", Lua.string.sub(src,start,i-1), start)
         st[1] = i
         return false
     indents := st[6]
@@ -135,6 +138,8 @@ fun scan_one(st)=
         j := i
         while j <= n and not is_newline(Lua.string.byte(src, j)):
             j = j + 1
+        if st[9]:
+            push_token(st, "comment", Lua.string.sub(src,i,j-1), i)
         st[1] = j
         return None
     if c == 47 and i + 1 <= n and Lua.string.byte(src, i + 1) == 42:
@@ -144,6 +149,8 @@ fun scan_one(st)=
         if j + 1 > n:
             lex_fail(src, i, "unterminated block comment")
             return None
+        if st[9]:
+            push_token(st, "comment", Lua.string.sub(src,i,j+1), i)
         st[1] = j + 2
         return None
     if c == 40 and i + 2 <= n and Lua.string.byte(src, i + 1) == 42 and (Lua.string.byte(src, i + 2) == 32 or Lua.string.byte(src, i + 2) == 9 or Lua.string.byte(src, i + 2) == 10 or Lua.string.byte(src, i + 2) == 13):
@@ -271,10 +278,13 @@ fun lex(src)=
     return lex_with_origin(src, 1, 1)
 
 fun lex_with_origin(src, line, col)=
+    return scan_tokens(src, line, col, false)
+
+fun scan_tokens(src, line, col, comments)=
     $lex_line_offset = line - 1
     $lex_col_offset = col - 1
     $lex_failed = false
-    st := [src, 1, len(src), true, 0, [], [0], lex_line_starts(src), 0]
+    st := [src, 1, len(src), true, 0, [], [0], lex_line_starts(src), 0, comments]
     while st[1] <= st[2] and not $lex_failed:
         ready := lex_at_line_start(st)
         if ready and st[1] <= st[2] and not $lex_failed:

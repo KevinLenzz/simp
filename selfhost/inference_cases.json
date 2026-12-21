@@ -1,0 +1,75 @@
+[
+  {
+    "source": "fun wrap'T(xs:List'T):Tuple'Int'(List'T)=\n    return (1,xs)\nbooks := [Book%{title:\"Simp\"}]\nnested := [books]\nresult := wrap(books)\n",
+    "types": {
+      "books": "List'Book",
+      "nested": "List'List'Book",
+      "result": "Tuple'Int'(List'Book)"
+    }
+  },
+  {
+    "source": "fun identity'T(x:'T):'T=\n    return x\nfun first'T(xs:List'T):'T=\n    return xs[0]\nfun twice(x)=\n    tmp := x + x\n    return tmp\nfun choice(b)=\n    if b:\n        return 1\n    return \"other\"\nfun cycle(x)=\n    return cycle(x)\na := identity(7)\nb := identity(\"text\")\nc := first([[1,2]])\nd := twice(3)\ne := [1,2].map(|x|{x + 1})\nf := Book%{title:\"hello\", cost:3}\ng := f[@title]\nh := f.cost\ni := choice(true)\nj := cycle(0)\nk := [1,2].size()\nl := Some(5)\nm := (a,b)\n",
+    "types": {
+      "a": "Int",
+      "b": "Str",
+      "c": "List'Int",
+      "d": "Int",
+      "e": "List'Int",
+      "f": "Book",
+      "g": "Str",
+      "h": "Int",
+      "i": "Int | Str",
+      "j": "",
+      "k": "Int",
+      "l": "Option'Int",
+      "m": "Tuple'Int'Str"
+    }
+  },
+  {
+    "source": "parts := \" a,b \".trim().split(\",\")\njoined := [\"a\", \"b\"].join(\"-\")\nupper_text := \"abc\".upper()\nmaybe := Some(2).map(|x|{x * 3})\nmaybe_value := maybe.unwrap_or(0)\nnone_value := None.unwrap_or(\"xx\")\nokay := Ok(2).ok()\nparsed := parse_int(\"42\")\nclamped := clamp(12, 0, 10)\npaired := Some(1).zip(Some(\"aa\"))\nzipped_none := None.zip(Some(1))\nmapped_err := Err(@bad).map_err(|e|{return @wrapped})\nfrom_option := None.ok_or(\"missing\")\nmatched := match Ok(3):\n    Ok(v) => v\n    Err(_) => 0\nloop_value := loop:\n    break 42\nwhile_value := for i in [1,2,3]:\n    if i > 1:\n        break \"xx\"\n",
+    "types": {
+      "parts": "List'Str",
+      "joined": "Str",
+      "upper_text": "Str",
+      "maybe": "Option'Int",
+      "maybe_value": "Int",
+      "none_value": "Str",
+      "okay": "Option'Int",
+      "parsed": "Option'Int",
+      "clamped": "Int",
+      "paired": "Option'(Tuple'Int'Str)",
+      "zipped_none": "Option'(Tuple'Any'Int)",
+      "mapped_err": "Result'Any'Atom",
+      "from_option": "Result'Any'Str",
+      "matched": "Int",
+      "loop_value": "Int",
+      "while_value": "Str"
+    }
+  },
+  {
+    "source": "fun render(name, punctuation \\\\ \"!\")=\n    return \"Hi {name}{punctuation}\"\ntext := render(\"Ada\")\n",
+    "types": {
+      "text": "Str"
+    }
+  },
+  {
+    "source": "fun pick(@count)=\n    return 2\nfun pick(_)=\n    return \"other\"\nfun echo(value)=\n    return value\ncount := pick(@count)\nlabel := pick(@other)\nnum := echo(1)\nword := echo(\"word\")\nleft, right := (num,word)\n[one,Some(two)] := [1,Some(\"hello\")]\nfor idx, item in enumerate([1.2,2.3]):\n    print(idx,item)\nefor enum_idx, enum_val in [1.2,2.3]:\n    print(enum_idx,enum_val)\nif_value := if true:\n    1\nelse:\n    2\nif_mixed := if true: 1 else: \"text\"\n",
+    "types": {
+      "count": "Int",
+      "label": "Str",
+      "num": "Int",
+      "word": "Str",
+      "value": "Int | Str",
+      "left": "Int",
+      "right": "Str",
+      "one": "Int",
+      "two": "Str",
+      "idx": "Int",
+      "item": "Decimal",
+      "enum_idx": "Int",
+      "enum_val": "Decimal",
+      "if_value": "Int",
+      "if_mixed": "Int | Str"
+    }
+  }
+]

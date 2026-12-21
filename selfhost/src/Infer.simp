@@ -1,0 +1,264 @@
+// Editor-only abstract values: display type, positional children, named fields.
+use Parser.{node_line, parser_clear}
+use Frontend.parse_source
+
+fun val(name)=
+    return [name, [], {}]
+
+fun child(v, i)=
+    if i < len(v[1]):
+        return v[1][i]
+    return val("Any")
+
+fun wrap(name, args)=
+    label := name
+    for a in args:
+        part := a[0]
+        if starts_with(part, "Tuple'") or (name == "Tuple" and contains(part, "'")):
+            part = "(" + part + ")"
+        label = label + "'" + part
+    return [label, args, {}]
+
+fun union_value(a, b)=
+    if a[0] == "" or a[0] == "Any":
+        return b
+    if b[0] == "" or b[0] == "Any" or contains(split(a[0], " | "), b[0]):
+        return a
+    return val(a[0] + " | " + b[0])
+
+fun bind_type(env, name, v, row)=
+    env[name] = v
+    table := env["#types"]
+    key := str(row) + ":" + name
+    table[key] = union_value(get_or(table, key, val("")), v)
+    return None
+
+fun pattern(env, pat, v, row)=
+    kind := pat[0]
+    if kind == "pvar":
+        bind_type(env, pat[1], v, row)
+    elif kind == "pann":
+        if v[0] == "Any":
+            v = val(join(pat[2], ""))
+        pattern(env, pat[1], v, row)
+    elif kind == "ptuple" or kind == "plist" or kind == "ptag":
+        parts := pat[1]
+        if kind == "ptag":
+            parts = pat[2]
+        i := 0
+        for p in parts:
+            pattern(env, p, child(v, i), row)
+            i = i + 1
+    elif kind == "pprefix":
+        pattern(env, pat[2], val("Str"), row)
+    elif kind == "pmap":
+        for p in pat[3]:
+            pattern(env, p, val("Any"), row)
+    return None
+
+fun invoke(env, fn, args)=
+    budget := env["#budget"]
+    if has_key(env, fn) or env["#depth"] >= 8 or budget[0] <= 0:
+        return val("")
+    budget[0] = budget[0] - 1
+    for clause in fn[2]:
+        local_env := merge(env, {})
+        local_env[fn] = true
+        local_env["#depth"] = env["#depth"] + 1
+        i := 0
+        valid := true
+        for pat in clause[0]:
+            v := val("Any")
+            if i < len(args):
+                v = args[i]
+            if pat[0] == "plit" and pat[1][0] == "atom" and get_or(v[2], "#atom", "") != pat[1][1]:
+                valid = false
+            pattern(local_env, pat, v, node_line(clause))
+            i = i + 1
+        if valid:
+            result := block_type(local_env, clause[3])
+            ann := join(clause[4], "")
+            if ann != "" and len(clause[5]) == 0:
+                return val(ann)
+            return result
+    return val("")
+
+fun call_type(env, e)=
+    callee := e[1]
+    if callee[0] != "var" and callee[0] != "field":
+        return val("")
+    args := []
+    for arg in e[2]:
+        push_back(args, expr_type(env, arg))
+    first := val("Any")
+    if len(args) > 0:
+        first = args[0]
+    recv := val("")
+    name := callee[1]
+    key := name
+    if callee[0] == "field":
+        name = callee[2]
+        key = name
+        recv = expr_type(env, callee[1])
+        if callee[1][0] == "var":
+            key = callee[1][1] + "." + name
+    if has_key(env["#functions"], key):
+        return invoke(env, env["#functions"][key], args)
+    if name == "Some":
+        return wrap("Option", [first])
+    if name == "Ok":
+        return wrap("Result", [first, val("Any")])
+    if name == "Err":
+        return wrap("Result", [val("Any"), first])
+    if name == "ok":
+        return wrap("Option", [child(recv, 0)])
+    if name == "ok_or":
+        return wrap("Result", [child(recv, 0), first])
+    if name == "zip":
+        return wrap("Option", [wrap("Tuple", [child(recv, 0), child(first, 0)])])
+    if name == "unwrap_or":
+        return union_value(child(recv, 0), first)
+    if name == "unwrap":
+        return child(recv, 0)
+    if name == "parse_int":
+        return wrap("Option", [val("Int")])
+    if name == "enumerate":
+        return wrap("List", [wrap("Tuple", [val("Int"), child(first, 0)])])
+    if name == "split":
+        return wrap("List", [val("Str")])
+    if contains(["filter","take","skip","sorted","unique","reverse"],name):
+        if recv[0] != "":
+            return recv
+        return first
+    if contains(["str","upper","lower","trim","join","replace"], name):
+        return val("Str")
+    if contains(["len","size","int","abs"], name):
+        return val("Int")
+    if contains(["clamp","min","max"], name):
+        return first
+    if (name == "map" or name == "map_err") and len(args) > 0 and e[2][0][0] == "closure":
+        closure := e[2][0]
+        inner := merge(env, {})
+        for pat in closure[1]:
+            pattern(inner, pat, child(recv, 0), node_line(closure))
+        mapped := block_type(inner, closure[2])
+        if name == "map_err":
+            return wrap("Result", [child(recv, 0), mapped])
+        return wrap(split(recv[0], "'")[0], [mapped])
+    return val("")
+
+fun expr_type(env, e)=
+    tag := e[0]
+    if tag == "num":
+        if contains(e[1], ".") or contains(lower(e[1]), "e"):
+            return val("Decimal")
+        return val("Int")
+    if tag == "atom":
+        return ["Atom", [], {["#atom"]:e[1]}]
+    if tag == "str":
+        return val("Str")
+    if tag == "bool":
+        return val("Bool")
+    if tag == "none":
+        return wrap("Option", [val("Any")])
+    if tag == "var":
+        return get_or(env, e[1], val(""))
+    if tag == "list" or tag == "tuple":
+        args := []
+        for arg in e[1]:
+            push_back(args, expr_type(env, arg))
+        if tag == "tuple":
+            return wrap("Tuple", args)
+        if len(args) == 0:
+            push_back(args, val("Any"))
+        return ["List'" + args[0][0], args, {}]
+    if tag == "maplit":
+        v := val(e[1])
+        i := 0
+        for k in e[2]:
+            if k[0] == "atom":
+                v[2][k[1]] = expr_type(env, e[3][i])
+            i = i + 1
+        return v
+    if tag == "index" or tag == "field":
+        v := expr_type(env, e[1])
+        if tag == "field":
+            return get_or(v[2], e[2], val(""))
+        if e[2][0] == "atom":
+            return get_or(v[2], e[2][1], val(""))
+        return child(v, 0)
+    if tag == "call":
+        return call_type(env, e)
+    if tag == "binary":
+        if contains(["==","!=","<",">","<=",">=","and","or"], e[1]):
+            return val("Bool")
+        return union_value(expr_type(env, e[2]), expr_type(env, e[3]))
+    if tag == "ifexpr" or tag == "if":
+        result := val("")
+        for branch in e[1]:
+            result = union_value(result, block_type(merge(env, {}), branch[1]))
+        return union_value(result, block_type(merge(env, {}), e[2]))
+    if tag == "matchexpr" and len(e[1]) > 0:
+        subject := expr_type(env, e[1][0])
+        result := val("")
+        for arm in e[2]:
+            inner := merge(env, {})
+            pattern(inner, arm[0], subject, node_line(arm))
+            result = union_value(result, block_type(inner, arm[2]))
+        return result
+    if tag == "loopexpr":
+        return block_type(merge(env, {}), e[5])
+    return val("")
+
+fun block_type(env, stmts)=
+    result := val("")
+    for st in stmts:
+        tag := st[0]
+        row := node_line(st)
+        if tag == "decl":
+            bind_type(env, st[1], expr_type(env, st[2]), row)
+        elif tag == "decl_typed":
+            bind_type(env, st[1], val(join(st[2], "")), row)
+        elif tag == "destructure":
+            pattern(env, st[1], expr_type(env, st[2]), row)
+        elif tag == "for":
+            item := child(expr_type(env, st[2]), 0)
+            if st[4]:
+                item = wrap("Tuple", [val("Int"), item])
+            inner := merge(env, {})
+            pattern(inner, st[1], item, row)
+            block_type(inner, st[3])
+        elif tag == "return" or tag == "break_value" or tag == "expr":
+            result = union_value(result, expr_type(env, st[1]))
+        elif tag == "if":
+            result = union_value(result, expr_type(env, st))
+    return result
+
+fun infer_document(file, deps, imports)=
+    funcs := {}
+    table := {}
+    for dep in deps:
+        parser_clear()
+        for st in parse_source(unwrap_or(read_file(dep), ""), dep):
+            if st[0] == "fun":
+                funcs[Lua.string.match(dep, "([^/]+)%.simp$") + "." + st[1]] = st
+                if get_or(imports, st[1], "") == dep + ":" + st[1]:
+                    funcs[st[1]] = st
+    parser_clear()
+    stmts := parse_source(unwrap_or(read_file(file), ""), file)
+    for st in stmts:
+        if st[0] == "fun":
+            funcs[st[1]] = st
+    env := {["#types"]:table, ["#functions"]:funcs, ["#depth"]:0, ["#budget"]:[256]}
+    block_type(env, stmts)
+    // Include local declarations even for functions with no call sites.
+    for st in stmts:
+        if st[0] == "fun":
+            for clause in st[2]:
+                inner := merge(env,{})
+                inner[st] = true
+                inner["#budget"] = [0]
+                for pat in clause[0]:
+                    pattern(inner,pat,val("Any"),node_line(clause))
+                block_type(inner,clause[3])
+    return table

@@ -86,6 +86,80 @@ with TemporaryDirectory(prefix="simp lsp ") as tmp:
         send("textDocument/didChange", dict(textDocument=dict(doc, version=5),
              contentChanges=[dict(text="")]))
         assert diagnostics(doc["uri"]) == []
+        cases = json.loads(Path(__file__).with_name("inference_cases.json").read_text())
+        for version, case in enumerate(cases, 6):
+            send("textDocument/didChange", dict(textDocument=dict(doc, version=version),
+                 contentChanges=[dict(text=case["source"])]))
+            diagnostics(doc["uri"])
+            entries = query("completion", len(case["source"].splitlines()), 0)
+            actual = {item["label"]: item.get("detail") for item in entries}
+            for symbol in query("documentSymbol"):
+                name = symbol["name"]
+                if name in case["types"] and name not in actual:
+                    start = symbol["location"]["range"]["start"]
+                    hover = query("hover", start["line"], start["character"])
+                    assert name + ": " + case["types"][name] in hover["contents"]["value"], hover
+                    actual[name] = case["types"][name]
+            errors = {k: (actual.get(k), v) for k, v in case["types"].items()
+                      if v and actual.get(k) != v}
+            assert not errors, errors
+        def replace(text):
+            global version
+            version += 1
+            send("textDocument/didChange", dict(textDocument=dict(doc, version=version),
+                 contentChanges=[dict(text=text)]))
+            return diagnostics(doc["uri"])
+
+        replace('// line\n/* block */\n(* doc *)\nmod M:\n    $secret := None\n'
+                "    fun f'name(x: Int): Str =\n"
+                '        y := true\n        d := 3.5\n        return "😀{x + 1}"\n')
+        legend = caps["semanticTokensProvider"]["legend"]["tokenTypes"]
+        data = iter(query("semanticTokens/full")["data"])
+        tokens = {}
+        row = col = 0
+        for dr, dc, length, kind, mods in zip(data, data, data, data, data):
+            assert dr >= 0 and dc >= 0
+            row += dr
+            col = dc if dr else col + dc
+            tokens[row, col] = (legend[kind], length, mods)
+        assert tokens[0, 0][:2] == ("commentDelimiter", 2)
+        assert tokens[1, 2][:2] == ("commentBlock", 7)
+        assert tokens[2, 2][:2] == ("commentDoc", 5)
+        assert tokens[4, 4] == ("variable", 7, 3)
+        assert tokens[5, 9][:2] == ("typeParameter", 5)
+        assert tokens[5, 15][0] == "parameter"
+        assert tokens[7, 13][0] == "decimal"
+        assert tokens[8, 16][:2] == ("string", 2)
+        assert tokens[8, 18][0] == "formatStringBrace"
+        assert query("definition", 8, 19)["range"]["start"] == dict(line=5, character=15)
+        assert len(query("rename", 8, 19, newName="number")["changes"][doc["uri"]]) == 2
+        replace('print(Lua.math.sqrt(4), C.abs(-2))\nLua.string.\n')
+        assert "sqrt(x: Number)" in query("hover", 0, 16)["contents"]["value"]
+        assert "abs(x: Int)" in query("hover", 0, 27)["contents"]["value"]
+        assert "upper" in {x["label"] for x in query("completion", 1, 11)}
+        replace('values := [1,2].filter(|x|{x > 0})\n')
+        assert "Keep the elements" in query("hover", 0, 17)["contents"]["value"]
+        assert len(query("signatureHelp", 0, 23)["signatures"][0]["parameters"]) == 2
+        assert send("simp/checkFile", {"uri": lib.as_uri()}, True) == []
+        replace("use Tools\nresult := Tools.twice(4)\n")
+        assert "result: Int" in query("hover", 1, 0)["contents"]["value"]
+        lib.write_text('fun twice(x)=\n    return "changed"\n')
+        send("workspace/didChangeWatchedFiles", {"changes":[{"uri":lib.as_uri(),"type":2}]})
+        assert not diagnostics(doc["uri"])
+        assert "result: Str" in query("hover", 1, 0)["contents"]["value"]
+        lib.write_text("mod Group:\n    fun one()=\n        return 1\n"
+                       "    fun two()=\n        return 2\n")
+        send("workspace/didChangeWatchedFiles", {"changes":[{"uri":lib.as_uri(),"type":2}]})
+        diagnostics(doc["uri"])
+        replace("use Tools.{Group.{one, }}\n")
+        labels = {item["label"] for item in query("completion", 0, 23)}
+        assert "two" in labels and "one" not in labels, labels
+        replace("x := 1\nf := |x|{x + 1}\nprint(x)\n")
+        assert query("definition", 1, 9)["range"]["start"] == dict(line=1, character=6)
+        assert query("definition", 2, 6)["range"]["start"] == dict(line=0, character=0)
+        replace("fun f(x)=\n    if true:\n        x := 1\n        print(x)\n    return x\n")
+        assert query("definition", 3, 14)["range"]["start"]["line"] == 2
+        assert query("definition", 4, 11)["range"]["start"]["line"] == 0
         assert send("shutdown", None, True) is None
         send("exit", None)
         assert server.wait(timeout=5) == 0

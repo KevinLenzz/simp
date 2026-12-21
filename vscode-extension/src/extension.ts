@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
 import {
   Executable,
@@ -7,6 +8,7 @@ import {
   LanguageClientOptions,
   State,
   TransportKind,
+  Diagnostic as ProtocolDiagnostic,
 } from 'vscode-languageclient/node';
 
 let client: LanguageClient | undefined;
@@ -14,15 +16,100 @@ let outputChannel: vscode.OutputChannel;
 let statusBar: vscode.StatusBarItem;
 let lifecycle: Promise<void> = Promise.resolve();
 let watcher: vscode.FileSystemWatcher;
+let storage: vscode.Memento;
+let closed: vscode.DiagnosticCollection;
+let generation = 0;
+let pending: NodeJS.Timeout | undefined;
+
+function scheduleScan(): void {
+  const revision = ++generation;
+  clearTimeout(pending);
+  pending = setTimeout(() => {
+    const owner = client;
+    if (owner) void scanProjects(owner, revision).catch(error => {
+      outputChannel.appendLine(`Workspace diagnostics: ${String(error)}`);
+    });
+  }, 500);
+}
+
+// Keep background work to one outstanding request so edits can interleave.
+async function scanProjects(owner: LanguageClient, revision: number): Promise<number | undefined> {
+  let hits = 0;
+  const exclude = '**/{.git,.simp,node_modules,target,vendor,packages}/**';
+  const manifests = await vscode.workspace.findFiles('**/simp.toml', exclude);
+  const files = await vscode.workspace.findFiles('**/*.simp', exclude);
+  const active = () => owner === client && revision === generation;
+  const isOpen = (uri: vscode.Uri) =>
+    vscode.workspace.textDocuments.some(d => d.uri.toString() === uri.toString());
+  const roots = manifests.map(m => path.dirname(m.fsPath) + path.sep)
+    .sort((a, b) => b.length - a.length);
+  const cacheKey = 'simp.workspaceDiagnostics.v13';
+  type Cache = Record<string, { stamp: string; items: ProtocolDiagnostic[] }>;
+  const saved = storage.get<Cache>(cacheKey, {});
+  const updated: Cache = {};
+  const dirty = vscode.workspace.textDocuments.some(d => d.isDirty && d.languageId === 'simp');
+  if (!active()) return;
+  closed.clear();
+  for (const root of roots) {
+    const project = files.filter(f => roots.find(r => f.fsPath.startsWith(r)) === root);
+    const hash = createHash('sha256');
+    for (const file of [vscode.Uri.file(root + 'simp.toml'), ...project]) {
+      if (!active()) return;
+      const bytes = await vscode.workspace.fs.readFile(file);
+      hash.update(JSON.stringify([file.fsPath, bytes.length])).update(bytes);
+    }
+    const stamp = hash.digest('hex');
+    for (const file of project) {
+      if (!active()) return;
+      if (isOpen(file)) continue;
+      const uri = file.toString();
+      let items: ProtocolDiagnostic[] | null;
+      try {
+        if (!dirty && saved[uri]?.stamp === stamp) {
+          hits++;
+          items = saved[uri].items;
+        } else {
+          items = await owner.sendRequest<ProtocolDiagnostic[] | null>('simp/checkFile', { uri });
+        }
+      } catch (error) {
+        if (!active()) return;
+        outputChannel.appendLine(`Cannot check ${uri}: ${String(error)}`);
+        continue;
+      }
+      if (!items || isOpen(file) || !active()) continue;
+      const converted = await owner.protocol2CodeConverter.asDiagnostics(items);
+      if (!active()) return;
+      if (!isOpen(file)) closed.set(file, converted);
+      if (!dirty) updated[uri] = { stamp, items };
+    }
+  }
+  if (active() && !dirty) await storage.update(cacheKey, updated);
+  return hits;
+}
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  storage = context.workspaceState;
+  closed = vscode.languages.createDiagnosticCollection('simp-workspace');
   outputChannel = vscode.window.createOutputChannel('Simp Language Server');
   statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
   statusBar.command = 'simp.showServerLog';
   watcher = vscode.workspace.createFileSystemWatcher('**/{*.simp,simp.toml}');
-  context.subscriptions.push(outputChannel, statusBar, watcher);
+  context.subscriptions.push(outputChannel, statusBar, watcher, closed,
+    watcher.onDidCreate(scheduleScan), watcher.onDidChange(scheduleScan),
+    watcher.onDidDelete(scheduleScan), vscode.workspace.onDidChangeWorkspaceFolders(scheduleScan),
+    vscode.workspace.onDidOpenTextDocument(d => closed.delete(d.uri)),
+    vscode.workspace.onDidCloseTextDocument(d => {
+      if (d.languageId === 'simp') scheduleScan();
+    }),
+    vscode.workspace.onDidChangeTextDocument(e => {
+      if (e.document.languageId === 'simp') scheduleScan();
+    }));
 
   context.subscriptions.push(
+    vscode.commands.registerCommand('simp.checkWorkspace', async () => {
+      clearTimeout(pending);
+      if (client) return scanProjects(client, ++generation);
+    }),
     vscode.commands.registerCommand('simp.restartServer', async () => {
       await restartClient();
     }),
@@ -40,11 +127,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 }
 
 async function doStartClient(): Promise<void> {
-  const config = vscode.workspace.getConfiguration('simp');
+  const config = vscode.workspace.getConfiguration('simp', vscode.workspace.workspaceFolders?.[0]?.uri ?? null);
   const configured = config.get<string>('executablePath', 'simp');
   const executable = resolveServerPath(configured);
   const serverOptions: Executable = {
     command: executable,
+    // LanguageClient appends --stdio for this transport.
     args: ['serve'],
     transport: TransportKind.stdio,
     options: {
@@ -80,12 +168,13 @@ async function doStartClient(): Promise<void> {
   try {
     await next.start();
     client = next;
+    scheduleScan();
     statusBar.text = '$(check) Simp';
     statusBar.tooltip = 'Simp language server is running';
     statusBar.show();
     outputChannel.appendLine(`simp language server started: ${executable} serve`);
   } catch (error) {
-    await next.dispose();
+    await next.dispose().catch(reason => outputChannel.appendLine(`Cleanup: ${String(reason)}`));
     statusBar.text = '$(error) Simp';
     statusBar.tooltip = 'Simp language server failed to start';
     statusBar.show();
@@ -105,6 +194,9 @@ async function doStartClient(): Promise<void> {
 }
 
 async function stopClient(): Promise<void> {
+  ++generation;
+  clearTimeout(pending);
+  closed.clear();
   const current = client;
   client = undefined;
   if (!current) {

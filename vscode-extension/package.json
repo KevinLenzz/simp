@@ -394,6 +394,10 @@
     },
     "commands": [
       {
+        "command": "simp.checkWorkspace",
+        "title": "Simp: Check Workspace"
+      },
+      {
         "command": "simp.restartServer",
         "title": "Simp: Restart Language Server"
       },
