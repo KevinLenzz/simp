@@ -3,12 +3,12 @@ import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
 import {
-  Executable,
+  type Executable,
   LanguageClient,
-  LanguageClientOptions,
+  type LanguageClientOptions,
   State,
   TransportKind,
-  Diagnostic as ProtocolDiagnostic,
+  type Diagnostic as ProtocolDiagnostic,
 } from 'vscode-languageclient/node';
 
 let client: LanguageClient | undefined;
