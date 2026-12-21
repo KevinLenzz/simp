@@ -1,4 +1,5 @@
 // Recursive-descent parser for the bootstrap Simp compiler.
+use Diagnostic.{diagnostic_span, show_context}
 $diag_tok := ["", "", 1, 1]
 $diag_file := ""
 $diags := []
@@ -146,12 +147,23 @@ fun diagnostics_have_errors(list)=
     return false
 
 fun print_parser_diagnostic_list(list)=
+    sources := {}
     for d in list:
         sev := ""
         if len(d) > 4 and d[4] == "warning":
             sev = "warning: "
         if d[0] != "":
-            print("simpc: " + d[0] + ":" + str(d[1]) + ":" + str(d[2]) + ": " + sev + d[3])
+            if not has_key(sources,d[0]):
+                sources[d[0]] = split(unwrap_or(read_file(d[0]),""),"\n")
+            lines := sources[d[0]]
+            col := d[2]
+            bounds := []
+            if len(d) >= 6 and d[1] > 0 and d[1] <= len(lines) and lines[d[1]-1] != "":
+                bounds = diagnostic_span(lines,d)
+                col = len(bounds[3])+1
+            print("simpc: " + d[0] + ":" + str(d[1]) + ":" + str(col) + ": " + sev + d[3])
+            if len(bounds) > 0:
+                show_context(bounds,d)
         else:
             print("simpc: " + str(d[1]) + ":" + str(d[2]) + ": " + sev + d[3])
     return None

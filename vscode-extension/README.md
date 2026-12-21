@@ -8,6 +8,13 @@ TypeScript 客户端通过标准输入输出运行 `simp serve --stdio`。服务
 
 用命令面板中的 `Simp: Restart Language Server` 重启，`Simp: Show Language Server Log` 查看日志，`Simp: Check Workspace` 立即检查工作区。`simp.trace.server` 可选 `off`、`messages`、`verbose`。
 
+### 诊断和快速修复
+
+- 光标放在报错的名称上，按 `Ctrl+.`（macOS：`Cmd+.`）查看可用修复。支持替换疑似拼错的变量或模块成员，以及把未声明变量的赋值 `=` 改成声明 `:=`。应用前请确认确实需要新建变量。
+- 状态栏显示当前文档的 Simp 错误数和警告数。点击计数打开问题面板。修复会绑定到文档版本，避免编辑后误用旧位置。
+- `simp.workspaceDiagnostics` 控制自动检查未打开的源码和 `simp.toml`；关闭后仍检查当前打开的 Simp 文件。`simp.diagnosticDelay` 控制后台检查延迟，默认 750 毫秒，范围 100–10000 毫秒。
+- 清单检查覆盖模块名、目标平台和依赖别名。编辑过程中清单暂时不合法时仍能获得源码诊断。构建时编译器会执行完整的清单校验。
+
 ## 功能
 
 - 打开、修改和保存文档时运行编译器前端与语义检查。编辑变更使用 UTF-16 位置，关闭文件后依赖方重新读取磁盘版本。编辑器只读取清单中的外部依赖别名，不下载依赖。
@@ -22,9 +29,8 @@ TypeScript 客户端通过标准输入输出运行 `simp serve --stdio`。服务
 
 仓库根目录运行 `python3 selfhost/test_lsp.py bootstrap/simpc_seed.lua` 可单独验证 stdio 协议。
 
-打包后在仓库根目录运行扩展宿主回归（要求 PATH 中的 `simp` 指向本仓库的 seed）：
+打包后在仓库根目录运行扩展宿主回归。需要本机的 `code` 命令和图形会话。脚本使用临时配置和项目副本，验证跳转、重启、嵌套项目、缓存、无效清单和快速修复：
 
 ```sh
-code --disable-extensions --extensionDevelopmentPath="$PWD/vscode-extension" \
-  --extensionTestsPath="$PWD/vscode-extension/test/host.cjs" "$PWD/examples/projects/library_desk"
+bash vscode-extension/test/run-host.sh
 ```

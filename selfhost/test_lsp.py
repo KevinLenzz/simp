@@ -160,6 +160,54 @@ with TemporaryDirectory(prefix="simp lsp ") as tmp:
         replace("fun f(x)=\n    if true:\n        x := 1\n        print(x)\n    return x\n")
         assert query("definition", 3, 14)["range"]["start"]["line"] == 2
         assert query("definition", 4, 11)["range"]["start"]["line"] == 0
+        assert caps["codeActionProvider"]["codeActionKinds"] == ["quickfix"]
+        text = 'total := 3\nprint("😀", toatl)\nmissing_value = 4\n'
+        errors = replace(text)
+        assert len(errors) == 2, errors
+        assert errors[0]["range"] == {"start":dict(line=1,character=12),
+                                      "end":dict(line=1,character=17)}
+        for error, expected in zip(errors, ["total", ":="]):
+            actions = query("codeAction", range=error["range"], context={"diagnostics":[error]})
+            assert len(actions) == 1, actions
+            change = actions[0]["edit"]["documentChanges"][0]
+            assert change["textDocument"] == dict(doc, version=version)
+            assert change["edits"][0]["newText"] == expected
+            assert not query("codeAction", range=error["range"],
+                             context={"only":["refactor"], "diagnostics":[error]})
+        send("textDocument/didChange", dict(textDocument=dict(doc, version=version-1),
+             contentChanges=[dict(text="")]))
+        assert query("documentSymbol")[0]["name"] == "total"
+        code = root / "typo.simp"
+        code.write_text(text)
+        cli = subprocess.run(["luajit", sys.argv[1], "check", "--json", str(code)],
+                             capture_output=True, text=True, timeout=10)
+        assert cli.returncode == 1 and json.loads(cli.stdout)[0]["diagnostics"] == errors, cli
+        cli = subprocess.run(["luajit", sys.argv[1], "check", str(code)],
+                             capture_output=True, text=True, timeout=10)
+        assert '^~~~~ [undefined-variable]' in cli.stdout, cli
+        errors = replace("fun Bad_Name(x)=\n    return x\nbad:List'a = []\n")
+        positions = {e["code"]: (e["range"]["start"]["character"],
+                                 e["range"]["end"]["character"]) for e in errors}
+        assert positions["name-case"] == (4,12), positions
+        assert positions["undeclared-type-parameter"] == (8,10), positions
+        errors = replace("use Tools.Group.onne\n")
+        member = next(e for e in errors if e["code"] == "unknown-member")
+        assert member["range"]["start"]["character"] == 16, member
+        assert query("codeAction", range=member["range"],
+                     context={"diagnostics":[member]})[0]["title"] == "Replace onne with one"
+        errors = replace("foo := 1\nfood := 2\nprint(fooo)\n")
+        assert "did you mean" not in errors[0]["message"]
+        assert not query("codeAction", range=errors[0]["range"], context={"diagnostics":errors})
+        errors = replace('print("你好😀", prnit)\r\n')
+        assert errors[0]["range"] == {"start":dict(line=0,character=14),
+                                      "end":dict(line=0,character=19)}
+        assert 'did you mean "print"' in errors[0]["message"]
+        invalid = 'module = "oops"\ntarget = "bad"\n'
+        (root / "simp.toml").write_text(invalid)
+        issues = send("simp/checkManifest", {"text":invalid}, True)
+        assert [d["range"]["start"]["line"] for d in issues] == [0,1], issues
+        assert replace("print(missing_value)\n")[0]["code"] == "undefined-variable"
+        assert replace('print("ok")\n') == []
         assert send("shutdown", None, True) is None
         send("exit", None)
         assert server.wait(timeout=5) == 0

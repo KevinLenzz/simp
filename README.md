@@ -90,7 +90,16 @@ target/
 - 词法器、解析器和检查器都不在第一个错误处停止：一次运行收集尽可能多的诊断，并在恢复后继续遍历；`--defer-errors` 生成可运行的错误桩。
 - 语义检查涵盖链式作用域、模块导出/私有成员、`use` 通配与具名导入、函数/模块大小写、循环与标签、函数外 `return/yield/?`、类型参数、排序回调里的阻塞操作、`C(...)` 字面量函数名、Actor state/handler、effect/handler 子句和重复定义。
 - `check` 对 `match` 分支和多子句函数给出穷尽性警告；`--stub-unused` 使用函数可达性分析为不可达函数生成运行时错误桩。
-- `--json` 输出按文件组织的数组，每项包含 `file` 与 `diagnostics`；诊断字段包括零基 `range`（`start`/`end` 的 `line`/`character`）、`severity`（1 error / 2 warning）、`code`、`source: "simp"` 和 `message`。
+- 终端显示出错源码、下划线和错误码。文件位置使用从 1 开始的行号和字节列。变量或模块成员拼写接近已有名称时，检查器会尝试给出建议。
+- `--json` 输出按文件组织的数组，每项包含 `file` 与 `diagnostics`；诊断字段包括零基 `range`（`start`/`end` 的 `line`/`character`）、`severity`（1 error / 2 warning）、`code`、`source: "simp"` 和 `message`。与 LSP 一致，`character` 使用 UTF-16 码元，结束位置不包含在范围内。
+
+例如，已有变量 `total` 时，`print(toatl)` 的诊断如下：
+
+```text
+simpc: main.simp:2:7: undefined variable "toatl"; did you mean "total"?
+  | print(toatl)
+  |       ^~~~~ [undefined-variable]
+```
 
 ### Prelude 集合库
 

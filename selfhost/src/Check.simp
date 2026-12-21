@@ -3,6 +3,7 @@
 // modules, actors/effects and records diagnostics with source positions.
 use Parser.{add_error, add_warning, record_node_error, node_line, node_col, node_file}
 use Codegen.builtin_list
+use Diagnostic.nearby
 
 $ck_scopes := []
 $ck_builtins := {}
@@ -610,6 +611,20 @@ fun ck_path_name(node)=
         return node[2]
     return ""
 
+fun ck_suggestion(name, scopes)=
+    i := len(scopes)-1
+    while i >= 0:
+        hit := ""
+        for candidate in keys(scopes[i]):
+            if not starts_with(candidate,"$") and nearby(name,candidate):
+                if hit != "":
+                    return ""
+                hit = candidate
+        if hit != "":
+            return "; did you mean \"" + hit + "\"?"
+        i = i - 1
+    return ""
+
 fun ck_member(mod_sym, mod_name, member_name, node)=
     if len(mod_sym) == 0 or mod_sym[0] != "module":
         return []
@@ -617,7 +632,7 @@ fun ck_member(mod_sym, mod_name, member_name, node)=
         return ck_value_symbol(member_name)
     members := mod_sym[2]
     if not ck_map_has(members, member_name):
-        ck_error_code(node, "unknown-member", "module \"" + mod_name + "\" has no public member \"" + member_name + "\"")
+        ck_error_code(node, "unknown-member", "module \"" + mod_name + "\" has no public member \"" + member_name + "\"" + ck_suggestion(member_name,[members]))
         return []
     sym := members[member_name]
     if sym[1]:
@@ -633,7 +648,10 @@ fun ck_check_expr(expr)=
         name := expr[1]
         sym := ck_lookup(name)
         if len(sym) == 0:
-            ck_error_code(expr, "undefined-variable", "undefined variable \"" + name + "\"")
+            hint := ck_suggestion(name,$ck_scopes)
+            if hint == "":
+                hint = ck_suggestion(name,[$ck_builtins])
+            ck_error_code(expr, "undefined-variable", "undefined variable \"" + name + "\"" + hint)
         return sym
     if tag == "hygienic_var":
         name := expr[1]

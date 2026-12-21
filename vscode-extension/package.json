@@ -373,6 +373,18 @@
     "configuration": {
       "title": "Simp",
       "properties": {
+        "simp.workspaceDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically check project manifests and closed Simp files in the workspace."
+        },
+        "simp.diagnosticDelay": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000,
+          "default": 750,
+          "description": "Milliseconds to wait after editing before checking the workspace. Open Simp files are checked immediately."
+        },
         "simp.executablePath": {
           "type": "string",
           "default": "simp",

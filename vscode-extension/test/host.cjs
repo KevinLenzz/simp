@@ -41,6 +41,42 @@ exports.run = async function () {
       }, 15000);
     });
   }
+  if (process.env.SIMP_TEST_MANIFEST) {
+    const manifest = vscode.Uri.joinPath(root, 'invalid', 'simp.toml');
+    await execute('simp.checkWorkspace');
+    const issues = vscode.languages.getDiagnostics(manifest);
+    assert(issues.some(d => d.source === 'simp' && d.code === 'manifest' &&
+      d.message.includes('Invalid module repository')), JSON.stringify(issues));
+    const source = vscode.Uri.joinPath(root, 'invalid', 'src', 'main.simp');
+    assert(vscode.languages.getDiagnostics(source).some(d => d.message.includes('absent_name')));
+  }
+  const scratch = await vscode.workspace.openTextDocument({
+    language: 'simp', content: 'total := 1\nprint("😀", toatl)\n',
+  });
+  await vscode.window.showTextDocument(scratch);
+  const problem = () => vscode.languages.getDiagnostics(scratch.uri)
+    .find(d => d.message.includes('toatl'));
+  if (!problem()) await new Promise((resolve, reject) => {
+    const watcher = vscode.languages.onDidChangeDiagnostics(() => {
+      if (problem()) {
+        clearTimeout(timer);
+        watcher.dispose();
+        resolve();
+      }
+    });
+    const timer = setTimeout(() => {
+      watcher.dispose();
+      reject(new Error('Missing typo diagnostic'));
+    }, 10000);
+  });
+  assert.equal(scratch.getText(problem().range), 'toatl');
+  const fixes = await execute('vscode.executeCodeActionProvider',
+    scratch.uri, problem().range, 'quickfix');
+  const fix = fixes.find(f => f.title === 'Replace toatl with total');
+  assert(fix?.edit);
+  assert(await vscode.workspace.applyEdit(fix.edit));
+  assert(scratch.getText().includes('😀", total)'));
+  await execute('workbench.action.revertAndCloseActiveEditor');
   if (process.env.SIMP_TEST_RESULT) {
     require('node:fs').writeFileSync(process.env.SIMP_TEST_RESULT, 'Simp VS Code host checks OK\n');
   }

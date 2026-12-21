@@ -1,5 +1,7 @@
 // Entry point for the bootstrap Simp compiler project.
 use Frontend.parse_source
+use Diagnostic.diagnostic_span
+use Project.parse_manifest
 use Server.serve_stdio
 use Parser.{fail, parser_clear, parser_error_count, parser_errors, parser_diagnostics_snapshot, print_parser_diagnostics, print_parser_diagnostic_list, diagnostics_have_errors}
 use Modules.resolve_uses
@@ -483,6 +485,7 @@ fun check_json_report(files, all_diags)=
     entries := []
     for f in display:
         dparts := []
+        lines := split(unwrap_or(read_file(f),""),"\n")
         for d in all_diags:
             if d[0] == f:
                 sev := 1
@@ -491,9 +494,10 @@ fun check_json_report(files, all_diags)=
                 code := "syntax"
                 if len(d) > 5:
                     code = d[5]
-                line := str(d[1] - 1)
-                col := str(d[2] - 1)
-                obj := `{"range":{"start":{"line":` + line + `,"character":` + col + `},"end":{"line":` + line + `,"character":` + col + `}},"severity":` + str(sev) + `,"code":"` + json_escape(code) + `","source":"simp","message":"` + json_escape(d[3]) + `"}`
+                bounds := diagnostic_span(lines,d)
+                line := str(bounds[0])
+                col := str(bounds[1])
+                obj := `{"range":{"start":{"line":` + line + `,"character":` + col + `},"end":{"line":` + line + `,"character":` + str(bounds[2]) + `}},"severity":` + str(sev) + `,"code":"` + json_escape(code) + `","source":"simp","message":"` + json_escape(d[3]) + `"}`
                 push_back(dparts, obj)
         entry := `{"file":"` + json_escape(f) + `","diagnostics":[` + join(dparts, ",") + `]}`
         push_back(entries, entry)
@@ -724,7 +728,8 @@ fun editor_check(file)=
     push_back(ctx, $editor_units)
     root := cli_find_project_root(path_dirname(file))
     if root != "":
-        manifest := project_manifest(root)
+        // A partially edited manifest must not abort document checking.
+        manifest := parse_manifest(unwrap_or(read_file(root + "/simp.toml"),""))
         if len(manifest) > 0:
             // Index aliases without fetching, installing or executing dependencies.
             for dep in manifest[1]:

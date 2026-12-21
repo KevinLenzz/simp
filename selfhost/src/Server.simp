@@ -5,8 +5,12 @@ use Parser.parser_clear
 use Codegen.builtin_list
 use Infer.infer_document
 use Catalog.catalog
+use Diagnostic.diagnostic_span
+use Project.{parse_manifest, proj_repo_valid, proj_valid_target, proj_valid_alias}
 
 $opened := {}
+$versions := {}
+$fixes := {}
 $index := {}
 $checker := None
 $shutdown := false
@@ -16,7 +20,7 @@ $legend := ["variable", "function", "keyword", "string", "number", "atom", "name
 $words := split("actor state on as spawn effect handle handler do abort use if elif else while loop for efor in match when break return yield and or not is true false None fun macro mod typedef op", " ")
 
 fun caps()=
-    return {textDocumentSync:{openClose:true, change:2, save:true}, definitionProvider:true, declarationProvider:true, referencesProvider:true, documentHighlightProvider:true, hoverProvider:true, completionProvider:{triggerCharacters:[".", `{`, ","]}, signatureHelpProvider:{triggerCharacters:["(", ","]}, documentSymbolProvider:true, workspaceSymbolProvider:true, renameProvider:{prepareProvider:true}, semanticTokensProvider:{legend:{tokenTypes:$legend, tokenModifiers:["declaration","private","readonly"]}, full:true}}
+    return {positionEncoding:"utf-16",codeActionProvider:{codeActionKinds:["quickfix"]},textDocumentSync:{openClose:true, change:2, save:true}, definitionProvider:true, declarationProvider:true, referencesProvider:true, documentHighlightProvider:true, hoverProvider:true, completionProvider:{triggerCharacters:[".", `{`, ","]}, signatureHelpProvider:{triggerCharacters:["(", ","]}, documentSymbolProvider:true, workspaceSymbolProvider:true, renameProvider:{prepareProvider:true}, semanticTokensProvider:{legend:{tokenTypes:$legend, tokenModifiers:["declaration","private","readonly"]}, full:true}}
 
 fun byte_offset(lines, point)=
     row := point["line"]
@@ -292,21 +296,75 @@ fun load_index(file)=
             build_index(file, unwrap(src))
     return None
 
+fun manifest_diagnostics(text)=
+    m := parse_manifest(text)
+    problems := []
+    if m[0] == "":
+        push_back(problems,["module","Missing module repository"])
+    elif not proj_repo_valid(m[0]):
+        push_back(problems,["module","Invalid module repository: " + m[0]])
+    if m[4] != "" and not proj_valid_target(m[4]):
+        push_back(problems,["target","Invalid Lua target: " + m[4]])
+    seen := {}
+    for dep in m[1]:
+        if not proj_valid_alias(dep[0]):
+            push_back(problems,[dep[0],"Expected uppercase dependency alias"])
+        elif has_key(seen,dep[0]):
+            push_back(problems,[dep[0],"Duplicate dependency alias: " + dep[0]])
+        seen[dep[0]] = true
+    ds := []
+    lines := split(text,"\n")
+    for problem in problems:
+        bounds := span(0,0,0)
+        for row in range(len(lines)):
+            line := lines[row]
+            if trim(split(line,"=")[0]) == problem[0]:
+                bounds = span(row,0,Lua.rpc.units(line))
+        push_back(ds,{["range"]:bounds,severity:1,code:"manifest",source:"simp",message:problem[1]})
+    return ds
+
+fun quick_fix(file, diag, bounds)=
+    old := bounds[4]
+    replacement := Lua.string.match(diag[@message],`did you mean "([%a_][%w_]*)"%?$`)
+    edit_range := diag["range"]
+    title := ""
+    if replacement != None and old != "" and contains(diag[@message],"\"" + old + "\""):
+        title = "Replace " + old + " with " + replacement
+    elif diag[@code] == "undeclared-assignment" and old != "":
+        tail := Lua.string.sub(bounds[5],len(bounds[3])+len(old)+1,len(bounds[5]))
+        spaces := Lua.string.match(tail,"^(%s*)=[^=]")
+        if spaces != None:
+            title = "Declare " + old + " with :="
+            replacement = ":="
+            edit_range = span(bounds[0],bounds[2]+len(spaces),1)
+    if title != "":
+        change := {textDocument:{uri:$opened[file],version:get_or($versions,file,None)},edits:[{["range"]:edit_range,newText:replacement}]}
+        action := {title:title,kind:"quickfix",isPreferred:true,diagnostics:[diag],edit:{documentChanges:[change]}}
+        push_back($fixes[file],action)
+    return None
+
 fun diagnostics(file)=
     ds := []
     lines := $index[file][2]
+    if has_key($opened,file):
+        $fixes[file] = []
     for d in $checker(file):
         if d[0] == file:
-            row := min(max(0, d[1] - 1), len(lines) - 1)
-            col := units(lines[row], max(0, d[2] - 1))
+            bounds := diagnostic_span(lines,d)
             severity := 1
             if d[4] == "warning":
                 severity = 2
-            push_back(ds, {["range"]:span(row, col, 1), severity:severity, code:d[5], source:"simp", message:d[3]})
+            diag := {["range"]:span(bounds[0],bounds[1],bounds[2]-bounds[1]), severity:severity, code:d[5], source:"simp", message:d[3]}
+            push_back(ds,diag)
+            if has_key($opened,file):
+                quick_fix(file,diag,bounds)
     return ds
 
 fun publish(file)=
-    Lua.rpc.send({jsonrpc:"2.0", method:"textDocument/publishDiagnostics", params:{uri:$opened[file], diagnostics:diagnostics(file)}})
+    params := {uri:$opened[file],diagnostics:diagnostics(file)}
+    if has_key($versions,file):
+        params["version"] = $versions[file]
+    Lua.rpc.send({jsonrpc:"2.0", method:"textDocument/publishDiagnostics", params:params})
     return None
 
 fun refresh(file)=
@@ -328,7 +386,7 @@ fun token_span(t)=
     return span(t[1], t[2], t[3])
 
 fun location(file, t)=
-    return {uri:Lua.rpc.uri(file), ["range"]:token_span(t)}
+    return {uri:get_or($opened,file,Lua.rpc.uri(file)), ["range"]:token_span(t)}
 
 fun semantic(items)=
     data := []
@@ -402,6 +460,19 @@ fun suggest(name, key)=
     return {label:name,kind:3}
 
 fun request(method, p, file)=
+    if method == "textDocument/codeAction":
+        actions := []
+        only := get_or(get_or(p,"context",{}),"only",[])
+        if len(only) > 0 and not contains(only,"quickfix"):
+            return actions
+        start := p["range"]["start"]
+        finish := p["range"]["end"]
+        for action in get_or($fixes,file,[]):
+            bounds := action[@diagnostics][0]["range"]
+            row := bounds[@start][@line]
+            if (start["line"] < row or (start["line"] == row and start["character"] <= bounds["end"][@character])) and (finish["line"] > row or (finish["line"] == row and finish["character"] >= bounds[@start][@character])):
+                push_back(actions,action)
+        return actions
     if method == "workspace/symbol" or ends_with(method,"/rename") or ends_with(method,"/references"):
         for dir in $roots:
             index_folder(dir, 0)
@@ -535,7 +606,7 @@ fun request(method, p, file)=
                 elif method == "textDocument/documentHighlight" and path == file:
                     push_back(out, {["range"]:token_span(t)})
                 elif method == "textDocument/rename":
-                    uri := Lua.rpc.uri(path)
+                    uri := get_or($opened,path,Lua.rpc.uri(path))
                     if not has_key(edits, uri):
                         edits[uri] = []
                     push_back(edits[uri], {["range"]:token_span(t), newText:p["newName"]})
@@ -585,6 +656,8 @@ fun dispatch(msg)=
         result = {capabilities:caps(), serverInfo:{name:"simp"}}
     elif method == "shutdown":
         $shutdown = true
+    elif method == "simp/checkManifest" and not $shutdown:
+        result = manifest_diagnostics(msg["params"]["text"])
     elif method == "simp/checkFile" and not $shutdown:
         file := Lua.rpc.path(msg["params"]["uri"])
         if not has_key($opened,file) and ends_with(file,".simp"):
@@ -599,12 +672,23 @@ fun dispatch(msg)=
         if method == "textDocument/didClose":
             Lua.rpc.buffer(file, None)
             erase($opened, file)
+            if has_key($versions,file):
+                erase($versions,file)
+            if has_key($fixes,file):
+                erase($fixes,file)
             Lua.rpc.send({jsonrpc:"2.0", method:"textDocument/publishDiagnostics", params:{uri:uri, diagnostics:[]}})
             refresh(file)
         elif method == "textDocument/didOpen" or method == "textDocument/didChange":
             text := get_or(doc, "text", "")
+            version := get_or(doc,"version",None)
             if method == "textDocument/didChange":
+                if not has_key($opened,file) or (version != None and has_key($versions,file) and version <= $versions[file]):
+                    return false
                 text = apply_edits(file, p["contentChanges"])
+            if version != None:
+                $versions[file] = version
+            elif has_key($versions,file):
+                erase($versions,file)
             $opened[file] = uri
             Lua.rpc.buffer(file, text)
             refresh(file)
