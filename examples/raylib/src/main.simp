@@ -1,0 +1,19 @@
+// Call the raylib-lua native binding through Simp's package manager.
+use Raylib
+
+Raylib.SetConfigFlags(Raylib.FLAG_WINDOW_HIDDEN)
+Raylib.InitWindow(320, 200, "Simp + raylib-lua")
+print("ready", Raylib.IsWindowReady())
+print("size", Raylib.GetScreenWidth(), Raylib.GetScreenHeight())
+print("clamp", Raylib.Clamp(2.5, 0.0, 1.0))
+print("text", Raylib.TextToInteger("2026"))
+gray := Raylib.LIGHTGRAY
+print("gray", gray.r, gray.g, gray.b, gray.a)
+center := Raylib.new("Vector2", 3, 4)
+print("length", Raylib.Vector2Length(center))
+Raylib.BeginDrawing()
+Raylib.ClearBackground(Raylib.RAYWHITE)
+Raylib.DrawText("hello from Simp", 12, 16, 20, Raylib.MAROON)
+Raylib.EndDrawing()
+Raylib.CloseWindow()
+print("closed", Raylib.IsWindowReady())

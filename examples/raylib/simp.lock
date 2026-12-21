@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "root": "56cfbbd07218513d1ecce1ea99ad2ff6d67d4bbba303c4d9dc14ceeef492ba0b",
+  "selected": {
+    "github.com/tsnake41/raylib-lua": "v6.2.0"
+  },
+  "hashes": {
+    "github.com/tsnake41/raylib-lua": {
+      "v6.2.0": "75377c55e60bb4bf70d9776b94ef865947490014a56e65c98a17a308090affe6"
+    }
+  }
+}

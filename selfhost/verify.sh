@@ -126,8 +126,15 @@ cp -r examples/projects/trail_report "$tmp/trailproj"
   luajit "$root/bootstrap/simpc_stage2.lua" add --kind c --entry extra.c --cdef 'int extra(void);' Extra github.com/example/extra@v1.0.0
   grep -q 'cdef' simp.toml
   grep -q 'Extra' simp.toml
+  luajit "$root/bootstrap/simpc_stage2.lua" add --kind lua --module mod --native native/mod.c --pkg-config raylib LuaMod github.com/example/luamod@v1.0.0
+  grep -q 'native = "native/mod.c"' simp.toml
+  grep -q 'pkg_config = "raylib"' simp.toml
+  luajit "$root/bootstrap/simpc_stage2.lua" add --kind lua --host rl HostKit github.com/example/hostkit@v1.0.0
+  grep -q 'host = "rl"' simp.toml
   luajit "$root/bootstrap/simpc_stage2.lua" tidy
   ! grep -q 'Extra' simp.toml
+  ! grep -q 'LuaMod' simp.toml
+  ! grep -q 'HostKit' simp.toml
   luajit "$root/bootstrap/simpc_stage2.lua" vendor
   test -f vendor/index.toml
 )
@@ -219,9 +226,9 @@ printf 'use Units.meters\nprint(meters(4))\n' > "$tmp/remoteapp/src/main.simp"
 
 
 # All standalone examples compile and match their expected stdout.
-for example in $(find examples -name '*.simp' -not -path '*/.*' | sort); do
+for example in $(find examples -name '*.simp' -not -path '*/.*' -not -path '*/vendor/*' | sort); do
   case "$example" in
-    examples/projects/*) continue ;;
+    examples/projects/*|examples/raylib/*) continue ;;
   esac
   out="$tmp/example_$(echo "$example" | tr '/' '_').lua"
   luajit bootstrap/simpc_stage2.lua "$example" "$out"
@@ -275,9 +282,27 @@ if luajit bootstrap/simpc_stage2.lua check "$tmp/unref" > "$tmp/unref.err" 2>&1;
 fi
 grep -q 'Other.simp:2:' "$tmp/unref.err"
 
-# Lua dependency with a static require is bundled into the generated program.
+# Lua dependency: auto-detected entry, isolated requires, host require fallback,
+# metatable fields, scalar/list/closure argument adaptation.
 mkdir -p "$tmp/luarepo" "$tmp/luaapp/src"
-printf 'local helper = require("helper")\nreturn {fn = function(x) return helper(x) end}\n' > "$tmp/luarepo/lib.lua"
+cat > "$tmp/luarepo/lib.lua" <<'LUA'
+local ffi = require "ffi"
+local helper = require("helper")
+local mod = {}
+function mod.fn(x) return helper(x) end
+function mod.is_number(x) return type(x) == 'number' end
+function mod.total(xs)
+  local sum = 0
+  for _, v in ipairs(xs) do sum = sum + v end
+  return sum
+end
+function mod.apply(fn, x) return fn(x) end
+setmetatable(mod, { __index = function(_, k)
+  if k == 'answer' then return 314 end
+  if k == 'double' then return function(x) return x * 2 end end
+end })
+return mod
+LUA
 printf 'return function(x) return x * 2 end\n' > "$tmp/luarepo/helper.lua"
 (
   cd "$tmp/luarepo"
@@ -288,14 +313,83 @@ printf 'return function(x) return x * 2 end\n' > "$tmp/luarepo/helper.lua"
   git commit -qm initial
   git tag v1.0.0
 )
-printf 'module = "github.com/example/luaapp"\ntarget = "luajit"\n\n[dependencies]\nLuaKit = { git = "file://%s/luarepo", version = "v1.0.0", kind = "lua", entry = "lib.lua" }\n' "$tmp" > "$tmp/luaapp/simp.toml"
-printf 'use LuaKit.fn\nprint(fn(21))\n' > "$tmp/luaapp/src/main.simp"
+printf 'module = "github.com/example/luaapp"\ntarget = "luajit"\n\n[dependencies]\nLuaKit = { git = "file://%s/luarepo", version = "v1.0.0", kind = "lua" }\n' "$tmp" > "$tmp/luaapp/simp.toml"
+cat > "$tmp/luaapp/src/main.simp" <<'SIMP'
+use LuaKit
+print(LuaKit.fn(21))
+print(LuaKit.answer)
+print(LuaKit.double(4))
+print(LuaKit.is_number(1.5))
+print(LuaKit.total([1, 2, 3]))
+print(LuaKit.apply(|x|{x + 1}, 4))
+SIMP
 (
   cd "$tmp/luaapp"
   SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" sync
   SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" build --bundle -o "$tmp/luaapp.lua" .
 )
-test "$(luajit "$tmp/luaapp.lua")" = "42"
+test "$(luajit "$tmp/luaapp.lua")" = "$(printf '42\n314\n8\ntrue\n6\n5')"
+
+# Native Lua C module compiled by the compiler and require-able from a Lua entry.
+mkdir -p "$tmp/nativerepo/native" "$tmp/nativeapp/src"
+cat > "$tmp/nativerepo/native/sample.c" <<'C'
+#include <lua.h>
+#include <lauxlib.h>
+static int add(lua_State *L) {
+  lua_pushinteger(L, luaL_checkinteger(L, 1) + luaL_checkinteger(L, 2));
+  return 1;
+}
+int luaopen_sample(lua_State *L) {
+  lua_newtable(L);
+  lua_pushcfunction(L, add);
+  lua_setfield(L, -2, "add");
+  return 1;
+}
+C
+cat > "$tmp/nativerepo/bridge.lua" <<'LUA'
+local sample = require "sample"
+return {
+  add = sample.add,
+  twice = function(x) return sample.add(x, x) end,
+  ffi = function() return type(require "ffi") end,
+}
+LUA
+(
+  cd "$tmp/nativerepo"
+  git init -q
+  git config user.email test@example.org
+  git config user.name Test
+  git add .
+  git commit -qm initial
+  git tag v1.0.0
+)
+printf 'module = "github.com/example/nativeapp"\ntarget = "luajit"\n\n[dependencies]\nSample = { git = "file://%s/nativerepo", version = "v1.0.0", kind = "lua", module = "sample", native = "native/sample.c", entry = "bridge.lua" }\n' "$tmp" > "$tmp/nativeapp/simp.toml"
+printf 'use Sample\nprint(Sample.add(20, 22), Sample.twice(6), Sample.ffi())\n' > "$tmp/nativeapp/src/main.simp"
+if (pkg-config --cflags luajit >/dev/null 2>&1 || test -f /usr/include/luajit-2.1/lua.h || test -f /usr/include/lua5.1/lua.h || test -f /home/linuxbrew/.linuxbrew/include/luajit-2.1/lua.h || test -f "${HOMEBREW_PREFIX:-/nonexistent}/include/luajit-2.1/lua.h"); then
+  (
+    cd "$tmp/nativeapp"
+    SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" sync
+    SIMP_CACHE="$tmp/simpcache" luajit "$root/bootstrap/simpc_stage2.lua" build --bundle -o "$tmp/nativeapp.lua" .
+  )
+  test "$(luajit "$tmp/nativeapp.lua")" = "42 12 table"
+fi
+
+# Host-provided Lua table dependency managed and locked by the package manager.
+mkdir -p "$tmp/hostapp/packages/host" "$tmp/hostapp/src"
+printf 'module = "github.com/example/hostapp"\ntarget = "luajit"\n\n[dependencies]\nHostKit = { git = "github.com/example/hostkit", version = "v1.0.0", kind = "lua", host = "HostKit" }\n\n[replace]\n"github.com/example/hostkit" = "packages/host"\n' > "$tmp/hostapp/simp.toml"
+printf 'use HostKit\nprint(HostKit.answer, HostKit.double(4))\n' > "$tmp/hostapp/src/main.simp"
+cat > "$tmp/host.lua" <<'LUA'
+HostKit = setmetatable({ answer = 7 }, { __index = function(_, k)
+  if k == 'double' then return function(x) return x * 2 end end
+end })
+dofile(arg[1])
+LUA
+(
+  cd "$tmp/hostapp"
+  luajit "$root/bootstrap/simpc_stage2.lua" sync
+  luajit "$root/bootstrap/simpc_stage2.lua" build --bundle --locked -o "$tmp/hostapp.lua" .
+)
+test "$(luajit "$tmp/host.lua" "$tmp/hostapp.lua")" = "7 8"
 
 # --locked build rejects a tampered lock file.
 cp -r examples/projects/trail_report "$tmp/lockedproj"

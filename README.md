@@ -46,7 +46,7 @@ luajit bootstrap/simpc_seed.lua -o pipeline.lua examples/showcase/decorated_pipe
 | `selfhost/src/Macros.simp` | 卫生 AST 宏：定义收集、模板求值、卫生重命名与错误诊断 |
 | `selfhost/src/Frontend.simp` | 统一源码入口：收集宏、词法/语法解析并展开宏 |
 | `selfhost/src/Modules.simp` | `use` 模块加载与诊断 |
-| `selfhost/src/Project.simp` | 清单校验、工作区/替换依赖、锁文件、Lua/C 依赖与 vendor |
+| `selfhost/src/Project.simp` | 清单校验、工作区/替换依赖、锁文件、Lua/C 依赖、原生 Lua C 模块、宿主表与 vendor |
 | `selfhost/src/Runtime.simp` | 通过 Simp 文件 IO 在编译期读取 `runtime.lua` |
 | `selfhost/runtime.lua` | 纯 Lua 运行时与 Prelude（Actor、代数效应、集合库、C FFI 辅助） |
 | `selfhost/verify.sh` | 固定点与完整示例/项目/CLI/包管理回归 |
@@ -149,7 +149,7 @@ print(C.strlen("hello, simp"))
 
 - 支持数值标量、`void` 返回和 `const char *` 入参；Simp 数值在边界转换为机器数值，64 位整数返回值转换回 Simp 数值。
 - 不支持可变参数（如 `printf`）、指针返回、结构体和函数指针。
-- C 源码依赖包（`kind = "c"`）由 `cc` 编译为共享库，通过 LuaJIT FFI 封装，详情见 [包管理文档](PACKAGES.md)。
+- C 源码依赖包（`kind = "c"`）由 `cc` 编译为共享库，通过 LuaJIT FFI 封装；Lua 包支持自动入口、`require` 宿主回退、原生 C 模块（`module`/`native`/`pkg_config`）以及宿主全局表绑定（`host`）。[raylib-lua 示例](examples/raylib/) 演示直接使用上游源码和原生宿主，详情见 [包管理文档](PACKAGES.md)。
 
 ## 函数元信息
 
@@ -501,7 +501,7 @@ luajit bootstrap/simpc_seed.lua build --bundle -o /tmp/selfhost.lua selfhost
 luajit bootstrap/simpc_seed.lua check selfhost
 ```
 
-自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖、远端 git 依赖缓存同步、SHA-256 锁文件校验、`kind = "lua"`/`"c"` 外部依赖（Lua 静态 `require` 会打包进产物）、vendor 快照与 `.simp/cache/build.json` 增量缓存。语义检查、错误恢复、可达性打桩和固定点验证都在纯 Lua 自举工具链内完成。
+自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖、远端 git 依赖缓存同步、SHA-256 锁文件校验、`kind = "lua"`/`"c"` 外部依赖（Lua 自动入口与静态 `require` 打包、宿主 `require` 回退、原生 Lua C 模块、宿主表绑定）、vendor 快照与 `.simp/cache/build.json` 增量缓存。语义检查、错误恢复、可达性打桩和固定点验证都在纯 Lua 自举工具链内完成。
 
 ## 能力边界
 

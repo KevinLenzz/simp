@@ -602,11 +602,17 @@ fun run_add_cli(args)=
     kind := ""
     entry := ""
     cdecl := ""
+    module_name := ""
+    native_src := ""
+    pkg_cfg := ""
+    extra_cflags := ""
+    extra_ldflags := ""
+    host_name := ""
     positional := []
     i := 0
     while i < len(args):
         a := args[i]
-        if a == "--kind" or a == "-k" or a == "--entry" or a == "-e" or a == "--cdef" or a == "-c":
+        if a == "--kind" or a == "-k" or a == "--entry" or a == "-e" or a == "--cdef" or a == "-c" or a == "--module" or a == "--native" or a == "--pkg-config" or a == "--cflags" or a == "--ldflags" or a == "--host":
             if i + 1 >= len(args):
                 fail("missing value after " + a)
             val := args[i + 1]
@@ -614,11 +620,23 @@ fun run_add_cli(args)=
                 kind = val
             elif a == "--entry" or a == "-e":
                 entry = val
-            else:
+            elif a == "--cdef" or a == "-c":
                 cdecl = val
+            elif a == "--module":
+                module_name = val
+            elif a == "--native":
+                native_src = val
+            elif a == "--pkg-config":
+                pkg_cfg = val
+            elif a == "--cflags":
+                extra_cflags = val
+            elif a == "--ldflags":
+                extra_ldflags = val
+            else:
+                host_name = val
             i = i + 2
         elif a == "-h" or a == "--help":
-            print("usage: simpc add [--kind KIND] [--entry FILE] [--cdef DECL] [Alias] REPO@v1.2.3")
+            print("usage: simpc add [--kind KIND] [--entry FILE] [--cdef DECL] [--module NAME] [--native FILE] [--pkg-config NAMES] [--cflags FLAGS] [--ldflags FLAGS] [--host GLOBAL] [Alias] REPO@v1.2.3")
             exit(0)
         elif len(a) > 1 and Lua.string.byte(a, 1) == 45:
             fail("unknown option \"" + a + "\"")
@@ -628,12 +646,12 @@ fun run_add_cli(args)=
     if len(positional) == 1:
         spec := split_at_version(positional[0])
         alias = repo_alias(spec[0])
-        project_add_dependency(".", alias, spec[0], spec[1], kind, entry, cdecl)
+        project_add_dependency(".", alias, spec[0], spec[1], kind, entry, cdecl, module_name, native_src, pkg_cfg, extra_cflags, extra_ldflags, host_name)
     elif len(positional) == 2:
         spec := split_at_version(positional[1])
-        project_add_dependency(".", positional[0], spec[0], spec[1], kind, entry, cdecl)
+        project_add_dependency(".", positional[0], spec[0], spec[1], kind, entry, cdecl, module_name, native_src, pkg_cfg, extra_cflags, extra_ldflags, host_name)
     else:
-        fail("usage: simpc add [--kind KIND] [--entry FILE] [--cdef DECL] [Alias] REPO@v1.2.3")
+        fail("usage: simpc add [--kind KIND] [--entry FILE] [--cdef DECL] [--module NAME] [--native FILE] [--pkg-config NAMES] [--cflags FLAGS] [--ldflags FLAGS] [--host GLOBAL] [Alias] REPO@v1.2.3")
     return None
 
 fun print_help()=

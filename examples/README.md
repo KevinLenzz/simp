@@ -52,3 +52,4 @@ luajit /tmp/simp_meter/main.lua
 | `interop`     | [调用 abs](interop/libc_abs.simp) · [数学库](interop/libc_math.simp) · [字符串与字符函数](interop/libc_strings.simp)，签名自动读取                                                                                                            |
 | `showcase`    | [阶乘、成绩与嵌套匹配](showcase/factorial_and_scores.simp) · [装饰器、宏、生成器与并发](showcase/decorated_pipeline.simp)                                                                                                                     |
 | `projects`    | [步道里程报告：多文件、嵌套模块与本地工作区](projects/trail_report/src/main.simp) · [信号表：Simp 调用本地 Lua 和 C 包](projects/signal_meter/src/main.simp) · [图书馆前台：多文件项目与诊断 sandbox](projects/library_desk/src/main.simp) |
+| `raylib`      | [raylib-lua 项目：上游源码包管理、宿主 Lua 表与窗口/绘制调用](raylib/src/main.simp)（运行 `bash examples/raylib/test.sh`，需要本机 X11/Wayland 与上游构建工具） |

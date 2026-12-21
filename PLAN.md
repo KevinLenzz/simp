@@ -123,7 +123,7 @@ selfhost/
 - [x] 包管理命令（`init`/`add`/`sync --locked`/`tidy`/`vendor`）与 `simp.lock` 生成/校验
 - [x] 远端 git 依赖同步：缓存到 `SIMP_CACHE`/`~/.cache/simp/mod`，支持 `file:///` 与 `https://`/`github.com` 仓库、标签拉取、树哈希校验、损坏缓存检测与离线复用
 - [x] 锁文件与 Go 版兼容：规范化清单 SHA-256 根哈希、每个依赖版本的 SHA-256 树哈希、`--locked` 精确比对，篡改/缺项/缓存损坏均会失败
-- [x] Lua/C 外部依赖：`kind = "lua"` 嵌入 Lua 入口并导出模块表；`kind = "c"` 自动解析简单 C 签名、编译共享库并通过 LuaJIT FFI 封装调用（`signal_meter` 示例可自举构建运行）
+- [x] Lua/C 外部依赖：`kind = "lua"` 嵌入 Lua 入口并导出模块表，自动探测入口、`require` 回退宿主模块、保留元表/动态字段并适配 Simp 数值集合闭包参数；新增原生 Lua C 模块（`module`/`native`/`pkg_config`）和 `host` 宿主表绑定；`kind = "c"` 自动解析简单 C 签名、编译共享库并通过 LuaJIT FFI 封装调用（`signal_meter` 与 `raylib` 示例）
 - [x] `vendor` 流程：按仓库 SHA-256 目录复制依赖快照，生成含目录、版本与逐文件 SHA-256 的 `vendor/index.toml`，拒绝覆盖已有 vendor
 - [x] 增量/缓存：项目 `.simp/cache/build.json` 以合法 JSON 记录源码/运行时摘要与输出路径，未变化时跳过重复生成
 - [x] 引导运行时拆回独立 `selfhost/runtime.lua`，自举编译器使用 Simp `read_file`/`path_exists`/`env`/`cwd` 文件 IO 在编译期加载，不再嵌入 Simp 字符串

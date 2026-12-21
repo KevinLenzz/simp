@@ -53,17 +53,22 @@ function R.get(o, k)
         if i <= #o then return o:sub(i,i) end
         return nil
     end
-    if o.entries then
+    if type(o)=='table' and rawget(o,'entries') then
         local e = o.entries[key(k)]
         if e then return e.value end
         return nil
     end
     if numeric(k) then return o[R.offset(k)] end
+    if type(o)=='table' and type(k)=='table' and k.kind=='Atom' then
+        local v=rawget(o,k)
+        if v~=nil then return v end
+        return o[k.name]
+    end
     return o[k]
 end
 function R.set(o, k, v)
     assert(v ~= nil, 'use None instead of nil')
-    if o.entries then
+    if type(o)=='table' and rawget(o,'entries') then
         local id = key(k)
         local e = o.entries[id]
         if not e then
@@ -1191,16 +1196,95 @@ function R.FunTools.wraps(original)
         return wrapper
     end
 end
+-- Adapt values crossing from Simp into embedded Lua/native libraries. Simp's
+-- exact numeric tables and wrapped collections become plain Lua values.
+local function lua_argument(v, depth)
+    if type(v)=='table' and R.numeric(v) then return tonumber(R.numberKey(v)) end
+    if type(v)=='table' and v.kind=='Fn' then
+        return function(...) return R.call(v,...) end
+    end
+    if depth >= 12 then return v end
+    if type(v)=='table' and (v.kind=='List' or v.kind=='Tuple') then
+        local out={}
+        for i=1,#v do out[i]=lua_argument(v[i],depth+1) end
+        return out
+    end
+    if type(v)=='table' and v.entries then
+        local out={}
+        for _,e in ipairs(v.order) do
+            local k=e.key
+            if type(k)=='table' and k.kind=='Atom' then k=k.name end
+            if type(k)=='string' or type(k)=='number' or type(k)=='boolean' then
+                out[k]=lua_argument(e.value,depth+1)
+            end
+        end
+        return out
+    end
+    return v
+end
+
+local function lua_arguments(...)
+    local n=select('#',...)
+    if n==0 then return end
+    local a={}
+    for i=1,n do a[i]=lua_argument(select(i,...),0) end
+    return unpack(a,1,n)
+end
+
+local lua_functions=setmetatable({},{__mode='k'})
+function R.lua_function(fn)
+    if type(fn)=='function' then
+        local cached=lua_functions[fn]
+        if cached then return cached end
+        local wrapped=function(...) return fn(lua_arguments(...)) end
+        lua_functions[fn]=wrapped
+        return wrapped
+    end
+    return function(...) return fn(lua_arguments(...)) end
+end
+
+-- Preserve Lua metatables (including __index constants) without exposing raw
+-- module tables to Simp's scalar-table model.
+function R.lua_module(value)
+    if type(value)=='function' then value={default=value} end
+    if value==nil or value==true then value={} end
+    if type(value)=='table' and rawget(value,'__module') then return value end
+    assert(type(value)=='table', 'Lua module must return a table or function')
+    local proxy={__module=true}
+    local fields={}
+    setmetatable(proxy,{__index=function(_,k)
+        if k=='__module' then return true end
+        local field=value[k]
+        if field==nil then return nil end
+        local kind=type(field)
+        if kind=='function' or (kind=='cdata' and tostring(field):find('(*)',1,true)~=nil) then
+            local cached=fields[k]
+            if cached and cached.raw==field then return cached.fn end
+            local wrapped=R.lua_function(field)
+            fields[k]={raw=field,fn=wrapped}
+            return wrapped
+        end
+        return field
+    end})
+    return proxy
+end
+
 function R.field(v,name)
-    if v.__module then
-        assert(v[name]~=nil,'unknown field: '..name)
+    if type(v)=='table' then
+        if rawget(v,'__module') then
+            assert(v[name]~=nil,'unknown field: '..name)
+            return v[name]
+        end
+        return R.get(v,R.atom(name))
+    end
+    if type(v)=='cdata' or type(v)=='userdata' then
         return v[name]
     end
     return R.get(v,R.atom(name))
 end
 function R.dot(receiver,name,fallback,...)
     if receiver==R.C then return R.call(R.C[name],...) end
-    if type(receiver)=='table' and receiver.__module then
+    if type(receiver)=='table' and rawget(receiver,'__module') then
         assert(name:sub(1,1)~='_', 'private module field: '..name)
         local field = R.get(receiver,name)
         assert(field~=nil, 'unknown module field: '..name)

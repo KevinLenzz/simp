@@ -86,14 +86,49 @@ fun proj_all_quoted(s)=
     return out
 
 fun proj_attr(rest, key)=
-    pos := proj_find_sub(rest, key)
-    if pos < 0:
-        return ""
-    tail := Lua.string.sub(rest, pos + len(key), len(rest))
-    eq := proj_find_byte(tail, 61, 1)
-    if eq < 0:
-        return ""
-    return proj_quoted(Lua.string.sub(tail, eq + 1, len(tail)))
+    n := len(rest)
+    i := 1
+    while i <= n:
+        c := Lua.string.byte(rest, i)
+        if c == 34 or c == 39:
+            q := c
+            i = i + 1
+            while i <= n and Lua.string.byte(rest, i) != q:
+                if Lua.string.byte(rest, i) == 92 and i < n:
+                    i = i + 2
+                else:
+                    i = i + 1
+            i = i + 1
+        elif proj_is_alpha(c) or c == 95:
+            start := i
+            while i <= n:
+                b := Lua.string.byte(rest, i)
+                if proj_is_alpha(b) or proj_is_digit(b) or b == 95 or b == 45:
+                    i = i + 1
+                else:
+                    break
+            word := Lua.string.sub(rest, start, i - 1)
+            j := i
+            while j <= n and (Lua.string.byte(rest, j) == 32 or Lua.string.byte(rest, j) == 9):
+                j = j + 1
+            if word == key and j <= n and Lua.string.byte(rest, j) == 61:
+                j = j + 1
+                while j <= n and (Lua.string.byte(rest, j) == 32 or Lua.string.byte(rest, j) == 9):
+                    j = j + 1
+                if j <= n and (Lua.string.byte(rest, j) == 34 or Lua.string.byte(rest, j) == 39):
+                    q := Lua.string.byte(rest, j)
+                    k := j + 1
+                    value_start := k
+                    while k <= n and Lua.string.byte(rest, k) != q:
+                        if Lua.string.byte(rest, k) == 92 and k < n:
+                            k = k + 2
+                        else:
+                            k = k + 1
+                    return Lua.string.sub(rest, value_start, k - 1)
+                return ""
+        else:
+            i = i + 1
+    return ""
 
 fun proj_lower(s)=
     out := []
@@ -212,6 +247,79 @@ fun proj_valid_entry(entry)=
         i = i + 1
     return true
 
+fun proj_dep_attr(dep, index)=
+    if index < len(dep):
+        return dep[index]
+    return ""
+
+fun proj_valid_module_name(name)=
+    if len(name) == 0:
+        return false
+    first := Lua.string.byte(name, 1)
+    if not (proj_is_alpha(first) or first == 95):
+        return false
+    if Lua.string.byte(name, len(name)) == 46:
+        return false
+    i := 1
+    prev_dot := false
+    while i <= len(name):
+        c := Lua.string.byte(name, i)
+        if c == 46:
+            if prev_dot:
+                return false
+            prev_dot = true
+        else:
+            if not (proj_is_alpha(c) or proj_is_digit(c) or c == 95):
+                return false
+            prev_dot = false
+        i = i + 1
+    return true
+
+fun proj_module_symbol(name)=
+    out := []
+    i := 1
+    while i <= len(name):
+        c := Lua.string.byte(name, i)
+        if c == 46:
+            push_back(out, "_")
+        else:
+            push_back(out, Lua.string.sub(name, i, i))
+        i = i + 1
+    return join(out, "")
+
+fun proj_valid_host_path(name)=
+    if len(name) == 0:
+        return false
+    start := 1
+    i := 1
+    while i <= len(name) + 1:
+        at_end := i > len(name)
+        if at_end or Lua.string.byte(name, i) == 46:
+            seg := Lua.string.sub(name, start, i - 1)
+            if seg == "":
+                return false
+            first := Lua.string.byte(seg, 1)
+            if not (proj_is_alpha(first) or first == 95):
+                return false
+            j := 2
+            while j <= len(seg):
+                c := Lua.string.byte(seg, j)
+                if not (proj_is_alpha(c) or proj_is_digit(c) or c == 95):
+                    return false
+                j = j + 1
+            start = i + 1
+        i = i + 1
+    return true
+
+fun proj_valid_flag_text(s)=
+    i := 1
+    while i <= len(s):
+        c := Lua.string.byte(s, i)
+        if c == 0 or c == 10 or c == 13:
+            return false
+        i = i + 1
+    return true
+
 fun proj_validate_dependency(alias, dep, where)=
     if not proj_valid_alias(alias):
         fail(where + ": expected uppercase dependency alias, got \"" + alias + "\"")
@@ -222,21 +330,43 @@ fun proj_validate_dependency(alias, dep, where)=
     cdecl := ""
     if len(dep) > 5:
         cdecl = dep[5]
+    module_name := proj_dep_attr(dep, 6)
+    native_src := proj_dep_attr(dep, 7)
+    pkg_cfg := proj_dep_attr(dep, 8)
+    extra_cflags := proj_dep_attr(dep, 9)
+    extra_ldflags := proj_dep_attr(dep, 10)
+    host_name := proj_dep_attr(dep, 11)
     if not proj_repo_valid(repo):
         fail(where + ": " + alias + ": invalid module repository \"" + repo + "\"")
     if not proj_valid_version(version):
         fail(where + ": " + alias + ": invalid version \"" + version + "\"")
     if kind == "" or kind == "simp":
-        if entry != "" or cdecl != "":
+        if entry != "" or cdecl != "" or module_name != "" or native_src != "" or pkg_cfg != "" or extra_cflags != "" or extra_ldflags != "" or host_name != "":
             fail(where + ": " + alias + ": simp dependencies cannot specify entry or cdef")
         return None
     if kind == "lua":
         if cdecl != "":
             fail(where + ": " + alias + ": lua dependencies cannot specify cdef")
-        if not cli_ends_with_p(entry, ".lua") or not proj_valid_entry(entry):
+        if module_name != "" and not proj_valid_module_name(module_name):
+            fail(where + ": " + alias + ": invalid Lua module name \"" + module_name + "\"")
+        if native_src != "":
+            if not cli_ends_with_p(native_src, ".c") or not proj_valid_entry(native_src):
+                fail(where + ": " + alias + ": expected safe relative native .c source, got \"" + native_src + "\"")
+        if entry != "" and (not cli_ends_with_p(entry, ".lua") or not proj_valid_entry(entry)):
             fail(where + ": " + alias + ": expected safe relative .lua entry, got \"" + entry + "\"")
+        if host_name != "":
+            if not proj_valid_host_path(host_name):
+                fail(where + ": " + alias + ": invalid host Lua table \"" + host_name + "\"")
+            if entry != "" or native_src != "" or module_name != "":
+                fail(where + ": " + alias + ": host Lua dependencies cannot also specify entry, native, or module")
+        if (pkg_cfg != "" or extra_cflags != "" or extra_ldflags != "") and native_src == "":
+            fail(where + ": " + alias + ": pkg_config/cflags/ldflags require native .c source")
+        if not proj_valid_flag_text(pkg_cfg) or not proj_valid_flag_text(extra_cflags) or not proj_valid_flag_text(extra_ldflags):
+            fail(where + ": " + alias + ": invalid control character in native build flags")
         return None
     if kind == "c":
+        if module_name != "" or native_src != "" or pkg_cfg != "" or extra_cflags != "" or extra_ldflags != "" or host_name != "":
+            fail(where + ": " + alias + ": c dependencies use cdef, not Lua module attributes")
         if not cli_ends_with_p(entry, ".c") or not proj_valid_entry(entry):
             fail(where + ": " + alias + ": expected safe relative .c entry, got \"" + entry + "\"")
         if cdecl != "":
@@ -325,7 +455,7 @@ fun parse_manifest(src)=
             if eq > 0:
                 alias := proj_trim(Lua.string.sub(line, 1, eq - 1))
                 rest := Lua.string.sub(line, eq + 1, len(line))
-                push_back(deps, [alias, proj_repo_normalize(proj_attr(rest, "git")), proj_attr(rest, "version"), proj_attr(rest, "kind"), proj_attr(rest, "entry"), proj_attr(rest, "cdef")])
+                push_back(deps, [alias, proj_repo_normalize(proj_attr(rest, "git")), proj_attr(rest, "version"), proj_attr(rest, "kind"), proj_attr(rest, "entry"), proj_attr(rest, "cdef"), proj_attr(rest, "module"), proj_attr(rest, "native"), proj_attr(rest, "pkg_config"), proj_attr(rest, "cflags"), proj_attr(rest, "ldflags"), proj_attr(rest, "host")])
         elif section == "replace":
             eq := proj_find_byte(line, 61, 1)
             if eq > 0:
@@ -399,6 +529,18 @@ fun project_normalized_manifest(root)=
                 push_back(lines, "entry = '" + dep[4] + "'")
             if len(dep) > 5 and dep[5] != "":
                 push_back(lines, "cdef = '" + dep[5] + "'")
+            if proj_dep_attr(dep, 6) != "":
+                push_back(lines, "module = '" + proj_dep_attr(dep, 6) + "'")
+            if proj_dep_attr(dep, 7) != "":
+                push_back(lines, "native = '" + proj_dep_attr(dep, 7) + "'")
+            if proj_dep_attr(dep, 8) != "":
+                push_back(lines, "pkg_config = '" + proj_dep_attr(dep, 8) + "'")
+            if proj_dep_attr(dep, 9) != "":
+                push_back(lines, "cflags = '" + proj_dep_attr(dep, 9) + "'")
+            if proj_dep_attr(dep, 10) != "":
+                push_back(lines, "ldflags = '" + proj_dep_attr(dep, 10) + "'")
+            if proj_dep_attr(dep, 11) != "":
+                push_back(lines, "host = '" + proj_dep_attr(dep, 11) + "'")
             push_back(lines, "")
     push_back(lines, "[replace]")
     rep_keys := []
@@ -578,7 +720,163 @@ fun proj_lua_module_file(dir, name)=
             return cand
     return ""
 
-fun proj_install_lua_dep(alias, dir, entry, ctx)=
+fun proj_split_flags(s)=
+    out := []
+    cur := []
+    quote := 0
+    i := 1
+    while i <= len(s):
+        c := Lua.string.byte(s, i)
+        if quote != 0:
+            if c == quote:
+                quote = 0
+            elif c == 92 and quote == 34 and i < len(s):
+                i = i + 1
+                push_back(cur, Lua.string.sub(s, i, i))
+            else:
+                push_back(cur, Lua.string.sub(s, i, i))
+        elif c == 34 or c == 39:
+            quote = c
+        elif c == 32 or c == 9 or c == 10 or c == 13:
+            if len(cur) > 0:
+                push_back(out, join(cur, ""))
+                cur = []
+        else:
+            push_back(cur, Lua.string.sub(s, i, i))
+        i = i + 1
+    if len(cur) > 0:
+        push_back(out, join(cur, ""))
+    return out
+
+fun proj_pkg_config_command(names, mode)=
+    args := []
+    for n in proj_split_flags(names):
+        push_back(args, shell_quote(n))
+    if len(args) == 0:
+        return ""
+    prefix := ""
+    home := proj_env_value("HOMEBREW_PREFIX")
+    if home != "":
+        pc := home + "/lib/pkgconfig:" + home + "/share/pkgconfig"
+        existing := proj_env_value("PKG_CONFIG_PATH")
+        if existing != "":
+            pc = pc + ":" + existing
+        prefix = "PKG_CONFIG_PATH=" + shell_quote(pc) + " "
+    return prefix + "pkg-config " + mode + " " + join(args, " ")
+
+fun proj_pkg_config_tokens(names, mode)=
+    cmd := proj_pkg_config_command(names, mode)
+    if cmd == "":
+        return []
+    res := run_command(cmd)
+    if res[0] != 0:
+        fail("pkg-config " + mode + " " + proj_trim(names) + ": " + proj_trim(res[1]))
+    return proj_split_flags(res[1])
+
+fun proj_lua_cflags_tokens()=
+    env_flags := proj_env_value("LUA_CFLAGS")
+    if env_flags != "":
+        return proj_split_flags(env_flags)
+    for pc_name in ["luajit", "lua5.1"]:
+        cmd := proj_pkg_config_command(pc_name, "--cflags")
+        res := run_command(cmd)
+        if res[0] == 0:
+            toks := proj_split_flags(res[1])
+            if len(toks) > 0:
+                return toks
+    candidates := ["/usr/include/luajit-2.1", "/usr/include/luajit-2.0", "/usr/include/lua5.1", "/usr/local/include/luajit-2.1", "/opt/homebrew/include/luajit-2.1"]
+    which := run_command("command -v luajit")
+    if which[0] == 0 and proj_trim(which[1]) != "":
+        bin := proj_trim(which[1])
+        real := run_command("readlink -f " + shell_quote(bin))
+        if real[0] == 0 and proj_trim(real[1]) != "":
+            bin = proj_trim(real[1])
+        prefix := path_dirname(path_dirname(bin))
+        for sub in ["/include/luajit-2.1", "/include/luajit-2.0", "/include/lua5.1", "/include"]:
+            push_back(candidates, prefix + sub)
+    for dir in candidates:
+        if path_exists(dir + "/lua.h") and path_exists(dir + "/lauxlib.h"):
+            return ["-I" + dir]
+    return []
+
+fun proj_lua_detect_entry(dir, alias)=
+    lower := proj_lower(alias)
+    candidates := ["init.lua", "src/init.lua", "index.lua", "src/index.lua", "lib.lua", "src/lib.lua", lower + ".lua", "src/" + lower + ".lua"]
+    for cand in candidates:
+        if proj_valid_entry(cand) and not is_err(read_file(dir + "/" + cand)):
+            return cand
+    return ""
+
+fun proj_build_lua_native(alias, dir, native_src, module_name, pkg_cfg, extra_cflags, extra_ldflags)=
+    if module_name == "":
+        module_name = proj_lower(alias)
+    if not proj_valid_module_name(module_name):
+        fail("invalid Lua module name \"" + module_name + "\" for " + alias)
+    if not proj_valid_entry(native_src) or not cli_ends_with_p(native_src, ".c"):
+        fail("invalid native Lua module source \"" + native_src + "\" for " + alias)
+    path := dir + "/" + native_src
+    res := read_file(path)
+    if is_err(res):
+        fail("missing native Lua module source " + path)
+    src := unwrap(res)
+    cflags := []
+    for t in proj_pkg_config_tokens(pkg_cfg, "--cflags"):
+        push_back(cflags, t)
+    for t in proj_lua_cflags_tokens():
+        push_back(cflags, t)
+    for t in proj_split_flags(extra_cflags):
+        push_back(cflags, t)
+    libs := []
+    for t in proj_pkg_config_tokens(pkg_cfg, "--libs"):
+        push_back(libs, t)
+    for t in proj_split_flags(extra_ldflags):
+        push_back(libs, t)
+    rpaths := []
+    for t in libs:
+        if proj_starts_with(t, "-L") and len(t) > 2:
+            rpath := "-Wl,-rpath," + Lua.string.sub(t, 3, len(t))
+            if not proj_name_in_list(rpaths, rpath):
+                push_back(rpaths, rpath)
+    for rpath in rpaths:
+        push_back(libs, rpath)
+    digest_text := join([alias, native_src, module_name, join(cflags, " "), join(libs, " "), proj_tree_hash(dir), proj_tree_hash(path_dirname(path))], "\n")
+    cache_dir := proj_cache_root() + "/lua/" + sha256(digest_text)
+    libpath := cache_dir + "/" + proj_module_symbol(module_name) + ".so"
+    if not path_exists(libpath):
+        make_dir(cache_dir)
+        cc := proj_env_value("CC")
+        if cc == "":
+            cc = "cc"
+        cmd := cc + " -shared -fPIC -O2 -o " + shell_quote(libpath) + " " + shell_quote(path)
+        for t in cflags:
+            cmd = cmd + " " + shell_quote(t)
+        for t in libs:
+            cmd = cmd + " " + shell_quote(t)
+        cmd = cmd + " -lm"
+        cc_res := run_command(cmd)
+        if cc_res[0] != 0:
+            remove_tree(cache_dir)
+            fail("compile Lua C module " + alias + ": " + proj_trim(cc_res[1]))
+    return [libpath, module_name]
+
+fun proj_emit_lua_module_load(ctx, var, module_name, libpath, assign)=
+    symbol := proj_module_symbol(module_name)
+    proj_add_prelude_line(ctx, "do")
+    if libpath != "":
+        proj_add_prelude_line(ctx, "    local _loader, _err = package.loadlib(" + proj_lua_quote(libpath) + ", " + proj_lua_quote("luaopen_" + symbol) + ")")
+        proj_add_prelude_line(ctx, "    if not _loader then error(" + proj_lua_quote("cannot load Lua module " + module_name + ": ") + " .. tostring(_err)) end")
+        proj_add_prelude_line(ctx, "    local _loaded = _loader()")
+    else:
+        proj_add_prelude_line(ctx, "    local _ok, _loaded = pcall(require, " + proj_lua_quote(module_name) + ")")
+        proj_add_prelude_line(ctx, "    if not _ok then error(" + proj_lua_quote("cannot load Lua module " + module_name + ": ") + " .. tostring(_loaded)) end")
+    proj_add_prelude_line(ctx, "    if _loaded == nil then _loaded = true end")
+    proj_add_prelude_line(ctx, "    package.loaded[" + proj_lua_quote(module_name) + "] = _loaded")
+    if assign:
+        proj_add_prelude_line(ctx, "    " + var + " = R.lua_module(_loaded)")
+    proj_add_prelude_line(ctx, "end")
+    return None
+
+fun proj_install_lua_embed(alias, dir, entry, var, ctx)=
     if not proj_valid_entry(entry) or not cli_ends_with_p(entry, ".lua"):
         fail("invalid Lua entry " + entry)
     if is_err(read_file(dir + "/" + entry)):
@@ -601,23 +899,22 @@ fun proj_install_lua_dep(alias, dir, entry, ctx)=
             if not has_key(names, req):
                 target := proj_lua_module_file(dir, req)
                 if target == "":
-                    fail(dir + "/" + file + ": require \"" + req + "\": module not found")
-                names[req] = target
-                if not proj_name_in_list(seen, target):
-                    push_back(seen, target)
-                    push_back(queue, target)
+                    None
+                else:
+                    names[req] = target
+                    if not proj_name_in_list(seen, target):
+                        push_back(seen, target)
+                        push_back(queue, target)
         i = i + 1
-    var := proj_alloc_var(ctx, "dep")
-    proj_add_external_binding(ctx, alias, var)
-    proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
     proj_add_prelude_line(ctx, "do")
+    proj_add_prelude_line(ctx, "    local _host_require = require")
     proj_add_prelude_line(ctx, `    local sources = {}`)
     for file in seen:
         proj_add_prelude_line(ctx, "    sources[" + proj_lua_quote(file) + "] = " + proj_lua_quote(sources[file]))
     proj_add_prelude_line(ctx, `    local names = {}`)
     for name in keys(names):
         proj_add_prelude_line(ctx, "    names[" + proj_lua_quote(name) + "] = " + proj_lua_quote(names[name]))
-    proj_add_prelude_line(ctx, `    local cache, loaded = {}, {}`)
+    proj_add_prelude_line(ctx, `    local cache, loading = {}, {}`)
     proj_add_prelude_line(ctx, "    local function compile(source, name, env)")
     proj_add_prelude_line(ctx, "        local loader = loadstring or load")
     proj_add_prelude_line(ctx, "        if setfenv then")
@@ -629,22 +926,24 @@ fun proj_install_lua_dep(alias, dir, entry, ctx)=
     proj_add_prelude_line(ctx, "    end")
     proj_add_prelude_line(ctx, `    local env = setmetatable({}, {__index = _G})`)
     proj_add_prelude_line(ctx, "    local function load_file(file)")
-    proj_add_prelude_line(ctx, "        if loaded[file] then return cache[file] end")
+    proj_add_prelude_line(ctx, "        if cache[file] ~= nil then return cache[file] end")
+    proj_add_prelude_line(ctx, "        if loading[file] then error('circular require in Lua package: ' .. file) end")
+    proj_add_prelude_line(ctx, "        loading[file] = true")
     proj_add_prelude_line(ctx, "        local fn = compile(sources[file], file, env)")
     proj_add_prelude_line(ctx, "        local value = fn()")
-    proj_add_prelude_line(ctx, "        loaded[file] = true")
+    proj_add_prelude_line(ctx, "        loading[file] = nil")
+    proj_add_prelude_line(ctx, "        if value == nil then value = true end")
     proj_add_prelude_line(ctx, "        cache[file] = value")
     proj_add_prelude_line(ctx, "        return value")
     proj_add_prelude_line(ctx, "    end")
     proj_add_prelude_line(ctx, "    env.require = function(name)")
     proj_add_prelude_line(ctx, "        local resolved = names[tostring(name)]")
-    proj_add_prelude_line(ctx, "        assert(resolved, \"module '\" .. tostring(name) .. \"' not found\")")
-    proj_add_prelude_line(ctx, "        return load_file(resolved)")
+    proj_add_prelude_line(ctx, "        if resolved then return load_file(resolved) end")
+    proj_add_prelude_line(ctx, "        return _host_require(name)")
     proj_add_prelude_line(ctx, "    end")
     proj_add_prelude_line(ctx, "    local value = load_file(" + proj_lua_quote(entry) + ")")
     proj_add_prelude_line(ctx, "    assert(type(value) == 'table' or type(value) == 'function', 'Lua entry must return a table or function')")
-    proj_add_prelude_line(ctx, `    if type(value) == 'function' then value = {default = value} end`)
-    proj_add_prelude_line(ctx, "    for k, v in pairs(value) do " + var + "[tostring(k)] = v end")
+    proj_add_prelude_line(ctx, "    " + var + " = R.lua_module(value)")
     proj_add_prelude_line(ctx, "end")
     return None
 
@@ -810,31 +1109,88 @@ fun proj_install_c_dep(alias, dir, entry, cdef_extra, ctx)=
     proj_add_prelude_line(ctx, "end")
     return None
 
+fun proj_emit_host_table(ctx, var, host)=
+    proj_add_prelude_line(ctx, "do")
+    proj_add_prelude_line(ctx, "    local x = _G")
+    parts := []
+    start := 1
+    i := 1
+    while i <= len(host):
+        if Lua.string.byte(host, i) == 46:
+            push_back(parts, Lua.string.sub(host, start, i - 1))
+            start = i + 1
+        i = i + 1
+    push_back(parts, Lua.string.sub(host, start, len(host)))
+    for part in parts:
+        proj_add_prelude_line(ctx, "    x = x[" + proj_lua_quote(part) + "]")
+    proj_add_prelude_line(ctx, "    assert(x ~= nil, " + proj_lua_quote("missing host Lua table " + host) + ")")
+    proj_add_prelude_line(ctx, "    " + var + " = R.lua_module(x)")
+    proj_add_prelude_line(ctx, "end")
+    return None
+
 fun project_load_packages(root, manifest, ctx)=
     local_dirs := project_local_dirs(root, manifest)
     lock_res := read_file(root + "/simp.lock")
     lock_text := ""
     if not is_err(lock_res):
         lock_text = unwrap(lock_res)
-    pkg_units := []
+    prepared := []
     for dep in manifest[1]:
         alias := dep[0]
         repo := dep[1]
         version := dep[2]
         kind := dep[3]
         entry := dep[4]
-        cdef_decl := ""
-        if len(dep) > 5:
-            cdef_decl = dep[5]
+        cdef_decl := proj_dep_attr(dep, 5)
         dir := project_lookup_local(local_dirs, repo)
         if dir == "":
             expected := proj_lock_get_hash(lock_text, repo, version)
             fetched := proj_fetch_module(repo, version, expected)
             dir = fetched[0]
+        push_back(prepared, [alias, dir, kind, entry, cdef_decl, proj_dep_attr(dep, 6), proj_dep_attr(dep, 7), proj_dep_attr(dep, 8), proj_dep_attr(dep, 9), proj_dep_attr(dep, 10), proj_dep_attr(dep, 11)])
+    vars := {}
+    // Native/host Lua modules load first so Lua entries can require them.
+    for item in prepared:
+        alias := item[0]
+        dir := item[1]
+        kind := item[2]
+        entry := item[3]
+        module_name := item[5]
+        native_src := item[6]
+        host_name := item[10]
+        if kind == "lua" and (native_src != "" or module_name != "" or host_name != ""):
+            var := proj_alloc_var(ctx, "dep")
+            vars[alias] = var
+            proj_add_external_binding(ctx, alias, var)
+            proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
+            if host_name != "":
+                proj_emit_host_table(ctx, var, host_name)
+            elif native_src != "":
+                built := proj_build_lua_native(alias, dir, native_src, module_name, item[7], item[8], item[9])
+                proj_emit_lua_module_load(ctx, var, built[1], built[0], entry == "")
+            else:
+                proj_emit_lua_module_load(ctx, var, module_name, "", entry == "")
+    pkg_units := []
+    for item in prepared:
+        alias := item[0]
+        dir := item[1]
+        kind := item[2]
+        entry := item[3]
         if kind == "lua":
-            proj_install_lua_dep(alias, dir, entry, ctx)
+            actual_entry := entry
+            if actual_entry == "" and not has_key(vars, alias):
+                actual_entry = proj_lua_detect_entry(dir, alias)
+            if actual_entry != "":
+                var := get_or(vars, alias, "")
+                if var == "":
+                    var = proj_alloc_var(ctx, "dep")
+                    proj_add_external_binding(ctx, alias, var)
+                    proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
+                proj_install_lua_embed(alias, dir, actual_entry, var, ctx)
+            elif not has_key(vars, alias):
+                fail("Lua dependency " + alias + " has no entry, native module, or module name")
         elif kind == "c":
-            proj_install_c_dep(alias, dir, entry, cdef_decl, ctx)
+            proj_install_c_dep(alias, dir, entry, item[4], ctx)
         else:
             lib_res := read_file(dir + "/src/lib.simp")
             if is_err(lib_res):
@@ -847,21 +1203,7 @@ fun project_load_packages(root, manifest, ctx)=
         var := proj_alloc_var(ctx, "dep")
         proj_add_external_binding(ctx, alias, var)
         proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
-        proj_add_prelude_line(ctx, "do")
-        proj_add_prelude_line(ctx, "    local x = _G")
-        parts := []
-        start := 1
-        i := 1
-        while i <= len(host):
-            if Lua.string.byte(host, i) == 46:
-                push_back(parts, Lua.string.sub(host, start, i - 1))
-                start = i + 1
-            i = i + 1
-        push_back(parts, Lua.string.sub(host, start, len(host)))
-        for part in parts:
-            proj_add_prelude_line(ctx, "    x = x[" + proj_lua_quote(part) + "]")
-        proj_add_prelude_line(ctx, "    for k, v in pairs(x) do " + var + "[tostring(k)] = v end")
-        proj_add_prelude_line(ctx, "end")
+        proj_emit_host_table(ctx, var, host)
     for pkg in pkg_units:
         stmts := project_parse_units(pkg[2], pkg[1], ctx)
         push_back(ctx[3], [pkg[0], stmts, pkg[2]])
@@ -1370,23 +1712,35 @@ fun project_init(root, module)=
     unwrap(write_file(root + "/simp.toml", "module = \"" + normalized + "\"\ntarget = \"luajit\"\n"))
     return None
 
-fun proj_dep_line(alias, repo, version, kind, entry, cdecl)=
-    line := alias + " = \{ git = \"" + repo + "\", version = \"" + version + "\""
-    if kind != "":
-        line = line + ", kind = \"" + kind + "\""
-    if entry != "":
-        line = line + ", entry = \"" + entry + "\""
-    if cdecl != "":
-        line = line + ", cdef = \"" + cdecl + "\""
+fun proj_dep_line(dep)=
+    line := dep[0] + " = \{ git = \"" + dep[1] + "\", version = \"" + dep[2] + "\""
+    if dep[3] != "":
+        line = line + ", kind = \"" + dep[3] + "\""
+    if dep[4] != "":
+        line = line + ", entry = \"" + dep[4] + "\""
+    if proj_dep_attr(dep, 5) != "":
+        line = line + ", cdef = \"" + proj_dep_attr(dep, 5) + "\""
+    if proj_dep_attr(dep, 6) != "":
+        line = line + ", module = " + proj_lua_quote(proj_dep_attr(dep, 6))
+    if proj_dep_attr(dep, 7) != "":
+        line = line + ", native = " + proj_lua_quote(proj_dep_attr(dep, 7))
+    if proj_dep_attr(dep, 8) != "":
+        line = line + ", pkg_config = " + proj_lua_quote(proj_dep_attr(dep, 8))
+    if proj_dep_attr(dep, 9) != "":
+        line = line + ", cflags = " + proj_lua_quote(proj_dep_attr(dep, 9))
+    if proj_dep_attr(dep, 10) != "":
+        line = line + ", ldflags = " + proj_lua_quote(proj_dep_attr(dep, 10))
+    if proj_dep_attr(dep, 11) != "":
+        line = line + ", host = " + proj_lua_quote(proj_dep_attr(dep, 11))
     return line + " \}"
 
-fun project_add_dependency(root, alias, repo, version, kind, entry, cdecl)=
+fun project_add_dependency(root, alias, repo, version, kind, entry, cdecl, module_name, native_src, pkg_cfg, extra_cflags, extra_ldflags, host_name)=
     path := root + "/simp.toml"
     res := read_file(path)
     if is_err(res):
         fail("not a Simp project: " + root)
     repo_n := proj_repo_normalize(repo)
-    dep := [alias, repo_n, version, kind, entry, cdecl]
+    dep := [alias, repo_n, version, kind, entry, cdecl, module_name, native_src, pkg_cfg, extra_cflags, extra_ldflags, host_name]
     proj_validate_dependency(alias, dep, path)
     existing := project_manifest(root)
     if len(existing) > 0:
@@ -1394,7 +1748,7 @@ fun project_add_dependency(root, alias, repo, version, kind, entry, cdecl)=
         if len(old_dep) > 0 and old_dep[1] != repo_n:
             fail("alias " + alias + " already refers to " + old_dep[1])
     lines := proj_split_lines(unwrap(res))
-    new_line := proj_dep_line(alias, repo_n, version, kind, entry, cdecl)
+    new_line := proj_dep_line(dep)
     dep_start := -1
     dep_end := len(lines)
     i := 0

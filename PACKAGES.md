@@ -11,6 +11,8 @@ simp init github.com/acme/app
 mkdir -p src
 simp add Tools github.com/acme/tools@v1.2.0
 simp add --kind lua --entry lib.lua LuaKit https://gitlab.com/acme/kit.git@v1.0.0
+simp add --kind lua --module sample --native native/sample.c --entry bridge.lua Sample github.com/acme/sample@v1.0.0
+simp add --kind lua --host rl Raylib github.com/tsnake41/raylib-lua@v6.2.0
 simp add --kind c --entry math.c Native github.com/acme/math@v2.0.0
 simp sync
 simp build --locked
@@ -50,6 +52,8 @@ targets = ["luajit", "lua5.5"]    # 被其他项目引用时的兼容目标，�
 [dependencies]
 Tools = { git="github.com/acme/tools", version="v1.2.0" }
 LuaKit = { git="https://gitlab.com/acme/kit", version="v1.0.0", kind="lua", entry="lib.lua" }
+Sample = { git="github.com/acme/sample", version="v1.0.0", kind="lua", module="sample", native="native/sample.c", entry="bridge.lua" }
+Raylib = { git="github.com/tsnake41/raylib-lua", version="v6.2.0", kind="lua", host="rl" }
 Native = { git="github.com/acme/math", version="v2.0.0", kind="c", entry="math.c" }
 
 # 下列配置均可选。只使用根项目的本地覆盖。
@@ -90,6 +94,13 @@ Love = "love"                     # 宿主必须提供对应全局表；通过 u
 
 自举编译器按依赖顺序加载 Simp 包，入口是 `src/lib.simp`；`use Tools.twice` 绑定到对应模块表成员，不从系统 LuaRocks 搜索。循环导入会报告诊断。第三方包支持模块名和具名导入，未知导出需要通过显式导入名访问。
 
-`selfhost/src/Project.simp` 将 Lua 依赖入口和静态 `require` 可达的 `.lua` 文件一起嵌入生成产物，并为每个依赖提供隔离环境和模块缓存。`require("a.b")` 从仓库根查找 `a/b.lua` 或 `a/b/init.lua`。入口返回表或函数（函数映射到 `default`）。动态构造的路径仅在模块已被发现时可用，不支持自动解析 LuaRocks，也不改全局 `package.path`/`package.cpath`。
+`selfhost/src/Project.simp` 将 Lua 依赖入口和静态 `require` 可达的 `.lua` 文件一起嵌入生成产物，并为每个依赖提供隔离环境和模块缓存。`require("a.b")` 从仓库根查找 `a/b.lua` 或 `a/b/init.lua`；找不到本地文件时交由宿主 Lua 的 `require` 解析（可用于 `ffi`、标准模块和原生 C 模块）。省略 `entry` 时依次自动探测 `init.lua`、`src/init.lua`、`index.lua`、`src/index.lua`、`lib.lua`、`src/lib.lua`、别名小写名的 `.lua` 与 `src/` 下同名文件。入口返回表或函数（函数映射到 `default`）。循环 `require` 会明确报错。
+
+调用 Lua 模块时保留导出表的元表和动态 `__index` 字段（因此 `rl` 等带元表的绑定可以直接使用），并把 Simp 的精确数值、列表、元组、Map 和闭包适配为普通 Lua 值。Lua 包的 `kind = "lua"` 还可以：
+
+- 指定 `module` 与 `native` 相对 `.c` 源文件，由编译器通过 `cc` 编译为 LuaJIT C 模块并载入 `package.loaded`；支持 `pkg_config`、`cflags`、`ldflags`。C 头文件默认自动探测 LuaJIT，找不到时可设置 `LUA_CFLAGS` 或把 `luajit` 加到 `pkg_config`。
+- 使用 `host = "全局表名"`（支持点分路径）绑定宿主 Lua 运行时提供的全局表，同时仍由包管理器锁定和校验源码仓库；适用于自带宿主解释器的 Lua 项目。
 
 C 依赖直接编译一个 `.c` 翻译单元，不运行仓库脚本。自举编译器读取入口文件中简单的 C 函数定义签名，也可以通过清单 `cdef` 显式提供或覆盖声明；`add --kind c --entry math.c --cdef "int add(int, int);" ...` 可写入清单。支持数值标量、`void` 返回和 `const char *` 入参，不自动处理指针返回、结构体、多个编译单元、CMake 或外部链接依赖。LuaJIT 构建依赖缓存中的 `.so` 并通过 LuaJIT FFI 调用；普通 Lua 5.4/5.5 不提供 FFI。包隔离不等于安全沙箱，只构建和运行可信仓库。
+
+[examples/raylib](examples/raylib/) 用一个无需桥接代码的完整项目演示：从 `vendor/raylib-lua` 上游源码用其自带 makefile 构建 `raylua_s` 宿主，Simp 项目通过 `kind = "lua", host = "rl"` 依赖和 `sync --locked` 管理源码，再用 `use Raylib` 调用窗口、绘制和 FFI 函数。
