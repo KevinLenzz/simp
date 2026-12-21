@@ -5,7 +5,7 @@
 ## 现状
 
 - 自举编译器现已成为唯一实现：`selfhost/src/` 用 Simp 编写词法、解析、语义检查、可达性分析、Lua 生成与构建工具链，运行时为纯 Lua `selfhost/runtime.lua`。
-- Go 编译器与原生 clx 已移除。保留 TypeScript 扩展和 Go 语言服务器参考源码，使用 Simp 版 LSP。
+- Go 编译器、Go 语言服务器与原生 clx 已移除。使用 Simp 版 LSP 和 TypeScript 扩展。
 - Simp 已具备编写编译器所需的核心能力：函数、递归、多子句模式匹配、闭包、List、Map、Tuple、记录类型、字符串处理、文件读写、命令行参数、Result/Option、`?`、`match` 表达式、循环表达式、`typedef` 和默认参数。
 - 运行时和 Prelude 以纯 Lua 实现，自举编译器生成的 Lua 程序不依赖外部二进制执行库。
 
@@ -114,7 +114,7 @@ selfhost/
 - 包管理与锁定文件
 - `simp check`
 - 增量/缓存
-- LSP 复用自举编译器，迁移期间保留 `internal/serve` 及其测试。
+- LSP 复用自举编译器，通过 stdio 和 VS Code 扩展宿主测试验证。
 
 ### 阶段 3 进展
 
@@ -146,7 +146,7 @@ selfhost/
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口切换为纯 Lua 自举 seed 与根目录 `simp` 启动脚本
 - [x] 自举编译器成为唯一编译器入口；Go 宿主编译器和原生 clx 已删除
-- [ ] 对照 Go 版测试完善 LSP 类型推断、模式作用域、语义高亮及工作区诊断，完成迁移验收后再移除 Go 参考代码。保留 TypeScript 插件。
+- [x] 迁移 LSP 类型推断、模式作用域、语义高亮及工作区诊断，保留 TypeScript 插件。旧实现和原始测试可从 `605a332` 的 `internal/serve` 查阅。
 
 - [x] 语义检查、穷尽性/不可达模式警告、错误节点映射、可达性 `--stub-unused`、`--defer-errors` 迁移到自举编译器；解析器补齐 `loop:`、`typedef`/参数/模式校验、未知关键字与类型标注诊断
 - [x] CLI 补齐默认 `target/<lua>/<profile>/{single,split,bundle}` 输出、`-o -`、`--profile`/`--release`/`--target`、`--strict`、`--defer-errors`、`--stub-unused`、`--locked`、`check --json`、`help` 与 `add --cdef`

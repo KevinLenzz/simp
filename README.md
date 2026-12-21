@@ -2,7 +2,7 @@
 
 过程式动态语言。编译器完全自举：源码位于 `selfhost/`，使用 Simp 编写；运行时与 Prelude 位于 `selfhost/runtime.lua`，使用纯 Lua 实现；生成的程序是包含运行时的单个 Lua 文件，不依赖 Go 编译器或外部分发二进制库。
 
-自举编译器通过冻结的纯 Lua seed 引导，仓库根目录的 `./simp` 包装脚本直接使用 LuaJIT 运行该 seed。`./simp serve --stdio` 启动 Simp 编写的语言服务器，配合 [VS Code 扩展](vscode-extension/README.md) 使用。`internal/serve` 保留旧 Go 服务器和测试作为迁移参考，不参与构建。
+自举编译器通过冻结的纯 Lua seed 引导，仓库根目录的 `./simp` 包装脚本直接使用 LuaJIT 运行该 seed。`./simp serve --stdio` 启动 Simp 编写的语言服务器，配合 [TypeScript VS Code 扩展](vscode-extension/README.md) 使用。编译器和语言服务器均无需 Go 工具链。
 
 ## 运行
 
