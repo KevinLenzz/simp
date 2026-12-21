@@ -1,9 +1,10 @@
 // Entry point for the bootstrap Simp compiler project.
 use Frontend.parse_source
+use Server.serve_stdio
 use Parser.{fail, parser_clear, parser_error_count, parser_errors, parser_diagnostics_snapshot, print_parser_diagnostics, print_parser_diagnostic_list, diagnostics_have_errors}
 use Modules.resolve_uses
 use Codegen.{gen_program, set_codegen_options}
-use Check.{check_loaded_program}
+use Check.{check_loaded_program, check_document}
 use Reach.{unreachable_functions}
 use Runtime.runtime_bundle
 use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages, project_sync, project_tidy, project_init, project_add_dependency, project_vendor, proj_hash_text}
@@ -636,6 +637,7 @@ fun print_help()=
     print("  simpc [options] INPUT [OUTPUT]   compile a file or project to Lua")
     print("  simpc build [options] [INPUT]    build a project or file")
     print("  simpc check [--json] [INPUT]     check sources without generating Lua")
+    print("  simpc serve [--stdio]            run the Simp language server")
     print("  simpc init MODULE                create simp.toml")
     print("  simpc add [options] [Alias] REPO@v1.2.3")
     print("  simpc sync [--locked]            resolve dependencies and write simp.lock")
@@ -662,7 +664,9 @@ fun main()=
         run_check_cli(args.slice(1, len(args)))
         return None
     if cmd == "serve":
-        fail("serve is not provided by the self-hosted pure Lua compiler")
+        if len(args) > 2 or (len(args) == 2 and args[1] != "--stdio"):
+            fail("usage: simpc serve [--stdio]")
+        serve_stdio(editor_check)
         return None
     if cmd == "init":
         if len(args) != 2:
@@ -710,5 +714,25 @@ fun main()=
         output = output + "/main.lua"
     compile_input(input, output, opts)
     return None
+
+$editor_units := {}
+
+fun editor_check(file)=
+    parser_clear()
+    stmts := parse_source(unwrap_or(read_file(file), ""), file)
+    ctx := new_ctx()
+    push_back(ctx, $editor_units)
+    root := cli_find_project_root(path_dirname(file))
+    if root != "":
+        manifest := project_manifest(root)
+        if len(manifest) > 0:
+            // Index aliases without fetching, installing or executing dependencies.
+            for dep in manifest[1]:
+                push_back(ctx[14], dep[0])
+            for ext in manifest[6]:
+                push_back(ctx[14], ext[0])
+    resolve_uses(stmts, path_dirname(file), ctx)
+    check_document(stmts, ctx[3], opaque_aliases(ctx), file)
+    return parser_diagnostics_snapshot()
 
 main()

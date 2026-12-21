@@ -1585,7 +1585,7 @@ fun ck_collect_module_members(stmts, msym)=
             msym[2][st[1]] = ck_value_symbol(st[1])
     return None
 
-fun check_loaded_program(stmts, modules, opaque_aliases, file)=
+fun check_document(stmts, modules, opaque_aliases, file)=
     ck_reset(file)
     ck_predeclare_body(stmts, false)
     for unit in modules:
@@ -1595,6 +1595,10 @@ fun check_loaded_program(stmts, modules, opaque_aliases, file)=
     for alias in opaque_aliases:
         ck_declare_local(alias, ck_module_symbol(alias, true))
     ck_check_stmts(stmts)
+    return None
+
+fun check_loaded_program(stmts, modules, opaque_aliases, file)=
+    check_document(stmts, modules, opaque_aliases, file)
     for unit in modules:
         saved_gen := $ck_generics
         saved_labels := $ck_labels

@@ -134,7 +134,8 @@ end
 function R.print(...)
     local out = {}
     for i=1,select('#',...) do out[i]=R.str(select(i,...)) end
-    print(table.concat(out,' '))
+    if R.serving then io.stderr:write(table.concat(out,' '),'\n')
+    else print(table.concat(out,' ')) end
 end
 
 local tasks,current={},nil
@@ -849,6 +850,7 @@ do
 
     function R.num(s)
         if type(s) ~= 'string' then error('expected numeric string') end
+        if #s<=14 and s:match('^%d+$') then return tonumber(s) end
         local body, exp = s:match('^([+-]?[%d.]+)[eE]([+-]?%d+)$')
         local prefix, whole, frac = (body or s):match('^([+-]?)(%d*)%.?(%d*)$')
         if not prefix or whole .. frac == '' then error('invalid number: ' .. s) end
@@ -894,6 +896,9 @@ do
     end
 
     function R.compare(x, y)
+        if type(x)=='number' and type(y)=='number' and x%1==0 and y%1==0 then
+            return x==y and 0 or x<y and -1 or 1
+        end
         local s, a, i = parts(x)
         local t, b, j = parts(y)
         if s ~= t then return s end
@@ -996,6 +1001,12 @@ do
     end
 
     function R.arith(op, x, y)
+        -- Source offsets stay within make's exact small integer representation.
+        if type(x)=='number' and type(y)=='number' and x>-1e12 and x<1e12 and y>-1e12 and y<1e12
+            and x%1==0 and y%1==0 then
+            if op=='+' then return x+y end
+            if op=='-' then return x-y end
+        end
         local s, a, i = parts(x)
         local t, b, j = parts(y)
         if op == '*' then return make(s*t, mul(a,b), i+j) end
@@ -1842,7 +1853,9 @@ function R.env(name)
     if not ok or value == nil then return R.None end
     return R.Some(value)
 end
+R.editor_buffers = {}
 function R.read_file(path)
+    if R.editor_buffers[path] then return R.Ok(R.editor_buffers[path]) end
     assert(type(path)=='string','read_file expects a path')
     if not io_available() then return R.Err('io library unavailable') end
     local f,err = io.open(path,'rb')
@@ -1870,6 +1883,7 @@ function R.read_stdin()
     return R.Ok(data)
 end
 function R.exit(code)
+    if R.serving then error('compiler stopped while checking document') end
     local n = code and tonumber(R.numberKey(code)) or 0
     if os and os.exit then os.exit(n) end
     return R.None
@@ -2126,6 +2140,143 @@ local function wrap(lib,name)
     end
 end
 R.Lua = {__module=true}
+-- Buffered stdio and JSON conversion for Simp programs speaking JSON-RPC.
+R.Lua.rpc={__module=true}
+local rpc=R.Lua.rpc
+function rpc.buffer(path,text)
+    R.editor_buffers[path]=text~=R.None and text or nil
+end
+function rpc.path(uri)
+    return (uri:gsub('^file://',''):gsub('%%(%x%x)',function(h) return string.char(tonumber(h,16)) end))
+end
+function rpc.uri(path)
+    return 'file://'..path:gsub('[^%w/._~-]',function(c) return ('%%%02X'):format(c:byte()) end)
+end
+function rpc.units(s)
+    local n=0
+    for i=1,#s do
+        local b=s:byte(i)
+        if b<128 or b>=192 then n=n+(b>=240 and 2 or 1) end
+    end
+    return n
+end
+local function quote(s)
+    return '"'..s:gsub('[%z\1-\31"\\]',function(c) return ('\\u%04x'):format(c:byte()) end)..'"'
+end
+local function encode(v)
+    if v==R.None then return 'null' end
+    if type(v)=='string' then return quote(v) end
+    if type(v)=='boolean' then return tostring(v) end
+    if R.numeric(v) then return R.numberKey(v) end
+    local a={}
+    if v.entries then
+        for i,e in ipairs(v.order) do a[i]=quote(type(e.key)=='table' and e.key.name or e.key)..':'..encode(e.value) end
+        return '{'..table.concat(a,',')..'}'
+    end
+    for i,x in ipairs(v) do a[i]=encode(x) end
+    return '['..table.concat(a,',')..']'
+end
+local function utf(c)
+    if c<128 then return string.char(c) end
+    local t={}
+    local count=c<2048 and 1 or c<65536 and 2 or 3
+    for i=count,1,-1 do t[i]=string.char(128+c%64); c=math.floor(c/64) end
+    return string.char(({192,224,240})[count]+c)..table.concat(t)
+end
+local escapes={n='\n',t='\t',b='\b',f='\f',r='\r',['"']='"',['/']='/', ['\\']='\\'}
+local function decode(s)
+    local i=1
+    local function peek()
+        i=assert(s:find('%S',i))
+        return s:sub(i,i)
+    end
+    local function value(depth)
+        assert(depth<128)
+        local c=peek()
+        i=i+1
+        if c=='"' then
+            local out={}
+            while true do
+                local j=assert(s:find('["\\]',i))
+                out[#out+1]=s:sub(i,j-1)
+                i=j+1
+                if s:sub(j,j)=='"' then return table.concat(out) end
+                local e=s:sub(i,i)
+                i=i+1
+                if e=='u' then
+                    local n=assert(tonumber(s:sub(i,i+3),16))
+                    i=i+4
+                    if n>=55296 and n<56320 then
+                        assert(s:sub(i,i+1)=='\\u')
+                        local low=tonumber(s:sub(i+2,i+5),16)
+                        assert(low>=56320 and low<57344)
+                        n=65536+(n-55296)*1024+low-56320
+                        i=i+6
+                    end
+                    assert(n<55296 or n>=57344)
+                    out[#out+1]=utf(n)
+                else out[#out+1]=assert(escapes[e]) end
+            end
+        elseif c=='{' or c=='[' then
+            local obj=c=='{'
+            local result=obj and R.map('',{}) or R.list()
+            local stop=obj and '}' or ']'
+            while peek()~=stop do
+                if obj then
+                    assert(peek()=='"')
+                    local k=value(depth+1)
+                    assert(peek()==':')
+                    i=i+1
+                    R.set(result,k,value(depth+1))
+                else result[#result+1]=value(depth+1) end
+                if peek()==stop then break end
+                assert(peek()==',')
+                i=i+1
+            end
+            i=i+1
+            return result
+        end
+        local j=s:find('[,%s%]}]',i) or #s+1
+        local word=s:sub(i-1,j-1)
+        i=j
+        if word=='true' then return true end
+        if word=='false' then return false end
+        if word=='null' then return R.None end
+        return assert(tonumber(word))
+    end
+    local result=value(0)
+    assert(not s:find('%S',i))
+    return result
+end
+function rpc.send(v)
+    local text=encode(v)
+    io.write('Content-Length: ',#text,'\r\n\r\n',text)
+    io.flush()
+end
+function rpc.listen(handler)
+    R.serving=true
+    while true do
+        local size
+        while true do
+            local line=io.read('*l')
+            if not line then return R.None end
+            if line=='' or line=='\r' then break end
+            size=tonumber(line:lower():match('^content%-length:%s*(%d+)')) or size
+        end
+        if not size or size>32*1024*1024 then return R.None end
+        local ok,msg=pcall(decode,io.read(size))
+        if not ok or type(msg)~='table' or not msg.entries then
+            rpc.send(R.map('',{'jsonrpc','2.0','id',R.None,'error',R.map('',{'code',-32700,'message','Parse error'})}))
+        else
+            local success,done=pcall(R.call,handler,msg)
+            if not success then
+                io.stderr:write(tostring(done),'\n')
+                local id=R.get(msg,'id')
+                if id then rpc.send(R.map('',{'jsonrpc','2.0','id',id,'error',R.map('',{'code',-32603,'message','Internal error'})})) end
+            elseif done==true then return R.None end
+        end
+    end
+end
 R.Lua.string={__module=true}
 R.Lua.string.len=wrap(string,"len")
 R.Lua.string.lower=wrap(string,"lower")

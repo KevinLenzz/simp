@@ -6,6 +6,7 @@ luajit bootstrap/simpc_seed.lua selfhost/src/main.simp bootstrap/simpc_stage1.lu
 luajit bootstrap/simpc_stage1.lua selfhost/src/main.simp bootstrap/simpc_stage2.lua
 luajit bootstrap/simpc_stage2.lua selfhost/src/main.simp bootstrap/simpc_stage3.lua
 cmp bootstrap/simpc_stage2.lua bootstrap/simpc_stage3.lua
+timeout 60 python3 selfhost/test_lsp.py bootstrap/simpc_stage2.lua
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

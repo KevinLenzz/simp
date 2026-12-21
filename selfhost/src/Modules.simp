@@ -55,6 +55,16 @@ fun load_module(root, dir, ctx, use_node)=
         return None
     push_back(ctx[13], root)
     src := loaded[0]
+    // Editor checks only need direct exports. Cache by path and exact source,
+    // including unsaved buffers; builds still check the full dependency graph.
+    if len(ctx) > 20:
+        cache := ctx[20]
+        path := loaded[1]
+        if not has_key(cache, path) or cache[path][2] != src:
+            cache[path] = [root, parse_source(src, path), src]
+        push_back(ctx[3], cache[path])
+        remove(ctx[13], len(ctx[13]) - 1)
+        return None
     mstmts := parse_source(src, loaded[1])
     resolve_uses(mstmts, dir, ctx)
     remove(ctx[13], len(ctx[13]) - 1)

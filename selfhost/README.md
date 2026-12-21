@@ -15,6 +15,7 @@ selfhost/
     Codegen.simp    Lua 代码生成、模式匹配、装饰器、Actor、代数效应、错误桩
     Types.simp      类型标注规范化、别名展开与运行期类型描述编码
     Macros.simp     卫生 AST 宏：模板求值、AST 参数插入、自动重命名、符号表/钩子与宏诊断
+    Server.simp     stdio LSP、文档同步、索引和导航
     Modules.simp    use 模块依赖解析与加载
     Project.simp    清单校验、工作区/依赖/锁文件、Lua/C 依赖与 vendor
     Runtime.simp    使用 Simp 文件 IO 加载 runtime.lua
@@ -55,12 +56,12 @@ selfhost/
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `11`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `12`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `./selfhost/verify.sh` 与 `./selfhost/verify_seed.sh`。
 
 ## 能力边界
 
-- 输出纯 Lua，不提供 clx 原生构建，也不包含语言服务器/VS Code 扩展。
+- 输出纯 Lua，不提供 clx 原生构建。`serve --stdio` 与 `check` 共用前端和语义检查；`verify.sh` 使用 Python 3 驱动 LSP 协议测试。
 - C 调用使用运行时预声明的常用 C 标准库函数或手工 `cdef`，不做 clang 头文件扫描；C 源码依赖通过 `cc` 编译共享库并用 LuaJIT FFI 调用。
 - 自举编译器默认生成包含运行时的单文件 Lua；`split/` 与 `bundle/` 只影响输出目录布局。

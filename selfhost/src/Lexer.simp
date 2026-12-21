@@ -38,15 +38,13 @@ fun lex_line_starts(src)=
 
 fun lex_line_col(st, pos)=
     starts := st[7]
-    lo := 0
-    hi := len(starts) - 1
-    while lo < hi:
-        mid := (lo + hi + 1) / 2
-        mid = mid - mid % 1
-        if starts[mid] <= pos:
-            lo = mid
-        else:
-            hi = mid - 1
+    // Tokens arrive in source order. Reuse the previous line for the next token.
+    lo := st[8]
+    while lo > 0 and starts[lo] > pos:
+        lo = lo - 1
+    while lo + 1 < len(starts) and starts[lo + 1] <= pos:
+        lo = lo + 1
+    st[8] = lo
     col := pos - starts[lo] + 1
     if lo == 0:
         col = col + $lex_col_offset
@@ -276,7 +274,7 @@ fun lex_with_origin(src, line, col)=
     $lex_line_offset = line - 1
     $lex_col_offset = col - 1
     $lex_failed = false
-    st := [src, 1, len(src), true, 0, [], [0], lex_line_starts(src)]
+    st := [src, 1, len(src), true, 0, [], [0], lex_line_starts(src), 0]
     while st[1] <= st[2] and not $lex_failed:
         ready := lex_at_line_start(st)
         if ready and st[1] <= st[2] and not $lex_failed:
