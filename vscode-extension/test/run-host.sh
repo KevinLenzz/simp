@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Run the bundled extension against the repository's own seed in a disposable profile.
+# Run the bundled extension against the repository's own simpc binary in a disposable profile.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+if [[ ! -x "$PWD/simpc" ]]; then
+  "$PWD/selfhost/build_native.sh"
+fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -r examples/projects/library_desk "$tmp/project"

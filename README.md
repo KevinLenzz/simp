@@ -2,7 +2,13 @@
 
 过程式动态语言。编译器完全自举：源码位于 `selfhost/`，使用 Simp 编写；运行时与 Prelude 位于 `selfhost/runtime.lua`，使用纯 Lua 实现；生成的程序是包含运行时的单个 Lua 文件，不依赖 Go 编译器或外部分发二进制库。
 
-自举编译器通过冻结的纯 Lua seed 引导，仓库根目录的 `./simp` 包装脚本直接使用 LuaJIT 运行该 seed。`./simp serve --stdio` 启动 Simp 编写的语言服务器，配合 [TypeScript VS Code 扩展](vscode-extension/README.md) 使用。编译器和语言服务器均无需 Go 工具链。
+自举编译器通过冻结的纯 Lua seed 引导，仓库根目录的 `./simp` 包装脚本直接使用 LuaJIT 运行该 seed。也可以使用 `selfhost/build_native.sh` 调用 [clx](https://github.com/samyeyo/clx) 将编译器自身编译为单个原生二进制 `./simpc`（内嵌目标运行时源码，脱离仓库目录也可独立运行）；`./simpc serve --stdio` 启动 Simp 编写的语言服务器，配合 [TypeScript VS Code 扩展](vscode-extension/README.md) 使用。编译器和语言服务器均无需 Go 工具链。
+
+```sh
+CLX=/path/to/clx ./selfhost/build_native.sh        # 生成仓库根目录 ./simpc
+./simpc --help
+./simpc check examples/basics/hello_world.simp
+```
 
 ## 运行
 
@@ -51,8 +57,9 @@ luajit bootstrap/simpc_seed.lua -o pipeline.lua examples/showcase/decorated_pipe
 | `selfhost/runtime.lua` | 纯 Lua 运行时与 Prelude（Actor、代数效应、集合库、C FFI 辅助） |
 | `selfhost/verify.sh` | 固定点与完整示例/项目/CLI/包管理回归 |
 | `selfhost/verify_seed.sh` | 冻结 bootstrap seed 校验 |
+| `selfhost/build_native.sh` | 使用 clx 构建内嵌目标运行时的单个原生编译器 `simpc` |
 | `bootstrap/simpc_seed.lua` | 冻结的纯 Lua 自举编译器 seed |
-| `simp` | 仓库根目录的 LuaJIT 启动包装脚本 |
+| `simp` | 仓库根目录的 LuaJIT seed 启动包装脚本 |
 | `examples` | 可运行案例与预期输出 |
 
 ## 构建输出

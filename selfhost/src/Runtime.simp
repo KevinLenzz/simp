@@ -29,6 +29,9 @@ fun runtime_bundle(start_dir)=
     override := env("SIMP_RUNTIME")
     if is_some(override):
         return read_runtime_file(unwrap(override))
+    embedded := Lua.embedded_runtime()
+    if embedded != "":
+        return embedded
     found := find_runtime_from(start_dir)
     if found != "":
         return read_runtime_file(found)

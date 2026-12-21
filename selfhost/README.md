@@ -1,6 +1,6 @@
 # Simp 自举编译器
 
-自举编译器是仓库唯一的 Simp 编译器实现，完全使用 Simp 编写，运行时与 Prelude 是纯 Lua（`selfhost/runtime.lua`）。编译器本身编译为单个纯 Lua 文件，由冻结的 Lua seed（`bootstrap/simpc_seed.lua`）或自举固定点产物运行，不依赖 Go 或外部二进制编译器。
+自举编译器是仓库唯一的 Simp 编译器实现，完全使用 Simp 编写，运行时与 Prelude 是纯 Lua（`selfhost/runtime.lua`）。编译器本身可编译为单个纯 Lua 文件，由冻结的 Lua seed（`bootstrap/simpc_seed.lua`）或自举固定点产物运行；也可通过 `selfhost/build_native.sh` 使用 clx 编译为单个原生可执行文件 `simpc`，内嵌目标运行时源码，脱离仓库目录也能独立编译程序。不依赖 Go 或外部二进制编译器（构建原生 `simpc` 时需要本机 clx）。
 
 ```text
 selfhost/
@@ -25,6 +25,7 @@ selfhost/
     Native.simp     clx 原生构建、C 桥接生成与临时工作目录管理
     Runtime.simp    使用 Simp 文件 IO 加载 runtime.lua
   runtime.lua       Lua 运行时和 Prelude 源（独立 .lua 文件，可高亮）
+  build_native.sh   使用 clx 构建内嵌目标运行时的单个原生编译器 simpc
   verify.sh         固定点与完整示例/项目/CLI/包管理回归
   verify_seed.sh    冻结 bootstrap seed 校验
   bootstrap-version.txt
@@ -55,6 +56,10 @@ selfhost/
 ./simp build --bundle -o /tmp/selfhost.lua selfhost
 ./simp check selfhost
 ./simp check --json examples/projects/trail_report
+
+# 使用 clx 构建单个原生编译器二进制（默认输出到仓库根目录 simpc）
+CLX=/path/to/clx ./selfhost/build_native.sh
+./simpc check selfhost
 ```
 
 `verify.sh` 使用 `bootstrap/simpc_seed.lua` 生成 stage1，再生成 stage2/stage3 并比较 stage2 与 stage3；同时验证全部示例、项目、诊断、错误恢复、Lua 依赖打包和锁文件行为。
@@ -62,12 +67,12 @@ selfhost/
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `16`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `17`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `./selfhost/verify.sh` 与 `./selfhost/verify_seed.sh`。
 
 ## 能力边界
 
-- 默认输出纯 Lua，也可通过 `-n/--native` 使用 clx 输出原生可执行文件。`serve --stdio` 与 `check` 共用前端和语义检查；`verify.sh` 使用 Python 3 驱动 LSP 协议测试。
+- 默认输出纯 Lua，也可通过 `-n/--native` 使用 clx 输出原生可执行文件；`selfhost/build_native.sh` 用 clx 将编译器自身编译为单个原生二进制 `simpc`，并支持 `--debug`/`--size`/`--fast` 优化模式与自定义输出路径。`serve --stdio` 与 `check` 共用前端和语义检查；`verify.sh` 使用 Python 3 驱动 LSP 协议测试。
 - C 调用使用运行时预声明的常用 C 标准库函数或手工 `cdef`，不做 clang 头文件扫描；LuaJIT 构建用 `cc` 编译共享库并走 FFI，clx 原生构建生成 Lua C API 桥接归档并通过 `--modules` 链接。
 - 自举编译器默认生成包含运行时的单文件 Lua；`split/` 与 `bundle/` 只影响输出目录布局。

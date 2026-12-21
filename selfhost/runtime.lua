@@ -1,18 +1,36 @@
 local R = {}
 do
 local unpack = table.unpack or unpack
-local function pack(...) return {n = select('#', ...), ...} end
+local function pack(...)
+    local n = select('#', ...)
+    local t = {n = n}
+    for i = 1, n do t[i] = select(i, ...) end
+    return t
+end
 local atoms = {}
 function R.atom(name)
     if not atoms[name] then atoms[name] = {kind='Atom', name=name} end
     return atoms[name]
 end
-function R.list(...) return {kind='List', ...} end
-function R.tuple(...) return {kind='Tuple', ...} end
+function R.list(...)
+    local t = {kind='List'}
+    local n = select('#', ...)
+    for i = 1, n do t[i] = select(i, ...) end
+    return t
+end
+function R.tuple(...)
+    local t = {kind='Tuple'}
+    local n = select('#', ...)
+    for i = 1, n do t[i] = select(i, ...) end
+    return t
+end
 R.None = {kind='None', tag=true}
 function R.tag(name, ...)
-    if name == 'None' and select('#', ...) == 0 then return R.None end
-    return {kind=name, tag=true, ...}
+    local n = select('#', ...)
+    if name == 'None' and n == 0 then return R.None end
+    local t = {kind=name, tag=true}
+    for i = 1, n do t[i] = select(i, ...) end
+    return t
 end
 function R.Ok(...) return R.tag('Ok', ...) end
 function R.Err(...) return R.tag('Err', ...) end
@@ -91,6 +109,7 @@ function R.is(o, kind, n)
 end
 local function equal(a,b,seen)
     if rawequal(a,b) then return true end
+    if a == b then return true end
     if numeric(a) or numeric(b) then return numeric(a) and numeric(b) and key(a)==key(b) end
     if type(a)~='table' or type(b)~='table' or not a.kind or a.kind~=b.kind then return false end
     if a.tag~=b.tag or (not a.entries)~=(not b.entries) then return false end
@@ -164,15 +183,16 @@ function R.iter(o)
     if type(o)=='function' then return o end
     if type(o)=='string' then return o:gmatch('.') end
     if o.nextValue then return o.nextValue end
-    local i=0
+    local state = {target = o, index = 0}
     return function()
-        i=i+1
-        if o.entries then
-            local e=o.order[i]
-            if e then return R.tuple(e.key,e.value) end
+        state.index = state.index + 1
+        local target = state.target
+        if target.entries then
+            local e = target.order[state.index]
+            if e then return R.tuple(e.key, e.value) end
             return nil
         end
-        return o[i]
+        return target[state.index]
     end
 end
 function R.enumerate(o,start)
@@ -284,11 +304,16 @@ function R.erase(a,i,j)
         end
         return a
     end
-    i=bound(a,i)
-    j=bound(a,j or i+1)
-    assert(j>=i,'reversed erase range')
+    return R.erase_slice(a,i,j)
+end
+function R.erase_slice(a,i,j)
+    local first=bound(a,i)
+    local last=j
+    if last==nil then last=first+1 end
+    last=bound(a,last)
+    assert(last>=first,'reversed erase range')
     R.reserve(a,#a)
-    for p=i+1,#a do a[p]=a[p+j-i] end
+    for p=first+1,#a do a[p]=a[p+last-first] end
     return a
 end
 function R.clear(a)
@@ -2211,8 +2236,10 @@ local unpack = table.unpack or unpack
 local function wrap(lib,name)
     return function(...)
         local fn=assert(lib and lib[name], 'Lua library function unavailable: '..name)
-        local args = {...}
-        for i=1,#args do
+        local args = {}
+        local n = select('#', ...)
+        for i = 1, n do args[i] = select(i, ...) end
+        for i=1,n do
             local v=args[i]
             if type(v)=='table' and R.numeric(v) then
                 args[i]=tonumber(R.numberKey(v))
@@ -2224,6 +2251,11 @@ local function wrap(lib,name)
     end
 end
 R.Lua = {__module=true}
+R.Lua.embedded_runtime=function()
+    local value=rawget(_G,'SIMP_EMBEDDED_RUNTIME')
+    if type(value)=='string' then return value end
+    return ''
+end
 -- Buffered stdio and JSON conversion for Simp programs speaking JSON-RPC.
 R.Lua.rpc={__module=true}
 local rpc=R.Lua.rpc

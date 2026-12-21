@@ -387,9 +387,9 @@
         },
         "simp.executablePath": {
           "type": "string",
-          "default": "simp",
+          "default": "simpc",
           "scope": "resource",
-          "description": "Path to the simp executable. The extension runs `<path> serve` over stdio. Relative paths are resolved against the workspace folder; the default looks up `simp` on PATH."
+          "description": "Path to the simpc executable. The extension runs `<path> serve` over stdio. Relative paths are resolved against the workspace folder; the default looks up `simpc` on PATH."
         },
         "simp.trace.server": {
           "type": "string",

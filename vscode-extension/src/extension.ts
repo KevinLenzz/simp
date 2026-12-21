@@ -200,7 +200,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
 async function doStartClient(): Promise<void> {
   const config = vscode.workspace.getConfiguration('simp', vscode.workspace.workspaceFolders?.[0]?.uri ?? null);
-  const configured = config.get<string>('executablePath', 'simp');
+  const configured = config.get<string>('executablePath', 'simpc');
   const executable = resolveServerPath(configured);
   const serverOptions: Executable = {
     command: executable,
@@ -244,7 +244,7 @@ async function doStartClient(): Promise<void> {
     scheduleScan();
     updateStatus();
     statusBar.show();
-    outputChannel.appendLine(`simp language server started: ${executable} serve`);
+    outputChannel.appendLine(`simpc language server started: ${executable} serve`);
   } catch (error) {
     await next.dispose().catch(reason => outputChannel.appendLine(`Cleanup: ${String(reason)}`));
     statusBar.text = '$(error) Simp';
@@ -253,7 +253,7 @@ async function doStartClient(): Promise<void> {
     statusBar.show();
     outputChannel.appendLine(`Failed to start \`${executable} serve\`: ${String(error)}`);
     void vscode.window.showErrorMessage(
-      'Simp 启动失败。请检查 LuaJIT 和 simp.executablePath（需支持 serve --stdio）。',
+      'Simp 启动失败。请检查 simp.executablePath 指向的 simpc 可执行文件（需支持 serve --stdio）。',
       'Open Settings',
       'Show Log',
     ).then(action => {
@@ -278,7 +278,7 @@ async function stopClient(): Promise<void> {
   try {
     await current.dispose();
   } catch (error) {
-    outputChannel.appendLine(`Error while stopping simp language server: ${String(error)}`);
+    outputChannel.appendLine(`Error while stopping simpc language server: ${String(error)}`);
   }
 }
 
@@ -293,7 +293,7 @@ function workspaceDirectory(): string | undefined {
 }
 
 function resolveServerPath(configured: string): string {
-  const value = (configured || 'simp').trim() || 'simp';
+  const value = (configured || 'simpc').trim() || 'simpc';
   if (path.isAbsolute(value)) {
     return value;
   }
