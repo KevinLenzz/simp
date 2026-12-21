@@ -1,0 +1,8 @@
+module = "github.com/example/tetris"
+target = "luajit"
+
+[dependencies]
+Raylib = { git = "github.com/tsnake41/raylib-lua", version = "v6.2.0", kind = "lua", host = "rl" }
+
+[replace]
+"github.com/tsnake41/raylib-lua" = "vendor/raylib-lua"

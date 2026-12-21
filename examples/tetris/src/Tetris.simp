@@ -1,0 +1,343 @@
+// 纯 Simp 俄罗斯方块规则，不依赖 raylib，便于独立测试。
+
+fun board_width()=
+    return 10
+
+fun board_height()=
+    return 20
+
+fun zeros(n)=
+    out := []
+    i := 0
+    while i < n:
+        push_back(out, 0)
+        i = i + 1
+    return out
+
+fun make_board()=
+    board := []
+    y := 0
+    while y < board_height():
+        push_back(board, zeros(board_width()))
+        y = y + 1
+    return board
+
+fun rotate_cw_cells(cells, size)=
+    out := []
+    for cell in cells:
+        push_back(out, [size - 1 - cell[1], cell[0]])
+    return out
+
+fun make_piece(name, color, size, base)=
+    rotations := []
+    cur := base
+    i := 0
+    while i < 4:
+        push_back(rotations, cur)
+        cur = rotate_cw_cells(cur, size)
+        i = i + 1
+    return {name:name, color:color, size:size, rotations:rotations}
+
+fun make_pieces()=
+    // 0..6 的顺序同时作为棋盘颜色编号 id + 1。
+    return [
+        make_piece("I", "SKYBLUE", 4, [[0, 1], [1, 1], [2, 1], [3, 1]]),
+        make_piece("J", "BLUE", 3, [[0, 0], [0, 1], [1, 1], [2, 1]]),
+        make_piece("L", "ORANGE", 3, [[2, 0], [0, 1], [1, 1], [2, 1]]),
+        make_piece("O", "YELLOW", 2, [[0, 0], [1, 0], [0, 1], [1, 1]]),
+        make_piece("S", "GREEN", 3, [[1, 0], [2, 0], [0, 1], [1, 1]]),
+        make_piece("T", "PURPLE", 3, [[1, 0], [0, 1], [1, 1], [2, 1]]),
+        make_piece("Z", "RED", 3, [[0, 0], [1, 0], [1, 1], [2, 1]])
+    ]
+
+fun piece_cells(st, id, rot)=
+    piece := st.pieces[id]
+    return piece.rotations[rot]
+
+fun piece_name(st, id)=
+    piece := st.pieces[id]
+    return piece.name
+
+fun piece_color(st, id)=
+    piece := st.pieces[id]
+    return piece.color
+
+fun spawn_x(id)=
+    if id == 0:
+        return 3
+    if id == 3:
+        return 4
+    return 3
+
+fun shuffle_bag(st)=
+    bag := []
+    i := 0
+    while i < 7:
+        push_back(bag, i)
+        i = i + 1
+    n := 7
+    while n > 1:
+        st.rng = (st.rng * 1103515245 + 12345) % 2147483648
+        j := st.rng % n
+        n = n - 1
+        tmp := bag[n]
+        bag[n] = bag[j]
+        bag[j] = tmp
+    st.bag = bag
+    return None
+
+fun ensure_next(st, count)=
+    while len(st.next) < count:
+        if len(st.bag) == 0:
+            shuffle_bag(st)
+        push_back(st.next, remove(st.bag, 0))
+    return None
+
+fun fill_next(st)=
+    ensure_next(st, 5)
+    return None
+
+fun new_game(seed)=
+    st := {
+        board:make_board(),
+        pieces:make_pieces(),
+        width:board_width(),
+        height:board_height(),
+        next:[],
+        bag:[],
+        cur:{id:0, rot:0, x:3, y:0},
+        active:false,
+        hold:-1,
+        can_hold:true,
+        score:0,
+        lines:0,
+        level:1,
+        paused:false,
+        game_over:false,
+        rng:seed,
+        ticks:0,
+        soft_ticks:0
+    }
+    fill_next(st)
+    spawn_next(st)
+    return st
+
+fun can_place(st, id, rot, px, py)=
+    for cell in piece_cells(st, id, rot):
+        x := px + cell[0]
+        y := py + cell[1]
+        if x < 0 or x >= st.width or y >= st.height:
+            return false
+        if y >= 0 and st.board[y][x] != 0:
+            return false
+    return true
+
+fun spawn_specific(st, id)=
+    st.cur = {id:id, rot:0, x:spawn_x(id), y:0}
+    st.active = true
+    if not can_place(st, id, 0, st.cur.x, st.cur.y):
+        st.game_over = true
+        st.active = false
+    return None
+
+fun spawn_next(st)=
+    ensure_next(st, 5)
+    id := remove(st.next, 0)
+    ensure_next(st, 5)
+    spawn_specific(st, id)
+    st.can_hold = true
+    return None
+
+fun line_points(n, level)=
+    if n == 1:
+        return 100 * level
+    if n == 2:
+        return 300 * level
+    if n == 3:
+        return 500 * level
+    if n >= 4:
+        return 800 * level
+    return 0
+
+fun clear_lines(st)=
+    kept := []
+    cleared := 0
+    for row in st.board:
+        full := true
+        for cell in row:
+            if cell == 0:
+                full = false
+        if full:
+            cleared = cleared + 1
+        else:
+            push_back(kept, row)
+    new_board := []
+    y := 0
+    while y < cleared:
+        push_back(new_board, zeros(st.width))
+        y = y + 1
+    for row in kept:
+        push_back(new_board, row)
+    st.board = new_board
+    return cleared
+
+fun lock_current(st)=
+    if not st.active:
+        return None
+    id := st.cur.id
+    above_top := false
+    for cell in piece_cells(st, id, st.cur.rot):
+        x := st.cur.x + cell[0]
+        y := st.cur.y + cell[1]
+        if y < 0:
+            above_top = true
+        elif y < st.height:
+            st.board[y][x] = id + 1
+    cleared := clear_lines(st)
+    if cleared > 0:
+        st.score = st.score + line_points(cleared, st.level)
+        st.lines = st.lines + cleared
+        st.level = 1 + floor(st.lines / 10)
+    st.active = false
+    if above_top:
+        st.game_over = true
+        return None
+    spawn_next(st)
+    return None
+
+fun running(st)=
+    return st.active and not st.paused and not st.game_over
+
+fun try_move(st, dx)=
+    if not running(st):
+        return false
+    nx := st.cur.x + dx
+    if can_place(st, st.cur.id, st.cur.rot, nx, st.cur.y):
+        st.cur.x = nx
+        return true
+    return false
+
+fun move_down(st)=
+    if not running(st):
+        return false
+    ny := st.cur.y + 1
+    if can_place(st, st.cur.id, st.cur.rot, st.cur.x, ny):
+        st.cur.y = ny
+        return true
+    lock_current(st)
+    return false
+
+fun soft_drop(st)=
+    if not running(st):
+        return false
+    if move_down(st):
+        st.score = st.score + 1
+        return true
+    return false
+
+fun hard_drop(st)=
+    if not running(st):
+        return 0
+    dropped := 0
+    while can_place(st, st.cur.id, st.cur.rot, st.cur.x, st.cur.y + 1):
+        st.cur.y = st.cur.y + 1
+        dropped = dropped + 1
+    st.score = st.score + dropped * 2
+    lock_current(st)
+    return dropped
+
+fun ghost_y(st)=
+    y := st.cur.y
+    while can_place(st, st.cur.id, st.cur.rot, st.cur.x, y + 1):
+        y = y + 1
+    return y
+
+fun kick_offsets(id, from, to)=
+    if id == 3:
+        return [[0, 0]]
+    idx := from * 4 + to
+    if id == 0:
+        if idx == 1:
+            return [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]]
+        if idx == 4:
+            return [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]]
+        if idx == 6:
+            return [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]]
+        if idx == 9:
+            return [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]]
+        if idx == 11:
+            return [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]]
+        if idx == 14:
+            return [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]]
+        if idx == 12:
+            return [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]]
+        if idx == 3:
+            return [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]]
+    else:
+        if idx == 1:
+            return [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]]
+        if idx == 4:
+            return [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]]
+        if idx == 6:
+            return [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]]
+        if idx == 9:
+            return [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]]
+        if idx == 11:
+            return [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]]
+        if idx == 14:
+            return [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]]
+        if idx == 12:
+            return [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]]
+        if idx == 3:
+            return [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]]
+    return [[0, 0]]
+
+fun rotate(st, dir)=
+    if not running(st):
+        return false
+    id := st.cur.id
+    from := st.cur.rot
+    to := (from + dir + 4) % 4
+    for off in kick_offsets(id, from, to):
+        nx := st.cur.x + off[0]
+        ny := st.cur.y + off[1]
+        if can_place(st, id, to, nx, ny):
+            st.cur.rot = to
+            st.cur.x = nx
+            st.cur.y = ny
+            return true
+    return false
+
+fun rotate_cw(st)=
+    return rotate(st, 1)
+
+fun rotate_ccw(st)=
+    return rotate(st, 3)
+
+fun hold_piece(st)=
+    if not running(st):
+        return false
+    if not st.can_hold:
+        return false
+    current_id := st.cur.id
+    if st.hold < 0:
+        st.hold = current_id
+        spawn_next(st)
+    else:
+        previous := st.hold
+        st.hold = current_id
+        spawn_specific(st, previous)
+    st.can_hold = false
+    return true
+
+fun toggle_pause(st)=
+    if st.game_over:
+        return false
+    st.paused = not st.paused
+    return st.paused
+
+fun fall_interval(level)=
+    frames := 48 - (level - 1) * 4
+    if frames < 3:
+        return 3
+    return frames

@@ -1,0 +1,185 @@
+// 俄罗斯方块规则回归测试，不依赖图形窗口。
+use Tetris
+
+fun expect(cond, msg)=
+    if not cond:
+        print("FAIL: {msg}")
+        exit(1)
+    return None
+
+fun board_count(st)=
+    count := 0
+    for row in st.board:
+        for cell in row:
+            if cell != 0:
+                count = count + 1
+    return count
+
+fun has_id(items, want)=
+    for item in items:
+        if item == want:
+            return true
+    return false
+
+// 初始状态与 7-bag 完整性。
+st := Tetris.new_game(12345)
+expect(Tetris.board_width() == 10, "board width")
+expect(Tetris.board_height() == 20, "board height")
+expect(len(st.board) == 20 and len(st.board[0]) == 10, "board dimensions")
+expect(st.active and not st.paused and not st.game_over, "initial flags")
+expect(st.score == 0 and st.lines == 0 and st.level == 1, "initial score")
+expect(st.hold == -1 and st.can_hold, "initial hold")
+expect(len(st.next) == 5, "next queue length")
+seen := []
+push_back(seen, st.cur.id)
+for id in st.next:
+    expect(not has_id(seen, id), "bag duplicate in next")
+    push_back(seen, id)
+for id in st.bag:
+    expect(not has_id(seen, id), "bag duplicate in reserve")
+    push_back(seen, id)
+expect(len(seen) == 7, "bag size")
+for id in range(7):
+    expect(has_id(seen, id), "missing piece in bag")
+for id in range(7):
+    cells := Tetris.piece_cells(st, id, 0)
+    expect(len(cells) == 4, "piece cell count")
+    for rot in range(4):
+        expect(len(Tetris.piece_cells(st, id, rot)) == 4, "rotation cell count")
+
+// 水平移动、墙壁碰撞。
+st = Tetris.new_game(1)
+st.cur = {id:0, rot:0, x:3, y:0}
+expect(Tetris.try_move(st, -1), "move left")
+while Tetris.try_move(st, -1):
+    None
+expect(st.cur.x == 0, "left wall")
+expect(not Tetris.try_move(st, -1), "blocked at left wall")
+while Tetris.try_move(st, 1):
+    None
+expect(st.cur.x == 6, "right wall for I")
+expect(not Tetris.try_move(st, 1), "blocked at right wall")
+
+// 旋转与墙壁踢墙。
+st = Tetris.new_game(2)
+st.cur = {id:5, rot:0, x:0, y:0}
+expect(Tetris.rotate_cw(st), "wall kick rotation")
+expect(st.cur.rot == 1, "rotation changed")
+expect(Tetris.can_place(st, st.cur.id, st.cur.rot, st.cur.x, st.cur.y), "kick result valid")
+st.cur = {id:5, rot:0, x:3, y:18}
+expect(Tetris.rotate_cw(st), "floor kick rotation")
+expect(Tetris.can_place(st, st.cur.id, st.cur.rot, st.cur.x, st.cur.y), "floor kick valid")
+expect(Tetris.rotate_ccw(st), "rotate counterclockwise")
+expect(st.cur.rot == 0, "counterclockwise rotation state")
+
+// 软降、硬降、幽灵位置和锁定。
+st = Tetris.new_game(3)
+st.cur = {id:0, rot:0, x:3, y:0}
+expect(Tetris.soft_drop(st) and st.cur.y == 1 and st.score == 1, "soft drop score")
+expect(Tetris.ghost_y(st) == 18, "ghost y")
+dropped := Tetris.hard_drop(st)
+expect(dropped == 17, "hard drop distance")
+expect(st.score == 35, "hard drop score")
+expect(st.active and len(st.next) == 5, "next piece spawned")
+expect(board_count(st) == 4, "locked cells")
+expect(st.board[19][3] == 1 and st.board[19][6] == 1, "locked row")
+
+// 单行消除与计分，消行后上方块下移。
+st = Tetris.new_game(4)
+row := st.board[19]
+i := 0
+while i < 8:
+    row[i] = 2
+    i = i + 1
+st.cur = {id:3, rot:0, x:8, y:18}
+expect(Tetris.hard_drop(st) == 0, "O locked at floor")
+expect(st.lines == 1 and st.score == 100, "single line score")
+expect(st.board[19][8] == 4 and st.board[19][9] == 4, "remaining rows shifted")
+expect(board_count(st) == 2, "single clear remaining cells")
+
+// 一次消除四行。
+st = Tetris.new_game(5)
+r := 16
+while r < 20:
+    row = st.board[r]
+    c := 0
+    while c < 9:
+        row[c] = 2
+        c = c + 1
+    r = r + 1
+st.cur = {id:0, rot:1, x:7, y:0}
+dropped = Tetris.hard_drop(st)
+expect(dropped == 16, "I vertical drop to row 16")
+expect(st.lines == 4, "four lines cleared")
+expect(st.score == 832, "tetris score includes drop points")
+expect(st.level == 1, "four lines stays level one")
+expect(board_count(st) == 0, "board empty after tetris")
+
+// 升级分数线与消行计分使用当前等级。
+st = Tetris.new_game(6)
+st.lines = 9
+st.level = 1
+row = st.board[19]
+i = 0
+while i < 8:
+    row[i] = 2
+    i = i + 1
+st.cur = {id:3, rot:0, x:8, y:18}
+expect(Tetris.hard_drop(st) == 0, "line before level up")
+expect(st.lines == 10 and st.level == 2 and st.score == 100, "level up after ten lines")
+st.board = Tetris.make_board()
+st.hard_drop
+row = st.board[19]
+i = 0
+while i < 8:
+    row[i] = 2
+    i = i + 1
+st.cur = {id:3, rot:0, x:8, y:18}
+expect(Tetris.hard_drop(st) == 0, "line at level two")
+expect(st.lines == 11 and st.level == 2 and st.score == 300, "level two line score")
+
+// Hold 只能每块使用一次，锁定后恢复并可交换。
+st = Tetris.new_game(7)
+first_id := st.cur.id
+second_id := st.next[0]
+third_id := st.next[1]
+expect(Tetris.hold_piece(st), "first hold")
+expect(st.hold == first_id and st.cur.id == second_id, "first hold swaps current")
+expect(not st.can_hold and not Tetris.hold_piece(st), "second hold blocked")
+Tetris.hard_drop(st)
+expect(st.cur.id == third_id and st.can_hold, "next piece restores hold")
+expect(Tetris.hold_piece(st), "hold swap")
+expect(st.hold == third_id and st.cur.id == first_id, "hold swaps back")
+
+// 暂停/恢复冻结所有操作，恢复后可继续。
+st = Tetris.new_game(8)
+old_x := st.cur.x
+expect(Tetris.toggle_pause(st), "pause")
+expect(st.paused, "paused flag")
+expect(not Tetris.try_move(st, -1) and st.cur.x == old_x, "paused move blocked")
+expect(not Tetris.soft_drop(st) and not Tetris.rotate_cw(st), "paused actions blocked")
+expect(Tetris.hard_drop(st) == 0 and st.score == 0, "paused drop blocked")
+expect(not Tetris.toggle_pause(st), "resume")
+expect(not st.paused, "resumed flag")
+expect(Tetris.try_move(st, -1) and st.cur.x == old_x - 1, "move after resume")
+
+// 顶部碰撞触发游戏结束，重开恢复。
+st = Tetris.new_game(9)
+r = 0
+while r < 2:
+    row = st.board[r]
+    c := 0
+    while c < 10:
+        row[c] = 1
+        c = c + 1
+    r = r + 1
+Tetris.spawn_specific(st, 3)
+expect(st.game_over and not st.active, "game over on blocked spawn")
+expect(not Tetris.toggle_pause(st), "cannot pause game over")
+expect(Tetris.hard_drop(st) == 0, "no drops after game over")
+st = Tetris.new_game(10)
+expect(not st.game_over and st.active and st.score == 0, "restart resets state")
+
+expect(Tetris.fall_interval(1) > Tetris.fall_interval(2), "fall speeds up")
+expect(Tetris.fall_interval(20) == 3, "fall speed floor")
+print("TETRIS_LOGIC_OK")

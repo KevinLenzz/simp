@@ -1,0 +1,162 @@
+// 简易俄罗斯方块：用 Simp 规则模块驱动 raylib-lua 绘制和输入。
+use Raylib
+use Tetris
+
+fun draw_block(colors, piece_id, x, y, cell_size)=
+    Raylib.DrawRectangle(x + 1, y + 1, cell_size - 2, cell_size - 2, colors[piece_id])
+    Raylib.DrawRectangleLines(x + 1, y + 1, cell_size - 2, cell_size - 2, Raylib.BLACK)
+    return None
+
+fun draw_preview(colors, st, piece_id, x, y, cell_size)=
+    piece := st.pieces[piece_id]
+    pad := floor((4 - piece.size) * cell_size / 2)
+    for cell in Tetris.piece_cells(st, piece_id, 0):
+        draw_block(colors, piece_id, x + pad + cell[0] * cell_size, y + pad + cell[1] * cell_size, cell_size)
+    return None
+
+fun draw_overlay(text, hint, bx, by, bw)=
+    Raylib.DrawRectangle(bx + 24, by + 230, bw - 48, 88, Raylib.DARKGRAY)
+    Raylib.DrawRectangleLines(bx + 24, by + 230, bw - 48, 88, Raylib.RAYWHITE)
+    Raylib.DrawText(text, bx + 64, by + 244, 24, Raylib.RAYWHITE)
+    Raylib.DrawText(hint, bx + 50, by + 282, 13, Raylib.RAYWHITE)
+    return None
+
+smoke := is_some(env("TETRIS_SMOKE"))
+if smoke:
+    Raylib.SetConfigFlags(Raylib.FLAG_WINDOW_HIDDEN)
+seed := 7
+if not smoke:
+    seed = Raylib.GetRandomValue(1, 1000000)
+Raylib.InitWindow(640, 640, "Simp Tetris")
+Raylib.SetTargetFPS(60)
+
+cell := 28
+bx := 30
+by := 30
+bw := Tetris.board_width() * cell
+bh := Tetris.board_height() * cell
+px := 340
+colors := [
+    Raylib.SKYBLUE,
+    Raylib.BLUE,
+    Raylib.ORANGE,
+    Raylib.YELLOW,
+    Raylib.GREEN,
+    Raylib.PURPLE,
+    Raylib.RED
+]
+st := Tetris.new_game(seed)
+frames := 0
+
+while not Raylib.WindowShouldClose():
+    frames = frames + 1
+    if Raylib.IsKeyPressed(Raylib.KEY_ESCAPE):
+        break
+    if Raylib.IsKeyPressed(Raylib.KEY_R):
+        st = Tetris.new_game(seed)
+    if Raylib.IsKeyPressed(Raylib.KEY_P):
+        Tetris.toggle_pause(st)
+    if not st.paused and not st.game_over:
+        if Raylib.IsKeyPressed(Raylib.KEY_LEFT) or Raylib.IsKeyPressedRepeat(Raylib.KEY_LEFT):
+            Tetris.try_move(st, -1)
+        if Raylib.IsKeyPressed(Raylib.KEY_RIGHT) or Raylib.IsKeyPressedRepeat(Raylib.KEY_RIGHT):
+            Tetris.try_move(st, 1)
+        if Raylib.IsKeyPressed(Raylib.KEY_UP) or Raylib.IsKeyPressed(Raylib.KEY_X):
+            Tetris.rotate_cw(st)
+        if Raylib.IsKeyPressed(Raylib.KEY_Z):
+            Tetris.rotate_ccw(st)
+        if Raylib.IsKeyPressed(Raylib.KEY_SPACE):
+            Tetris.hard_drop(st)
+        if Raylib.IsKeyPressed(Raylib.KEY_C) or Raylib.IsKeyPressed(Raylib.KEY_LEFT_SHIFT):
+            Tetris.hold_piece(st)
+        st.ticks = st.ticks + 1
+        if st.ticks >= Tetris.fall_interval(st.level):
+            st.ticks = 0
+            Tetris.move_down(st)
+        if Raylib.IsKeyDown(Raylib.KEY_DOWN) and not st.game_over and not st.paused:
+            st.soft_ticks = st.soft_ticks + 1
+            if st.soft_ticks >= 3:
+                st.soft_ticks = 0
+                Tetris.soft_drop(st)
+        else:
+            st.soft_ticks = 0
+    else:
+        st.soft_ticks = 0
+
+    Raylib.BeginDrawing()
+    Raylib.ClearBackground(Raylib.BLACK)
+
+    Raylib.DrawRectangle(bx - 4, by - 4, bw + 8, bh + 8, Raylib.RAYWHITE)
+    Raylib.DrawRectangle(bx - 2, by - 2, bw + 4, bh + 4, Raylib.DARKGRAY)
+    Raylib.DrawRectangle(bx, by, bw, bh, Raylib.BLACK)
+
+    col := 0
+    while col <= Tetris.board_width():
+        Raylib.DrawLine(bx + col * cell, by, bx + col * cell, by + bh, Raylib.DARKGRAY)
+        col = col + 1
+    row := 0
+    while row <= Tetris.board_height():
+        Raylib.DrawLine(bx, by + row * cell, bx + bw, by + row * cell, Raylib.DARKGRAY)
+        row = row + 1
+
+    if st.active:
+        ghost := Tetris.ghost_y(st)
+        for part in Tetris.piece_cells(st, st.cur.id, st.cur.rot):
+            gx := st.cur.x + part[0]
+            gy := ghost + part[1]
+            if gy >= 0:
+                Raylib.DrawRectangleLines(bx + gx * cell + 2, by + gy * cell + 2, cell - 4, cell - 4, colors[st.cur.id])
+
+    row = 0
+    while row < Tetris.board_height():
+        col = 0
+        while col < Tetris.board_width():
+            block := st.board[row][col]
+            if block != 0:
+                draw_block(colors, block - 1, bx + col * cell, by + row * cell, cell)
+            col = col + 1
+        row = row + 1
+
+    if st.active:
+        for part in Tetris.piece_cells(st, st.cur.id, st.cur.rot):
+            x := st.cur.x + part[0]
+            y := st.cur.y + part[1]
+            if y >= 0:
+                draw_block(colors, st.cur.id, bx + x * cell, by + y * cell, cell)
+
+    Raylib.DrawText("TETRIS", px, 28, 30, Raylib.RAYWHITE)
+    Raylib.DrawText("SCORE", px, 86, 16, Raylib.GRAY)
+    Raylib.DrawText(str(st.score), px, 106, 22, Raylib.RAYWHITE)
+    Raylib.DrawText("LINES  {st.lines}", px, 146, 18, Raylib.RAYWHITE)
+    Raylib.DrawText("LEVEL  {st.level}", px, 172, 18, Raylib.RAYWHITE)
+
+    Raylib.DrawText("HOLD", px, 214, 16, Raylib.GRAY)
+    Raylib.DrawRectangleLines(px, 238, 92, 76, Raylib.DARKGRAY)
+    if st.hold >= 0:
+        draw_preview(colors, st, st.hold, px + 20, 246, 13)
+
+    Raylib.DrawText("NEXT", px, 340, 16, Raylib.GRAY)
+    i := 0
+    while i < 3 and i < len(st.next):
+        draw_preview(colors, st, st.next[i], px + 20, 366 + i * 58, 12)
+        i = i + 1
+
+    Raylib.DrawText("LEFT/RIGHT: MOVE", px, 548, 13, Raylib.GRAY)
+    Raylib.DrawText("DOWN: SOFT DROP", px, 566, 13, Raylib.GRAY)
+    Raylib.DrawText("UP/X/Z: ROTATE", px, 584, 13, Raylib.GRAY)
+    Raylib.DrawText("SPACE: DROP  C: HOLD", px, 602, 13, Raylib.GRAY)
+    Raylib.DrawText("P: PAUSE  R: RESTART", px, 620, 13, Raylib.GRAY)
+
+    if st.paused:
+        draw_overlay("PAUSED", "PRESS P TO RESUME", bx, by, bw)
+    if st.game_over:
+        draw_overlay("GAME OVER", "PRESS R TO RESTART", bx, by, bw)
+
+    Raylib.EndDrawing()
+
+    if smoke and frames >= 150:
+        break
+
+Raylib.CloseWindow()
+if smoke:
+    print("TETRIS_SMOKE_OK frames={frames} score={st.score} lines={st.lines}")
