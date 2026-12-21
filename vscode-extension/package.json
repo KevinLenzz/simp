@@ -1,0 +1,423 @@
+{
+  "name": "simp-language",
+  "displayName": "Simp Language",
+  "description": "VS Code support for the Simp language through the simp language server: diagnostics, go to definition/declaration, references, hover, completion, signature help, symbols, rename and semantic highlighting.",
+  "version": "0.1.0",
+  "publisher": "simp",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "simp",
+    "lua",
+    "lsp",
+    "language-server"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:simp",
+    "workspaceContains:**/*.simp",
+    "onCommand:simp.restartServer",
+    "onCommand:simp.showServerLog"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "simp",
+        "aliases": [
+          "Simp",
+          "simp"
+        ],
+        "extensions": [
+          ".simp"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "simp",
+        "scopeName": "source.simp",
+        "path": "./syntaxes/simp.tmLanguage.json"
+      }
+    ],
+    "semanticTokenTypes": [
+      {
+        "id": "keywordDeclaration",
+        "superType": "keyword",
+        "description": "Declaration keyword: fun, op, mod, use, macro"
+      },
+      {
+        "id": "keywordControl",
+        "superType": "keyword",
+        "description": "Control-flow keyword"
+      },
+      {
+        "id": "keywordOperator",
+        "superType": "operator",
+        "description": "Word operator: and, or, not, is"
+      },
+      {
+        "id": "boolean",
+        "superType": "keyword",
+        "description": "Boolean literal"
+      },
+      {
+        "id": "builtinConstant",
+        "superType": "enumMember",
+        "description": "Built-in constant such as None"
+      },
+      {
+        "id": "builtinFunction",
+        "superType": "function",
+        "description": "Built-in runtime function call"
+      },
+      {
+        "id": "namedArgument",
+        "superType": "parameter",
+        "description": "Named call argument name"
+      },
+      {
+        "id": "mapKey",
+        "superType": "property",
+        "description": "Shorthand map or pattern key"
+      },
+      {
+        "id": "atom",
+        "superType": "enumMember",
+        "description": "Atom literal"
+      },
+      {
+        "id": "tag",
+        "superType": "enumMember",
+        "description": "Tagged value constructor or pattern tag"
+      },
+      {
+        "id": "label",
+        "superType": "variable",
+        "description": "Block label declaration or break label"
+      },
+      {
+        "id": "wildcard",
+        "superType": "variable",
+        "description": "Wildcard pattern _"
+      },
+      {
+        "id": "punctuationBracket",
+        "superType": "operator",
+        "description": "Bracket or brace punctuation"
+      },
+      {
+        "id": "punctuationDelimiter",
+        "superType": "operator",
+        "description": "Comma, semicolon, colon, dot or ellipsis"
+      },
+      {
+        "id": "integer",
+        "superType": "number",
+        "description": "Integer literal"
+      },
+      {
+        "id": "decimal",
+        "superType": "number",
+        "description": "Decimal literal"
+      },
+      {
+        "id": "stringRaw",
+        "superType": "string",
+        "description": "Raw backtick string content"
+      },
+      {
+        "id": "stringMultiline",
+        "superType": "string",
+        "description": "Multiline triple-quoted string content"
+      },
+      {
+        "id": "stringDelimiter",
+        "superType": "string",
+        "description": "Opening or closing string delimiter"
+      },
+      {
+        "id": "stringEscape",
+        "superType": "string",
+        "description": "String escape sequence"
+      },
+      {
+        "id": "formatStringBrace",
+        "superType": "operator",
+        "description": "Format string interpolation brace"
+      },
+      {
+        "id": "formatStringPrefix",
+        "superType": "operator",
+        "description": "Format string interpolation prefix $ or #"
+      },
+      {
+        "id": "commentLine",
+        "superType": "comment",
+        "description": "Line comment text"
+      },
+      {
+        "id": "commentBlock",
+        "superType": "comment",
+        "description": "Block comment text"
+      },
+      {
+        "id": "commentDoc",
+        "superType": "comment",
+        "description": "Documentation comment text"
+      },
+      {
+        "id": "commentDelimiter",
+        "superType": "comment",
+        "description": "Comment opening or closing delimiter"
+      }
+    ],
+    "semanticTokenModifiers": [
+      {
+        "id": "private",
+        "description": "Private module name, function or variable prefixed with $"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "simp",
+        "scopes": {
+          "keywordDeclaration": [
+            "keyword.declaration.simp",
+            "keyword.control.simp",
+            "keyword"
+          ],
+          "keywordControl": [
+            "keyword.control.simp",
+            "keyword"
+          ],
+          "keywordOperator": [
+            "keyword.operator.word.simp",
+            "keyword.operator.simp",
+            "keyword"
+          ],
+          "boolean": [
+            "constant.language.boolean.simp",
+            "constant.language.simp"
+          ],
+          "builtinConstant": [
+            "constant.language.simp",
+            "variable.other.constant.simp"
+          ],
+          "namespace": [
+            "entity.name.namespace.simp",
+            "namespace"
+          ],
+          "type": [
+            "support.type.simp",
+            "entity.name.type.simp",
+            "type"
+          ],
+          "typeParameter": [
+            "entity.name.type.parameter.simp",
+            "typeParameter"
+          ],
+          "function": [
+            "entity.name.function.simp",
+            "function"
+          ],
+          "method": [
+            "entity.name.function.method.simp",
+            "entity.name.function.simp",
+            "function"
+          ],
+          "builtinFunction": [
+            "support.function.builtin.simp",
+            "entity.name.function.simp",
+            "function"
+          ],
+          "parameter": [
+            "variable.parameter.simp",
+            "parameter"
+          ],
+          "namedArgument": [
+            "variable.parameter.named.simp",
+            "variable.parameter.simp",
+            "parameter"
+          ],
+          "variable": [
+            "variable.other.simp",
+            "variable"
+          ],
+          "property": [
+            "variable.other.property.simp",
+            "variable.other.member.simp",
+            "property"
+          ],
+          "mapKey": [
+            "variable.other.property.map-key.simp",
+            "variable.other.property.simp",
+            "property"
+          ],
+          "atom": [
+            "constant.language.atom.simp",
+            "constant.language.simp"
+          ],
+          "tag": [
+            "entity.name.tag.simp",
+            "constant.language.simp"
+          ],
+          "decorator": [
+            "meta.decorator.simp",
+            "entity.name.function.decorator.simp",
+            "decorator"
+          ],
+          "label": [
+            "entity.name.label.simp",
+            "variable.other.label.simp"
+          ],
+          "wildcard": [
+            "variable.language.wildcard.simp",
+            "variable"
+          ],
+          "operator": [
+            "keyword.operator.simp",
+            "operator"
+          ],
+          "punctuationBracket": [
+            "punctuation.section.simp",
+            "punctuation.bracket.simp",
+            "punctuation"
+          ],
+          "punctuationDelimiter": [
+            "punctuation.separator.simp",
+            "punctuation.delimiter.simp",
+            "punctuation"
+          ],
+          "integer": [
+            "constant.numeric.integer.simp",
+            "constant.numeric.simp",
+            "number"
+          ],
+          "decimal": [
+            "constant.numeric.decimal.simp",
+            "constant.numeric.simp",
+            "number"
+          ],
+          "string": [
+            "string.quoted.double.simp",
+            "string.quoted.simp",
+            "string"
+          ],
+          "stringRaw": [
+            "string.quoted.raw.simp",
+            "string.quoted.simp",
+            "string"
+          ],
+          "stringMultiline": [
+            "string.quoted.triple.simp",
+            "string.quoted.simp",
+            "string"
+          ],
+          "stringDelimiter": [
+            "punctuation.definition.string.simp",
+            "string.quoted.simp",
+            "string"
+          ],
+          "stringEscape": [
+            "constant.character.escape.simp",
+            "string"
+          ],
+          "formatStringBrace": [
+            "punctuation.definition.interpolation.simp",
+            "meta.interpolation.simp",
+            "keyword.operator.simp",
+            "operator"
+          ],
+          "formatStringPrefix": [
+            "punctuation.definition.interpolation.prefix.simp",
+            "meta.interpolation.simp",
+            "keyword.operator.simp",
+            "operator"
+          ],
+          "commentLine": [
+            "comment.line.double-slash.simp",
+            "comment.line.simp",
+            "comment"
+          ],
+          "commentBlock": [
+            "comment.block.simp",
+            "comment"
+          ],
+          "commentDoc": [
+            "comment.block.documentation.simp",
+            "comment.block.simp",
+            "comment"
+          ],
+          "commentDelimiter": [
+            "punctuation.definition.comment.simp",
+            "comment"
+          ]
+        }
+      }
+    ],
+    "configurationDefaults": {
+      "[simp]": {
+        "editor.semanticHighlighting.enabled": true,
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4
+      }
+    },
+    "configuration": {
+      "title": "Simp",
+      "properties": {
+        "simp.executablePath": {
+          "type": "string",
+          "default": "simp",
+          "scope": "resource",
+          "description": "Path to the simp executable. The extension runs `<path> serve` over stdio. Relative paths are resolved against the workspace folder; the default looks up `simp` on PATH."
+        },
+        "simp.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "scope": "window",
+          "description": "Trace the JSON-RPC communication between VS Code and the Simp language server."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "simp.restartServer",
+        "title": "Simp: Restart Language Server"
+      },
+      {
+        "command": "simp.showServerLog",
+        "title": "Simp: Show Language Server Log"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "check": "tsc --noEmit -p ./",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --sourcemap --outfile=out/extension.js",
+    "package": "pnpm run check && pnpm run bundle && pnpm dlx @vscode/vsce package --no-dependencies --allow-missing-repository --skip-license"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.5.0"
+  },
+  "packageManager": "pnpm@12.30.1"
+}
