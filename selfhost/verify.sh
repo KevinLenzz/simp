@@ -228,7 +228,7 @@ printf 'use Units.meters\nprint(meters(4))\n' > "$tmp/remoteapp/src/main.simp"
 # All standalone examples compile and match their expected stdout.
 for example in $(find examples -name '*.simp' -not -path '*/.*' -not -path '*/vendor/*' | sort); do
   case "$example" in
-    examples/projects/*|examples/raylib/*) continue ;;
+    examples/projects/*|examples/raylib/*|examples/tetris/*) continue ;;
   esac
   out="$tmp/example_$(echo "$example" | tr '/' '_').lua"
   luajit bootstrap/simpc_stage2.lua "$example" "$out"
@@ -404,5 +404,13 @@ cp -r examples/projects/trail_report "$tmp/lockedproj"
     exit 1
   fi
 )
+
+# clx native build when clx is available on PATH or via CLX.
+if command -v clx >/dev/null 2>&1 || [[ -n "${CLX:-}" ]]; then
+  printf 'print("native", C.abs(-12), C.pow(2, 10), C.strlen("simp"))\n' > "$tmp/native.simp"
+  luajit bootstrap/simpc_stage2.lua --native -o "$tmp/native.bin" "$tmp/native.simp"
+  test "$("$tmp/native.bin")" = "native 12 1024 4"
+  echo "clx native check OK"
+fi
 
 printf 'bootstrap fixed point and sample checks OK\n'

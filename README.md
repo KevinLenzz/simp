@@ -145,7 +145,18 @@ print(C.sqrt(16), C.pow(2, 10))
 print(C.strlen("hello, simp"))
 ```
 
-当前 Lua 运行时预声明了常用 C 标准库函数（`abs`/`labs`/`fabs`、`sqrt`/`pow`/`floor`/`ceil`/`round`、`exp`/`log`、三角函数、`strlen`/`strcmp`/`strncmp`/`strcpy`/`strcat`、`atoi`/`atol`、`toupper`/`tolower`、`is*` 等），通过 LuaJIT FFI 调用。其他函数可用 `cdef("int foo(int);")` 手工声明后通过 `C.foo(...)` 调用；不再使用 clang 自动扫描任意系统头文件，也不提供 clx 原生构建。
+当前 Lua 运行时预声明了常用 C 标准库函数（`abs`/`labs`/`fabs`、`sqrt`/`pow`/`floor`/`ceil`/`round`、`exp`/`log`、三角函数、`strlen`/`strcmp`/`strncmp`/`strcpy`/`strcat`、`atoi`/`atol`、`toupper`/`tolower`、`is*` 等），LuaJIT 构建通过 FFI 调用；clx 原生构建生成 C 桥接归档。其他函数可用 `cdef("int foo(int);")` 手工声明后通过 `C.foo(...)` 调用；不自动扫描任意系统头文件。
+
+## clx 原生构建
+
+自举编译器支持通过 `--native` / `-n` 调用 [clx](https://github.com/samyeyo/clx) 生成原生可执行文件：
+
+```sh
+CLX=/path/to/clx ./simp --native -o hello examples/basics/hello_world.simp
+./simp build --native --release examples/projects/signal_meter
+```
+
+也可以把 `clx` 加入 `PATH`。`--debug`（默认）对应用 clx `--debug`，`--release` 对应 `--fast`。原生默认输出到 `target/<os>-<arch>/<profile>/single/...`（项目为 `target/<os>-<arch>/<profile>/<项目名>`），不支持跨平台 `--target` 或 `-o -`。编译器自动定位 clx 相邻的 `include/lua.h` 并生成 C 桥接归档；C 调用、`cdef`、C 源码依赖和纯 Lua 依赖（使用 clx `--dynamic`）均有测试覆盖。原生构建暂不支持 `kind = "lua"` 的 LuaJIT `.so` 原生模块包和 `host` 宿主表示例。需要本机 `cc`、`ar` 和可用的 clx 构建。
 
 - 支持数值标量、`void` 返回和 `const char *` 入参；Simp 数值在边界转换为机器数值，64 位整数返回值转换回 Simp 数值。
 - 不支持可变参数（如 `printf`）、指针返回、结构体和函数指针。

@@ -9,13 +9,14 @@ use Codegen.{gen_program, set_codegen_options}
 use Check.{check_loaded_program, check_document}
 use Reach.{unreachable_functions}
 use Runtime.runtime_bundle
+use Native.{native_build, native_prepare, native_finish}
 use Project.{project_is_dir, project_manifest, project_entry_source, project_load_packages, project_sync, project_tidy, project_init, project_add_dependency, project_vendor, proj_hash_text}
 
 fun new_ctx()=
     return [[], [], [], [], [], [], [], [], [], [], [], [0], [], [], [], [], [], {}, [], false]
 
 fun ctx_digest(src, ctx, opts)=
-    parts := [src, str(opts[0]), str(opts[1]), str(opts[3]), str(opts[4])]
+    parts := [src, str(opts[0]), str(opts[1]), str(opts[3]), str(opts[4]), str(opts[6])]
     for unit in ctx[3]:
         if len(unit) > 2:
             push_back(parts, unit[2])
@@ -129,6 +130,9 @@ fun compile_file(input, output, opts)=
         print_diag_if_errors()
     runtime_src := runtime_bundle(path_dirname(input))
     code := codegen_for(stmts, ctx, opts)
+    if opts[6]:
+        native_build(runtime_src, code, opts, output, [src])
+        return None
     write_output(output, runtime_src + "\n" + code + "\n")
     return None
 
@@ -145,6 +149,9 @@ fun compile_project(root, output, opts)=
     if not ok_despite_errors(opts):
         abort_parse_errors()
     ctx := new_ctx()
+    native_state := None
+    if opts[6]:
+        native_state = native_prepare(opts)
     project_load_packages(root, manifest, ctx)
     resolve_uses(stmts, root + "/src", ctx)
     if not ok_despite_errors(opts):
@@ -153,6 +160,14 @@ fun compile_project(root, output, opts)=
     if not ok_despite_errors(opts):
         print_diag_if_errors()
     runtime_src := runtime_bundle(root)
+    if opts[6]:
+        code := codegen_for(stmts, ctx, opts)
+        sources := [src]
+        for unit in ctx[3]:
+            if len(unit) > 2:
+                push_back(sources, unit[2])
+        native_finish(native_state, runtime_src, code, opts, output, sources)
+        return None
     digest := proj_hash_text(join([ctx_digest(src, ctx, opts), runtime_src], "\n"))
     if output != "-" and build_cache_read(root, output, digest):
         return None
@@ -235,6 +250,21 @@ fun cli_valid_profile(p)=
 fun cli_valid_target(t)=
     return t == "luajit" or t == "lua5.4" or t == "lua5.5"
 
+fun cli_host_triple()=
+    res := run_command("uname -s -m")
+    if res[0] != 0:
+        fail("cannot determine host platform: " + trim(res[1]))
+    parts := split(trim(res[1]), " ")
+    if len(parts) < 2:
+        fail("cannot determine host platform")
+    os_name := lower(parts[0])
+    arch := lower(parts[1])
+    if arch == "x86_64" or arch == "amd64":
+        arch = "amd64"
+    elif arch == "aarch64" or arch == "arm64":
+        arch = "arm64"
+    return os_name + "-" + arch
+
 fun single_output_path(input, opts)=
     absfile := cli_abs_path(input)
     file_dir := path_dirname(absfile)
@@ -251,6 +281,14 @@ fun single_output_path(input, opts)=
     rel := path_basename(absfile)
     if cli_starts_with(absfile, root + "/"):
         rel = Lua.string.sub(absfile, len(root) + 2, len(absfile))
+    if opts[6]:
+        stem := rel
+        if cli_ends_with(stem, ".simp"):
+            stem = Lua.string.sub(stem, 1, len(stem) - 5)
+        target := opts[1]
+        if target == "":
+            target = cli_host_triple()
+        return root + "/target/" + target + "/" + opts[0] + "/single/" + stem
     stem := rel
     if cli_ends_with(rel, ".simp"):
         stem = Lua.string.sub(rel, 1, len(rel) - 5) + ".lua"
@@ -265,6 +303,14 @@ fun single_output_path(input, opts)=
 
 fun project_output_path(root, opts)=
     manifest := project_manifest(root)
+    if opts[6]:
+        target := opts[1]
+        if target == "":
+            target = cli_host_triple()
+        name := "main"
+        if len(manifest) > 0 and manifest[0] != "":
+            name = path_basename(manifest[0])
+        return root + "/target/" + target + "/" + opts[0] + "/" + name
     target := opts[1]
     if target == "" and len(manifest) > 0 and manifest[4] != "":
         target = manifest[4]
@@ -290,6 +336,7 @@ fun parse_compile_args(args, allow_project)=
     defer_errors := false
     stub_unused := false
     locked := false
+    native := false
     positional := []
     i := 0
     stop := false
@@ -346,7 +393,8 @@ fun parse_compile_args(args, allow_project)=
             stub_unused = true
             i = i + 1
         elif arg == "-n" or arg == "--native":
-            fail("native builds are no longer supported; Simp compiles to pure Lua")
+            native = true
+            i = i + 1
         elif arg == "-l" or arg == "--locked":
             if not allow_project:
                 fail("unknown option \"" + arg + "\"")
@@ -365,11 +413,16 @@ fun parse_compile_args(args, allow_project)=
         profile = "debug"
     if not cli_valid_profile(profile):
         fail("invalid profile \"" + profile + "\": use debug or release")
-    if target != "" and not cli_valid_target(target):
+    if native:
+        host := cli_host_triple()
+        if target != "" and target != host:
+            fail("native cross-compilation to " + target + " is not supported: clx builds for " + host)
+        target = host
+    elif target != "" and not cli_valid_target(target):
         fail("invalid Lua target \"" + target + "\"")
     if strict and defer_errors:
         fail("--strict conflicts with --defer-errors")
-    return [[profile, target, bundle, defer_errors, stub_unused, locked], positional, output]
+    return [[profile, target, bundle, defer_errors, stub_unused, locked, native], positional, output]
 
 fun run_build_cli(args)=
     parsed := parse_compile_args(args, true)
@@ -383,9 +436,11 @@ fun run_build_cli(args)=
         input = positional[0]
     if opts[5] and project_is_dir(input):
         project_sync(input, true)
+    if opts[6] and output == "-":
+        fail("-o - requires Lua output")
     if output == "":
         output = output_name(input, opts)
-    elif project_is_dir(input) and not opts[2] and output != "-":
+    elif project_is_dir(input) and not opts[2] and output != "-" and not opts[6]:
         output = output + "/main.lua"
     compile_input(input, output, opts)
     return None
@@ -667,7 +722,7 @@ fun print_help()=
     print("  simpc vendor                     copy locked dependencies into vendor/")
     print("  options: -o/--output PATH|-  -b/--bundle  -r/--release  -p/--profile NAME")
     print("           -t/--target luajit|lua5.4|lua5.5  -s/--strict  -d/--defer-errors")
-    print("           -u/--stub-unused  -l/--locked")
+    print("           -u/--stub-unused  -l/--locked  -n/--native (compile executable with clx)")
     return None
 
 fun main()=
@@ -722,6 +777,8 @@ fun main()=
     opts := parsed[0]
     positional := parsed[1]
     output := parsed[2]
+    if opts[6] and output == "-":
+        fail("-o - requires Lua output")
     if len(positional) == 2 and output == "":
         compile_input(positional[0], positional[1], opts)
         return None
@@ -732,7 +789,7 @@ fun main()=
     input := positional[0]
     if output == "":
         output = output_name(input, opts)
-    elif project_is_dir(input) and not opts[2] and output != "-":
+    elif project_is_dir(input) and not opts[2] and output != "-" and not opts[6]:
         output = output + "/main.lua"
     compile_input(input, output, opts)
     return None

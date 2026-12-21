@@ -1,0 +1,290 @@
+// clx 原生构建与 C 调用桥接生成。
+use Lexer.lex
+use Project.{proj_c_parse_line, proj_c_bridge_source, project_native_begin, project_native_add_module, project_native_modules, project_native_end}
+
+fun native_starts(s, prefix)=
+    return len(s) >= len(prefix) and Lua.string.sub(s, 1, len(prefix)) == prefix
+
+fun native_ends(s, suffix)=
+    return len(s) >= len(suffix) and Lua.string.sub(s, len(s) - len(suffix) + 1, len(s)) == suffix
+
+fun native_add_unique(items, value)=
+    for item in items:
+        if item == value:
+            return None
+    push_back(items, value)
+    return None
+
+fun native_decode_literal(tok)=
+    if native_starts(tok, `"""`) and native_ends(tok, `"""`) and len(tok) >= 6:
+        return Lua.string.sub(tok, 4, len(tok) - 3)
+    if native_starts(tok, "`") and native_ends(tok, "`") and len(tok) >= 2:
+        return Lua.string.sub(tok, 2, len(tok) - 1)
+    if native_starts(tok, "\"") and native_ends(tok, "\"") and len(tok) >= 2:
+        body := Lua.string.sub(tok, 2, len(tok) - 1)
+        out := []
+        i := 1
+        while i <= len(body):
+            c := Lua.string.byte(body, i)
+            if c == 92 and i < len(body):
+                n := Lua.string.byte(body, i + 1)
+                if n == 110:
+                    push_back(out, "\n")
+                    i = i + 2
+                elif n == 116:
+                    push_back(out, "\t")
+                    i = i + 2
+                elif n == 114:
+                    push_back(out, "\r")
+                    i = i + 2
+                elif n == 92 or n == 34 or n == 39:
+                    push_back(out, Lua.string.char(n))
+                    i = i + 2
+                else:
+                    push_back(out, Lua.string.sub(body, i, i + 1))
+                    i = i + 2
+            else:
+                push_back(out, Lua.string.sub(body, i, i))
+                i = i + 1
+        return join(out, "")
+    return tok
+
+fun native_scan_source(src, used, cdefs)=
+    toks := lex(src)
+    i := 0
+    while i < len(toks):
+        tok := toks[i]
+        kind := tok[0]
+        text := tok[1]
+        prev_dot := i > 0 and toks[i - 1][1] == "."
+        if kind == "name" and text == "C" and not prev_dot:
+            if i + 2 < len(toks) and toks[i + 1][1] == "." and toks[i + 2][0] == "name":
+                native_add_unique(used, toks[i + 2][1])
+            elif i + 2 < len(toks) and toks[i + 1][1] == "(" and toks[i + 2][0] == "str":
+                native_add_unique(used, native_decode_literal(toks[i + 2][1]))
+        elif kind == "name" and text == "cdef" and not prev_dot:
+            if i + 2 < len(toks) and toks[i + 1][1] == "(" and toks[i + 2][0] == "str":
+                push_back(cdefs, native_decode_literal(toks[i + 2][1]))
+        i = i + 1
+    return None
+
+fun native_common_decls()=
+    return [
+        "int abs(int);",
+        "int labs(long);",
+        "long long llabs(long long);",
+        "double fabs(double);",
+        "double sqrt(double);",
+        "double pow(double, double);",
+        "double floor(double);",
+        "double ceil(double);",
+        "double round(double);",
+        "double exp(double);",
+        "double log(double);",
+        "double log2(double);",
+        "double log10(double);",
+        "double sin(double);",
+        "double cos(double);",
+        "double tan(double);",
+        "double asin(double);",
+        "double acos(double);",
+        "double atan(double);",
+        "double atan2(double, double);",
+        "double fmod(double, double);",
+        "double fmin(double, double);",
+        "double fmax(double, double);",
+        "size_t strlen(const char *);",
+        "int strcmp(const char *, const char *);",
+        "int strncmp(const char *, const char *, size_t);",
+        "int atoi(const char *);",
+        "long atol(const char *);",
+        "int toupper(int);",
+        "int tolower(int);",
+        "int isalpha(int);",
+        "int isdigit(int);",
+        "int isspace(int);",
+        "int isalnum(int);",
+        "int isupper(int);",
+        "int islower(int);"
+    ]
+
+fun native_parse_decls(text, decls, covered)=
+    for part in split(text, ";"):
+        line := trim(part)
+        if line != "":
+            desc := proj_c_parse_line(line)
+            if len(desc) > 0 and not has_key(covered, desc[0]):
+                covered[desc[0]] = true
+                push_back(decls, desc)
+    return None
+
+fun native_bridge_source(decls)=
+    lines := ["#include <lua.h>", "#include <lauxlib.h>"]
+    i := 0
+    while i < len(decls):
+        d := decls[i]
+        name := d[0]
+        ret_c := d[1]
+        ret_kind := d[2]
+        params := d[3]
+        ptypes := []
+        for p in params:
+            push_back(ptypes, p[0])
+        if len(ptypes) == 0:
+            push_back(ptypes, "void")
+        push_back(lines, "extern " + ret_c + " target" + str(i) + "(" + join(ptypes, ", ") + ") __asm__(\"" + name + "\");")
+        push_back(lines, "static int wrap" + str(i) + "(lua_State *L) \{")
+        if len(params) > 0:
+            push_back(lines, " if (lua_gettop(L) != " + str(len(params)) + ") return luaL_error(L, \"wrong argument count for " + name + "\");")
+        args := []
+        j := 0
+        while j < len(params):
+            p := params[j]
+            ty := p[0]
+            kind := p[1]
+            if kind == "string":
+                push_back(args, "luaL_checkstring(L, " + str(j + 1) + ")")
+            elif kind == "number":
+                push_back(args, "(" + ty + ")luaL_checknumber(L, " + str(j + 1) + ")")
+            else:
+                push_back(args, "(" + ty + ")luaL_checkinteger(L, " + str(j + 1) + ")")
+            j = j + 1
+        call := "target" + str(i) + "(" + join(args, ", ") + ")"
+        if ret_kind == "void":
+            push_back(lines, " " + call + "; return 0;")
+        else:
+            if ret_kind == "string":
+                push_back(lines, " lua_pushstring(L, " + call + "); return 1;")
+            elif ret_kind == "number":
+                push_back(lines, " lua_pushnumber(L, " + call + "); return 1;")
+            else:
+                push_back(lines, " lua_pushinteger(L, " + call + "); return 1;")
+        push_back(lines, "\}")
+        i = i + 1
+    push_back(lines, "int luaopen_simp_cbridge(lua_State *L) \{")
+    push_back(lines, " lua_newtable(L);")
+    i = 0
+    while i < len(decls):
+        push_back(lines, " lua_pushcfunction(L, wrap" + str(i) + "); lua_setfield(L, -2, \"" + decls[i][0] + "\");")
+        i = i + 1
+    push_back(lines, " return 1;")
+    push_back(lines, "\}")
+    return join(lines, "\n") + "\n"
+
+fun native_bridge_lua()=
+    return join([
+        `do`,
+        `    local ok, lib = pcall(require, "simp_cbridge")`,
+        `    if ok then`,
+        `        R.cdef = function() end`,
+        `        local function call(name, ...)`,
+        `            local f = assert(lib[name], "unknown C function: " .. tostring(name))`,
+        `            return f(R.cargs(...))`,
+        `        end`,
+        `        R.C = setmetatable({}, {`,
+        `            __index = function(_, name) return function(...) return call(name, ...) end end,`,
+        `            __call = function(_, name, ...) return call(name, ...) end`,
+        `        })`,
+        `    end`,
+        `end`
+    ], "\n")
+
+fun native_abs(p)=
+    if native_starts(p, "/"):
+        return p
+    return cwd() + "/" + p
+
+fun native_env_value(name)=
+    value := env(name)
+    if is_some(value):
+        return unwrap(value)
+    return ""
+
+fun native_c_bridge(sources, work, include, profile)=
+    used := []
+    custom := []
+    for src in sources:
+        native_scan_source(src, used, custom)
+    if len(used) == 0:
+        return ["", []]
+    decls := []
+    covered := {}
+    for text in custom:
+        native_parse_decls(text, decls, covered)
+    for line in native_common_decls():
+        native_parse_decls(line, decls, covered)
+    for name in used:
+        if not has_key(covered, name):
+            fail("native C function \"" + name + "\" requires cdef(\"type " + name + "(...);\")")
+    source := proj_c_bridge_source(decls, "simp_cbridge")
+    unwrap(write_file(work + "/simp_cbridge.c", source))
+    cc := native_env_value("CC")
+    if cc == "":
+        cc = "cc"
+    flags := "-O0 -g"
+    if profile == "release":
+        flags = "-O2"
+    cmd := "cd " + shell_quote(work) + " && " + shell_quote(cc) + " -c " + flags + " -I " + shell_quote(include) + " -o simp_cbridge.o simp_cbridge.c && ar rcs simp_cbridge.a simp_cbridge.o"
+    res := run_command(cmd)
+    if res[0] != 0:
+        fail("compile native C bridge failed: " + trim(res[1]))
+    return [native_bridge_lua(), ["simp_cbridge"]]
+
+fun native_prepare(opts)=
+    clx := native_env_value("CLX")
+    if clx == "":
+        clx = "clx"
+    found := run_command("command -v " + shell_quote(clx))
+    if found[0] != 0 or trim(found[1]) == "":
+        fail("cannot find clx; install clx or set CLX to its executable")
+    clx_path := trim(found[1])
+    real_res := run_command("readlink -f " + shell_quote(clx_path))
+    if real_res[0] == 0 and trim(real_res[1]) != "":
+        clx_path = trim(real_res[1])
+    include := path_dirname(path_dirname(clx_path)) + "/include"
+    if not path_exists(include + "/lua.h"):
+        fail("cannot locate clx headers near " + clx_path)
+    made := run_command("mktemp -d")
+    if made[0] != 0 or trim(made[1]) == "":
+        fail("cannot create native build directory")
+    work := trim(made[1])
+    flags := "-O0 -g"
+    if opts[0] == "release":
+        flags = "-O2"
+    project_native_begin(work, include, flags)
+    return {work:work, clx:clx, include:include}
+
+fun native_finish(state, runtime_src, code, opts, output, sources)=
+    work := state.work
+    clx := state.clx
+    include := state.include
+    bridge := native_c_bridge(sources, work, include, opts[0])
+    modules := project_native_modules()
+    for name in bridge[1]:
+        project_native_add_module(name)
+    modules = project_native_modules()
+    full_lua := runtime_src + "\n" + bridge[0] + "\n" + code + "\n"
+    unwrap(write_file(work + "/main.lua", full_lua))
+    abs_out := native_abs(output)
+    parent := path_dirname(abs_out)
+    if parent != "" and parent != ".":
+        make_dir(parent)
+    args := " --debug"
+    if opts[0] == "release":
+        args = " --fast"
+    if contains(full_lua, "loadstring or load") or contains(full_lua, "local _host_require = require"):
+        args = args + " --dynamic"
+    if len(modules) > 0:
+        args = args + " --modules " + shell_quote(join(modules, ","))
+    cmd := "cd " + shell_quote(work) + " && TMPDIR=" + shell_quote(work) + " " + shell_quote(clx) + " main.lua -o " + shell_quote(abs_out) + args
+    res := run_command(cmd)
+    remove_tree(work)
+    project_native_end()
+    if res[0] != 0:
+        fail("clx native build failed: " + trim(res[1]))
+    return None
+
+fun native_build(runtime_src, code, opts, output, sources)=
+    state := native_prepare(opts)
+    native_finish(state, runtime_src, code, opts, output, sources)
+    return None

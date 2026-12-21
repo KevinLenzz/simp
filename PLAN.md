@@ -5,7 +5,7 @@
 ## 现状
 
 - 自举编译器现已成为唯一实现：`selfhost/src/` 用 Simp 编写词法、解析、语义检查、可达性分析、Lua 生成与构建工具链，运行时为纯 Lua `selfhost/runtime.lua`。
-- Go 编译器、Go 语言服务器与原生 clx 已移除。使用 Simp 版 LSP 和 TypeScript 扩展。
+- Go 编译器与 Go 语言服务器已移除。使用 Simp 版 LSP、TypeScript 扩展，并通过外部 clx 编译器支持 `--native` 原生构建。
 - Simp 已具备编写编译器所需的核心能力：函数、递归、多子句模式匹配、闭包、List、Map、Tuple、记录类型、字符串处理、文件读写、命令行参数、Result/Option、`?`、`match` 表达式、循环表达式、`typedef` 和默认参数。
 - 运行时和 Prelude 以纯 Lua 实现，自举编译器生成的 Lua 程序不依赖外部二进制执行库。
 
@@ -28,11 +28,12 @@ selfhost/
     Macros.simp           卫生 AST 宏：AST 参数、模板求值、自动重命名与错误诊断
     Modules.simp          use 模块依赖解析与加载
     Project.simp          项目清单、工作区/替换依赖、锁文件与 vendor
+    Native.simp           clx 原生构建、C 桥接生成与临时构建目录
     Runtime.simp          使用 Simp 文件 IO 加载 runtime.lua
   runtime.lua             Lua 引导运行时与 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 11）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 16）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -142,10 +143,10 @@ selfhost/
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 11）；升级语法时需同步更新 seed、哈希与版本
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 16）；升级语法时需同步更新 seed、哈希与版本
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口切换为纯 Lua 自举 seed 与根目录 `simp` 启动脚本
-- [x] 自举编译器成为唯一编译器入口；Go 宿主编译器和原生 clx 已删除
+- [x] 自举编译器成为唯一编译器入口；Go 宿主编译器已删除，原生构建通过 `Native.simp` 调用外部 clx 恢复
 - [x] 迁移 LSP 类型推断、模式作用域、语义高亮及工作区诊断，保留 TypeScript 插件。旧实现和原始测试可从 `605a332` 的 `internal/serve` 查阅。
 
 - [x] 语义检查、穷尽性/不可达模式警告、错误节点映射、可达性 `--stub-unused`、`--defer-errors` 迁移到自举编译器；解析器补齐 `loop:`、`typedef`/参数/模式校验、未知关键字与类型标注诊断

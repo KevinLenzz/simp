@@ -3,6 +3,39 @@ use Frontend.parse_source
 use Parser.fail
 use Modules.resolve_uses
 
+$native_work := ""
+$native_include := ""
+$native_cflags := ""
+$native_modules := []
+
+fun project_native_begin(work, include, cflags)=
+    $native_work = work
+    $native_include = include
+    $native_cflags = cflags
+    $native_modules = []
+    return None
+
+fun project_native_active()=
+    return $native_work != ""
+
+fun project_native_add_module(name)=
+    if not proj_name_in_list($native_modules, name):
+        push_back($native_modules, name)
+    return None
+
+fun project_native_modules()=
+    out := []
+    for name in $native_modules:
+        push_back(out, name)
+    return out
+
+fun project_native_end()=
+    $native_work = ""
+    $native_include = ""
+    $native_cflags = ""
+    $native_modules = []
+    return None
+
 fun proj_starts_with(s, prefix)=
     return len(s) >= len(prefix) and Lua.string.sub(s, 1, len(prefix)) == prefix
 
@@ -1059,9 +1092,117 @@ fun proj_c_functions(src)=
             push_back(functions, parsed)
     return functions
 
+fun proj_c_parse_decls(text)=
+    functions := []
+    seen := []
+    for part in split(text, ";"):
+        parsed := proj_c_parse_line(proj_trim(part))
+        if len(parsed) > 0 and not proj_name_in_list(seen, parsed[0]):
+            push_back(seen, parsed[0])
+            push_back(functions, parsed)
+    return functions
+
+fun proj_c_bridge_source(decls, entry_name)=
+    lines := ["#include <lua.h>", "#include <lauxlib.h>"]
+    i := 0
+    while i < len(decls):
+        d := decls[i]
+        name := d[0]
+        ret_c := d[1]
+        ret_kind := d[2]
+        params := d[3]
+        ptypes := []
+        for p in params:
+            push_back(ptypes, p[0])
+        if len(ptypes) == 0:
+            push_back(ptypes, "void")
+        push_back(lines, "extern " + ret_c + " target" + str(i) + "(" + join(ptypes, ", ") + ") __asm__(\"" + name + "\");")
+        push_back(lines, "static int wrap" + str(i) + "(lua_State *L) \{")
+        if len(params) > 0:
+            push_back(lines, " if (lua_gettop(L) != " + str(len(params)) + ") return luaL_error(L, \"wrong argument count for " + name + "\");")
+        args := []
+        j := 0
+        while j < len(params):
+            p := params[j]
+            ty := p[0]
+            kind := p[1]
+            if kind == "string":
+                push_back(args, "luaL_checkstring(L, " + str(j + 1) + ")")
+            elif kind == "number":
+                push_back(args, "(" + ty + ")luaL_checknumber(L, " + str(j + 1) + ")")
+            else:
+                push_back(args, "(" + ty + ")luaL_checkinteger(L, " + str(j + 1) + ")")
+            j = j + 1
+        call := "target" + str(i) + "(" + join(args, ", ") + ")"
+        if ret_kind == "void":
+            push_back(lines, " " + call + "; return 0;")
+        else:
+            if ret_kind == "string":
+                push_back(lines, " lua_pushstring(L, " + call + "); return 1;")
+            elif ret_kind == "number":
+                push_back(lines, " lua_pushnumber(L, " + call + "); return 1;")
+            else:
+                push_back(lines, " lua_pushinteger(L, " + call + "); return 1;")
+        push_back(lines, "\}")
+        i = i + 1
+    push_back(lines, "int luaopen_" + entry_name + "(lua_State *L) \{")
+    push_back(lines, " lua_newtable(L);")
+    i = 0
+    while i < len(decls):
+        push_back(lines, " lua_pushcfunction(L, wrap" + str(i) + "); lua_setfield(L, -2, \"" + decls[i][0] + "\");")
+        i = i + 1
+    push_back(lines, " return 1;")
+    push_back(lines, "\}")
+    return join(lines, "\n") + "\n"
+
+fun proj_abs_path(p)=
+    if proj_starts_with(p, "/"):
+        return p
+    return cwd() + "/" + p
+
+fun proj_install_c_dep_native(alias, dir, entry, cdef_extra, ctx)=
+    path := dir + "/" + entry
+    res := read_file(path)
+    if is_err(res):
+        fail("missing C dependency entry " + path)
+    functions := []
+    if cdef_extra != "":
+        functions = proj_c_parse_decls(cdef_extra)
+    else:
+        functions = proj_c_functions(unwrap(res))
+    if len(functions) == 0:
+        fail("no C functions found in " + path)
+    id := ctx[11][0]
+    ctx[11][0] = id + 1
+    modname := "simpdep" + str(id)
+    bridge := proj_c_bridge_source(functions, modname)
+    unwrap(write_file($native_work + "/" + modname + "_bridge.c", bridge))
+    cc := proj_env_value("CC")
+    if cc == "":
+        cc = "cc"
+    entry_abs := proj_abs_path(path)
+    cmd := "cd " + shell_quote($native_work) + " && " + shell_quote(cc) + " -c " + $native_cflags + " -I " + shell_quote($native_include) + " -o " + modname + "_bridge.o " + modname + "_bridge.c && " + shell_quote(cc) + " -c " + $native_cflags + " -o " + modname + ".o " + shell_quote(entry_abs) + " && ar rcs " + modname + ".a " + modname + "_bridge.o " + modname + ".o"
+    cc_res := run_command(cmd)
+    if cc_res[0] != 0:
+        fail("compile C dependency " + alias + ": " + trim(cc_res[1]))
+    project_native_add_module(modname)
+    var := proj_alloc_var(ctx, "dep")
+    proj_add_external_binding(ctx, alias, var)
+    proj_add_prelude_line(ctx, "local " + var + ` = {__module=true}`)
+    proj_add_prelude_line(ctx, "do")
+    proj_add_prelude_line(ctx, `    local t = require("` + modname + `")`)
+    proj_add_prelude_line(ctx, "    for k, f in pairs(t) do")
+    proj_add_prelude_line(ctx, "        " + var + "[k] = function(...) return R.cvalue(f(R.cargs(...))) end")
+    proj_add_prelude_line(ctx, "    end")
+    proj_add_prelude_line(ctx, "end")
+    return None
+
 fun proj_install_c_dep(alias, dir, entry, cdef_extra, ctx)=
     if entry == "" or len(entry) < 3 or Lua.string.sub(entry, len(entry) - 1, len(entry)) != ".c" or proj_find_sub(entry, "..") >= 0 or proj_starts_with(entry, "/"):
         fail("invalid C entry " + entry)
+    if project_native_active():
+        proj_install_c_dep_native(alias, dir, entry, cdef_extra, ctx)
+        return None
     path := dir + "/" + entry
     res := read_file(path)
     if is_err(res):

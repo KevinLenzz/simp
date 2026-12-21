@@ -22,6 +22,7 @@ selfhost/
     Diagnostic.simp CLI 与 LSP 共用的诊断范围、源码提示和拼写匹配
     Modules.simp    use 模块依赖解析与加载
     Project.simp    清单校验、工作区/依赖/锁文件、Lua 源码/原生 C 模块/宿主表、C 依赖与 vendor
+    Native.simp     clx 原生构建、C 桥接生成与临时工作目录管理
     Runtime.simp    使用 Simp 文件 IO 加载 runtime.lua
   runtime.lua       Lua 运行时和 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh         固定点与完整示例/项目/CLI/包管理回归
@@ -37,7 +38,7 @@ selfhost/
 - 无共享 Actor：`actor`/`state`/`on`/`spawn ... as`/`pid <- msg`/`ask`/`whereis`/`monitor`/`@down`/`stop`/`crash`/`upgrade`；消息与回复按值复制并禁止发送函数。
 - 代数效应：`effect`、`handle Effect:`、`handle A, B:`（子句用 `Effect.op(...)` 限定）、具名可复用 `handler Name:` 与 `handle Name do:`、`<...>` 效应标注、`abort(value)`；`?`/Result/Option 统一到内置 `Fail` 效应。
 - 语义检查：作用域、模块私有与成员、大小写、控制流、类型参数、排序回调阻塞检查、C 字面量函数名、Actor/effect/handler 规则、重复定义；`match` 与多子句函数的穷尽性/不可达模式警告。
-- CLI：`simp [options] INPUT [OUTPUT]`、`build`、`check [--json]`、`init`、`add [--cdef]`、`sync [--locked]`、`tidy`、`vendor`；支持默认 `target/<target>/<profile>/...` 输出、`-o -`、`--bundle`、`--profile`/`--release`、`--target`、`--strict`、`--defer-errors`、`--stub-unused`、`--locked`。
+- CLI：`simp [options] INPUT [OUTPUT]`、`build`、`check [--json]`、`init`、`add [--cdef]`、`sync [--locked]`、`tidy`、`vendor`；支持默认 `target/<target>/<profile>/...` 输出、`-o -`、`--bundle`、`--profile`/`--release`、`--target`、`--strict`、`--defer-errors`、`--stub-unused`、`--locked`、`-n/--native`（clx 原生构建）。
 - 项目：清单/锁文件 SHA-256 校验、本地工作表与替换、远端 Git 依赖缓存、`kind = "lua"`（自动入口、静态 `require` 打包、宿主 require 回退、原生 C 模块编译与 `host` 宿主表绑定）与 `"c"`（共享库 FFI）依赖、vendor 快照、`.simp/cache/build.json` 增量缓存。
 - Lua 互操作：保留导出表元表和动态字段，适配 Simp 精确数值/集合/闭包参数；`examples/raylib` 直接使用上游 raylib-lua 源码和宿主解释器。
 
@@ -61,12 +62,12 @@ selfhost/
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `15`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `16`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `./selfhost/verify.sh` 与 `./selfhost/verify_seed.sh`。
 
 ## 能力边界
 
-- 输出纯 Lua，不提供 clx 原生构建。`serve --stdio` 与 `check` 共用前端和语义检查；`verify.sh` 使用 Python 3 驱动 LSP 协议测试。
-- C 调用使用运行时预声明的常用 C 标准库函数或手工 `cdef`，不做 clang 头文件扫描；C 源码依赖通过 `cc` 编译共享库并用 LuaJIT FFI 调用。
+- 默认输出纯 Lua，也可通过 `-n/--native` 使用 clx 输出原生可执行文件。`serve --stdio` 与 `check` 共用前端和语义检查；`verify.sh` 使用 Python 3 驱动 LSP 协议测试。
+- C 调用使用运行时预声明的常用 C 标准库函数或手工 `cdef`，不做 clang 头文件扫描；LuaJIT 构建用 `cc` 编译共享库并走 FFI，clx 原生构建生成 Lua C API 桥接归档并通过 `--modules` 链接。
 - 自举编译器默认生成包含运行时的单文件 Lua；`split/` 与 `bundle/` 只影响输出目录布局。

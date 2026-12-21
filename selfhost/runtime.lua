@@ -826,22 +826,22 @@ end
 -- scale counts fractional places. Keep native results short enough that
 -- LuaJIT's default tostring never rounds them or switches to exponent form.
 do
-    local mt = {}
-    local function trim(s)
+    local num_mt = {}
+    local function num_trim(s)
         local i = s:find('[^0]')
         return i and s:sub(i) or '0'
     end
 
-    local function pad(s, n)
+    local function num_pad(s, n)
         if s == '0' or n == 0 then return s end
         return s .. string.rep('0', n)
     end
 
-    local function make(sign, digits, scale)
-        digits = trim(digits)
+    local function num_make(sign, digits, scale)
+        digits = num_trim(digits)
         if digits == '0' then return 0 end
         if scale < 0 then
-            digits, scale = pad(digits, -scale), 0
+            digits, scale = num_pad(digits, -scale), 0
         elseif scale > 0 then
             local last = #digits
             while scale > 0 and digits:byte(last) == 48 do
@@ -850,7 +850,7 @@ do
             digits = digits:sub(1, last)
         end
         if scale == 0 and #digits <= 14 then return sign * tonumber(digits) end
-        return setmetatable({sign = sign, digits = digits, scale = scale}, mt)
+        return setmetatable({sign = sign, digits = digits, scale = scale}, num_mt)
     end
 
     function R.num(s)
@@ -861,26 +861,26 @@ do
         if not prefix or whole .. frac == '' then error('invalid number: ' .. s) end
         exp = tonumber(exp or '0')
         if exp < -1000000 or exp > 1000000 then error('decimal exponent out of range') end
-        return make(prefix == '-' and -1 or 1, whole .. frac, #frac - exp)
+        return num_make(prefix == '-' and -1 or 1, whole .. frac, #frac - exp)
     end
 
     function R.numeric(v)
         if type(v) == 'number' then return v > -math.huge and v < math.huge end
-        return type(v) == 'table' and getmetatable(v) == mt
+        return type(v) == 'table' and getmetatable(v) == num_mt
     end
 
-    local function parts(v)
+    local function num_parts(v)
         if not R.numeric(v) then error('expected finite number') end
         if type(v) == 'table' then return v.sign, v.digits, v.scale end
         if v == 0 then return 1, '0', 0 end
-        if v % 1 ~= 0 then return parts(R.num(tostring(v))) end
+        if v % 1 ~= 0 then return num_parts(R.num(tostring(v))) end
         local s = math.type and math.type(v) == 'integer' and tostring(v) or string.format('%.0f', v)
         if v < 0 then return -1, s:sub(2), 0 end
         return 1, s, 0
     end
 
     function R.numberKey(v)
-        local sign, d, k = parts(v)
+        local sign, d, k = num_parts(v)
         if k >= #d then
             d = '0.' .. string.rep('0', k - #d) .. d
         elseif k > 0 then
@@ -889,34 +889,34 @@ do
         return (sign < 0 and '-' or '') .. d
     end
 
-    local function cmp(a, b)
+    local function num_cmp(a, b)
         if #a ~= #b then return #a < #b and -1 or 1 end
         if a == b then return 0 end
         return a < b and -1 or 1
     end
 
-    local function align(a, i, b, j)
+    local function num_align(a, i, b, j)
         local k = math.max(i, j)
-        return pad(a, k-i), pad(b, k-j), k
+        return num_pad(a, k-i), num_pad(b, k-j), k
     end
 
     function R.compare(x, y)
         if type(x)=='number' and type(y)=='number' and x%1==0 and y%1==0 then
             return x==y and 0 or x<y and -1 or 1
         end
-        local s, a, i = parts(x)
-        local t, b, j = parts(y)
+        local s, a, i = num_parts(x)
+        local t, b, j = num_parts(y)
         if s ~= t then return s end
-        return s * cmp(align(a, i, b, j))
+        return s * num_cmp(num_align(a, i, b, j))
     end
 
     function R.neg(x)
-        local s, a, i = parts(x)
-        return make(-s, a, i)
+        local s, a, i = num_parts(x)
+        return num_make(-s, a, i)
     end
 
     -- Compute a + direction*b, with a >= b for subtraction.
-    local function combine(a, b, direction)
+    local function num_combine(a, b, direction)
         local out, carry = {}, 0
         local n = math.max(#a, #b)
         for p = 0, n-1 do
@@ -927,19 +927,19 @@ do
             carry = math.floor(z/10)
         end
         out[1] = carry == 1 and '1' or ''
-        return trim(table.concat(out))
+        return num_trim(table.concat(out))
     end
 
     -- Base 10^6 keeps each multiply-accumulate below 2^53 on LuaJIT.
-    local function chunks(d)
+    local function num_chunks(d)
         local v = {}
         for i = #d, 1, -6 do v[#v+1] = tonumber(d:sub(math.max(1, i-5), i)) end
         return v
     end
 
-    local function mul(a, b)
+    local function num_mul(a, b)
         if a == '0' or b == '0' then return '0' end
-        local x, y, out = chunks(a), chunks(b), {}
+        local x, y, out = num_chunks(a), num_chunks(b), {}
         for i = 1, #x do
             local carry = 0
             for j = 1, #y do
@@ -951,23 +951,23 @@ do
         end
         local text = {}
         for i = #out, 1, -1 do text[#text+1] = string.format('%06d', out[i]) end
-        return trim(table.concat(text))
+        return num_trim(table.concat(text))
     end
 
-    local function divide(a, b, fractional)
+    local function num_divide(a, b, fractional)
         if b == '0' then error('division by zero') end
         local multiples = {[0] = '0', b}
-        for n = 2, 9 do multiples[n] = combine(multiples[n-1], b, 1) end
+        for n = 2, 9 do multiples[n] = num_combine(multiples[n-1], b, 1) end
         local rem, out = '0', {}
         local function step(d)
-            rem = trim(rem .. d)
+            rem = num_trim(rem .. d)
             local n = 9
-            while cmp(rem, multiples[n]) < 0 do n = n-1 end
-            if n > 0 then rem = combine(rem, multiples[n], -1) end
+            while num_cmp(rem, multiples[n]) < 0 do n = n-1 end
+            if n > 0 then rem = num_combine(rem, multiples[n], -1) end
             out[#out+1] = string.char(48+n)
         end
         for p = 1, #a do step(a:sub(p,p)) end
-        local q = trim(table.concat(out))
+        local q = num_trim(table.concat(out))
         if not fractional or rem == '0' then return q, rem, 0 end
 
         -- A terminating reduced denominator divides 10^k for k <= log2(b).
@@ -977,14 +977,14 @@ do
         while rem ~= '0' and #out < limit do step('0') end
         local frac = table.concat(out)
         if rem ~= '0' then
-            if #q > 34 then return pad(q:sub(1,34), #q-34), rem, 0 end
+            if #q > 34 then return num_pad(q:sub(1,34), #q-34), rem, 0 end
             local places = q == '0' and frac:find('[^0]')+33 or 34-#q
             frac = frac:sub(1, places)
         end
         return q .. frac, rem, #frac
     end
 
-    local function power(x, sign, exponent, scale)
+    local function num_power(x, sign, exponent, scale)
         if scale ~= 0 then error('expected integer exponent') end
         if exponent == '0' then return 1 end
         if R.compare(x, 0) == 0 then
@@ -994,7 +994,7 @@ do
         if R.compare(x, 1) == 0 then return 1 end
         if R.compare(x, -1) == 0 then return exponent:byte(-1)%2 == 0 and 1 or -1 end
         local n = tonumber(exponent)
-        if n > 9007199254740991 then error('power exponent out of range') end
+        if n > 9007199254740991 then error('num_power exponent out of range') end
         local result = 1
         while n > 0 do
             if n%2 == 1 then result = R.arith('*', result, x) end
@@ -1006,32 +1006,32 @@ do
     end
 
     function R.arith(op, x, y)
-        -- Source offsets stay within make's exact small integer representation.
+        -- Source offsets stay within num_make's exact small integer representation.
         if type(x)=='number' and type(y)=='number' and x>-1e12 and x<1e12 and y>-1e12 and y<1e12
             and x%1==0 and y%1==0 then
             if op=='+' then return x+y end
             if op=='-' then return x-y end
         end
-        local s, a, i = parts(x)
-        local t, b, j = parts(y)
-        if op == '*' then return make(s*t, mul(a,b), i+j) end
-        if op == '^' or op == '**' then return power(x, t, b, j) end
+        local s, a, i = num_parts(x)
+        local t, b, j = num_parts(y)
+        if op == '*' then return num_make(s*t, num_mul(a,b), i+j) end
+        if op == '^' or op == '**' then return num_power(x, t, b, j) end
         local k
-        a, b, k = align(a, i, b, j)
+        a, b, k = num_align(a, i, b, j)
         if op == '+' or op == '-' then
             if op == '-' then t = -t end
-            if s == t then return make(s, combine(a,b,1), k) end
-            if cmp(a,b) < 0 then return make(t, combine(b,a,-1), k) end
-            return make(s, combine(a,b,-1), k)
+            if s == t then return num_make(s, num_combine(a,b,1), k) end
+            if num_cmp(a,b) < 0 then return num_make(t, num_combine(b,a,-1), k) end
+            return num_make(s, num_combine(a,b,-1), k)
         end
         if op == '/' or op == '//' or op == '%' then
-            local q, r, places = divide(a, b, op == '/')
-            if op == '/' then return make(s*t, q, places) end
+            local q, r, places = num_divide(a, b, op == '/')
+            if op == '/' then return num_make(s*t, q, places) end
             if s ~= t and r ~= '0' then
-                q, r = combine(q,'1',1), combine(b,r,-1)
+                q, r = num_combine(q,'1',1), num_combine(b,r,-1)
             end
-            if op == '%' then return make(t, r, k) end
-            return make(s*t, q, 0)
+            if op == '%' then return num_make(t, r, k) end
+            return num_make(s*t, q, 0)
         end
         error('unknown arithmetic operator: ' .. tostring(op))
     end
@@ -1055,35 +1055,35 @@ do
         return x
     end
     function R.floor(x)
-        local s,a,k = parts(x)
-        if k == 0 then return make(s,a,0) end
+        local s,a,k = num_parts(x)
+        if k == 0 then return num_make(s,a,0) end
         if #a <= k then return s < 0 and -1 or 0 end
         local whole, frac = a:sub(1,#a-k), a:sub(#a-k+1)
-        local v = make(s,whole,0)
+        local v = num_make(s,whole,0)
         if s < 0 and frac:find('[^0]') then return R.arith('-',v,1) end
         return v
     end
     function R.ceil(x)
-        local s,a,k = parts(x)
-        if k == 0 then return make(s,a,0) end
+        local s,a,k = num_parts(x)
+        if k == 0 then return num_make(s,a,0) end
         if #a <= k then return s > 0 and 1 or 0 end
         local whole, frac = a:sub(1,#a-k), a:sub(#a-k+1)
-        local v = make(s,whole,0)
+        local v = num_make(s,whole,0)
         if s > 0 and frac:find('[^0]') then return R.arith('+',v,1) end
         return v
     end
     function R.round(x)
-        local s,a,k = parts(x)
-        if k == 0 then return make(s,a,0) end
+        local s,a,k = num_parts(x)
+        if k == 0 then return num_make(s,a,0) end
         local whole = #a > k and a:sub(1,#a-k) or '0'
         local frac = #a > k and a:sub(#a-k+1) or string.rep('0',k-#a)..a
-        local v = make(1,whole,0)
+        local v = num_make(1,whole,0)
         if frac:byte(1) >= 53 then v = R.arith('+',v,1) end
         if s < 0 then return R.neg(v) end
         return v
     end
     function R.gcd(a,b)
-        local _,_,ka = parts(a); local _,_,kb = parts(b)
+        local _,_,ka = num_parts(a); local _,_,kb = num_parts(b)
         assert(ka == 0 and kb == 0,'gcd expects integers')
         local x,y = R.abs(a),R.abs(b)
         while R.compare(y,0) ~= 0 do
@@ -1128,12 +1128,12 @@ do
         return R.None
     end
 
-    mt.__tostring, mt.__unm = R.numberKey, R.neg
-    mt.__eq = function(a,b) return R.compare(a,b) == 0 end
-    mt.__lt = function(a,b) return R.compare(a,b) < 0 end
-    mt.__le = function(a,b) return R.compare(a,b) <= 0 end
-    for name, op in pairs({__add='+', __sub='-', __mul='*', __div='/', __idiv='//', __mod='%', __pow='^'}) do
-        mt[name] = function(a,b) return R.arith(op,a,b) end
+    num_mt.__tostring, num_mt.__unm = R.numberKey, R.neg
+    num_mt.__eq = function(a,b) return R.compare(a,b) == 0 end
+    num_mt.__lt = function(a,b) return R.compare(a,b) < 0 end
+    num_mt.__le = function(a,b) return R.compare(a,b) <= 0 end
+    for name, op in pairs({__add='+', __sub='-', __num_mul='*', __div='/', __idiv='//', __mod='%', __pow='^'}) do
+        num_mt[name] = function(a,b) return R.arith(op,a,b) end
     end
 end
 
