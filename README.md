@@ -519,7 +519,7 @@ luajit bootstrap/simpc_seed.lua build --bundle -o /tmp/selfhost.lua selfhost
 luajit bootstrap/simpc_seed.lua check selfhost
 ```
 
-自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖、远端 git 依赖缓存同步、SHA-256 锁文件校验、`kind = "lua"`/`"c"` 外部依赖（Lua 自动入口与静态 `require` 打包、宿主 `require` 回退、原生 Lua C 模块、宿主表绑定）、vendor 快照与 `.simp/cache/build.json` 增量缓存。语义检查、错误恢复、可达性打桩和固定点验证都在纯 Lua 自举工具链内完成。
+自举 CLI 支持 `INPUT.simp OUTPUT.lua`、`build`、`check`、`init`、`run`、`add`、`sync [--locked]`、`tidy` 和 `vendor`，项目构建支持本地 `[workspace]`/`[replace]` 依赖、远端 git 依赖缓存同步、SHA-256 锁文件校验、`kind = "lua"`/`"c"` 外部依赖（Lua 自动入口与静态 `require` 打包、宿主 `require` 回退、原生 Lua C 模块、宿主表绑定）、vendor 快照与 `.simp/cache/build.json` 增量缓存。语义检查、错误恢复、可达性打桩和固定点验证都在纯 Lua 自举工具链内完成。
 
 ## 能力边界
 

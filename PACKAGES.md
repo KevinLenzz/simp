@@ -40,6 +40,7 @@ print(add(20,22))
 | `build [--locked] [--release] [--target T] [项目目录]` | 输出到 `target/<Lua 版本>/<配置>/split/main.lua`；`--locked` 要求锁文件与解析结果一致 |
 | `build --bundle [-o app.lua]`           | 输出到 `target/<Lua 版本>/<配置>/bundle/main.lua`（当前自举编译器统一生成单文件 Lua） |
 | `build --native [-r] [-o app]`          | 通过 clx 输出 `target/<os>-<arch>/<配置>/<项目名>` 原生程序；需要 clx 和其相邻的 Lua C API 头文件 |
+| `run [选项] [项目或文件]`               | 先构建再运行；Lua 目标调用对应的 `luajit`/`lua5.4`/`lua5.5`，`--native` 直接执行生成的原生程序 |
 | `vendor`                                | 要求冻结解析，导出所选版本到 `vendor/` 和 `index.toml`，不覆盖已有目录。当前仅导出，构建仍读取缓存 |
 
 CI 提交 `simp.toml` 和 `simp.lock`，运行 `simp sync --locked`、`simp build --locked`。Git 需要可用的 `git` 命令，C 包需要 `cc`（当前不自动扫描任意 C 头文件，可在清单中提供 `cdef`）；运行编译器需要 LuaJIT。原生构建需要 PATH 中的 `clx` 或 `CLX=/path/to/clx`、C++ 工具链、`cc` 和 `ar`。未实现 `fmt` 子命令。默认配置是 `debug`，`--release` 切换到 `release`；`--target` 选择输出目录对应的 Lua 版本。

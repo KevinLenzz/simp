@@ -2435,6 +2435,17 @@ R.Lua.os={__module=true}
 R.Lua.os.clock=wrap(os,"clock")
 R.Lua.os.time=wrap(os,"time")
 R.Lua.os.date=wrap(os,"date")
+R.Lua.os.system=function(command)
+    assert(type(command)=='string','system expects a command string')
+    local a,b,c=os.execute(command)
+    if type(a)=='number' then
+        if a>255 then return math.floor(a/256) end
+        return a
+    end
+    if a==true then return 0 end
+    if type(c)=='number' then return c end
+    return 1
+end
 end
 
 

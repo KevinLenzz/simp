@@ -157,6 +157,7 @@ mkdir -p "$tmp/initproj"
   test -f .gitignore
   luajit "$root/bootstrap/simpc_stage2.lua" build --bundle -o "$tmp/initproj.lua" .
   test "$(luajit "$tmp/initproj.lua")" = "Hello, world!"
+  test "$(luajit "$root/bootstrap/simpc_stage2.lua" run)" = "Hello, world!"
 )
 
 printf 'macro bad_use()=\n    use Lib...\nbad_use()\n' > "$tmp/bad_macro.simp"

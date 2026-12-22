@@ -2435,6 +2435,17 @@ R.Lua.os={__module=true}
 R.Lua.os.clock=wrap(os,"clock")
 R.Lua.os.time=wrap(os,"time")
 R.Lua.os.date=wrap(os,"date")
+R.Lua.os.system=function(command)
+    assert(type(command)=='string','system expects a command string')
+    local a,b,c=os.execute(command)
+    if type(a)=='number' then
+        if a>255 then return math.floor(a/256) end
+        return a
+    end
+    if a==true then return 0 end
+    if type(c)=='number' then return c end
+    return 1
+end
 end
 
 
@@ -27617,6 +27628,65 @@ simp_run_build_cli = R.fn("run_build_cli", function(...) local A,K=R.args(...)
     end
     error("no matching clause for run_build_cli")
 end)
+simp_run_run_cli = R.fn("run_run_cli", function(...) local A,K=R.args(...)
+    do
+        local G={}
+        if R.patternArgs(A,K,{"args"},false,false) then
+            local v_args = R.patternArg(A,K,0, "args")
+            local v_parsed = R.call(simp_parse_compile_args, v_args, true)
+            local v_opts = R.get(v_parsed, R.num("0"))
+            local v_positional = R.get(v_parsed, R.num("1"))
+            local v_output = R.get(v_parsed, R.num("2"))
+            if R.bin(">", R.call(P["len"], v_positional), R.num("1")) then
+                do local unused = R.call(R.field(_mod1, "fail"), "usage: simpc run [options] [INPUT]") end
+            end
+            local v_input = "."
+            if R.bin("==", R.call(P["len"], v_positional), R.num("1")) then
+                v_input = R.get(v_positional, R.num("0"))
+            end
+            if (R.get(v_opts, R.num("5")) and R.call(R.field(_mod6, "project_is_dir"), v_input)) then
+                do local unused = R.call(R.field(_mod6, "project_sync"), v_input, true) end
+            end
+            if R.bin("==", v_output, "-") then
+                do local unused = R.call(R.field(_mod1, "fail"), "-o - cannot be used with run") end
+            end
+            if R.bin("==", v_output, "") then
+                v_output = R.call(simp_output_name, v_input, v_opts)
+            elseif ((R.call(R.field(_mod6, "project_is_dir"), v_input) and (not R.get(v_opts, R.num("2")))) and (not R.get(v_opts, R.num("6")))) then
+                v_output = R.bin("+", v_output, "/main.lua")
+            end
+            do local unused = R.call(simp_compile_input, v_input, v_output, v_opts) end
+            if R.get(v_opts, R.num("6")) then
+                local v_rc = R.dot(R.field(R["Lua"], "os"), "system", v_system, R.call(R["shell_quote"], v_output))
+                if R.bin("!=", v_rc, R.num("0")) then
+                    do local unused = R.call(P["exit"], v_rc) end
+                end
+                do return R.None end
+            end
+            local v_target = R.get(v_opts, R.num("1"))
+            if (R.bin("==", v_target, "") and R.call(R.field(_mod6, "project_is_dir"), v_input)) then
+                local v_m = R.call(R.field(_mod6, "project_manifest"), v_input)
+                if (R.bin(">", R.call(P["len"], v_m), R.num("0")) and R.bin("!=", R.get(v_m, R.num("4")), "")) then
+                    v_target = R.get(v_m, R.num("4"))
+                end
+            end
+            if R.bin("==", v_target, "") then
+                v_target = "luajit"
+            end
+            local v_found = R.call(R["run_command"], R.bin("+", "command -v ", R.call(R["shell_quote"], v_target)))
+            if (R.bin("!=", R.get(v_found, R.num("0")), R.num("0")) or R.bin("==", R.call(P["trim"], R.get(v_found, R.num("1"))), "")) then
+                do local unused = R.call(R.field(_mod1, "fail"), R.bin("+", R.bin("+", R.bin("+", "cannot find ", v_target), " to run "), v_output)) end
+            end
+            local v_rc = R.dot(R.field(R["Lua"], "os"), "system", v_system, R.bin("+", R.bin("+", R.call(R["shell_quote"], v_target), " "), R.call(R["shell_quote"], v_output)))
+            if R.bin("!=", v_rc, R.num("0")) then
+                do local unused = R.call(P["exit"], v_rc) end
+            end
+            do return R.None end
+            do return R.None end
+        end
+    end
+    error("no matching clause for run_run_cli")
+end)
 simp_is_simp_file = R.fn("is_simp_file", function(...) local A,K=R.args(...)
     do
         local G={}
@@ -28069,6 +28139,7 @@ simp_print_help = R.fn("print_help", function(...) local A,K=R.args(...)
             do local unused = R.call(R["print"], "usage: simpc <command> [options]") end
             do local unused = R.call(R["print"], "  simpc [options] INPUT [OUTPUT]   compile a file or project to Lua") end
             do local unused = R.call(R["print"], "  simpc build [options] [INPUT]    build a project or file") end
+            do local unused = R.call(R["print"], "  simpc run [options] [INPUT]      build and run a project or file") end
             do local unused = R.call(R["print"], "  simpc check [--json] [INPUT]     check sources without generating Lua") end
             do local unused = R.call(R["print"], "  simpc serve [--stdio]            run the Simp language server") end
             do local unused = R.call(R["print"], "  simpc init [MODULE]              create a project in the current directory") end
@@ -28101,6 +28172,10 @@ simp_main = R.fn("main", function(...) local A,K=R.args(...)
             end
             if R.bin("==", v_cmd, "build") then
                 do local unused = R.call(simp_run_build_cli, R.dot(v_args, "slice", P["slice"], R.num("1"), R.call(P["len"], v_args))) end
+                do return R.None end
+            end
+            if R.bin("==", v_cmd, "run") then
+                do local unused = R.call(simp_run_run_cli, R.dot(v_args, "slice", P["slice"], R.num("1"), R.call(P["len"], v_args))) end
                 do return R.None end
             end
             if R.bin("==", v_cmd, "check") then

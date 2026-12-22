@@ -445,6 +445,45 @@ fun run_build_cli(args)=
     compile_input(input, output, opts)
     return None
 
+fun run_run_cli(args)=
+    parsed := parse_compile_args(args, true)
+    opts := parsed[0]
+    positional := parsed[1]
+    output := parsed[2]
+    if len(positional) > 1:
+        fail("usage: simpc run [options] [INPUT]")
+    input := "."
+    if len(positional) == 1:
+        input = positional[0]
+    if opts[5] and project_is_dir(input):
+        project_sync(input, true)
+    if output == "-":
+        fail("-o - cannot be used with run")
+    if output == "":
+        output = output_name(input, opts)
+    elif project_is_dir(input) and not opts[2] and not opts[6]:
+        output = output + "/main.lua"
+    compile_input(input, output, opts)
+    if opts[6]:
+        rc := Lua.os.system(shell_quote(output))
+        if rc != 0:
+            exit(rc)
+        return None
+    target := opts[1]
+    if target == "" and project_is_dir(input):
+        m := project_manifest(input)
+        if len(m) > 0 and m[4] != "":
+            target = m[4]
+    if target == "":
+        target = "luajit"
+    found := run_command("command -v " + shell_quote(target))
+    if found[0] != 0 or trim(found[1]) == "":
+        fail("cannot find " + target + " to run " + output)
+    rc := Lua.os.system(shell_quote(target) + " " + shell_quote(output))
+    if rc != 0:
+        exit(rc)
+    return None
+
 // ---- check command ----
 
 fun is_simp_file(name)=
@@ -713,6 +752,7 @@ fun print_help()=
     print("usage: simpc <command> [options]")
     print("  simpc [options] INPUT [OUTPUT]   compile a file or project to Lua")
     print("  simpc build [options] [INPUT]    build a project or file")
+    print("  simpc run [options] [INPUT]      build and run a project or file")
     print("  simpc check [--json] [INPUT]     check sources without generating Lua")
     print("  simpc serve [--stdio]            run the Simp language server")
     print("  simpc init [MODULE]              create a project in the current directory")
@@ -736,6 +776,9 @@ fun main()=
         return None
     if cmd == "build":
         run_build_cli(args.slice(1, len(args)))
+        return None
+    if cmd == "run":
+        run_run_cli(args.slice(1, len(args)))
         return None
     if cmd == "check":
         run_check_cli(args.slice(1, len(args)))
