@@ -148,6 +148,17 @@ echo SENTINEL > "$tmp/cached.lua"
 luajit bootstrap/simpc_stage2.lua build --bundle -o "$tmp/cached.lua" "$tmp/trailproj"
 test "$(cat "$tmp/cached.lua")" = "SENTINEL"
 
+mkdir -p "$tmp/initproj"
+(
+  cd "$tmp/initproj"
+  luajit "$root/bootstrap/simpc_stage2.lua" init
+  grep -q 'module = "github.com/example/initproj"' simp.toml
+  test -f src/main.simp
+  test -f .gitignore
+  luajit "$root/bootstrap/simpc_stage2.lua" build --bundle -o "$tmp/initproj.lua" .
+  test "$(luajit "$tmp/initproj.lua")" = "Hello, world!"
+)
+
 printf 'macro bad_use()=\n    use Lib...\nbad_use()\n' > "$tmp/bad_macro.simp"
 if luajit bootstrap/simpc_stage2.lua check "$tmp/bad_macro.simp" > "$tmp/bad_macro.err" 2>&1; then
   echo "expected macro hygiene error" >&2

@@ -715,7 +715,7 @@ fun print_help()=
     print("  simpc build [options] [INPUT]    build a project or file")
     print("  simpc check [--json] [INPUT]     check sources without generating Lua")
     print("  simpc serve [--stdio]            run the Simp language server")
-    print("  simpc init MODULE                create simp.toml")
+    print("  simpc init [MODULE]              create a project in the current directory")
     print("  simpc add [options] [Alias] REPO@v1.2.3")
     print("  simpc sync [--locked]            resolve dependencies and write simp.lock")
     print("  simpc tidy                       remove unused dependencies")
@@ -746,9 +746,12 @@ fun main()=
         serve_stdio(editor_check)
         return None
     if cmd == "init":
-        if len(args) != 2:
-            fail("usage: simpc init MODULE")
-        project_init(".", args[1])
+        if len(args) > 2:
+            fail("usage: simpc init [MODULE]")
+        module := ""
+        if len(args) == 2:
+            module = args[1]
+        project_init(".", module)
         return None
     if cmd == "sync":
         locked := false

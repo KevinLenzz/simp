@@ -1841,16 +1841,40 @@ fun project_sync(root, locked)=
         unwrap(write_file(lock_path, expected))
     return None
 
+fun proj_init_infer_module()=
+    base := path_basename(cwd())
+    if base == "" or base == "." or base == "/":
+        fail("cannot infer module name from the current directory; pass MODULE explicitly")
+    chars := []
+    i := 1
+    while i <= len(base):
+        c := Lua.string.byte(base, i)
+        if proj_is_alpha(c) or proj_is_digit(c) or c == 95 or c == 45 or c == 46:
+            push_back(chars, Lua.string.sub(base, i, i))
+        else:
+            push_back(chars, "-")
+        i = i + 1
+    name := join(chars, "")
+    module := "github.com/example/" + name
+    if not proj_repo_valid(module):
+        fail("cannot infer module name from directory \"" + base + "\"; pass MODULE explicitly")
+    return module
+
 fun project_init(root, module)=
     if path_exists(root + "/simp.toml"):
         fail("simp.toml already exists in " + root)
     if module == "":
-        fail("module path must not be empty")
+        module = proj_init_infer_module()
     normalized := proj_repo_normalize(module)
     if not proj_repo_valid(normalized):
         fail("invalid module repository \"" + module + "\"")
     make_dir(root)
     unwrap(write_file(root + "/simp.toml", "module = \"" + normalized + "\"\ntarget = \"luajit\"\n"))
+    if not path_exists(root + "/src/main.simp"):
+        make_dir(root + "/src")
+        unwrap(write_file(root + "/src/main.simp", "print(\"Hello, world!\")\n"))
+    if not path_exists(root + "/.gitignore"):
+        unwrap(write_file(root + "/.gitignore", "/target/\n.simp/\n"))
     return None
 
 fun proj_dep_line(dep)=

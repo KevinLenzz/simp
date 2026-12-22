@@ -7,7 +7,8 @@
 ## 项目与命令
 
 ```sh
-simp init github.com/acme/app
+simp init                         # 从当前目录名推断 module
+simp init github.com/acme/app       # 显式指定 module
 mkdir -p src
 simp add Tools github.com/acme/tools@v1.2.0
 simp add --kind lua --entry lib.lua LuaKit https://gitlab.com/acme/kit.git@v1.0.0
@@ -31,7 +32,7 @@ print(add(20,22))
 
 | 命令                                    | 行为                                                                                               |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `init MODULE`                           | 新建清单，不覆盖现有文件，不生成源码                                                               |
+| `init [MODULE]`                         | 在当前目录创建项目：写入 `simp.toml`，缺失时生成 `src/main.simp` 和 `.gitignore`；省略 `MODULE` 时从目录名推断为 `github.com/example/<目录名>` |
 | `add [选项] [Alias] REPO@vX.Y.Z`        | 修改直接依赖，随后显式 `sync`。别名首字母大写                                                      |
 | `tidy`                                  | 根据 `.simp` 中的 `use` 删除未使用声明，不推断缺失的 Git 地址。宏生成的使用需人工检查              |
 | `sync`                                  | 解析依赖图，验证缓存，原子更新锁文件                                                               |
