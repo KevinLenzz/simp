@@ -537,7 +537,8 @@ fun request(method, p, file)=
                 return out
         else:
             for name in builtin_list():
-                push_back(out, suggest(name,name))
+                if not starts_with(name,"__"):
+                    push_back(out, suggest(name,name))
             for word in $words:
                 push_back(out,{label:word,kind:14})
             for name in keys($index[file][3]):

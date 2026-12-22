@@ -34,7 +34,7 @@ selfhost/
 
 ## 语言与工具链支持
 
-- 多子句函数、完整模式匹配（字面量/Atom/变量/通配符/标签/列表与列表尾/元组/Map 与记录/Pin/字符串前缀/守卫）、默认参数、解构、`if`/`match`/循环表达式、标签与带值 `break`、`loop:`、闭包、模块与 `use`（含 `...` 通配和具名导入）。
+- 多子句函数、完整模式匹配（字面量/Atom/变量/通配符/标签/列表与列表尾/元组/Map 与记录/Pin/字符串前缀/守卫）、默认参数、解构、`if`/`match`/循环表达式、标签与带值 `break`、`loop:`、闭包、模块与 `use`（含 `...` 通配和具名导入）；不齐长嵌套列表支持动态边界检查、Python 风格单维切片和多维 NumPy 风格切片。
 - 泛型 `'T`、类型标注、`typedef`、运行期类型检查、卫生 AST 宏（调用方参数、模板自由标识符卫生解析、命名/默认宏参数、编译期闭包与高阶辅助、声明符号表与 `finished` 钩子、卫生模块导入、缩进式 `{% if %}`/`{% for %}`/`{% let %}`）、装饰器、运算符重载、生成器 `yield`、字符串插值与原始/多行字符串。
 - 无共享 Actor：`actor`/`state`/`on`/`spawn ... as`/`pid <- msg`/`ask`/`whereis`/`monitor`/`@down`/`stop`/`crash`/`upgrade`；消息与回复按值复制并禁止发送函数。
 - 代数效应：`effect`、`handle Effect:`、`handle A, B:`（子句用 `Effect.op(...)` 限定）、具名可复用 `handler Name:` 与 `handle Name do:`、`<...>` 效应标注、`abort(value)`；`?`/Result/Option 统一到内置 `Fail` 效应。
@@ -67,7 +67,7 @@ CLX=/path/to/clx ./selfhost/build_native.sh
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `20`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `21`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `./selfhost/verify.sh` 与 `./selfhost/verify_seed.sh`。
 

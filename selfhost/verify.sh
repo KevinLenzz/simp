@@ -160,6 +160,28 @@ mkdir -p "$tmp/initproj"
   test "$(luajit "$root/bootstrap/simpc_stage2.lua" run)" = "Hello, world!"
 )
 
+printf 'a := [[1,2],[3]]\nprint(a[0][2])\n' > "$tmp/oob_list.simp"
+luajit "$root/bootstrap/simpc_stage2.lua" "$tmp/oob_list.simp" "$tmp/oob_list.lua"
+if luajit "$tmp/oob_list.lua" > "$tmp/oob_list.out" 2>&1; then
+  echo "expected list bounds error" >&2
+  exit 1
+fi
+grep -q 'out of bounds' "$tmp/oob_list.out"
+printf 'a := [[1,2],[3]]\nprint(a[:, 1])\n' > "$tmp/oob_ragged.simp"
+luajit "$root/bootstrap/simpc_stage2.lua" "$tmp/oob_ragged.simp" "$tmp/oob_ragged.lua"
+if luajit "$tmp/oob_ragged.lua" > "$tmp/oob_ragged.out" 2>&1; then
+  echo "expected ragged multi-index bounds error" >&2
+  exit 1
+fi
+grep -q 'out of bounds' "$tmp/oob_ragged.out"
+printf 'a := [1,2,3]\nprint(a[::0])\n' > "$tmp/bad_slice.simp"
+luajit "$root/bootstrap/simpc_stage2.lua" "$tmp/bad_slice.simp" "$tmp/bad_slice.lua"
+if luajit "$tmp/bad_slice.lua" > "$tmp/bad_slice.out" 2>&1; then
+  echo "expected zero step slice error" >&2
+  exit 1
+fi
+grep -q 'slice step cannot be zero' "$tmp/bad_slice.out"
+
 printf 'macro bad_use()=\n    use Lib...\nbad_use()\n' > "$tmp/bad_macro.simp"
 if luajit bootstrap/simpc_stage2.lua check "$tmp/bad_macro.simp" > "$tmp/bad_macro.err" 2>&1; then
   echo "expected macro hygiene error" >&2

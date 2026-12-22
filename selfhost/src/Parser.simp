@@ -1529,6 +1529,77 @@ fun parse_unary(ps)=
         return ["none"]
     return parse_postfix(ps)
 
+fun parse_subscript_dim(ps)=
+    if tt(ps) == ":":
+        adv(ps)
+        stop := ["none"]
+        if tt(ps) != ":" and tt(ps) != "," and tt(ps) != "]":
+            stop = parse_expr(ps)
+        step := ["none"]
+        if tt(ps) == ":":
+            adv(ps)
+            if tt(ps) != "," and tt(ps) != "]":
+                step = parse_expr(ps)
+        return ["slice_dim", ["none"], stop, step]
+    first := parse_expr(ps)
+    if tt(ps) != ":":
+        return ["scalar_dim", first]
+    adv(ps)
+    stop := ["none"]
+    if tt(ps) != ":" and tt(ps) != "," and tt(ps) != "]":
+        stop = parse_expr(ps)
+    step := ["none"]
+    if tt(ps) == ":":
+        adv(ps)
+        if tt(ps) != "," and tt(ps) != "]":
+            step = parse_expr(ps)
+    return ["slice_dim", first, stop, step]
+
+fun parse_subscript(ps, base, start_tok)=
+    dims := []
+    if tt(ps) == "]":
+        pfail("expected index expression")
+        return ["none"]
+    while true:
+        if $failed:
+            break
+        push_back(dims, parse_subscript_dim(ps))
+        if eat(ps, ","):
+            if tt(ps) == "]":
+                break
+        else:
+            break
+    need(ps, "]")
+    if len(dims) == 1 and dims[0][0] == "scalar_dim":
+        node := ["index", base, dims[0][1]]
+        record_node(node, start_tok)
+        return node
+    all_scalar := true
+    for dim in dims:
+        if dim[0] != "scalar_dim":
+            all_scalar = false
+    if all_scalar:
+        node := base
+        for dim in dims:
+            node = ["index", node, dim[1]]
+            record_node(node, start_tok)
+        return node
+    args := [base]
+    for dim in dims:
+        if dim[0] == "scalar_dim":
+            push_back(args, ["bool", "true"])
+            push_back(args, dim[1])
+            push_back(args, ["none"])
+            push_back(args, ["none"])
+        else:
+            push_back(args, ["bool", "false"])
+            push_back(args, dim[1])
+            push_back(args, dim[2])
+            push_back(args, dim[3])
+    node := ["call", ["var", "__slice"], args]
+    record_node(node, start_tok)
+    return node
+
 fun parse_postfix(ps)=
     start_tok := tk(ps)
     e := parse_primary(ps)
@@ -1548,10 +1619,7 @@ fun parse_postfix(ps)=
             record_node(e, start_tok)
         elif tt(ps) == "[":
             adv(ps)
-            key := parse_expr(ps)
-            need(ps, "]")
-            e = ["index", e, key]
-            record_node(e, start_tok)
+            e = parse_subscript(ps, e, start_tok)
         elif tt(ps) == "?":
             adv(ps)
             e = ["propagate", e]

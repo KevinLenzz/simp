@@ -68,15 +68,21 @@ end
 function R.get(o, k)
     if type(o)=='string' then
         local i = R.offset(k)
-        if i <= #o then return o:sub(i,i) end
-        return nil
+        if i < 1 or i > #o then error('string index out of bounds: '..tostring(k)..' (length '..#o..')') end
+        return o:sub(i,i)
     end
     if type(o)=='table' and rawget(o,'entries') then
         local e = o.entries[key(k)]
         if e then return e.value end
         return nil
     end
-    if numeric(k) then return o[R.offset(k)] end
+    if numeric(k) then
+        local i = R.offset(k)
+        if type(o)=='table' and (rawget(o,'kind')=='List' or rawget(o,'kind')=='Tuple') then
+            if i < 1 or i > #o then error('list index out of bounds: '..tostring(k)..' (length '..#o..')') end
+        end
+        return o[i]
+    end
     if type(o)=='table' and type(k)=='table' and k.kind=='Atom' then
         local v=rawget(o,k)
         if v~=nil then return v end
@@ -349,6 +355,92 @@ function R.slice(a,i,j)
     local out=R.list()
     for p=bound(a,i or 0)+1,bound(a,j or #a) do out[#out+1]=a[p] end
     return out
+end
+local function slice_is_seq(v)
+    return type(v)=='string' or (type(v)=='table' and rawget(v,'kind')=='List')
+end
+local function slice_number(v, label)
+    if v == nil or v == R.None then return nil end
+    if not R.numeric(v) then error('slice '..label..' must be an integer', 0) end
+    local n = tonumber(R.numberKey(v))
+    if not n or n ~= n or n == math.huge or n == -math.huge or n % 1 ~= 0 then
+        error('slice '..label..' must be an integer', 0)
+    end
+    return n
+end
+local function slice_element(v, idx)
+    if type(v)=='string' then return string.sub(v, idx + 1, idx + 1) end
+    return v[idx + 1]
+end
+function R.slice_get(base, ...)
+    local argc = select('#', ...)
+    if argc < 4 or argc % 4 ~= 0 then error('slice expects at least one dimension', 0) end
+    local args = {}
+    for i = 1, argc do args[i] = select(i, ...) end
+    local dims = {}
+    local d = 1
+    while d <= argc do
+        dims[#dims+1] = {scalar = args[d], a = args[d+1], b = args[d+2], c = args[d+3]}
+        d = d + 4
+    end
+    local function apply(value, di)
+        local dim = dims[di]
+        if not slice_is_seq(value) then
+            error('cannot index value of type '..type(value), 0)
+        end
+        if dim.scalar then
+            local idx = slice_number(dim.a, 'index')
+            if idx == nil then error('slice index cannot be None', 0) end
+            local n = #value
+            if idx < 0 then idx = idx + n end
+            if idx < 0 or idx >= n then error('index out of bounds: '..tostring(idx)..' (length '..tostring(n)..')', 0) end
+            local picked = slice_element(value, idx)
+            if di == #dims then return picked end
+            return apply(picked, di + 1)
+        end
+        local start = slice_number(dim.a, 'start')
+        local stop = slice_number(dim.b, 'stop')
+        local step = slice_number(dim.c, 'step')
+        if step == nil then step = 1 end
+        if step == 0 then error('slice step cannot be zero', 0) end
+        local n = #value
+        local first = start
+        local last = stop
+        if step > 0 then
+            if first == nil then first = 0
+            else
+                if first < 0 then first = first + n end
+                if first < 0 then first = 0 elseif first > n then first = n end
+            end
+            if last == nil then last = n
+            else
+                if last < 0 then last = last + n end
+                if last < 0 then last = 0 elseif last > n then last = n end
+            end
+        else
+            if first == nil then first = n - 1
+            else
+                if first < 0 then first = first + n end
+                if first < 0 then first = -1 elseif first >= n then first = n - 1 end
+            end
+            if last == nil then last = -1
+            else
+                if last < 0 then last = last + n end
+                if last < 0 then last = -1 elseif last >= n then last = n - 1 end
+            end
+        end
+        local out = nil
+        if type(value)=='string' then out = '' else out = R.list() end
+        local i = first
+        while (step > 0 and i < last) or (step < 0 and i > last) do
+            local picked = slice_element(value, i)
+            if di < #dims then picked = apply(picked, di + 1) end
+            if type(out)=='string' then out = out .. picked else out[#out+1] = picked end
+            i = i + step
+        end
+        return out
+    end
+    return apply(base, 1)
 end
 function R.swap(a,i,j)
     if j==nil then
@@ -2553,6 +2645,7 @@ P["resize"] = R.fn("resize",assert(R["resize"]),"Change the list size in place. 
 P["extend"] = R.fn("extend",assert(R["extend"]),"Append every element of other and return the modified list.")
 P["assign"] = R.fn("assign",assert(R["listAssign"]),"Replace the contents with elements from another iterable or count copies of value.")
 P["slice"] = R.fn("slice",assert(R["slice"]),"Copy elements from start inclusive to stop exclusive. Omitted bounds default to zero and the list size.")
+P["__slice"] = R.fn("__slice",assert(R["slice_get"]),"Slice or index one or more dimensions with runtime bounds checks.")
 P["swap"] = R.fn("swap",assert(R["swap"]),"Exchange the contents of two lists or swap two indexed elements in place.")
 P["reverse"] = R.fn("reverse",assert(R["reverse"]),"Reverse the list in place and return it.")
 P["sort"] = R.fn("sort",assert(R["sort"]),"Sort the list in place. An optional comparator returns true when its first argument belongs before its second.")

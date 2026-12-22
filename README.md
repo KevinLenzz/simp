@@ -300,7 +300,7 @@ b.push_back(4)
 print(a, b.map(|x|{x*x}).sum())
 ```
 
-`User%{name:"Ada"}` 是带类型名的 Map，`{[expr]:value}` 支持计算键。List 从零开始，`slice` 和范围 `erase` 的右边界不包含在内。常用操作见 `selfhost/runtime.lua`。模块首字母大写，函数首字母小写；模块内 `$` 开头的变量和 `mod $internal:` 不导出。`use A...` 和 `use A.{B,C...,f}` 可批量引入。
+`User%{name:"Ada"}` 是带类型名的 Map，`{[expr]:value}` 支持计算键。List 从零开始，`slice` 和范围 `erase` 的右边界不包含在内。支持不齐长的嵌套列表，索引越界会在运行时检查并报错；下标支持 Python 风格的 `a[1:3:1]`、`a[:2]`、`a[::-1]` 等单维切片，以及 NumPy 风格的多维切片 `a[:2, 1:3]`、`a[:, 0]` 和 `a[i, j]`（0 基、左闭右开，切片边界按每一维的实际长度动态处理，步长为 0 或维度不足时报错）。常用操作见 `selfhost/runtime.lua`。模块首字母大写，函数首字母小写；模块内 `$` 开头的变量和 `mod $internal:` 不导出。`use A...` 和 `use A.{B,C...,f}` 可批量引入。
 
 ## 泛型、Actor 与代数效应
 

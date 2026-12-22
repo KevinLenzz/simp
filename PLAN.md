@@ -33,7 +33,7 @@ selfhost/
   runtime.lua             Lua 引导运行时与 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 20）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 21）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -143,7 +143,7 @@ selfhost/
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 20）；升级语法时需同步更新 seed、哈希与版本
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 21）；升级语法时需同步更新 seed、哈希与版本
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口切换为纯 Lua 自举 seed 与根目录 `simp` 启动脚本
 - [x] 自举编译器成为唯一编译器入口；Go 宿主编译器已删除，目标程序原生构建通过 `Native.simp` 调用外部 clx，编译器自身由 `selfhost/build_native.sh` 用 clx 编译为内嵌目标运行时的单个 `simpc` 原生二进制

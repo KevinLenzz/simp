@@ -261,7 +261,7 @@ fun scan_one(st)=
     two := ""
     if i + 1 <= n:
         two = Lua.string.sub(src, i, i + 1)
-    if two == ":=" or two == "=>" or two == "==" or two == "!=" or two == ">=" or two == "<=" or two == "&&" or two == "||" or two == "->" or two == "<-" or two == ".." or two == "**" or two == "<>" or two == "::" or two == `\\`:
+    if two == ":=" or two == "=>" or two == "==" or two == "!=" or two == ">=" or two == "<=" or two == "&&" or two == "||" or two == "->" or two == "<-" or two == ".." or two == "**" or two == "<>" or two == `\\`:
         push_token(st, "op", two, i)
         st[1] = i + 2
         return None
