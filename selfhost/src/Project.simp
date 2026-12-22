@@ -1363,13 +1363,7 @@ fun proj_hex32(n)=
     return out
 
 fun proj_hash_text(s)=
-    h := 5381
-    i := 1
-    n := len(s)
-    while i <= n:
-        h = (h * 33 + Lua.string.byte(s, i)) % 2147483648
-        i = i + 1
-    return proj_hex32(h)
+    return proj_hex32(Lua.hash_text(s))
 
 fun proj_sorted_strings(items)=
     rest := []

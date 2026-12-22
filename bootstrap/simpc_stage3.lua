@@ -2446,6 +2446,14 @@ R.Lua.os.system=function(command)
     if type(c)=='number' then return c end
     return 1
 end
+R.Lua.hash_text=function(s)
+    assert(type(s)=='string','hash_text expects a string')
+    local h=5381
+    for i=1,#s do
+        h=(h*33+string.byte(s,i))%2147483648
+    end
+    return h
+end
 end
 
 
@@ -15292,14 +15300,7 @@ _fn337 = R.fn("proj_hash_text", function(...) local A,K=R.args(...)
         local G={}
         if R.patternArgs(A,K,{"s"},false,false) then
             local v_s = R.patternArg(A,K,0, "s")
-            local v_h = R.num("5381")
-            local v_i = R.num("1")
-            local v_n = R.call(P["len"], v_s)
-            while R.bin("<=", v_i, v_n) do
-                v_h = R.bin("%", R.bin("+", R.bin("*", v_h, R.num("33")), R.dot(R.field(R["Lua"], "string"), "byte", v_byte, v_s, v_i)), R.num("2147483648"))
-                v_i = R.bin("+", v_i, R.num("1"))
-            end
-            do return R.call(_fn336, v_h) end
+            do return R.call(_fn336, R.dot(R["Lua"], "hash_text", v_hash_text, v_s)) end
             do return R.None end
         end
     end

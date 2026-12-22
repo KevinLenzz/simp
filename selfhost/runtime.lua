@@ -2446,6 +2446,14 @@ R.Lua.os.system=function(command)
     if type(c)=='number' then return c end
     return 1
 end
+R.Lua.hash_text=function(s)
+    assert(type(s)=='string','hash_text expects a string')
+    local h=5381
+    for i=1,#s do
+        h=(h*33+string.byte(s,i))%2147483648
+    end
+    return h
+end
 end
 
 
