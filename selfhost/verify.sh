@@ -56,6 +56,13 @@ diff -u examples/basics/ranges.stdout <(luajit "$tmp/ranges.lua")
 luajit bootstrap/simpc_stage2.lua examples/macros/comptime_helpers.simp "$tmp/comptime.lua"
 diff -u examples/macros/comptime_helpers.stdout <(luajit "$tmp/comptime.lua")
 
+luajit bootstrap/simpc_stage2.lua examples/numbers/exact_decimals.simp "$tmp/exact_decimals.lua"
+diff -u examples/numbers/exact_decimals.stdout <(luajit "$tmp/exact_decimals.lua")
+luajit bootstrap/simpc_stage2.lua examples/numbers/long_decimals.simp "$tmp/long_decimals.lua"
+diff -u examples/numbers/long_decimals.stdout <(luajit "$tmp/long_decimals.lua")
+luajit bootstrap/simpc_stage2.lua examples/numbers/math_precision.simp "$tmp/math_precision.lua"
+diff -u examples/numbers/math_precision.stdout <(luajit "$tmp/math_precision.lua")
+
 luajit bootstrap/simpc_stage2.lua examples/effects/expression_propagation.simp "$tmp/propagate.lua"
 test "$(luajit "$tmp/propagate.lua")" = "$(printf 'None\n(false, ok+yes, right)\n5\nNone')"
 

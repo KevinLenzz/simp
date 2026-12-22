@@ -528,7 +528,7 @@ luajit bootstrap/simpc_seed.lua check selfhost
 ## 能力边界
 
 - 类型标注用于运行时匹配与检查；命名 Map 按类型名区分，允许动态扩展。Char 使用单个 UTF-8 字符的字符串表示，字符串下标仍按字节。复合 Map 键按对象身份检索。
-- Int 和 Decimal 以十进制字符串进行大数计算。循环小数除法截取 34 位有效数字，幂仅支持整数指数。`?` 通过函数边界捕获实现提前返回；`yield` 与 `?` 混用时依赖目标 Lua 的跨 `pcall` 让出能力。
+- Int 和 Decimal 以十进制字符串进行大数计算，解析、加减和乘法均不设固定有效位数上限（仅受可用内存限制），整数×小数与小数×小数结果保持精确；能整除的小数除法也会输出完整小数。标准库数学函数（`abs`/`min`/`max`/`clamp`/`floor`/`ceil`/`round`/`gcd`/`divmod`/`parse_int`/`parse_decimal`/`sqrt`/`pow`/`random`/`random_int`/`random_seed`）均支持超长 Int 与 Decimal：`sqrt` 对完全平方数返回完整精确结果，对非完全平方数保留 34 位有效数字；`pow` 支持超长底数和小指数精确幂。只有非终止循环小数的除法因无法用有限小数表示而截取 34 位有效数字；`Lua.math`/C 等宿主互操作仍会将数值转为机器数。`?` 通过函数边界捕获实现提前返回；`yield` 与 `?` 混用时依赖目标 Lua 的跨 `pcall` 让出能力。
 - 宏是卫生 AST 模板宏：支持编译期闭包/高阶辅助、声明符号表查询与 `finished` 钩子；尚不具备 Crystal 式完整编译期类型/方法解析、继承钩子（语言无继承）或宏模板内的 `use Module...` 通配导入。示例见 [examples/macros/reflection_hook.simp](examples/macros/reflection_hook.simp)。
 - Actor 与代数效应都运行在单线程协作式调度器上，不提供多核并行；Actor 消息按值复制并禁止发送函数/通道。`handle` 的续体是一次性的，不支持多次恢复；`abort` 退出最近一层 handler。生成器由 `yield` 构造，单次消费。
 - C 调用使用运行时内置的常用声明或手工 `cdef` 声明，C 源码包用 `cc` 编译共享库；不再自动扫描任意系统头文件。只运行可信源码，手工 `cdef` 必须与实际 ABI 相符。

@@ -1,0 +1,18 @@
+// 标准库数学函数支持超长 Int 与 Decimal。
+big_int := 123456789012345678901234567890123456789
+big_dec := 123456789012345678901234567890.12345678901234567890123456789
+print(sqrt(big_int * big_int))
+print(sqrt(big_dec * big_dec))
+print(abs(-big_dec))
+print(min(big_int, big_int + 1), max(big_int, big_int + 1), clamp(big_int, 0, big_int + 10))
+print(floor(big_dec), ceil(big_dec), round(big_dec))
+print(gcd(big_int * 100000000000000000000, big_int))
+print(divmod(big_int * big_int, big_int))
+print(pow(big_int, 2))
+print(parse_int("123456789012345678901234567890").unwrap())
+print(parse_decimal("0.123456789012345678901234567890123456789").unwrap())
+random_seed(big_int)
+r := random_int(big_int, big_int + 9)
+print(r >= big_int && r <= big_int + 9, random_int(big_int, big_int))
+u := random()
+print(u >= 0 && u < 1)

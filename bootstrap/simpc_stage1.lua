@@ -1042,11 +1042,21 @@ do
         return type(v) == 'table' and getmetatable(v) == num_mt
     end
 
+    -- LuaJIT's tostring uses 14 significant digits and truncates doubles.
+    -- Pick the shortest 14..17 digit representation that round-trips exactly.
+    local function num_double_string(v)
+        for p = 14, 17 do
+            local s = string.format('%.' .. p .. 'g', v)
+            if tonumber(s) == v then return s end
+        end
+        return string.format('%.17g', v)
+    end
+
     local function num_parts(v)
         if not R.numeric(v) then error('expected finite number') end
         if type(v) == 'table' then return v.sign, v.digits, v.scale end
         if v == 0 then return 1, '0', 0 end
-        if v % 1 ~= 0 then return num_parts(R.num(tostring(v))) end
+        if v % 1 ~= 0 then return num_parts(R.num(num_double_string(v))) end
         local s = math.type and math.type(v) == 'integer' and tostring(v) or string.format('%.0f', v)
         if v < 0 then return -1, s:sub(2), 0 end
         return 1, s, 0
@@ -1127,6 +1137,44 @@ do
         return num_trim(table.concat(text))
     end
 
+    local function num_div_small(s, d)
+        local out, rem = {}, 0
+        for i = 1, #s do
+            local cur = rem * 10 + (s:byte(i) - 48)
+            local q = math.floor(cur / d)
+            rem = cur - q * d
+            if #out > 0 or q > 0 then out[#out+1] = string.char(48 + q) end
+        end
+        if #out == 0 then return '0', rem end
+        return table.concat(out), rem
+    end
+
+    -- Return the exact number of fractional digits when b has only factors
+    -- 2 and 5, or nil when the quotient is a repeating decimal.
+    local function num_terminating_places(b)
+        local twos, fives = 0, 0
+        while true do
+            local last = b:byte(#b)
+            if last % 2 == 0 then
+                b = num_div_small(b, 2)
+                twos = twos + 1
+            else
+                break
+            end
+        end
+        while true do
+            local last = b:byte(#b)
+            if last == 48 or last == 53 then
+                b = num_div_small(b, 5)
+                fives = fives + 1
+            else
+                break
+            end
+        end
+        if b == '1' then return math.max(twos, fives) end
+        return nil
+    end
+
     local function num_divide(a, b, fractional)
         if b == '0' then error('division by zero') end
         local multiples = {[0] = '0', b}
@@ -1143,17 +1191,26 @@ do
         local q = num_trim(table.concat(out))
         if not fractional or rem == '0' then return q, rem, 0 end
 
-        -- A terminating reduced denominator divides 10^k for k <= log2(b).
-        -- Continue far enough to distinguish it from a repeating quotient.
+        -- Terminating decimal results are generated until the exact remainder
+        -- becomes zero; they never pass through the repeating-decimal guard.
+        local exact_places = num_terminating_places(b)
+        if exact_places then
+            out = {}
+            while rem ~= '0' and #out < exact_places do step('0') end
+            if rem ~= '0' then error('internal terminating division error') end
+            local frac = table.concat(out)
+            return q .. frac, rem, #frac
+        end
+
+        -- Non-terminating quotients cannot be represented by a finite decimal.
+        -- Generate enough digits to truncate to 34 significant digits.
         local limit = math.max(4*#b, #b+34)
         out = {}
         while rem ~= '0' and #out < limit do step('0') end
         local frac = table.concat(out)
-        if rem ~= '0' then
-            if #q > 34 then return num_pad(q:sub(1,34), #q-34), rem, 0 end
-            local places = q == '0' and frac:find('[^0]')+33 or 34-#q
-            frac = frac:sub(1, places)
-        end
+        if #q > 34 then return num_pad(q:sub(1,34), #q-34), rem, 0 end
+        local places = q == '0' and frac:find('[^0]')+33 or 34-#q
+        frac = frac:sub(1, places)
         return q .. frac, rem, #frac
     end
 
@@ -1268,14 +1325,54 @@ do
     function R.divmod(a,b)
         return R.tuple(R.arith('//',a,b), R.arith('%',a,b))
     end
+    -- Exact integer floor square root for unsigned decimal digit strings.
+    local function num_isqrt_floor(n)
+        if n == '0' then return '0' end
+        local x = '1' .. string.rep('0', math.ceil(#n / 2))
+        while true do
+            local q = num_divide(n, x, false)
+            local y = num_div_small(num_combine(x, q, 1), 2)
+            if num_cmp(y, x) >= 0 then return x end
+            x = y
+        end
+    end
+
     function R.sqrt(x)
-        if R.compare(x,0) < 0 then error('sqrt of negative number') end
-        if R.compare(x,0) == 0 then return 0 end
-        local approx = tonumber(R.numberKey(x))
-        if not approx or approx == math.huge then error('number out of range for sqrt') end
-        local y = R.num(string.format('%.17g',math.sqrt(approx)))
-        for _=1,8 do y = R.arith('/',R.arith('+',y,R.arith('/',x,y)),2) end
-        return y
+        local cmp0 = R.compare(x, 0)
+        if cmp0 < 0 then error('sqrt of negative number') end
+        if cmp0 == 0 then return 0 end
+        local _, digits, scale = num_parts(x)
+        if scale % 2 == 1 then
+            digits = digits .. '0'
+            scale = scale + 1
+        end
+        local root_scale = math.floor(scale / 2)
+        local root = num_isqrt_floor(digits)
+        if num_mul(root, root) == digits then
+            return num_make(1, root, root_scale)
+        end
+        -- Non-square roots are irrational; return 34 significant digits,
+        -- matching the default precision used for repeating divisions.
+        local exponent = #digits - 1 - scale
+        local root_exponent = math.floor(exponent / 2)
+        local out_scale = 33 - root_exponent
+        if out_scale >= 0 then
+            local extra = out_scale - root_scale
+            if extra >= 0 then
+                local scaled = digits
+                if extra > 0 then scaled = digits .. string.rep('0', 2 * extra) end
+                local approx = num_isqrt_floor(scaled)
+                return num_make(1, approx, out_scale)
+            end
+            local drop = -extra
+            local approx = '0'
+            if #root > drop then approx = root:sub(1, #root - drop) end
+            return num_make(1, approx, out_scale)
+        end
+        local drop = root_scale - out_scale
+        local approx = '0'
+        if #root > drop then approx = root:sub(1, #root - drop) end
+        return num_make(1, approx, out_scale)
     end
     function R.pow(x,y) return R.arith('^',x,y) end
     function R.parse_int(text)
@@ -1290,14 +1387,48 @@ do
         if not ok then return R.None end
         return R.Some(v)
     end
-    function R.random() return math.random() end
+    function R.random()
+        return R.num(num_double_string(math.random()))
+    end
     function R.random_int(lo,hi)
-        local a,b = tonumber(R.numberKey(lo)),tonumber(R.numberKey(hi))
-        assert(a and b and a <= b,'invalid random range')
-        return math.random(a,b)
+        local _, _, kl = num_parts(lo)
+        local _, _, kh = num_parts(hi)
+        assert(kl == 0 and kh == 0, 'random_int expects integer bounds')
+        local diff = R.arith('-', hi, lo)
+        if R.compare(diff, 0) < 0 then error('invalid random range') end
+        local count = R.arith('+', diff, 1)
+        if R.compare(count, 1) == 0 then return lo end
+        local max_value = R.arith('-', count, 1)
+        local _, max_digits, max_scale = num_parts(max_value)
+        assert(max_scale == 0, 'invalid random range')
+        local width = #max_digits
+        local candidate = '0'
+        while true do
+            local chunks = {}
+            local remaining = width
+            while remaining > 0 do
+                local take = math.min(6, remaining)
+                local limit = 10 ^ take - 1
+                local part = tostring(math.random(0, limit))
+                if #part < take then part = string.rep('0', take - #part) .. part end
+                chunks[#chunks + 1] = part
+                remaining = remaining - take
+            end
+            candidate = table.concat(chunks)
+            if num_cmp(candidate, max_digits) <= 0 then break end
+        end
+        return R.arith('+', lo, R.num(candidate))
     end
     function R.random_seed(seed)
-        math.randomseed(tonumber(R.numberKey(seed)))
+        local sign, digits, scale = num_parts(seed)
+        assert(scale == 0, 'random_seed expects an integer')
+        local modulus = 2147483647
+        local v = 0
+        for i = 1, #digits do
+            v = (v * 10 + (digits:byte(i) - 48)) % modulus
+        end
+        if sign < 0 and v ~= 0 then v = modulus - v end
+        math.randomseed(v)
         return R.None
     end
 
@@ -1305,7 +1436,7 @@ do
     num_mt.__eq = function(a,b) return R.compare(a,b) == 0 end
     num_mt.__lt = function(a,b) return R.compare(a,b) < 0 end
     num_mt.__le = function(a,b) return R.compare(a,b) <= 0 end
-    for name, op in pairs({__add='+', __sub='-', __num_mul='*', __div='/', __idiv='//', __mod='%', __pow='^'}) do
+    for name, op in pairs({__add='+', __sub='-', __mul='*', __div='/', __idiv='//', __mod='%', __pow='^'}) do
         num_mt[name] = function(a,b) return R.arith(op,a,b) end
     end
 end
@@ -21758,8 +21889,8 @@ _fn497 = R.fn("catalog", function(...) local A,K=R.args(...)
             R.set(v_entries, "divmod", R.list("divmod(a: Int, b: Int): Tuple'Int'Int", "Return the integer quotient and remainder as a tuple."))
             R.set(v_entries, "parse_int", R.list("parse_int(text: Str): Option'Int", "Parse a decimal integer, returning None when invalid."))
             R.set(v_entries, "parse_decimal", R.list("parse_decimal(text: Str): Option'Decimal", "Parse a decimal number, returning None when invalid."))
-            R.set(v_entries, "sqrt", R.list("sqrt(x: Number): Decimal", "Return the square root with high-precision decimal iteration."))
-            R.set(v_entries, "pow", R.list("pow(x: Number, exponent: Int): Decimal", "Raise x to an integer power."))
+            R.set(v_entries, "sqrt", R.list("sqrt(x: Number): Decimal", "Return the exact square root for perfect-square Int/Decimal values, otherwise 34 significant digits using arbitrary-precision integer square root."))
+            R.set(v_entries, "pow", R.list("pow(x: Number, exponent: Int): Decimal", "Raise x to an integer power using exact arbitrary-precision decimal arithmetic."))
             R.set(v_entries, "random", R.list("random(): Decimal", "Return a random decimal in [0, 1)."))
             R.set(v_entries, "random_int", R.list("random_int(low: Int, high: Int): Int", "Return a random integer in [low, high]."))
             R.set(v_entries, "random_seed", R.list("random_seed(seed: Int)", "Seed the pseudo-random generator."))
