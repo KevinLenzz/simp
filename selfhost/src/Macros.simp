@@ -899,30 +899,95 @@ fun m_builtin_call(name, args, call_node)=
         m_fail_call(call_node, "split expects two strings")
         return m_val_list([])
     if name == "range":
-        if len(args) < 2 or len(args) > 3:
-            m_fail_call(call_node, "range expects 2 or 3 numbers")
+        if len(args) < 1 or len(args) > 3:
+            m_fail_call(call_node, "range expects 1 to 3 integer arguments")
             return m_val_list([])
         conv := []
         for a in args:
             v := m_to_scalar(a)
-            if m_value_kind(v) != "num":
-                m_fail_call(call_node, "range expects numbers")
+            if m_value_kind(v) != "num" or v[1] % 1 != 0:
+                m_fail_call(call_node, "range arguments must be integers")
                 return m_val_list([])
-            push_back(conv, v)
-        start := conv[0][1]
-        stop := conv[1][1]
+            push_back(conv, v[1])
+        start := 0
+        stop := 0
         step := 1
-        if len(conv) == 3:
-            step = conv[2][1]
-        if step == 0:
-            m_fail_call(call_node, "range step must not be zero")
+        if len(conv) == 1:
+            stop = conv[0]
+        else:
+            start = conv[0]
+            stop = conv[1]
+            if len(conv) == 3:
+                step = conv[2]
+        if step <= 0:
+            m_fail_call(call_node, "range step must be a positive integer")
             return m_val_list([])
         items := []
-        cur := start
         guard_count := 0
-        while ((step > 0 and cur < stop) or (step < 0 and cur > stop)) and guard_count < 10000:
+        if start < stop:
+            cur := start
+            while cur < stop and guard_count < 10000:
+                push_back(items, m_val_num(cur))
+                cur = cur + step
+                guard_count = guard_count + 1
+        elif start > stop:
+            cur := start
+            while cur > stop and guard_count < 10000:
+                push_back(items, m_val_num(cur))
+                cur = cur - step
+                guard_count = guard_count + 1
+        return m_val_list(items)
+    if name == "__range":
+        if len(args) != 5:
+            m_fail_call(call_node, "range operator expects 5 arguments")
+            return m_val_list([])
+        a0 := m_to_scalar(args[0])
+        a1 := m_to_scalar(args[1])
+        a2 := m_to_scalar(args[2])
+        if m_value_kind(a0) != "num" or a0[1] % 1 != 0 or m_value_kind(a1) != "num" or a1[1] % 1 != 0 or m_value_kind(a2) != "num" or a2[1] % 1 != 0:
+            m_fail_call(call_node, "range bounds must be integers")
+            return m_val_list([])
+        start := a0[1]
+        stop := a1[1]
+        dir := a2[1]
+        start_open := m_truth(m_to_scalar(args[3]))
+        end_open := m_truth(m_to_scalar(args[4]))
+        up := true
+        if dir == 2:
+            up = false
+        elif dir == 0:
+            up = start <= stop
+        cur := start
+        if start_open:
+            if up:
+                cur = cur + 1
+            else:
+                cur = cur - 1
+        items := []
+        guard_count := 0
+        while guard_count < 10000:
+            done := false
+            if up:
+                if end_open:
+                    if cur >= stop:
+                        done = true
+                else:
+                    if cur > stop:
+                        done = true
+            else:
+                if end_open:
+                    if cur <= stop:
+                        done = true
+                else:
+                    if cur < stop:
+                        done = true
+            if done:
+                break
             push_back(items, m_val_num(cur))
-            cur = cur + step
+            if up:
+                cur = cur + 1
+            else:
+                cur = cur - 1
             guard_count = guard_count + 1
         return m_val_list(items)
     if name == "map":
@@ -1207,9 +1272,6 @@ fun m_eval_binary(oper, l, r, call_node)=
         if kl == "str" and kr == "str":
             return m_val_bool(m_find_sub(r[1], l[1], 1) > 0)
         return m_val_bool(false)
-    if oper == "..":
-        if kl == "str" and kr == "str":
-            return m_val_str(l[1] + r[1])
     m_fail_call(call_node, "unsupported macro operator \"" + oper + "\"")
     return m_val_none()
 

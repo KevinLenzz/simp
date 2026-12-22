@@ -207,17 +207,73 @@ function R.enumerate(o,start)
         for x in R.iter(o) do emit(R.tuple(i,x)); i=i+1 end
     end)
 end
+local function range_int(v, label)
+    if not R.numeric(v) then error(label .. ' must be an integer', 0) end
+    if string.find(R.numberKey(v), '.', 1, true) then error(label .. ' must be an integer', 0) end
+    return v
+end
+local function range_build(first, last, step)
+    first = range_int(first, 'range start')
+    last = range_int(last, 'range stop')
+    step = range_int(step, 'range step')
+    if R.compare(step, 0) <= 0 then error('range step must be a positive integer', 0) end
+    local out = R.list()
+    local cmp = R.compare(first, last)
+    if cmp == 0 then return out end
+    local up = cmp < 0
+    local signed = step
+    if not up then signed = R.neg(step) end
+    local cur = first
+    while (up and R.compare(cur, last) < 0) or ((not up) and R.compare(cur, last) > 0) do
+        out[#out+1] = cur
+        cur = R.arith('+', cur, signed)
+    end
+    return out
+end
 function R.range(first,last,step)
-    if last==nil then first,last=0,first end
-    step=step or 1
-    assert(not R.eq(step,0),'zero range step')
-    return R.generator(function(emit)
-        local i, up=first,less(0,step)
-        while (up and less(i,last)) or (not up and less(last,i)) do
-            emit(i)
-            i=add(i,step)
+    if last == nil then first, last = 0, first end
+    if step == nil then step = 1 end
+    return range_build(first, last, step)
+end
+local function range_expr_build(start, stop, dir, start_open, end_open)
+    start = range_int(start, 'range start')
+    stop = range_int(stop, 'range stop')
+    if dir ~= 0 and dir ~= 1 and dir ~= 2 then error('invalid range direction', 0) end
+    local up = true
+    if dir == 2 then
+        up = false
+    elseif dir == 0 then
+        up = R.compare(start, stop) <= 0
+    end
+    local cur = start
+    if start_open then
+        if up then cur = R.arith('+', cur, 1) else cur = R.arith('-', cur, 1) end
+    end
+    local out = R.list()
+    local step = 1
+    if not up then step = -1 end
+    while true do
+        local c = R.compare(cur, stop)
+        if up then
+            if end_open then
+                if c >= 0 then break end
+            else
+                if c > 0 then break end
+            end
+        else
+            if end_open then
+                if c <= 0 then break end
+            else
+                if c < 0 then break end
+            end
         end
-    end)
+        out[#out+1] = cur
+        cur = R.arith('+', cur, step)
+    end
+    return out
+end
+function R.range_expr(start, stop, dir, start_open, end_open)
+    return range_expr_build(start, stop, dir, start_open, end_open)
 end
 function R.collect(o)
     local a=R.list()
@@ -1602,7 +1658,7 @@ function R.bin(op,a,b)
         if op~='<' and op~='>' and op~='<=' and op~='>=' then return R.arith(op,a,b) end
         cmp=R.compare(a,b)
     elseif type(a)=='string' and type(b)=='string' then
-        if op=='+' or op=='..' then return a..b end
+        if op=='+' then return a..b end
         if op=='/' then
             if a=='' then return b end
             return (a:gsub('/+$',''))..'/'..(b:gsub('^/+',''))
@@ -2619,7 +2675,8 @@ P["reduce"] = R.fn("reduce",assert(R["reduce"]),"Combine elements from left to r
 P["fold"] = R.fn("fold",assert(R["fold"]),"Start with initial and call combine(accumulator, element) for each element.")
 P["collect"] = R.fn("collect",assert(R["collect"]),"Copy an iterable into a new list, consuming an iterator if supplied.")
 P["enumerate"] = R.fn("enumerate",assert(R["enumerate"]),"Yield (index, element) pairs. The first index defaults to zero.")
-P["range"] = R.fn("range",assert(R["range"]),"Yield numbers up to but excluding stop. Start defaults to zero and step to one. The step must be nonzero.")
+P["range"] = R.fn("range",assert(R["range"]),"Build a list of integers from start toward stop (stop excluded). Direction follows start/stop; step must be a positive integer and defaults to one.")
+P["__range"] = R.fn("__range",assert(R["range_expr"]),"Internal range operator with explicit open bounds.")
 P["zip"] = R.fn("zip",assert(R["zip"]),"Pair corresponding elements in order, stopping at the shorter input.")
 P["keys"] = R.fn("keys",assert(R["keys"]),"Return the keys in insertion order.")
 P["values"] = R.fn("values",assert(R["values"]),"Return the values in key insertion order.")

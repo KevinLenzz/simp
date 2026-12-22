@@ -1,0 +1,13 @@
+// 单步长整数区间与 range(...)，都返回整数 List。
+print(-1..2)
+print(7..<100)
+print(8<..100)
+print(2<..<7)
+print(2..>-1)
+print(2..-1)
+print(2>..-1)
+print(2>..>-1)
+print(range(1, 100, 2))
+print(range(100, 2, 5))
+print(len(range(5)), range(5))
+print("cut", (1..6)[1:5:2])

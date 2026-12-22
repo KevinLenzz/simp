@@ -89,6 +89,7 @@ macro关键字定义卫生模板宏；宏参数为AST节点，模板绑定自动
 宏参数支持默认值与命名实参：macro greet(name, greeting = "hi")= ...；调用 greet("Ada", greeting="hello")。
 宏表达式在编译期求值，支持字面量、数值/字符串运算、比较/逻辑、列表、闭包 |x|{...}、if 表达式，
 以及 len/str/quote/name/kind/is_*、AST 属性 .name/.kind/.args/.line 和 range/map/filter/fold 等辅助。
+range 表达式与 range(...) 均返回 List：-1..2、7..<100、8<..100、2<..<7、2..-1、2..>-1、2>..-1、2>..>-1；range(start, stop, step \ 1) 的 step 必须为正整数；.. 不再用于字符串拼接。
 宏期声明符号表：decls(kind?)、decl_names(kind?)、has_decl、find_decl、module_members、effect_ops、actor_states、actor_handlers；
 符号属性包括 .name/.kind/.module/.members/.ops/.states/.arity/.result_type 等；模板内可卫生地 use Module.member 或 use Module.{a,b}。
 macro finished()= ... 在所有普通宏展开后自动执行一次，用于基于声明查询卫生地生成语句/声明。

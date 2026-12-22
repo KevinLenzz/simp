@@ -33,7 +33,7 @@ selfhost/
   runtime.lua             Lua 引导运行时与 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 21）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 22）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -143,7 +143,7 @@ selfhost/
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 21）；升级语法时需同步更新 seed、哈希与版本
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 22）；升级语法时需同步更新 seed、哈希与版本
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口切换为纯 Lua 自举 seed 与根目录 `simp` 启动脚本
 - [x] 自举编译器成为唯一编译器入口；Go 宿主编译器已删除，目标程序原生构建通过 `Native.simp` 调用外部 clx，编译器自身由 `selfhost/build_native.sh` 用 clx 编译为内嵌目标运行时的单个 `simpc` 原生二进制
@@ -159,6 +159,7 @@ selfhost/
 
 - [x] 宏期声明符号表与 `finished` 钩子：`decls`/`declare_names`/`find_decl`/`module_members`/`effect_ops`/`actor_states`，符号属性与卫生符号引用，宏展开完成后自动运行钩子
 - [x] 宏参数体验：默认参数、命名实参、字符串字面量插值；卫生模块导入 `use Module.member` / `use Module.{a,b}` 改写为局部绑定，`use ...` 仍要求显式成员
+- [x] 整数 range 表达式（`-1..2`、`7..<100`、`8<..100`、`2<..<7`、递减形式）与返回 `List` 的 `range(...)`（正整数步长、自动升降方向）；禁止 `..` 用于字符串拼接或前缀模式
 
 ## 工程约束
 

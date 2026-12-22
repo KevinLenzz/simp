@@ -51,6 +51,11 @@ grep -q '^many:1,2,\[3, 4\]$' "$tmp/heads.out"
 luajit bootstrap/simpc_stage2.lua examples/basics/labeled_break.simp "$tmp/labeled.lua"
 test "$(luajit "$tmp/labeled.lua")" = "$(printf '0\ndone')"
 
+luajit bootstrap/simpc_stage2.lua examples/basics/ranges.simp "$tmp/ranges.lua"
+diff -u examples/basics/ranges.stdout <(luajit "$tmp/ranges.lua")
+luajit bootstrap/simpc_stage2.lua examples/macros/comptime_helpers.simp "$tmp/comptime.lua"
+diff -u examples/macros/comptime_helpers.stdout <(luajit "$tmp/comptime.lua")
+
 luajit bootstrap/simpc_stage2.lua examples/effects/expression_propagation.simp "$tmp/propagate.lua"
 test "$(luajit "$tmp/propagate.lua")" = "$(printf 'None\n(false, ok+yes, right)\n5\nNone')"
 
@@ -181,6 +186,33 @@ if luajit "$tmp/bad_slice.lua" > "$tmp/bad_slice.out" 2>&1; then
   exit 1
 fi
 grep -q 'slice step cannot be zero' "$tmp/bad_slice.out"
+printf 'print(range(1, 5, 0))\n' > "$tmp/bad_range_step.simp"
+luajit "$root/bootstrap/simpc_stage2.lua" "$tmp/bad_range_step.simp" "$tmp/bad_range_step.lua"
+if luajit "$tmp/bad_range_step.lua" > "$tmp/bad_range_step.out" 2>&1; then
+  echo "expected nonpositive range step error" >&2
+  exit 1
+fi
+grep -q 'range step must be a positive integer' "$tmp/bad_range_step.out"
+printf 'print(range(1, 5, 1.5))\n' > "$tmp/bad_range_decimal.simp"
+luajit "$root/bootstrap/simpc_stage2.lua" "$tmp/bad_range_decimal.simp" "$tmp/bad_range_decimal.lua"
+if luajit "$tmp/bad_range_decimal.lua" > "$tmp/bad_range_decimal.out" 2>&1; then
+  echo "expected decimal range step error" >&2
+  exit 1
+fi
+grep -q 'must be an integer' "$tmp/bad_range_decimal.out"
+printf 'print("a" .. "b")\n' > "$tmp/bad_dotdot_concat.simp"
+luajit "$root/bootstrap/simpc_stage2.lua" "$tmp/bad_dotdot_concat.simp" "$tmp/bad_dotdot_concat.lua"
+if luajit "$tmp/bad_dotdot_concat.lua" > "$tmp/bad_dotdot_concat.out" 2>&1; then
+  echo "expected .. string concatenation rejection" >&2
+  exit 1
+fi
+grep -q 'must be an integer' "$tmp/bad_dotdot_concat.out"
+printf 'print(2<..>5)\n' > "$tmp/bad_range_mixed.simp"
+if luajit bootstrap/simpc_stage2.lua check "$tmp/bad_range_mixed.simp" > "$tmp/bad_range_mixed.err" 2>&1; then
+  echo "expected mixed range marker error" >&2
+  exit 1
+fi
+grep -q 'mixed range direction markers' "$tmp/bad_range_mixed.err"
 
 printf 'macro bad_use()=\n    use Lib...\nbad_use()\n' > "$tmp/bad_macro.simp"
 if luajit bootstrap/simpc_stage2.lua check "$tmp/bad_macro.simp" > "$tmp/bad_macro.err" 2>&1; then

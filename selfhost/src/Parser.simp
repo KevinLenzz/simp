@@ -321,10 +321,12 @@ fun prec(oper)=
         return 2
     if oper == "==" or oper == "!=" or oper == "<" or oper == "<=" or oper == ">" or oper == ">=":
         return 3
-    if oper == "+" or oper == "-":
+    if oper == "..":
         return 4
-    if oper == "*" or oper == "/" or oper == "%":
+    if oper == "+" or oper == "-":
         return 5
+    if oper == "*" or oper == "/" or oper == "%":
+        return 6
     return 0
 
 fun recover_statement(ps, start_pos)=
@@ -567,7 +569,7 @@ fun parse_pattern_inner(ps)=
         return ["pwild"]
     if kind == "num":
         adv(ps)
-        if tt(ps) == "<>" or tt(ps) == "+" or tt(ps) == "..":
+        if tt(ps) == "<>" or tt(ps) == "+":
             pfail("string prefix pattern requires a string literal before " + tt(ps))
             return ["plit", ["num", text]]
         return ["plit", ["num", text]]
@@ -586,7 +588,7 @@ fun parse_pattern_inner(ps)=
         return ["plit", ["var", Lua.string.sub(text, 2, len(text))]]
     if kind == "str":
         adv(ps)
-        if tt(ps) == "<>" or tt(ps) == "+" or tt(ps) == "..":
+        if tt(ps) == "<>" or tt(ps) == "+":
             opname := tt(ps)
             if not pat_plain_string(text):
                 pfail("string prefix pattern requires a string literal without interpolation before " + opname)
@@ -1500,20 +1502,81 @@ fun parse_expr_inner(ps)=
         return ["none"]
     return parse_binary(ps, 1)
 
+fun range_start_marker(ps)=
+    t := tt(ps)
+    if t == "<" or t == ">":
+        if tok_at(ps, 1)[1] == "..":
+            return t
+    return ""
+
+fun is_range_start(ps)=
+    if tt(ps) == "..":
+        return true
+    return range_start_marker(ps) != ""
+
+fun parse_range_flags(ps)=
+    left_mark := ""
+    if tt(ps) == "<" or tt(ps) == ">":
+        left_mark = tt(ps)
+        adv(ps)
+    if tt(ps) != "..":
+        pfail("expected .. in range expression")
+        return [0, false, false]
+    adv(ps)
+    right_mark := ""
+    if tt(ps) == "<" or tt(ps) == ">":
+        right_mark = tt(ps)
+        adv(ps)
+    if left_mark != "" and right_mark != "" and left_mark != right_mark:
+        pfail("mixed range direction markers")
+        return [0, false, false]
+    descending := false
+    if left_mark == ">" or right_mark == ">":
+        descending = true
+    dir := 0
+    if left_mark == "<" or right_mark == "<":
+        dir = 1
+    elif descending:
+        dir = 2
+    start_open := left_mark != ""
+    end_open := right_mark != ""
+    return [dir, start_open, end_open]
+
+fun make_range_node(start, stop, flags, start_tok)=
+    start_open := "false"
+    if flags[1]:
+        start_open = "true"
+    end_open := "false"
+    if flags[2]:
+        end_open = "true"
+    node := ["call", ["var", "__range"], [start, stop, ["num", str(flags[0])], ["bool", start_open], ["bool", end_open]]]
+    record_node(node, start_tok)
+    return node
+
 fun parse_binary(ps, minp)=
     start_tok := tk(ps)
     left := parse_unary(ps)
     while true:
         if $failed:
             break
-        oper := tt(ps)
-        p := prec(oper)
-        if p == 0 or p < minp:
-            break
-        adv(ps)
-        right := parse_binary(ps, p + 1)
-        left = ["binary", oper, left, right]
-        record_node(left, start_tok)
+        if is_range_start(ps):
+            p := prec("..")
+            if p < minp:
+                break
+            flags := parse_range_flags(ps)
+            if $failed:
+                break
+            right := parse_binary(ps, p + 1)
+            left = make_range_node(left, right, flags, start_tok)
+        else:
+            oper := tt(ps)
+            p := prec(oper)
+            if p == 0 or p < minp:
+                break
+            adv(ps)
+            right := parse_binary(ps, p + 1)
+            left = ["binary", oper, left, right]
+            record_node(left, start_tok)
     return left
 
 fun parse_unary(ps)=

@@ -20,7 +20,7 @@ fun handle(path)=
 
 fun prefix_plus("tmp/" + rest)=
     return rest
-fun prefix_dot("log/" .. rest)=
+fun prefix_dot("log/" <> rest)=
     return rest
 
 fun show_events(events)=
