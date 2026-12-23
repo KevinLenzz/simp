@@ -1,0 +1,102 @@
+---
+title: "8.1 类型标注与泛型"
+description: "学习 Simp 的可选类型标注、联合类型、typedef、泛型参数与运行期检查。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<Aside type="tip" title="先读完整类型模型">
+  本节是类型标注与泛型的实战速览。值分类、运行时表示、类型检查边界与内存语义的完整讲解见[第 4 章 · 类型模型](../../ch04/)，类型与内存的关系见[第 5 章 · 内存模型](../../ch05/)。
+</Aside>
+
+## 类型是可选约束
+
+Simp 不要求写类型，但可以标注：
+
+```simp
+count: Int = 3
+name: Str = "Ada"
+items: List'Int = [1, 2, 3]
+user: User = User%{name: "Ada", age: 20}
+```
+
+类型标注主要用于：
+
+- 文档与可读性；
+- 运行期类型检查（`R.typed` / `patternTyped`）；
+- 静态检查与泛型子句约束；
+- LSP 悬停与补全推断。
+
+注意它不是静态类型证明：`./simpc check` 对 `x: Int = "hello"` 不会静态报错，值检查发生在运行时。变量声明时的标注只在声明时检查，后续 `=` 赋值不会让变量变成静态类型；函数参数和返回值标注会在每次调用/返回时检查。详细规则见[4.2 可选类型标注与运行时检查](../../ch04/02-type-annotations/)。
+
+## 联合类型与 typedef
+
+```simp
+typedef Number = Int | Decimal | Str
+
+fun show(x: Number)=
+    return str(x)
+```
+
+`|` 表示变体/联合类型。Map 类型名不固定字段集合；`User%{...}` 只是带类型名的 Map 值。
+
+## 泛型参数
+
+类型参数使用单引号形式，与 OCaml 风格类似：
+
+```simp
+fun id'T(x: 'T): 'T =
+    return x
+
+fun list_len'T(items: List'T): Int =
+    return len(items)
+```
+
+多参数中嵌套复合类型可以用括号分组：
+
+```simp
+fun merge_maps'K'V(a: Map'K'V, b: Map'K'V): Map'K'V =
+    return a.merge(b)
+```
+
+<Mermaid chart={`flowchart TD
+  A["调用泛型函数"] --> B["根据实参推导 'T"]
+  B --> C["检查标注约束"]
+  C --> D["执行函数体"]
+`} caption="图 8-1：泛型参数在调用时与动态类型结合检查。" />
+
+## 运行期检查特点
+
+- 整数值（没有小数部分）与带小数部分的值在 `Int`/`Decimal` 检查中区分，但都按任意精度十进制计算。
+- `List'a` 检查每个元素，`Option'a` 在 `None` 时暂不绑定类型参数。
+- 动态类型不会因为写了标注就变成静态编译期类型系统；类型不匹配仍可能在运行时触发错误。
+- 记录类型 `User%{@field, "key", 'T}` 约束 `kind`、必需键以及额外键的动态类型；没有列出的额外键允许存在，字段集合是开放的。
+- 联合类型在失败回退时使用试探性绑定表，不会把失败分支的泛型绑定污染到后面的分支。
+- `Option'T` 遇到 `None` 不会绑定 `'T`；要约束两个值同类，需要把 `'T` 同时出现在两个参数上。
+
+```simp
+fun same_pair'T(x: Option'T, y: 'T)=
+    return "same type"
+fun same_pair(x, y)=
+    return "mismatch"
+
+print(same_pair(Some(1), 2))       // same type
+print(same_pair(Some(1), "text"))  // mismatch
+print(same_pair(None, "text"))     // same type：None 不约束 'T，由 "text" 绑定为 Char
+```
+
+<Tabs>
+  <TabItem label="类型别名">
+    查看 `examples/generics/type_alias_and_map_keys.simp` 与 `examples/generics/union_fallback.simp`。
+  </TabItem>
+  <TabItem label="泛型容器">
+    查看 `examples/generics/nested_containers.simp` 与 `examples/generics/clause_bindings.simp`。
+  </TabItem>
+  <TabItem label="深入阅读">
+    回到[第 4 章 · 类型模型](../../ch04/)复习值分类、运行时检查、开放记录和契约分层。
+  </TabItem>
+</Tabs>
+
+下一节：[8.2 Contract 与能力安全](../02-contracts-capabilities/)

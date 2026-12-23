@@ -1,0 +1,16 @@
+---
+title: "第 7 章 · 导读"
+description: "模块与项目章节导读：use、simp.toml、锁文件、工作区、packages、vendor 与构建缓存。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+本章从单文件程序走向可维护的项目：
+
+<Mermaid chart={`flowchart TD
+  A["单个 .simp 文件"] --> B["模块 与 use"]
+  B --> C["simp.toml 项目"]
+  C --> D["依赖 与 simp.lock"]
+  D --> E["workspace 与 replace"]
+  E --> F["sync build run vendor"]
+`} caption="图 7-0：从单文件脚本到可复现项目构建的演化。" />

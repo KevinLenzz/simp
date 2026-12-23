@@ -1,0 +1,171 @@
+---
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+const labels = isEn
+  ? {
+      prefix: 'Layout',
+      narrow: 'Narrow',
+      wide: 'Wide',
+      title: 'Toggle content width',
+      ariaNarrow: 'Content width is narrow and comfortable. Click to fill the middle area.',
+      ariaWide: 'Content width fills the middle area. Click to switch to narrow comfortable width.',
+      labelNarrow: 'Narrow comfortable width',
+      labelWide: 'Auto fill middle area',
+    }
+  : {
+      prefix: '版心',
+      narrow: '较窄',
+      wide: '充满',
+      title: '切换版心宽度',
+      ariaNarrow: '当前版心较窄舒适，点击切换为自动充满中部',
+      ariaWide: '当前版心自动充满中部，点击切换为较窄舒适宽度',
+      labelNarrow: '较窄合适大小',
+      labelWide: '自动充满中部',
+    };
+---
+<div
+  class="layout-toggle not-content"
+  data-layout-toggle
+  data-mode="narrow"
+  data-label-narrow={labels.narrow}
+  data-label-wide={labels.wide}
+  data-aria-narrow={labels.ariaNarrow}
+  data-aria-wide={labels.ariaWide}
+  data-title={labels.title}
+  data-wide-name={labels.labelWide}
+  data-narrow-name={labels.labelNarrow}
+>
+  <button
+    type="button"
+    class="layout-trigger"
+    data-layout-trigger
+    aria-pressed="false"
+    aria-label={labels.ariaNarrow}
+    title={labels.title}
+  >
+    <span class="layout-trigger-icon" aria-hidden="true">
+      <svg class="lt-icon lt-icon-narrow" viewBox="0 0 20 16" width="16" height="13" fill="none">
+        <rect x="1" y="1" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+        <rect x="6.5" y="4" width="7" height="8" rx="1" fill="currentColor" opacity="0.85"/>
+      </svg>
+      <svg class="lt-icon lt-icon-wide" viewBox="0 0 20 16" width="16" height="13" fill="none">
+        <rect x="1" y="1" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+        <rect x="3.5" y="4" width="13" height="8" rx="1" fill="currentColor" opacity="0.85"/>
+      </svg>
+    </span>
+    <span class="layout-trigger-prefix">{labels.prefix}</span>
+    <span class="layout-trigger-sep" aria-hidden="true">·</span>
+    <span data-layout-trigger-label>{labels.narrow}</span>
+  </button>
+</div>
+
+<script>
+  type ContentLayout = 'narrow' | 'wide';
+
+  function readLayout(): ContentLayout {
+    return document.documentElement.dataset.contentLayout === 'wide' ? 'wide' : 'narrow';
+  }
+
+  function renderLayoutToggles(mode: ContentLayout): void {
+    document.querySelectorAll<HTMLElement>('[data-layout-toggle]').forEach((root) => {
+      root.dataset.mode = mode;
+      const label = root.querySelector<HTMLElement>('[data-layout-trigger-label]');
+      if (label) {
+        label.textContent = mode === 'wide' ? root.dataset.labelWide ?? '' : root.dataset.labelNarrow ?? '';
+      }
+      const button = root.querySelector<HTMLButtonElement>('[data-layout-trigger]');
+      if (button) {
+        button.setAttribute('aria-pressed', mode === 'wide' ? 'true' : 'false');
+        button.setAttribute('aria-label', mode === 'wide' ? root.dataset.ariaWide ?? '' : root.dataset.ariaNarrow ?? '');
+      }
+    });
+  }
+
+  function setLayout(mode: ContentLayout): void {
+    document.documentElement.dataset.contentLayout = mode;
+    try {
+      localStorage.setItem('simp-content-layout', mode);
+    } catch {
+      // Ignore storage failures (for example private mode restrictions).
+    }
+    renderLayoutToggles(mode);
+  }
+
+  function bindLayoutToggle(root: HTMLElement): void {
+    if (root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+    const button = root.querySelector<HTMLButtonElement>('[data-layout-trigger]');
+    button?.addEventListener('click', () => {
+      setLayout(readLayout() === 'wide' ? 'narrow' : 'wide');
+    });
+  }
+
+  function initLayoutToggles(): void {
+    document.querySelectorAll<HTMLElement>('[data-layout-toggle]').forEach(bindLayoutToggle);
+    renderLayoutToggles(readLayout());
+  }
+
+  document.addEventListener('astro:page-load', initLayoutToggles);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initLayoutToggles);
+  } else {
+    initLayoutToggles();
+  }
+</script>
+
+<style>
+  .layout-toggle {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .layout-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    height: 29px;
+    padding: 0 0.58rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 999px;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .layout-trigger:hover {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+
+  .layout-trigger:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .layout-trigger-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .lt-icon {
+    display: none;
+  }
+
+  .layout-toggle[data-mode='narrow'] .lt-icon-narrow,
+  .layout-toggle[data-mode='wide'] .lt-icon-wide {
+    display: block;
+  }
+
+  .layout-trigger-prefix {
+    font-weight: 600;
+  }
+
+  .layout-trigger-sep {
+    opacity: 0.55;
+  }
+</style>

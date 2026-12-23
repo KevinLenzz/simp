@@ -1,0 +1,164 @@
+---
+title: "6.1 函数、默认参数与闭包"
+description: "学习 Simp 函数定义、返回值、默认参数、*args、**kwargs、函数一等值与闭包。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+## 基本函数
+
+```simp
+fun add(a, b)=
+    return a + b
+
+print(add(2, 3))
+```
+
+- 函数名使用小写开头；模块名使用大写开头。
+- 普通函数必须使用 `return` 返回值；没有显式 `return` 时返回 `None`。
+- 函数可以递归、互相调用；顶层函数在模块内可以先使用后定义。
+- 函数参数和返回值上的类型标注是可选的运行时检查，详见[第 4 章类型模型](../../ch04/02-type-annotations/)。
+- Simp 的函数不是对象方法；点号链式调用只是把第一个参数作为接收者的语法糖（uniform function call syntax 风格），标准库和自定义函数都能使用。
+
+```simp
+fun factorial(n)=
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
+
+print(factorial(6))   // 720
+```
+
+## 默认参数与可变参数
+
+```simp
+fun greet(name, greeting: Str \\ "Hello")=
+    return greeting + ", " + name
+
+print(greet("Ada"))          // Hello, Ada
+print(greet("Ada", "Hi"))    // Hi, Ada
+
+fun sum_all(*nums)=
+    total := 0
+    for n in nums:
+        total = total + n
+    return total
+```
+
+也支持 `**kwargs` 接收关键字参数；带默认参数的函数不要求写类型标注，上面的 `: Str` 只是可选说明。
+
+默认参数有几个规则：
+
+- 默认值写在参数名后面，用双反斜杠 `\\` 分隔：`greeting: Str \\ "Hello"`、`limit \\ 10`。默认参数不能与 `*args` / `**kwargs` 组合，匿名闭包也不支持默认参数。
+- 默认参数必须放在参数列表末尾，且是简单变量名。
+- 默认值在调用时求值，可以引用它前面的参数或默认值。
+- `*nums` 把多余的位置参数收进列表；`**kwargs` 把多余的关键字参数收进 Map。`*args` 和 `**kwargs` 可以继续转发给被包装的函数，这是装饰器与代理函数的基础。
+
+```simp
+fun repeat(text, times \\ 2)=
+    out := []
+    for i in range(times):
+        out.push_back(text)
+    return out
+
+print(repeat("ha"))        // [ha, ha]
+print(repeat("ha", 3))     // [ha, ha, ha]
+
+fun describe_args(*nums, **opts)=
+    return {count: len(nums), options: opts}
+
+print(describe_args(1, 2, 3, label = "demo"))
+print(describe_args())
+```
+
+## 闭包：把函数当值
+
+Simp 的闭包语法用 `|参数|{ 语句1; 语句2 }`，语句用分号分隔：
+
+```simp
+double := |x|{ x * 2 }
+add_one := |x|{ return x + 1 }
+print(double(21), add_one(41))
+```
+
+块体闭包可以在大括号内写多条语句并用分号分隔；最后一个表达式作为返回值：
+
+```simp
+make_counter := |start|{
+    count := start;
+    ||{ count = count + 1; count }
+}
+counter := make_counter(10)
+print(counter(), counter())
+```
+
+<Aside type="note" title="缩进与分号">
+  普通语句块使用换行和缩进，不使用分号；只有单行闭包的大括号体内需要用分号分隔语句。
+</Aside>
+
+闭包捕获的是词法作用域中的**绑定位置**而不是定义时的数值快照，因此外层变量后续修改对闭包可见；同一个函数多次调用创建的闭包各有自己的捕获环境。捕获、变量遮蔽和生命周期详见[第 5 章 · 作用域、闭包与生命周期](../../ch05/02-scope-closures-lifecycle/)。
+
+## 函数是一等值
+
+函数可以放进列表、作为参数、从函数返回：
+
+```simp
+fun apply(f, value)=
+    return f(value)
+
+print(apply(|x|{x * x}, 7))
+print([1, 2, 3].map(|x|{x + 10}))
+```
+
+## 链式调用
+
+如果函数第一个参数是接收者，可以用点号调用：
+
+```simp
+fun shout(text)=
+    return text.upper() + "!"
+
+print("hello".shout())
+```
+
+标准库的 `map`、`filter`、`trim`、`split` 等都能自然链式组合。这种“把第一个参数放在点号前面”的写法属于 UFCS（uniform function call syntax）风格的链式调用，不是类方法查找：`"hello".shout()` 与 `shout("hello")` 是同一个调用。
+
+```simp
+fun shout(text)=
+    return text.upper() + "!"
+
+print("hello".shout())     // HELLO!
+print(shout("hello"))      // HELLO!
+```
+
+函数是一等值：可以把函数存入变量、作为参数传递、从函数返回，也可以把两个函数组合成新的函数：
+
+```simp
+fun compose(f, g)=
+    return |x|{ f(g(x)) }
+
+double := |x|{ x * 2 }
+inc := |x|{ x + 1 }
+both := compose(double, inc)
+print(both(5))   // 12
+```
+
+<Tabs>
+  <TabItem label="类型标注">
+    ```simp
+    fun make_pair(x: Int, y: Str): Tuple'Int'Str =
+        return (x, y)
+    ```
+    标注是运行期/工具约束，不改变动态类型本质。
+  </TabItem>
+  <TabItem label="返回多个值">
+    ```simp
+    fun min_max(items)=
+        return (min(items), max(items))
+    lo, hi := min_max([4, 1, 9])
+    print(lo, hi)
+    ```
+  </TabItem>
+</Tabs>
+
+下一节：[6.2 多子句与模式匹配](../02-patterns/)

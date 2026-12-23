@@ -1,0 +1,46 @@
+---
+title: "12.3 Next Steps for Learning"
+description: "What to do after finishing the tutorial: explore examples, read source code, write Veri checks, and contribute to the self-hosted compiler."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Review
+
+You have completed the full path from zero basics to advanced features:
+
+- **Language basics**: variables, expressions, strings, numbers, collections, functions, patterns, modules.
+- **Type and memory models**: dynamic runtime value categories, optional runtime type annotations, generics and open records, aliasing/shallow copy/pass-by-sharing, lexical scope and closures, Actor copying and explicit shared handles.
+- **Engineering toolchain**: `simpc` commands, projects, dependencies, lock files, build cache, LSP.
+- **Advanced capabilities**: Contract and Capability, Veri formal verification, hygienic macros, Lua/C interop, Actors, algebraic effects.
+- **AI and distributed systems**: AgentArea code CRDT, content-addressed Semantic, distributed Actor VM, State migration, and Live hot updates.
+
+## Areas to explore further
+
+1. **Write more Veri checks**: turn key business invariants into provable, regressible `Veri:` specifications.
+2. **Read the examples**: from `examples/basics` to `examples/concurrency` and `examples/projects`, each can run independently.
+3. **Understand concurrency boundaries**: start with local Actors, then try the two-process distributed VM example.
+4. **Try hot updates**: build on `examples/concurrency/live_update.simp` by adding your own strategy versions and migrations.
+5. **Contribute to the compiler**: read `selfhost/src/`, starting with a small bug or a test case.
+
+## Common commands cheat sheet
+
+```sh
+./simpc check <file-or-project>
+./simpc run <file-or-project>
+./simpc build --bundle -o /tmp/app.lua <project>
+./simpc build --native -o /tmp/app <project>
+./selfhost/verify.sh
+./selfhost/verify_seed.sh
+```
+
+## Capstone exercises
+
+1. **Command-line tool**: write a Simp program that reads a file path from `cli_args()`, reads the file with `read_file`, parses numbers, and prints them; use `parse_int`/`Result` to handle errors.
+2. **Module with contracts**: split core logic into modules under `src/`, write `Contract:` for public functions and `Veri:` for key invariants, and verify with `./simpc check` and test scripts.
+3. **Concurrent state service**: implement a counter/task queue with Actor + `ask`, handle errors for the `Result` returned by `ask`, and use `SharedMap` when there is shared configuration.
+4. **Publishing gate experiment**: write v1/v2 for the same function, connect them to `Semantic.bind` and `Live.deploy` shadow comparison, and observe rejection and rollback.
+
+<Aside type="tip" title="Keep good habits">
+  Make small changes and check frequently; keep temporary files in a temporary directory; protect important logic with Veri and tests; when structural changes are needed, migrate state explicitly rather than secretly hot-patching the core. If you are unsure about a concept, return to [1.4 Terminology, Lineage, and Concept Mapping](../../ch01/04-terminology-lineage/) to confirm using standard terminology.
+</Aside>

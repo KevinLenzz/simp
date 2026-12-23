@@ -1,0 +1,103 @@
+---
+title: "7.3 packages、vendor 与缓存"
+description: "区分 packages/ 手写本地源码与 vendor/ 冻结依赖快照，并理解缓存目录的用途。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 三种目录不要混淆
+
+| 目录 | 作用 | 是否手写 |
+| ---- | ---- | ---- |
+| `packages/` | 本地工作区成员、替换源，和主项目一起开发 | 是 |
+| `vendor/` | 依赖冻结快照/归档，用于复现、审计、离线保留 | 否（通常由工具生成或人工放入上游快照） |
+| 用户缓存（`SIMP_CACHE` 或 `~/.cache/simp/mod`） | 工具同步依赖时的本地缓存 | 否 |
+
+<Mermaid chart={`flowchart TD
+  A["packages/ 本地源码"] --> B["[workspace] / [replace]"]
+  C["远端 git 依赖"] --> D["SIMP_CACHE 缓存"]
+  D --> E["simpc vendor 导出"]
+  E --> F["vendor/ 快照 + index.toml"]
+  B --> G["simpc build"]
+  D --> G
+  F -. "当前仅导出，不会自动参与构建" .-> G
+`} caption="图 7-3：packages、缓存与 vendor 的关系。" />
+
+## `packages/`：本地联调
+
+例如 `examples/projects/trail_report/simp.toml`：
+
+```toml
+[workspace]
+members = ["packages/units"]
+```
+
+或 `examples/projects/signal_meter/simp.toml`：
+
+```toml
+[replace]
+"github.com/example/levels" = "packages/levels"
+"github.com/example/limits" = "packages/limits"
+```
+
+适合内部共享模块、monorepo 与本地调试，修改后直接参与下一次构建，并会被计算源码树哈希写入锁文件。
+
+## `vendor/`：冻结快照
+
+运行 `./simpc vendor` 时：
+
+1. 先执行冻结依赖解析；
+2. 把所选依赖复制到 `vendor/<sha256(repo)>/`；
+3. 生成 `vendor/index.toml`，记录每个包版本与逐文件 SHA-256；
+4. 如果 `vendor/` 已经存在则拒绝覆盖。
+
+<Aside type="caution" title="当前实现边界">
+  目前 `simpc vendor` 主要是**导出**快照，`sync`/`build` 仍从本地 `workspace`/`replace` 或 `SIMP_CACHE` 缓存读取，不会自动切换到 `vendor/index.toml`。需要构建使用某个 vendor 快照时，像 `examples/tetris` 一样通过 `[replace]` 显式指向它。
+</Aside>
+
+## 示例：Tetris 的 `vendor/raylib-lua`
+
+`examples/tetris/simp.toml` 中：
+
+```toml
+[replace]
+"github.com/tsnake41/raylib-lua" = "vendor/raylib-lua"
+```
+
+这里的 `vendor/raylib-lua` 是人工放入的上游源码快照，保持原样，不修改其中文件；`test.sh` 会把上游源码复制到系统临时目录构建 `raylua_s` 宿主再运行。
+
+<Tabs>
+  <TabItem label="什么时候用 packages">
+    需要和主项目一起修改、调试、联调内部包时。
+  </TabItem>
+  <TabItem label="什么时候用 vendor">
+    需要冻结外部依赖、离线留存、审计逐文件哈希时。
+  </TabItem>
+  <TabItem label="不要做什么">
+    不要手改 `vendor/` 中的快照文件；不要把 `packages/` 与工具缓存目录混为一谈。
+  </TabItem>
+</Tabs>
+
+## 常见误区
+
+| 误区 | 实际情况 |
+| ---- | ---- |
+| 把 `vendor/` 当成自动生效的依赖源 | 当前 `vendor` 主要导出快照；构建仍需 `[replace]` 或缓存/工作区 |
+| 在 `packages/` 中放外部生成物 | `packages/` 是手写本地源码；外部快照放 `vendor/` 或缓存 |
+| 删除缓存就等于删除依赖 | 用户缓存与项目 `vendor/` 是不同位置；清理缓存后可能需要重新同步 |
+| 锁文件等于安全签名 | 锁文件用于一致性/防漂移，不验证来源身份 |
+
+## 本章小结
+
+- 模块用 `mod` 定义，按首字母大写约定；`use` 支持限定访问、具名导入和通配导入；模块解析先当前目录再项目 `src/`。
+- 项目由 `simp.toml` 描述，入口为 `src/main.simp`（可选 `src/lib.simp`），依赖解析结果记录在 `simp.lock`，构建缓存位于 `.simp/cache/build.json`。
+- `packages/` 用于本地源码联调，`vendor/` 用于冻结快照导出与审计，用户缓存用于同步依赖；三者职责不同。
+
+## 练习
+
+1. 给一个最小项目添加 `[workspace]` 成员，修改其源码验证重新构建会更新哈希并需要重新 sync。
+2. 运行 `./simpc vendor` 生成快照（在临时目录练习），查看 `vendor/index.toml` 记录了什么。
+3. 解释 `simpc sync --locked` 与 `simpc build --locked` 的区别，以及它们各自适合放在 CI 的哪个阶段。
+
+下一节：[第 8 章 · 类型、契约与形式化验证](../../ch08/)

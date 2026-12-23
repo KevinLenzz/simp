@@ -1,0 +1,58 @@
+---
+title: "Chapter 5 · Memory Model"
+description: "A systematic explanation of Simp's value semantics and reference semantics, aliasing, shallow copying, lexical scoping and closures, garbage collection, Actor isolation copying, and shared handles."
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+Chapter 4 covered "what type a value is". This chapter answers another core question: **where values live, what happens during assignment and argument passing, who shares the same data with whom, and when data is reclaimed**. This is the language's memory model.
+
+## Establish standard terminology first
+
+Simp actually runs on LuaJIT or Lua, so underlying objects are managed by the host language; what we care about are the rules observable from Simp code. Described in standard terminology:
+
+- **Value semantics**: assignment/argument passing copies the value itself, so modifying a copy does not affect the original. Simp's numbers, booleans, `None`, Atoms, and strings belong to this category (immutable scalars).
+- **Reference semantics**: assignment/argument passing copies a reference to an object, and multiple names can point to the same mutable object; modifying the contents through one name is visible through the other names. Simp's mutable containers such as `List` and `Map` belong to this category.
+- **Aliasing**: multiple variable names point to the same object. For containers, `b := a` creates an alias rather than copying the contents.
+- **Call-by-sharing** (also often called call-by-object-reference): during a function call, parameters are new local bindings but point to the same mutable object; modifying the object's contents inside the function affects the caller, while rebinding the parameter name does not affect the caller's variable. Object parameters in Python, Ruby, and Java follow similar rules, and so do Simp's mutable containers.
+- **Lexical scoping and shadowing**: a variable's visibility is determined by where it is written in the code; declaring a variable with the same name in an inner scope using `:=` shadows the outer variable.
+- **Closure**: a value formed by a function together with the lexical environment captured where it was defined. Simp closures capture the **binding location**, so they can see subsequent updates to that binding.
+- **Garbage collection (GC)**: LuaJIT/Lua's tracing garbage collector automatically reclaims unreachable objects; the language provides no manual `free`.
+- **Shared-nothing concurrency / Actor model**: Actors do not share ordinary mutable memory; messages are deep-copied by value at the boundary; only explicit capability handles can be shared by reference.
+- **Explicit sharing**: handles such as `CodeDoc`, `SharedMap`, and `StateCell` keep the same identity across Actor boundaries, coordinating modifications through CRDTs (Conflict-free Replicated Data Types) or controlled state containers.
+
+<Aside type="tip" title="Why terminology matters">
+  Many "memory model" debates actually conflate "rebinding a variable", "modifying an object's contents", "copying an object", and "sharing a handle". Each section below explicitly distinguishes these four things.
+</Aside>
+
+## Problems this chapter solves
+
+<Steps>
+1. Explain why modifying `b[0]` after `b := a` also changes `a`, while `a[:]` does not.
+2. Understand the relationship between `:=` shadowing, `=` assignment, closure capture, and variable lifetime.
+3. Master which values are deep-copied at Actor boundaries, which are passed by reference, and which are forbidden to send.
+4. Understand the boundaries and costs that `CodeDoc`, `SharedMap`, and the distributed VM impose on shared data.
+</Steps>
+
+## Memory model overview
+
+<Mermaid chart={`flowchart TD
+  A["Bindings and values"] --> B["Immutable scalars<br/>value semantics"]
+  A --> C["Mutable containers<br/>List Map"]
+  A --> G["Explicit shared handles<br/>CodeDoc SharedMap<br/>StateCell"]
+  C --> D["Local: shared references<br/>aliases see updates"]
+  D --> E["Actor boundary<br/>deep copy, isolated"]
+  E --> F["Distributed VM<br/>messages by value"]
+  G --> H["Local across Actors<br/>by reference"]
+  H --> I["Distributed VM<br/>exchange updates"]
+`} caption="Figure 5-0: Overview of the Simp memory model. Ordinary containers are accessed by reference locally and deep-copied across Actor boundaries; collaborative sharing must use explicit handles or CRDTs." />
+
+## Reading path for this chapter
+
+- [5.1 Variables, Values, and References](01-values-vs-references/): aliasing, shallow copying, mutable containers, and argument passing.
+- [5.2 Scope, Closures, and Lifetime](02-scope-closures-lifecycle/): lexical scoping, shadowing, closure capture, and GC.
+- [5.3 Actor Isolation and Message Copying](03-actor-isolation-copy/): shared-nothing Actors, deep copying, capability handles, and boundary restrictions.
+- [5.4 Shared Handles, Distributed Boundaries, and Memory Rules](04-shared-handles-boundaries/): CRDT handles, distributed VM serialization, and the complete rule table.
+
+Next section: [5.1 Variables, Values, and References](01-values-vs-references/)

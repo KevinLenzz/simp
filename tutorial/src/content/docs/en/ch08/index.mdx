@@ -1,0 +1,17 @@
+---
+title: "Chapter 8 · Introduction"
+description: "Chapter introduction to types, contracts, and formal verification: optional type annotations, generics, Contract, Capability, and Veri."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+Simp is a dynamically typed language, but it provides a complete set of optional, composable constraint mechanisms:
+
+<Mermaid chart={`flowchart TD
+  A["Dynamically typed values"] --> B["Optional type annotations and generics"]
+  B --> C["Contract: contracts and capabilities"]
+  B --> D["Veri: formal verification"]
+  C --> E["Semantic.verify / bind gate"]
+  D --> E
+  E --> F["Content-addressed nodes + safe publishing"]
+`} caption="Figure 8-0: From dynamic values to contracts, formal verification, and semantic publishing gates." />

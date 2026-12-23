@@ -1,0 +1,165 @@
+---
+title: "0.6 Small Project: Grade Recorder"
+description: "Combine variables, lists, loops, functions, and conditionals to complete a beginner-friendly small project."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import TraceRunner from '../../../../components/TraceRunner.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+In this section, we combine what we learned earlier: writing a Simp program that computes grade statistics.
+
+## Project Goals
+
+Given a set of scores, the program outputs:
+
+- Total number of students;
+- Average score;
+- Highest score;
+- Whether everyone passed.
+
+To focus on the logic first, we temporarily write the scores directly in the program instead of reading them from the keyboard.
+
+## Step 1: Store the Score List
+
+Create `scores.simp` in a temporary directory (or put it in your own practice directory as instructed by your teacher):
+
+```simp
+scores := [88, 72, 95, 60, 79]
+```
+
+Square brackets `[...]` denote a **List**, and a list can hold multiple values. `scores[0]` is the first score, `88`; Simp indexing starts at 0.
+
+## Step 2: Define a Sum Function
+
+```simp
+fun total(items)=
+    sum := 0
+    for item in items:
+        sum = sum + item
+    return sum
+```
+
+Here `sum := 0` is an accumulator outside the loop, and `sum = sum + item` adds the current score to the total on each iteration.
+
+## Step 3: Find the Highest Score
+
+```simp
+fun max_score(items)=
+    best := items[0]
+    for item in items:
+        if item > best:
+            best = item
+    return best
+```
+
+## Step 4: Determine Whether Everyone Passed
+
+```simp
+fun all_pass(items)=
+    for item in items:
+        if item < 60:
+            return false
+    return true
+```
+
+Note that `return false` immediately ends the function when the first failing score is found; if the loop finishes without returning, the final `return true` executes.
+
+## Step 5: Combine into a Complete Program
+
+```simp
+scores := [88, 72, 95, 60, 79]
+
+fun total(items)=
+    sum := 0
+    for item in items:
+        sum = sum + item
+    return sum
+
+fun max_score(items)=
+    best := items[0]
+    for item in items:
+        if item > best:
+            best = item
+    return best
+
+fun all_pass(items)=
+    for item in items:
+        if item < 60:
+            return false
+    return true
+
+count := len(scores)
+average := total(scores) / count
+print("人数：{count}")
+print("平均分：{average}")
+print("最高分：{max_score(scores)}")
+print("全部及格：{all_pass(scores)}")
+```
+
+`{count}` and `{average}` inside a string are **string interpolation**: they put the values of variables into the text.
+
+<Mermaid chart={`flowchart TD
+  A["scores list"] --> B["total<br/>sum"]
+  A --> C["max_score<br/>maximum"]
+  A --> D["all_pass<br/>all passed?"]
+  A --> E["len<br/>count"]
+  B --> F["Print results"]
+  C --> F
+  D --> F
+  E --> F
+`} caption="Figure 0-6: Data flow of the grade recorder: the list is read by multiple functions, and the results are finally printed." />
+
+## Run and Verify
+
+After saving the file, run from the repository root:
+
+```sh
+./simp /tmp/scores.simp
+```
+
+Or replace it with your actual path. The expected output is similar to:
+
+```text
+人数：5
+平均分：78.8
+最高分：95
+全部及格：true
+```
+
+<TraceRunner title="Steps to compute the average score" steps={[
+  { code: "count := len(scores)", output: "count = 5", note: "There are 5 scores in the list." },
+  { code: "total(scores)", output: "394", note: "The function loops internally to accumulate all scores and returns 394." },
+  { code: "average := total(scores) / count", output: "average = 78.8", note: "Divide the total score by the number of students to get the average." },
+  { code: 'print("平均分：{average}")', output: "Average score: 78.8", note: "Interpolation displays the computed result inside the text." }
+]} />
+
+## Hands-On Extensions
+
+<Tabs>
+  <TabItem label="Exercise 1: Lowest score">
+    Following the pattern of `max_score`, write `min_score(items)` to find and print the lowest score.
+  </TabItem>
+  <TabItem label="Exercise 2: Number of passing students">
+    Write `pass_count(items)` to count how many scores are greater than or equal to 60. Hint: use a counter variable inside the loop.
+  </TabItem>
+  <TabItem label="Exercise 3: Add a new score">
+    Add `55` to the end of the `scores` list and run the program again to see which results change.
+  </TabItem>
+</Tabs>
+
+<Quiz
+  question="If scores is an empty list, what happens to `items[0]` in `max_score`?"
+  options={["It returns 0", "It returns false", "A runtime index-out-of-bounds error is reported", "It is automatically ignored"]}
+  answer={2}
+  explanation="An empty list has no index 0, and Simp checks this at runtime and reports an error. When writing functions, consider whether the input might be empty; this topic will be explored in depth in later chapters."
+/>
+
+## Chapter 0 Summary
+
+<Aside type="tip" title="Skills You Have Mastered">
+  You can now explain what a program is, run Simp in a terminal, use variables, strings, numbers, `if`, `for`, functions, and lists, and you know how to read error messages and complete a small project. Starting from the next chapter, we will introduce Simp's toolchain and full syntax in a more systematic way.
+</Aside>
+
+Next section: [0.7 FAQ and Self-Check Checklist](../07-faq-and-self-check/)

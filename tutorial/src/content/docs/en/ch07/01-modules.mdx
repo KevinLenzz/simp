@@ -1,0 +1,105 @@
+---
+title: "7.1 Modules and use"
+description: "Learn Simp module definitions, nested modules, private members, use import syntax, and file module resolution rules."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## `mod` and scope
+
+You can define modules in the same file, or put a module in a separate file:
+
+```simp
+mod Math:
+    fun add(a, b)=
+        return a + b
+    fun double(x)=
+        return add(x, x)
+    $secret := 42
+
+print(Math.add(1, 2))
+```
+
+- Module names start with an uppercase letter; function names start with a lowercase letter.
+- Variables and modules whose names start with `$` are private members and are not exported outside the module.
+- Modules can be nested; the dot serves both as a module path separator and as field access.
+
+## File modules
+
+`src/Tetris.simp`:
+
+```simp
+fun board_width()=
+    return 10
+```
+
+`src/main.simp`:
+
+```simp
+use Tetris
+
+print(Tetris.board_width())
+```
+
+`use Tetris` looks for:
+
+1. `Tetris.simp` or `Tetris/mod.simp` in the current file's directory;
+2. `src/Tetris.simp` or `src/Tetris/mod.simp` in the project root.
+
+Therefore, test files in the project's `test/` directory can also directly `use` modules from the main source tree.
+
+## Import forms
+
+| Syntax | Purpose |
+| ---- | ---- |
+| `use Math` | Access module members as `Math.add(...)` |
+| `use Math.add` | Import `add` directly and call it as `add(...)` |
+| `use Math.{add, double}` | Named import of multiple members |
+| `use Math...` | Import all public members and submodules of the module |
+| `use A.{B, c...}` | Combined import of submodules and members |
+
+```simp
+use Math.{add, double}
+print(add(2, 3), double(4))
+```
+
+<Mermaid chart={`flowchart TD
+  A["Source file main.simp"] --> B["use Tetris"]
+  B --> C{"Tetris.simp in current directory?"}
+  C -->|"Yes"| D["Load module from current directory"]
+  C -->|"No"| E["Look for project src/Tetris.simp"]
+  E --> F["Parse module and check exports"]
+`} caption="Figure 7-1: Module resolution order inside a project: current directory first, then project src/." />
+
+## Nested modules and circular dependencies
+
+Modules can define submodules, accessed level by level with dots:
+
+```simp
+mod Geometry:
+    mod Point:
+        fun origin()=
+            return (0, 0)
+    fun distance(a, b)=
+        return (a[0] - b[0]) + (a[1] - b[1])
+
+print(Geometry.Point.origin())
+print(Geometry.distance((1, 2), (3, 4)))
+```
+
+- Module members are public by default; variables starting with `$` or `mod $internal:` are private, and external access reports `private-access`.
+- When importing multiple modules, watch out for naming conflicts: `use A.{add}` and `use B.{add}` make `add` ambiguous or shadowed. Prefer module-qualified names or renamed imports (if the current implementation supports them).
+- Module resolution failure reports `unknown-module`, and a missing member reports `unknown-member`; common causes are filename case, directory location, or forgetting to export (name starting with `$`).
+
+<Aside type="tip" title="Debugging module issues">
+  Use `./simpc check <file>` for complete diagnostics; in VS Code, hovering or go-to-definition shows the actual module file that was resolved.
+</Aside>
+
+## Exercises
+
+1. Create `mod Greeter` with a public function `hello(name)` and a private variable `$prefix := "Hello"`; call `Greeter.hello("Ada")` from outside, then try accessing `Greeter.$prefix` and observe the diagnostic.
+2. Create `MathUtil.simp` in the project's `src/` directory, and call it from `main.simp` using both `use MathUtil` and `use MathUtil.{square}`.
+3. Draw or describe: when a test file under `src/test/` does `use Report`, what is the module resolution order?
+
+Next section: [7.2 Project Manifest, Lock File, and Workspace](../02-projects/)

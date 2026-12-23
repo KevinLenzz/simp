@@ -1,0 +1,124 @@
+---
+title: "5.3 Actor 隔离与消息复制"
+description: "详细说明 Simp Actor 的共享无状态模型、消息深拷贝算法、按引用传递的能力句柄、禁止发送的值与生命周期。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 共享无状态 Actor 模型
+
+Simp 的并发模型采用 **Actor model（Actor 模型）**，其经典来源是 Hewitt 等人提出的 Actor 计算模型，工程上常见于 Erlang/OTP、Akka 等系统。核心规则是 **shared-nothing（不共享普通可变状态）**：
+
+- 每个 Actor 拥有私有状态表，只能通过自己的处理器（handler）读写。
+- Actor 之间通过异步消息 `pid <- msg` 或同步请求 `ask(pid, msg)` 通信。
+- 每个 Actor 拥有 FIFO 邮箱；当前实现是单线程协作式调度，一次处理一个消息，处理完主动让出。
+- 消息、构造参数和 `ask` 返回结果都在 Actor 边界**按值深拷贝**，因此外部修改列表不会影响 Actor 的内部状态，反之亦然。
+- 不提供共享内存线程、锁、通道或共享可变表跨 Actor 直接访问；需要共享时使用显式能力句柄或 CRDT 句柄。
+
+<Mermaid chart={`flowchart TD
+  subgraph Main["调用方进程内环境"]
+    A["data 列表"]
+    B["spawn 参数 / msg"]
+    A --> B
+  end
+  B -->|"深拷贝<br/>List Tuple Map Tagged"| C["Actor 邮箱"]
+  C --> D["Actor 私有 state"]
+  D -->|"ask 返回值<br/>再深拷贝一次"| E["调用方拿到的副本"]
+  F["Pid / RemotePid"] -->|"按引用传递"| C
+  G["CodeDoc / SharedMap<br/>StateCell 等共享句柄"] -->|"按引用传递<br/>不深拷贝"| D
+`} caption="图 5-3：普通数据跨 Actor 边界深拷贝；Pid 与显式共享句柄按引用保持身份。" />
+
+## 一个可运行的隔离示例
+
+`examples/concurrency/actor_isolation.simp` 演示了边界复制：
+
+```simp
+actor Keeper(seed):
+    state items = seed
+
+    on @add(item):
+        items.push_back(item)
+        return items.len()
+
+    on @snapshot:
+        return items
+
+data := [1, 2]
+keeper := spawn Keeper(data)
+data.push_back(99)
+keeper <- @add(3)
+snapshot := keeper.ask(@snapshot).unwrap()
+snapshot.push_back(100)
+print(keeper.ask(@add(4)).unwrap())   // 4
+print(keeper.ask(@snapshot).unwrap()) // [1, 2, 3, 4]
+print(data)                            // [1, 2, 99]
+```
+
+逐行看边界发生了什么：
+
+1. `spawn Keeper(data)` 时，`data` 被深拷贝后作为构造参数传入 Actor；之后外部 `data.push_back(99)` 不会影响 Actor 里的 `items`。
+2. `keeper <- @add(3)` 消息 `@add(3)` 中的数字是标量；如果消息里包含 List/Map，它们同样会被深拷贝。
+3. `ask(@snapshot)` 返回 `Ok(copied_items)`；返回值也经过深拷贝。外部修改 `snapshot.push_back(100)` 不会污染 Actor 的 `items`。
+4. Actor 内部 `@add(4)` 后 `items` 长度变为 4；外部 `data` 仍是独立的 `[1, 2, 99]`。
+
+## 复制算法与支持的值
+
+运行时 `actor_copy` 在边界上递归复制：
+
+- **不可变标量**：数字、字符串、布尔、`None`、Atom 直接返回（不可变，无需复制）。
+- **可深拷贝容器**：
+  - `List`：新建 List，逐元素递归复制；
+  - `Tuple`：新建 Tuple，逐元素递归复制；
+  - `Map` / 命名 Map 记录：新建 Map（保留 `kind` 名称），复制键和值；
+  - 标签化值（`Some`、`Ok`、`Err`、`@tag(payload)` 等）：新建同标签值，复制载荷。
+- **循环引用**：复制过程带 `seen` 映射表，同一个源对象在副本中只创建一次，因此循环结构能被正确复制而不会无限递归。
+- **按引用传递（不深拷贝）的值**：
+  - `Atom` 与 `None`（本来就是不可变/单例）；
+  - `Pid`、`RemotePid`（能力句柄，保持身份才能发消息）；
+  - `CodeDoc`、`SharedMap`、`StateCell`、`Subscription`、`CodeDocUpdate`、`SharedMapUpdate` 等显式共享对象。
+- **禁止发送的值**：
+  - 函数/闭包、Lua 共享表、线程（thread）、userdata 等可执行或宿主对象会触发错误：`cannot send executable or host value to actor`；
+  - 无法识别类别的值会报 `cannot send value of kind ... to actor`。
+
+<Aside type="caution" title="函数不能作为普通消息发送">
+  Simp 不提供把闭包发给 Actor 执行的能力（也不存在远程代码分发）。消息应当是可序列化的数据值或显式能力句柄；跨节点远程行为升级/代码分发属于不同的语义发布与 VM 机制，见[第 11 章](../../ch11/)。
+</Aside>
+
+## `ask`、监督与失败
+
+- `pid <- msg`：异步发送，不等待结果；发送方无法直接得到返回值。
+- `ask(pid, msg)`：同步请求，返回 `Result`：成功为 `Ok(handler 返回值)`，失败为 `Err(原因)`。
+- 处理函数没有匹配消息时 Actor 会崩溃；`stop(reason)` 正常停止，`crash(reason)` 显式失败。
+- `monitor(pid)` 在 Actor 处理器内使用；被监视 Actor 停止/崩溃时收到 `@down(pid, reason)` 消息。
+- 停止或崩溃时，Actor 从运行时活动表和名字注册表中移除；邮箱中尚未处理的请求会以 `Err(原因)` 应答。
+
+<Steps>
+1. 先确认你的数据是否真的需要跨 Actor 共享。
+2. 如果是普通数据，直接发送，语言会深拷贝并在边界隔离。
+3. 如果需要多个 Actor 协作修改同一份代码/映射/状态，显式使用下一节的 `CodeDoc`、`SharedMap` 或 `StateCell` 句柄。
+4. 避免在消息中发送巨大的 List/Map：深拷贝会占用时间和内存；可以发送差异（补丁）或使用共享句柄。
+</Steps>
+
+## 与合作式调度的关系
+
+当前实现中，单进程 Actor 共享一个执行线程，靠协作式调度在处理器之间切换：
+
+- 这保证同一时刻只有一个处理器修改自己的 state，Actor 内部不会出现多线程数据竞争。
+- 它不提供多核并行；真正的多进程并行来自不同进程/节点（分布式 VM），每个节点有自己的 Lua 运行时与堆。
+- 协作式调度意味着处理器里长时间的纯计算会阻塞其他 Actor 运行；长任务应拆分消息或分步让出。
+- 因为没有抢占线程，本地 CRDT 共享句柄的修改在 Lua 函数调用层面是顺序执行的；但两个副本仍可能在不同进程独立修改，所以合并规则（如 `CodeDoc` 冲突、`SharedMap` 的 LWW）仍然重要。
+
+<Tabs>
+  <TabItem label="隔离示例">
+    运行 `examples/concurrency/actor_isolation.simp` 和 `actor_counter.simp`。
+  </TabItem>
+  <TabItem label="监督示例">
+    参考 `examples/concurrency/actor_supervisor.simp`。
+  </TabItem>
+  <TabItem label="热升级">
+    参考 `examples/concurrency/actor_upgrade.simp`；状态表保留，行为定义替换。
+  </TabItem>
+</Tabs>
+
+下一节：[5.4 共享句柄、分布式边界与内存规则](../04-shared-handles-boundaries/)

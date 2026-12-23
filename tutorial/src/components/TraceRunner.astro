@@ -1,0 +1,172 @@
+---
+interface TraceStep {
+  code: string;
+  output: string;
+  note: string;
+}
+
+interface Props {
+  title?: string;
+  steps: TraceStep[];
+}
+
+const { title = '逐步运行演示', steps } = Astro.props;
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+const displayTitle = isEn && title === '逐步运行演示' ? 'Step-by-step trace' : title;
+const labels = isEn
+  ? { output: 'Output', prev: 'Previous', reset: 'Restart', next: 'Next' }
+  : { output: '输出', prev: '上一步', reset: '重新开始', next: '下一步' };
+---
+<div class="trace-runner not-content" data-trace-runner>
+  <div class="trace-header">
+    <span class="trace-dot" aria-hidden="true"></span>
+    <strong>{displayTitle}</strong>
+    <span class="trace-counter" data-counter>1 / {steps.length}</span>
+  </div>
+  {steps.map((step, index) => (
+    <div class="trace-step" data-step={index} hidden={index !== 0}>
+      <pre class="trace-code"><code>{step.code}</code></pre>
+      <div class="trace-output"><span class="trace-label">{labels.output}</span><code>{step.output}</code></div>
+      <p class="trace-note">{step.note}</p>
+    </div>
+  ))}
+  <div class="trace-controls">
+    <button type="button" data-prev disabled>{labels.prev}</button>
+    <button type="button" data-reset>{labels.reset}</button>
+    <button type="button" data-next disabled={steps.length <= 1}>{labels.next}</button>
+  </div>
+</div>
+<script>
+  function bindTrace(root: HTMLElement): void {
+    if (root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+    const steps = Array.from(root.querySelectorAll<HTMLElement>('.trace-step'));
+    const prev = root.querySelector<HTMLButtonElement>('[data-prev]');
+    const next = root.querySelector<HTMLButtonElement>('[data-next]');
+    const reset = root.querySelector<HTMLButtonElement>('[data-reset]');
+    const counter = root.querySelector<HTMLElement>('[data-counter]');
+    let current = 0;
+
+    function show(index: number): void {
+      current = Math.max(0, Math.min(steps.length - 1, index));
+      steps.forEach((step, i) => {
+        step.hidden = i !== current;
+      });
+      if (counter) counter.textContent = `${current + 1} / ${steps.length}`;
+      if (prev) prev.disabled = current === 0;
+      if (next) next.disabled = current === steps.length - 1;
+    }
+
+    prev?.addEventListener('click', () => show(current - 1));
+    next?.addEventListener('click', () => show(current + 1));
+    reset?.addEventListener('click', () => show(0));
+    show(0);
+  }
+
+  function initTraces(): void {
+    document.querySelectorAll<HTMLElement>('[data-trace-runner]').forEach(bindTrace);
+  }
+
+  document.addEventListener('astro:page-load', initTraces);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTraces);
+  } else {
+    initTraces();
+  }
+</script>
+<style>
+  .trace-runner {
+    margin: 1.6rem 0;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.8rem;
+    overflow: hidden;
+    background: var(--simp-surface);
+  }
+
+  .trace-header {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.7rem 0.95rem;
+    background: var(--simp-surface-strong);
+    border-bottom: 1px solid var(--simp-border);
+  }
+
+  .trace-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    box-shadow: 18px 0 0 var(--simp-border);
+    margin-right: 18px;
+  }
+
+  .trace-counter {
+    margin-left: auto;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .trace-step {
+    padding: 0.9rem 1rem 1rem;
+  }
+
+  .trace-code {
+    margin: 0 0 0.65rem;
+    padding: 0.75rem 0.85rem;
+    border-radius: 0.5rem;
+    background: var(--simp-code-output-bg);
+    overflow-x: auto;
+  }
+
+  .trace-output {
+    display: flex;
+    gap: 0.65rem;
+    align-items: baseline;
+    padding: 0.55rem 0.85rem;
+    border-radius: 0.5rem;
+    background: var(--simp-quiz-ok-bg);
+    border: 1px solid var(--simp-quiz-ok-border);
+    overflow-x: auto;
+  }
+
+  .trace-label {
+    flex: none;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    color: var(--simp-quiz-ok-border);
+  }
+
+  .trace-note {
+    margin: 0.65rem 0 0;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .trace-controls {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.75rem 0.95rem;
+    border-top: 1px solid var(--simp-border);
+  }
+
+  .trace-controls button {
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.45rem;
+    background: var(--simp-surface-strong);
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--sl-text-sm);
+  }
+
+  .trace-controls button:hover:not(:disabled) {
+    border-color: var(--sl-color-accent);
+  }
+
+  .trace-controls button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+</style>

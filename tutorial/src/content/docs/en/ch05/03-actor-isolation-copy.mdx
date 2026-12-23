@@ -1,0 +1,124 @@
+---
+title: "5.3 Actor Isolation and Message Copying"
+description: "Explain in detail Simp Actor's shared-nothing model, message deep-copy algorithm, capability handles passed by reference, values forbidden to send, and lifetimes."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Shared-nothing Actor model
+
+Simp's concurrency model adopts the **Actor model**, whose classic source is the Actor computational model proposed by Hewitt et al., and which is common in engineering systems such as Erlang/OTP and Akka. The core rule is **shared-nothing**:
+
+- Each Actor has a private state table that only it can read and write through its own handlers.
+- Actors communicate through asynchronous messages `pid <- msg` or synchronous requests `ask(pid, msg)`.
+- Each Actor has a FIFO mailbox; the current implementation uses single-threaded cooperative scheduling, processing one message at a time and actively yielding when finished.
+- Messages, construction arguments, and `ask` return results are all **deep-copied by value** at Actor boundaries, so external modifications to a list do not affect the Actor's internal state, and vice versa.
+- It provides no shared-memory threads, locks, channels, or direct cross-Actor access to shared mutable tables; when sharing is needed, use explicit capability handles or CRDT handles.
+
+<Mermaid chart={`flowchart TD
+  subgraph Main["Caller's in-process environment"]
+    A["data list"]
+    B["spawn argument / msg"]
+    A --> B
+  end
+  B -->|"Deep copy<br/>List Tuple Map Tagged"| C["Actor mailbox"]
+  C --> D["Actor private state"]
+  D -->|"ask return value<br/>deep-copied once more"| E["Copy received by caller"]
+  F["Pid / RemotePid"] -->|"Passed by reference"| C
+  G["CodeDoc / SharedMap<br/>StateCell and other shared handles"] -->|"Passed by reference<br/>no deep copy"| D
+`} caption="Figure 5-3: Ordinary data is deep-copied across Actor boundaries; Pid and explicit shared handles preserve identity by reference." />
+
+## A runnable isolation example
+
+`examples/concurrency/actor_isolation.simp` demonstrates boundary copying:
+
+```simp
+actor Keeper(seed):
+    state items = seed
+
+    on @add(item):
+        items.push_back(item)
+        return items.len()
+
+    on @snapshot:
+        return items
+
+data := [1, 2]
+keeper := spawn Keeper(data)
+data.push_back(99)
+keeper <- @add(3)
+snapshot := keeper.ask(@snapshot).unwrap()
+snapshot.push_back(100)
+print(keeper.ask(@add(4)).unwrap())   // 4
+print(keeper.ask(@snapshot).unwrap()) // [1, 2, 3, 4]
+print(data)                            // [1, 2, 99]
+```
+
+Line by line, here is what happens at the boundary:
+
+1. At `spawn Keeper(data)`, `data` is deep-copied and passed to the Actor as a construction argument; afterward, the external `data.push_back(99)` does not affect `items` inside the Actor.
+2. The number in the `keeper <- @add(3)` message `@add(3)` is a scalar; if the message contains Lists/Maps, they are likewise deep-copied.
+3. `ask(@snapshot)` returns `Ok(copied_items)`; the return value has also been deep-copied. The external modification `snapshot.push_back(100)` does not pollute the Actor's `items`.
+4. After `@add(4)` inside the Actor, `items` has length 4; the external `data` is still the independent `[1, 2, 99]`.
+
+## Copy algorithm and supported values
+
+The runtime `actor_copy` recursively copies at the boundary:
+
+- **Immutable scalars**: numbers, strings, booleans, `None`, and Atoms are returned directly (immutable, no copying needed).
+- **Deep-copyable containers**:
+  - `List`: creates a new List and recursively copies each element;
+  - `Tuple`: creates a new Tuple and recursively copies each element;
+  - `Map` / named Map records: creates a new Map (preserving the `kind` name) and copies keys and values;
+  - Tagged values (`Some`, `Ok`, `Err`, `@tag(payload)`, etc.): creates a new value with the same tag and copies the payload.
+- **Cyclic references**: the copy process carries a `seen` mapping table, so the same source object is created only once in the copy; cyclic structures are therefore copied correctly without infinite recursion.
+- **Values passed by reference (not deep-copied)**:
+  - `Atom` and `None` (already immutable/singletons);
+  - `Pid`, `RemotePid` (capability handles that must retain identity to send messages);
+  - Explicit shared objects such as `CodeDoc`, `SharedMap`, `StateCell`, `Subscription`, `CodeDocUpdate`, `SharedMapUpdate`, etc.
+- **Values forbidden to send**:
+  - Functions/closures, Lua shared tables, threads, userdata, and other executable or host objects trigger an error: `cannot send executable or host value to actor`;
+  - Values whose category cannot be recognized report `cannot send value of kind ... to actor`.
+
+<Aside type="caution" title="Functions cannot be sent as ordinary messages">
+  Simp does not provide the ability to send closures to an Actor for execution (nor does remote code distribution exist). Messages should be serializable data values or explicit capability handles; cross-node remote behavior upgrades/code distribution belong to different semantic publishing and VM mechanisms, see [Chapter 11](../../ch11/).
+</Aside>
+
+## `ask`, supervision, and failure
+
+- `pid <- msg`: asynchronous send that does not wait for a result; the sender cannot directly obtain a return value.
+- `ask(pid, msg)`: synchronous request returning a `Result`: success is `Ok(handler return value)`, failure is `Err(reason)`.
+- The Actor crashes when no handler matches a message; `stop(reason)` stops normally, and `crash(reason)` fails explicitly.
+- `monitor(pid)` is used inside an Actor handler; when the monitored Actor stops/crashes, the monitoring Actor receives an `@down(pid, reason)` message.
+- When an Actor stops or crashes, it is removed from the runtime active table and the name registry; unprocessed requests in its mailbox are answered with `Err(reason)`.
+
+<Steps>
+1. First confirm whether your data really needs to be shared across Actors.
+2. If it is ordinary data, send it directly; the language will deep-copy it and isolate it at the boundary.
+3. If multiple Actors need to collaboratively modify the same code/mapping/state, explicitly use the `CodeDoc`, `SharedMap`, or `StateCell` handles from the next section.
+4. Avoid sending huge Lists/Maps in messages: deep copying costs time and memory; you can send diffs (patches) or use shared handles.
+</Steps>
+
+## Relationship with cooperative scheduling
+
+In the current implementation, single-process Actors share one execution thread and switch between handlers through cooperative scheduling:
+
+- This guarantees that only one handler modifies its own state at any given time, so there are no multi-threaded data races within an Actor.
+- It does not provide multi-core parallelism; true multi-process parallelism comes from different processes/nodes (distributed VM), each with its own Lua runtime and heap.
+- Cooperative scheduling means that long-running pure computation inside a handler blocks other Actors from running; long tasks should split messages or yield in steps.
+- Because there is no preemptive threading, modifications to local CRDT shared handles execute sequentially at the Lua function-call level; however, two replicas may still be modified independently in different processes, so merge rules (such as `CodeDoc` conflicts and `SharedMap` LWW) still matter.
+
+<Tabs>
+  <TabItem label="Isolation examples">
+    Run `examples/concurrency/actor_isolation.simp` and `actor_counter.simp`.
+  </TabItem>
+  <TabItem label="Supervision example">
+    Refer to `examples/concurrency/actor_supervisor.simp`.
+  </TabItem>
+  <TabItem label="Hot upgrade">
+    Refer to `examples/concurrency/actor_upgrade.simp`; the state table is preserved while the behavior definition is replaced.
+  </TabItem>
+</Tabs>
+
+Next section: [5.4 Shared Handles, Distributed Boundaries, and Memory Rules](../04-shared-handles-boundaries/)

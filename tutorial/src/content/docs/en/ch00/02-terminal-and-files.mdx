@@ -1,0 +1,101 @@
+---
+title: "0.2 Terminals, Paths, and Files"
+description: "Explain terminals, the current directory, relative paths, files, and directories for complete beginners."
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## What Is a Terminal
+
+A **terminal** is a window for talking to your computer with text. You type a command, press Enter, and the computer executes the command and displays the output.
+
+It is not fundamentally different from a "file manager" on a phone: both can open folders, run programs, and view files; the difference is that the terminal uses text instead of mouse clicks.
+
+After opening a terminal, you will see a **prompt** and the **current directory**. For example, at the root of the tutorial repository it might show:
+
+```sh
+./simp examples/basics/hello_world.simp
+```
+
+This means: run `./simp` in the current directory and give it the argument `examples/basics/hello_world.simp`.
+
+## Paths: A File's Address on the Map
+
+A **path** indicates where a file or folder is located. There are two common ways to write one:
+
+- **Relative path**: start from "the directory I am currently in." For example, `examples/basics/hello_world.simp`.
+- **Absolute path**: start from the system root directory. On Linux/macOS it usually starts with `/`, for example `/home/ada/project/simp`.
+
+A single dot `.` means "the current directory," and two dots `..` mean "the parent directory." For example:
+
+- `./simp`: the `simp` in the current directory.
+- `../../README.md`: the `README.md` two directory levels up.
+
+<Aside type="tip" title="First, Confirm Where You Are">
+  If you are not sure which directory you are in, look at the terminal prompt first, or run `pwd` (which displays the current directory).
+</Aside>
+
+## Directory Tree Example
+
+The repository root looks roughly like this:
+
+<FileTree>
+- simp
+- simpc
+- examples/
+  - basics/
+    - hello_world.simp
+  - collections/
+  - concurrency/
+- selfhost/
+  - src/
+  - runtime.lua
+- tutorial/
+  - AGENTS.md
+  - PLAN.md
+</FileTree>
+
+## Basic Command Format
+
+A command usually consists of "program name + arguments":
+
+```text
+./simp   examples/basics/hello_world.simp
+   ↑                  ↑
+  program name         argument: the file to process
+```
+
+A few commands you will use right away:
+
+| Command | Purpose |
+| ---- | ---- |
+| `pwd` | Show the current directory |
+| `ls` | List the files in the current directory |
+| `cd some-directory` | Enter a directory |
+| `cat filename` | Display a file's contents in the terminal |
+| `./simp file.simp` | Compile and run a Simp file |
+
+<Aside type="caution" title="Spaces Matter">
+  If a path really contains spaces, you need to wrap it in quotes. During the learning stage, it is best to put your project in a path without spaces to avoid trouble.
+</Aside>
+
+## The "Current Directory" Diagram in the Terminal
+
+<Mermaid chart={`flowchart TD
+  R["Repository root"] --> A["examples"]
+  R --> B["selfhost"]
+  R --> C["tutorial"]
+  A --> D["basics"]
+  D --> E["hello_world.simp"]
+`} caption="Figure 0-2: A relative path starts from the current directory and follows the directory tree to the target file." />
+
+## Small Exercise
+
+<Steps>
+1. Open a terminal and enter the repository root (the level where you can see the `simp` file).
+2. Type `ls` and confirm you can see directories such as `examples`, `selfhost`, and `tutorial`.
+3. Type `./simp examples/basics/hello_world.simp` and observe the output.
+</Steps>
+
+Next section: [0.3 Running Simp for the First Time](../03-first-simp/)

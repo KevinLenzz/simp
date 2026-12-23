@@ -1,0 +1,135 @@
+---
+title: "2.3 Branching, Loops, and Loop Expressions"
+description: "Learn if/elif/else, while, loop, for, efor, match expressions, as well as break with a value and labeled breaks."
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## `if` and `if` Expressions
+
+```simp
+score := 75
+if score >= 90:
+    print("A")
+elif score >= 60:
+    print("B")
+else:
+    print("C")
+```
+
+`if` can also be used as an expression that directly returns a value:
+
+```simp
+label := if score == 0: "zero" else: "other"
+sign := if n > 0:
+    1
+elif n < 0:
+    -1
+else:
+    0
+```
+
+<Aside type="caution" title="Make Conditions Explicitly Return Bool">
+  The current runtime evaluates control flow by Lua truthiness rules: only `false` is treated as false, while `0`, empty strings, `None`, empty lists, and so on are treated as true. To avoid ambiguity, write condition expressions explicitly as `x != 0`, `len(xs) > 0`, or `value != None`, so the result is always `true` / `false`.
+</Aside>
+
+## Loops
+
+```simp
+i := 0
+while i < 3:
+    print(i)
+    i = i + 1
+
+loop:
+    print("at least once, then break")
+    break
+
+for item in [10, 20, 30]:
+    print(item)
+
+efor index, item in ["a", "b"]:
+    print(index, item)
+```
+
+- `while condition:` loops while the condition is true; the condition is checked before each iteration.
+- `loop:` is an infinite loop that must exit with `break`; suitable for "execute at least once until a condition is met".
+- `for pattern in iterable:` iterates over Lists, Map entries, strings, or generators; `pattern` can be a destructuring pattern.
+- `efor index, item in iterable:` is equivalent to `for index, item in enumerate(iterable):`.
+- When iterating over a Map, each element is a `(key, value)` tuple, so you can write `for k, v in map:`.
+- `break` exits the current loop early; to skip certain elements, wrap the current iteration logic in an `if`.
+
+## Loop Expressions and `break value`
+
+`while`, `loop`, `for`, and `efor` can also be expressions, with `break value` providing the result:
+
+```simp
+fun first_factor(n)=
+    for i in range(2, n):
+        if n % i == 0:
+            return i
+    return n
+
+print(first_factor(91))   // 7
+```
+
+Loop expressions provide a result via `break value`; if you just want an early return from a function, you can `return` directly inside the loop. Here is a complete `break value` example:
+
+```simp
+found := loop:
+    break 42
+print(found)               // 42
+```
+
+Labeled blocks allow breaking out of multiple nested loops (similar to a labeled `break`, used to break out of nested loops):
+
+```simp
+outer:
+    for i in range(5):
+        for j in range(5):
+            if i + j == 4:
+                print(i, j)
+                break outer
+```
+
+<Mermaid chart={`flowchart TD
+  A["loop / while / for"] --> B{"Break encountered?"}
+  B -->|"No"| C["Continue to next iteration"]
+  C --> B
+  B -->|"break value"| D["Loop expression returns value"]
+`} caption="Figure 2-3: Loop expressions return a result via a break with a value." />
+
+## `match` Expressions
+
+```simp
+result := match value:
+    0 => "zero"
+    (a, b) => "pair:" + str(a + b)
+    n when n < 0 => "negative"
+    _ => "other"
+```
+
+`match` can also match multiple patterns in order, destructure tuples/lists/records, and use guards with `when`. See [Chapter 6](../../ch06/02-patterns/) for detailed pattern matching rules.
+
+<Steps>
+1. First write `if` to handle branching.
+2. When repeated logic appears, switch to a loop.
+3. When you need to finish early and return a value, use `break` with a value or put the loop in a function and use `return`.
+</Steps>
+
+## Chapter Summary
+
+- Variables are declared with `:=` and existing variables are modified with `=`; indented blocks form lexical scopes, and an inner `:=` with the same name is shadowing.
+- Operators have precedence; `//` is a comment, not integer division; make conditions explicitly return `Bool`.
+- Numbers are arbitrary-precision decimals; strings support interpolation, raw strings, and multiline strings; the `range` family returns a List.
+- `if` / `while` / `loop` / `for` / `efor` / `match` can be used as statements and, when needed, as expressions; `break value` and labeled blocks provide early exit.
+
+## Exercises
+
+1. Write a function `fizzbuzz(n)`: for each number in `range(1, n + 1)`, print `Fizz` if divisible by 3, `Buzz` if divisible by 5, `FizzBuzz` if divisible by both 3 and 5, and otherwise print the number.
+2. Write a function `count_down(n)` that uses `while` to count down from `n` to 1 and returns a List; then implement it again using `for`.
+3. Use `match` to write a function that determines whether the passed value is `Some(x)`, `None`, an empty list, a non-empty list, or another value, and returns a different description for each.
+4. Explain why `if []:` is treated as true in the current runtime, and how you should write it for clarity.
+
+Next section: [Chapter 3 · Collections and the Standard Library](../../ch03/)

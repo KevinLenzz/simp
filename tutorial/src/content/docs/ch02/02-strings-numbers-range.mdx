@@ -1,0 +1,141 @@
+---
+title: "2.2 字符串、数字与 range"
+description: "掌握字符串插值、原始字符串、多行字符串、任意精度数值、range 表达式与 range(...) 的语义。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 字符串
+
+```simp
+name := "Ada"
+print("Hello, {name}")          // 插值
+print(`raw {name} \n`)        // 原始字符串：不处理转义和插值
+print("""
+多行字符串
+第二行
+""")
+```
+
+- 双引号字符串支持 `{表达式}` 插值和转义，例如 `\n`、`\t`、`\{`。
+- 反引号字符串是原始字符串，完全保留内容：不处理转义，也不做 `{name}` 插值。
+- 三引号字符串用于多行文本；三引号内可以保留换行和缩进。
+- 单字符字符串（如 `"a"`、`"界"`）在动态类型上可以用 `Char` 类型标注区分；普通下标按字节索引，中文/emoji 处理请使用 `utf8_len`、`utf8_chars`、`utf8_slice`。
+
+### 转义与插值
+
+| 写法 | 含义 |
+| ---- | ---- |
+| `\n` | 换行 |
+| `\t` | 制表符 |
+| `\"` | 双引号字符 |
+| `\{` | 字面量左花括号，避免触发插值 |
+| `{expr}` | 在双引号字符串中插入表达式的字符串化结果 |
+
+```simp
+price := 12.5
+print("价格：{price}，数量：{2 + 3}")
+print("花括号：\{not interpolation}")
+print(`原始字符串：{name} 和 \n 原样保留`)
+```
+
+## 任意精度数字
+
+Simp 的 Int 和 Decimal 使用十进制字符串做精确计算：
+
+- 整数与小数都没有固定 64 位限制。
+- 整数乘小数、小数乘小数都是精确的。
+- 能终止的小数除法会输出完整小数；无限循环小数除法保留 34 位有效数字。
+- 数学函数 `abs`、`min`、`max`、`clamp`、`floor`、`ceil`、`round`、`gcd`、`divmod`、`parse_int`、`parse_decimal`、`sqrt`、`pow` 等支持超长 Int/Decimal。
+
+```simp
+print(0.1 * 0.2)              // 0.02
+print(123456789012345678901234567890 * 2)
+print(pow(2, 100))
+print(sqrt(2))                // 34 位有效数字，完全平方数返回完整精确结果
+```
+
+<Aside type="tip" title="小数的尾随零">
+  Decimal 会移除小数末尾无意义的 `0`。例如 `0.1 + 0.2` 输出 `0.3` 而不是 `0.30000000000000004`。
+</Aside>
+
+需要注意的边界：
+
+- 数值在传给 `Lua.math`、`Lua.string.format`、C FFI 或原生 C 桥接时会转换成机器数值（通常是 IEEE 754 双精度），可能损失大数精度。
+- 两个整数相除 `7 / 2` 得到 `3.5`；需要同时取商和余数可以用 `divmod`。
+- 解析字符串请用返回 `Option` 的 `parse_int` / `parse_decimal`，不要假设输入一定合法。
+- `sqrt` 对完全平方数返回精确结果；非完全平方数保留 34 位有效数字。
+
+## range 表达式返回 List
+
+Simp 用 `..` 家族表示整数区间，**结果始终是 List**。`..` 不再用于字符串拼接（字符串拼接用 `+`）。
+
+```simp
+print(-1..2)        // [-1, 0, 1, 2]
+print(7..<10)       // [7, 8, 9]
+print(8<..10)       // [9, 10]
+print(2<..<7)       // [3, 4, 5, 6]
+print(2..-1)        // [2, 1, 0, -1]
+print(2..>-1)       // [2, 1, 0]
+```
+
+含义：
+
+- `a..b`：两端包含；当 `a > b` 时递减。
+- `a..<b`：右端不包含。
+- `a<..b`：左端不包含。
+- `a<..<b`：两端都不包含。
+- 递减方向使用 `..>` / `>..` / `>..>` 标记严格端点。
+- 端点可以是整数表达式，但必须有明确整数边界；`..` 不再用来拼接字符串。
+
+```simp
+start := -1
+stop := 2
+print(start..stop)   // [-1, 0, 1, 2]
+print(7..<10)        // [7, 8, 9]
+print(2..>-1)        // [2, 1, 0]：右端严格不包含
+```
+
+## `range(...)`
+
+```simp
+print(range(5))             // [0, 1, 2, 3, 4]
+print(range(1, 10, 2))      // [1, 3, 5, 7, 9]
+print(range(100, 2, 5))     // [100, 95, ..., 5]
+```
+
+- `range(stop)`、`range(start, stop)`、`range(start, stop, step)`。
+- stop 不包含在结果中。
+- 当 `start < stop` 时递增，当 `start > stop` 时自动递减。
+- 第三个参数默认值为 `1`，必须是正整数；零、负数或小数会在运行时检查报错。
+
+<Mermaid chart={`flowchart TD
+  A["range(1, 10, 2)"] --> B["依次生成<br/>1, 3, 5, 7, 9"]
+  B --> C["收集为 List"]
+  C --> D["返回 [1, 3, 5, 7, 9]"]
+`} caption="图 2-2：range(...) 返回 List，而不是生成器。" />
+
+想亲手调整起点、终点和步长观察切片结果，可以打开[3.2 切片实验室](../../ch03/02-slicing-and-ragged/)。
+
+<Tabs>
+  <TabItem label="Python 风格切片">
+    ```simp
+    a := [0, 1, 2, 3, 4, 5]
+    print(a[1:3], a[:2], a[3:], a[::-1])
+    ```
+  </TabItem>
+  <TabItem label="负步长">
+    ```simp
+    print([0, 1, 2, 3, 4][5:0:-2]) // [5, 3, 1]
+    ```
+  </TabItem>
+  <TabItem label="字符串切片">
+    ```simp
+    print("abcdef"[1:4])   // bcd
+    print("abcdef"[::-1])  // fedcba
+    ```
+  </TabItem>
+</Tabs>
+
+下一节：[2.3 分支、循环与循环表达式](../03-control-flow/)

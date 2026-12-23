@@ -1,0 +1,83 @@
+---
+title: "0.1 Programs, Tools, and Computers"
+description: "Understand programs, code, input/output, and compilers in everyday terms."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import TraceRunner from '../../../../components/TraceRunner.astro';
+
+## What Is a Program
+
+A **program** is a series of instructions executed in order, used to turn input into output. Think of it as a recipe:
+
+- Input: ingredients and seasonings;
+- Instructions: chop vegetables, put them in the pan, stir-fry, season;
+- Output: a dish;
+- Condition: if it is too salty, add less salt;
+- Repetition: stir-fry 10 times.
+
+A computer does not understand "cooking" on its own; it is just a very fast, very obedient execution machine. The **code** we write is the precise set of instructions we give it.
+
+## How Code Becomes a Result
+
+You write human-readable Simp code, while the computer ultimately executes lower-level instructions. A translation process is needed in between, and that is the job of the **compiler**.
+
+<Mermaid chart={`flowchart TD
+  A["The Simp code you write"] --> B["Compiler simpc"]
+  B --> C["Generate Lua program"]
+  C --> D["LuaJIT runs it"]
+  D --> E["Screen output or file results"]
+`} caption="Figure 0-1: How a Simp program is executed. You write Simp first, then the toolchain runs it." />
+
+For now, you don't need to remember all the details; just know:
+
+- **Source code**: the text you write in a `.simp` file.
+- **Compiler**: the program that translates source code into an executable product. Simp's compiler is called `simp` or `simpc`.
+- **Runtime**: the support environment needed when the program actually executes. Simp's runtime is implemented in pure Lua.
+- **Output**: text the program prints to the screen, or content it writes to a file.
+
+## "Running" a Program by Hand for the First Time
+
+Suppose a program has only these steps:
+
+```simp
+a := 3
+b := 4
+print(a + b)
+```
+
+We can watch what happens step by step like this:
+
+<TraceRunner title="Running a small program step by step" steps={[
+  { code: "a := 3", output: "(no output)", note: "Create variable a and put the number 3 into it." },
+  { code: "b := 4", output: "(no output)", note: "Create variable b and put the number 4 into it." },
+  { code: "print(a + b)", output: "7", note: "First compute a + b to get 7, then print it." }
+]} />
+
+<Aside type="note" title="Key Concept">
+  Code usually executes **from top to bottom**. A variable is like a box with a name label, used to temporarily store data; `print` is the instruction that displays content on the screen.
+</Aside>
+
+## Language, Toolchain, and Editor
+
+When learning programming, you will encounter three things at the same time; don't confuse them:
+
+- **Language** (Simp): syntax rules and meaning.
+- **Toolchain** (`simpc`/`simp`): commands to run, check, and build programs.
+- **Editor** (VS Code + Simp extension): helps you write code, see hints, and jump to definitions.
+
+The first part of this tutorial only needs a terminal and the `simp` command; later advanced chapters introduce the VS Code extension and language server.
+
+## Quiz
+
+import Quiz from '../../../../components/Quiz.astro';
+
+<Quiz
+  question="Which of the following is closest to the meaning of a 'program'?"
+  options={["A box of parts you can buy in a store", "A set of instructions that turn input into output step by step", "The size of a computer screen", "The name of a web browser"]}
+  answer={1}
+  explanation="At its core, a program processes input in steps to produce output; variables, conditionals, and loops are all ways to organize those steps."
+/>
+
+Next section: [0.2 Terminals, Paths, and Files](../02-terminal-and-files/)

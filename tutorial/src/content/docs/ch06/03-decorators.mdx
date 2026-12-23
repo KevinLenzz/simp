@@ -1,0 +1,122 @@
+---
+title: "6.3 装饰器与运算符重载"
+description: "学习 Simp 装饰器、FunTools.wraps 元信息、默认与堆叠装饰器、运算符重载 op 与排序回调限制。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 装饰器
+
+装饰器写在函数定义前，语法以 `@` 开头，与 Python 风格类似：
+
+```simp
+use FunTools.wraps
+
+fun log_calls(fn)=
+    @wraps(fn)
+    fun wrapper(*args, **kwargs)=
+        print("calling {fn[@name]}")
+        return fn(*args, **kwargs)
+    return wrapper
+
+@log_calls
+fun add(a, b)=
+    return a + b
+```
+
+也可以直接对任意表达式应用装饰器：
+
+```simp
+value := @decorator(expr)
+```
+
+`FunTools.wraps` 会把原函数的 `name`、`doc`、`wrapped` 元信息复制到包装函数，便于反射和调试。它对应 Python `functools.wraps` 的职责：普通高阶函数包装器如果不复制元信息，调试工具、文档和反射都只能看到 `wrapper` 这个名字。`@wraps(fn)` 本身也是一个装饰器，它作用在内部 `wrapper` 函数定义上。
+
+装饰器的本质是**高阶函数**：它接收一个函数/值并返回新的函数/值。`@decorator` 写在 `fun` 前只是语法糖，等价于 `fun` 定义后把结果传给 `decorator`。装饰器按从下到上（从内到外）的顺序应用；调用时从最外层装饰器开始进入。
+
+```simp
+@outer
+@inner
+fun target(x)=
+    return x + 1
+// 等价于 target = outer(inner(target))
+```
+
+## 装饰器执行顺序
+
+<Mermaid chart={`flowchart TD
+  A["@outer @inner fun f"] --> B["先包装 inner"]
+  B --> C["再包装 outer"]
+  C --> D["调用 f 时先进入 outer 再进入 inner"]
+`} caption="图 6-2：多个装饰器从内到外包装，调用时从外到内进入。" />
+
+## 运算符重载
+
+可以用 `op` 定义运算符行为：
+
+```simp
+op +(a, b)=
+    return a + b
+
+print(1 + 2)
+```
+
+重载函数通过 `R.ops` 注册；重载实现内部如果再次使用同一运算符，会回退到内置行为以避免无限递归。这个设计类似限制递归重载到内置实现，写 `op +(a, b)= return a + b` 时，右侧 `+` 不会再次调用你刚定义的重载。
+
+更实用的例子是自定义向量或复数记录：
+
+```simp
+fun make_vec(x, y)=
+    return Vec%{x: x, y: y}
+
+op +(a, b)=
+    return Vec%{x: a.x + b.x, y: a.y + b.y}
+
+print(make_vec(1, 2) + make_vec(3, 4))   // Vec{@x: 4, @y: 6}
+```
+
+注意事项：
+
+- 运算符重载是全局注册的，主要通过 `op +`、`op ==` 等语法扩展特定值的操作；不要用它悄悄改变标准库对普通数字/字符串的含义。
+- 排序、分组等接受回调的标准库函数对回调有限制（例如不能执行会阻塞 Actor 的操作，静态检查会报 `blocking-callback`）。
+- 重载函数仍然遵循动态类型规则，没有编译期运算符解析。
+
+## 装饰器与闭包组合
+
+```simp
+make_greeter := |prefix|{
+    |name|{ return prefix + ", " + name }
+}
+hello := make_greeter("Hello")
+print(hello("Ada"))
+```
+
+<Tabs>
+  <TabItem label="内置装饰器示例">
+    查看 `examples/functions/log_calls.simp`、`wrapper_metadata.simp`、`stacked_decorators.simp`。
+  </TabItem>
+  <TabItem label="运算符重载示例">
+    查看 `examples/functions/operator_overload.simp`。
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="更多">
+  装饰器本质上接收被装饰的函数/值并返回新值；很多标准库工具本身就是普通函数，可以直接用装饰器语法应用。
+</Aside>
+
+## 本章小结
+
+- 函数是基本的一等值：支持普通参数、默认参数、`*args`、`**kwargs`、递归、闭包和 UFCS 风格点号链式调用。
+- 多子句函数与 `match` 使用模式匹配按顺序分派，常用模式包括列表头尾、元组/记录解构、Atom、标签、守卫、Pin 和字符串前缀；静态检查会提示穷尽性与不可达模式。
+- 装饰器是语法糖包装的高阶函数，`FunTools.wraps` 复制函数元信息；`op` 定义运算符重载并避免重载内部递归调用自身。
+
+## 练习
+
+1. 写一个 `compose` 函数，接受两个函数返回复合函数；用 `compose(|x|{x * 2}, |x|{x + 1})(5)` 验证结果。
+2. 写一个 `repeat_call(fn, n)`，返回一个调用时把 `fn` 连续执行 `n` 次的新函数。
+3. 用多子句函数与守卫实现 `classify_number(n)`：负数、零、正偶数、正奇数分别返回不同 Atom；补齐兜底分支。
+4. 写一个装饰器 `trace(fn)`，在调用前后打印参数和返回值，并用 `FunTools.wraps` 保留原函数名；再把它堆叠两次观察执行顺序。
+5. 为二元组记录 `Point%{x: x, y: y}` 重载 `+` 运算符合并两个点坐标。
+
+下一节：[第 7 章 · 模块、项目与包管理](../../ch07/)

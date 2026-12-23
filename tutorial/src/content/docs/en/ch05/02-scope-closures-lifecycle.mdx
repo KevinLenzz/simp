@@ -1,0 +1,145 @@
+---
+title: "5.2 Scope, Closures, and Lifetime"
+description: "Explain lexical scoping, indented blocks, variable shadowing, closure capture, function value lifetimes, and Lua-managed garbage collection."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import MemoryBoxes from '../../../../components/MemoryBoxes.astro';
+
+## Lexical scoping
+
+**Lexical scoping** means that the visibility range of a variable in code is determined by where it is written, not dynamically by the runtime call stack. Simp uses indented blocks to represent scopes, similar to Python, but separates declaration from assignment:
+
+- `:=` creates a new binding in the current scope; declaring a variable with the same name in an inner block shadows the outer variable (shadowing).
+- `=` modifies an existing binding; if the name is not in the current scope, lookup proceeds through enclosing scopes.
+- After leaving an indented block, bindings created inside the block disappear and outer bindings become visible again.
+
+```simp
+x := 1
+if true:
+    x := 10      // New inner binding, shadows outer x
+    print(x)     // 10
+print(x)         // 1
+```
+
+<MemoryBoxes title="Variable boxes: :=, =, and indented blocks" />
+
+## Closures capture bindings, not values
+
+A closure is a **function combined with the lexical environment where it was defined**. This definition comes from the functional language tradition (ML, Scheme, JavaScript, etc.); Simp closures likewise capture outer bindings:
+
+```simp
+x := 1
+read := ||{ x }
+if true:
+    x := x + 1       // This is a new inner binding; x reads 1 from the outer scope and adds 1 to get 2
+    print(x, read()) // 2 1
+print(x)             // 1
+```
+
+The output of `examples/basics/scope_shadowing.simp` is exactly `2 1` and `1` above. It illustrates two important facts:
+
+1. The inner `x := x + 1` creates a new inner `x` and does not modify the outer `x`.
+2. `read` was defined before the inner block, and it captured the binding of the outer `x`; the inner block later shadowed `x`, but that does not change the binding `read` sees.
+
+If the inner block is changed to `x = x + 1` (using `=`), then it modifies the outer binding:
+
+```simp
+x := 1
+if true:
+    x = x + 1
+print(x)   // 2
+```
+
+<Mermaid chart={`flowchart TD
+  A["Outer binding x = 1"] --> B["Define closure read"]
+  B --> C["Capture: points to outer x binding location"]
+  D["Inner block x := 2"] --> E["New inner binding x"]
+  E --> F["Disappears when block ends"]
+  C --> G["Call read to read outer x"]
+  H["Outer x = x + 1"] --> C
+`} caption="Figure 5-2: A closure captures the location of a lexical binding, not a snapshot of the value at definition time." />
+
+## Closures can share mutable state
+
+Because closures capture bindings, multiple closures defined in the same environment can see each other's modifications to captured variables:
+
+```simp
+make_counter := |start|{
+    count := start;
+    ||{
+        count = count + 1;
+        count
+    }
+}
+
+counter := make_counter(10)
+print(counter())  // 11
+print(counter())  // 12
+```
+
+Here the binding of `count` is captured by the inner closure. Although `make_counter` has already returned, `count` is still alive because the closure can still reach it; each call to `counter()` performs `count = count + 1` on the same `count` binding.
+
+This technique is commonly used for:
+
+- counters and accumulators;
+- encapsulating private state (another route besides module-private variables);
+- higher-order functions, such as passing a configuration closure to `map`/`filter`;
+- decorators wrapping functions while preserving the original function and metadata.
+
+<Aside type="tip" title="Why capture bindings instead of snapshots">
+  If closures captured "the value at definition time", multiple closures could not share a counter, and callbacks could not see external state updates. Capturing bindings aligns better with functional languages and everyday intuition: a closure sees the variable's current value.
+</Aside>
+
+## Local scope of function parameters
+
+Function parameters form new local bindings inside the function body:
+
+```simp
+fun f(xs)=
+    xs.push_back(9)   // Modifies the shared object
+    xs = [0]          // Rebinds the local parameter; does not affect the caller
+    return xs
+```
+
+Combined with call-by-sharing from the previous section:
+
+- Reassigning a parameter name only affects the binding inside the function;
+- Modifying the contents of a List/Map object through the parameter name affects external variables that share the object;
+- If you do not want to affect the caller, the function should create a new collection internally (for example `xs[:]` or `map`).
+
+## Top-level bindings, modules, and private state
+
+- Bindings at the top level of a file persist for the lifetime of the loaded module and can be accessed by functions/closures defined later.
+- Variables starting with `$` in a module and `mod $internal:` are module-private members that are not exported externally; their values are still shared within the module.
+- The module table obtained by importing a module is usually provided by the same module instance, so multiple pieces of code using that module see the same module-level state; when you need per-call isolated state, use a function that returns a new closure or container.
+- Top-level `fun` definitions are module members and do not depend on physical writing order; top-level functions can call each other recursively.
+
+## Garbage collection and object lifetime
+
+Programs generated by Simp run on LuaJIT/Lua, where memory allocation and reclamation are managed by the host's **tracing garbage collector**:
+
+1. **Unreachable objects are automatically reclaimed**: when no variable, container, closure environment, module table, or Actor state references an object, it can be reclaimed by the GC.
+2. **Cyclic references can also be reclaimed**: Lua's GC can trace and reclaim table cycles that reference each other; there is no need to manually break cycles (though closures that capture large amounts of data should still avoid holding onto it unnecessarily for long periods).
+3. **Closures extend the lifetime of captured variables**: as long as a closure is reachable, the bindings it captures and the objects those bindings reference stay alive. For example, if a closure captures a large list, that list will not be reclaimed.
+4. **No manual `free`/destructors**: the language provides no syntax for explicitly freeing memory and no object destructor callbacks; for external resources such as files, use explicit close operations or scope control (standard library file functions handle handles internally).
+5. **Stopping an Actor cleans up registration information**: after an Actor stops normally via `stop()` or crashes, it is removed from the runtime Actor table and the registered-name table, and unprocessed requests in its mailbox receive a stopped error; if there are no other references, its state can be reclaimed by the GC. A Pid is only an identity handle; it will not keep a stopped Actor running (subsequent calls return stopped/failed results).
+
+<Aside type="caution" title="Long-lived closures and large objects">
+  Closures can easily extend object lifetimes unintentionally: for example, if a long-lived service closure captures a huge List, that entire List will not be reclaimed as long as the closure exists. When needed, extract the truly needed data into small values, or have the closure capture only the necessary fields.
+</Aside>
+
+<Tabs>
+  <TabItem label="Scope example">
+    Run `./simp examples/basics/scope_shadowing.simp` and verify the output `2 1` and `1`.
+  </TabItem>
+  <TabItem label="Closure examples">
+    Refer to the function and decorator examples under `examples/functions/`, such as `stacked_decorators.simp`.
+  </TabItem>
+  <TabItem label="Memory release">
+    If you suspect memory growth is caused by caching, check whether module-level containers, global lists, and long-lived closures are retaining data that is no longer needed.
+  </TabItem>
+</Tabs>
+
+Next section: [5.3 Actor Isolation and Message Copying](../03-actor-isolation-copy/)

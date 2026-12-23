@@ -1,0 +1,126 @@
+---
+title: "1.4 术语、渊源与概念对照"
+description: "用计算机科学和编程语言领域的标准术语解释 Simp 的概念，标明借鉴渊源，避免生造词造成理解障碍。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+学习一门语言时，最怕的不是语法多，而是把熟悉的概念叫成陌生名字。本节把 Simp 的术语逐一对应到成熟的语言学、类型论、并发与分布式系统术语，并说明它借鉴了哪些语言传统。以后写文档、提 issue 或与其他人讨论时，**优先使用标准术语，再用括号补充 Simp 的关键字**。
+
+## 为什么强调渊源
+
+<Aside type="tip" title="标准术语降低沟通成本">
+  例如“闭包捕获词法绑定”“按共享传递”“参数化多态”“共享无状态 Actor”“无冲突复制数据类型（CRDT）”都是几十年前就有明确定义的术语。复用这些定义，读者可以立刻迁移已有知识，也更容易查文献。
+</Aside>
+
+<Mermaid chart={`flowchart LR
+  A["Python Ruby Elixir<br/>动态类型 缩进 集合"] --> S["Simp"]
+  B["ML OCaml Rust<br/>模式匹配 泛型 Option Result"] --> S
+  C["Scheme Rust<br/>卫生宏"] --> S
+  D["Koka Eff<br/>代数效应"] --> S
+  E["Erlang Akka<br/>Actor 模型"] --> S
+  F["Eiffel Racket<br/>契约式设计"] --> S
+  G["CRDT 研究<br/>Git Nix 内容寻址"] --> S
+`} caption="图 1-4：Simp 主要概念的来源谱系。Simp 的独特性在于把这些机制组合进一个编译到 Lua 的自举语言。" />
+
+## 核心概念对照表
+
+### 语言与类型
+
+| Simp 中的说法 | 标准术语（English） | 常见渊源 | 准确含义 |
+| ---- | ---- | ---- | ---- |
+| 动态类型 | dynamic typing | Lisp、Smalltalk、Python、Ruby、Elixir | 类型检查主要发生在运行时，变量可绑定不同类别的值 |
+| 可选类型标注 | optional type annotations / runtime type checks | Python 类型提示、Racket contracts | 标注不是编译期证明，而是在绑定/函数入口/返回等边界做运行时匹配 |
+| 联合类型 | union type | TypeScript、Python typing、ML 变体类型（思想上） | `A \| B` 表示值匹配 A 或匹配 B |
+| 泛型参数 | parametric polymorphism / generics | OCaml、Haskell、Rust | 用 `'T` 表示与具体类型无关的类型参数；Simp 在运行时绑定检查 |
+| 标签化值 | tagged union / algebraic data type constructor | ML、Haskell、Rust、Elixir | 用 `Some(v)`、`Ok(v)`、`@tag(payload)` 等表示“标签 + 载荷” |
+| 模式匹配 | pattern matching / destructuring | ML、Erlang、Elixir、Rust | 按结构、标签、字面量、守卫分解值并分派分支 |
+| 多子句函数 | function clauses / multi-clause functions | Erlang、Elixir、Haskell | 同名函数写多个参数模式子句，按顺序匹配执行 |
+| 命名 Map 记录 | tagged map / structurally typed record | Elixir struct（带标签 Map）与开放记录 | `User%{...}` 是带 `kind=User` 标签的 Map，字段开放，无继承 |
+| 遮蔽 | shadowing（词法作用域） | C++、Rust、Python（类似） | 内层 `:=` 声明同名新绑定，遮蔽外层绑定 |
+| 闭包 | closure | Scheme、ML、JavaScript | 函数与其定义处词法环境的组合 |
+| 一等函数 | first-class functions | Scheme、ML、Python | 函数可作为值存入变量、传参、返回 |
+| 点号链式调用 | uniform function call syntax（UFCS）风格 | D、Nim、Koka 等 | 若函数第一个参数是接收者，可写 `receiver.fn(rest...)`；不是面向对象方法分派 |
+| 类型别名 | type alias | C `typedef`、Rust `type`、OCaml `type` | `typedef` 在编译期展开类型描述，不创建新运行时类型 |
+| 原子 | atom（interned symbol） | Lisp、Erlang、Elixir、Ruby Symbol | `@name` 是驻留符号常量，常用作键与状态标签 |
+
+### 函数式与控制流
+
+| Simp 中的说法 | 标准术语（English） | 常见渊源 | 准确含义 |
+| ---- | ---- | ---- | ---- |
+| 装饰器 | decorator / higher-order function | Python、TypeScript | 用 `@decorator` 把函数/值包装成新值，本质是高阶函数应用 |
+| 运算符重载 | operator overloading | C++、Python、Haskell | 用 `op +(a, b)=` 定义运算符行为 |
+| 卫生宏 | hygienic macros | Scheme `syntax-rules`、Rust `macro_rules!` | 编译期 AST 模板；模板引入的绑定自动重命名，避免捕获调用方变量 |
+| 代数效应 | algebraic effects and handlers | Plotkin & Pretnar、Eff、Koka | 声明操作并由 `handle` 提供处理器；子句返回值是恢复值，`abort` 提前退出 |
+| 生成器 | generator / coroutine | Python、Lua coroutine | 用 `yield` 产出值、逐步恢复执行；Simp 当前由协作式调度支撑 |
+| `Option` / `Result` | option type / result type | ML `option`、Haskell `Maybe`/`Either`、Rust `Option`/`Result` | 用类型标签显式表达“可缺失”与“可能失败”，避免空指针 |
+| `?` 传播 | `?` operator / monadic do-notation 简化 | Rust `?`、Haskell `do` | 遇到 `None`/`Err` 触发内置 `Fail` 效应提前返回，可用 `handle Fail` 接管 |
+
+### 内存与并发
+
+| Simp 中的说法 | 标准术语（English） | 常见渊源 | 准确含义 |
+| ---- | ---- | ---- | ---- |
+| 变量绑定 / 引用 | binding / reference | 动态语言通用 | 变量名指向值或对象；`b := a` 对容器建立别名 |
+| 按共享传递 | call-by-sharing / call-by-object-reference | Python、Ruby、Java、Scheme 等 | 参数是新绑定，指向调用者的同一对象；修改对象可见，重绑参数不可见 |
+| 浅拷贝 | shallow copy | Python 切片、Java 集合复制 | 只复制外层容器，内部元素仍然共享 |
+| 结构相等 | structural equality | Lisp `equal`、Clojure、Python `==` | `==` 递归比较内容而不是只比较对象身份 |
+| 垃圾回收 | tracing garbage collection | Lua、Java、Go 等 | 自动回收不可达对象；闭包捕获会让绑定保持存活 |
+| Actor 模型 | Actor model | Hewitt（1973）、Erlang/OTP、Akka | 独立状态、邮箱消息传递、消息顺序处理 |
+| 共享无状态 | shared-nothing / isolated state | Erlang/OTP、Akka | Actor 之间不共享普通可变对象，边界按值深拷贝实现隔离 |
+| 能力句柄 | capability / capability-based security | Dennis & Van Horn（1966）、object-capability model | 持有令牌即可调用其能力；`Pid`、`Cap` 令牌、共享句柄都是能力对象 |
+| 契约式设计 | design by contract | Eiffel、Racket contracts | 用前置条件 `require`、后置条件 `ensure` 约束函数调用 |
+| 无冲突复制数据类型 | CRDT（Conflict-free Replicated Data Type） | Shapiro 等分布式系统研究 | 多副本无锁并发修改后能确定性合并；`CodeDoc`、`SharedMap` 使用 CRDT 思路 |
+| 最后写入胜出 | LWW（Last-Write-Wins） | 分布式系统、CRDT 寄存器 | `SharedMap` 并发写入按键的值用时间戳/逻辑版本选择赢家 |
+| 内容寻址 | content-addressable storage | Git、Nix、IPFS | 以内容哈希作为 ID；`Semantic` 节点以函数内容哈希标识，别名可切换 |
+| 显式共享句柄 | explicit shared handle | 并发运行时常见模式 | 普通数据隔离，只有标注的句柄跨 Actor 按引用传递并可观察/同步 |
+
+### 工具链与工程
+
+| Simp 中的说法 | 标准术语（English） | 常见渊源 | 准确含义 |
+| ---- | ---- | ---- | ---- |
+| 自举编译器 | self-hosting compiler / bootstrap | GCC、Rust、Go 等 | 用 Simp 编写编译器并编译自身，通过冻结 seed 与固定点验证 |
+| 固定点 | compiler fixed point | 自举编译器常用验证法 | stage2 编译器编译自身得到 stage3，二者逐字节一致说明趋于稳定 |
+| 锁文件 | lockfile | npm/pnpm、Cargo、Go modules | `simp.lock` 固定版本与源码树 SHA-256，防止依赖漂移 |
+| 冻结依赖快照 | vendoring / vendor snapshot | Go vendor、Cargo vendor | `simpc vendor` 导出依赖树与逐文件哈希，当前主要用于审计与离线保留 |
+| 工作区 | workspace / monorepo | Cargo workspace、pnpm workspace | 在同一仓库中管理多个本地包/模块 |
+| 影子流量 | shadow traffic / shadow testing | 蓝绿与金丝雀发布、Harness 等 | `Live.deploy` 用样本对比新旧策略输出，再决定是否发布 |
+| 原子切换与回滚 | atomic cutover / rollback | 部署工程通用术语 | 通过别名指针切换版本；失败自动或手动回滚到旧版本 |
+| 静态检查诊断 | static diagnostics / LSP diagnostics | 编译器与 Language Server Protocol | `simpc check` 与 LSP 输出稳定错误码、行列、建议修复 |
+| 外部函数接口 | FFI（Foreign Function Interface） | Python ctypes、LuaJIT FFI、Rust FFI | Simp 通过 `Lua.*`、`C.*`、`cdef` 调用宿主与 C 函数 |
+
+## 容易混淆的几组概念
+
+<Tabs>
+  <TabItem label="类型标注 vs 静态类型">
+    静态类型语言在编译期证明表达式类型；Simp 的类型标注主要做运行时边界检查，`simpc check` 只检查标注语法、作用域与类型参数声明。需要更强约束请使用 `Contract:` 或 `Veri:`。
+  </TabItem>
+  <TabItem label="别名 vs 浅拷贝">
+    `b := a` 对可变容器建立别名，二者指向同一个对象；`c := a[:]` 创建新的外层对象（浅拷贝），但内部元素可能仍共享。`==` 是结构相等，不等于“是否别名”。
+  </TabItem>
+  <TabItem label="Actor 隔离 vs CRDT 共享">
+    普通 List/Map 在 Actor 边界按值深拷贝，实现共享无状态隔离；只有 `CodeDoc`、`SharedMap`、`StateCell` 等显式共享句柄跨 Actor 按引用传递，用 CRDT/状态容器语义协调修改。
+  </TabItem>
+  <TabItem label="宏 vs 装饰器">
+    宏在**编译期**接收 AST 并生成代码，卫生重命名属于编译期作用域；装饰器是**运行期**高阶函数，把函数/值包装成新值。两者都可能改变语法外观，但工作阶段不同。
+  </TabItem>
+  <TabItem label="C 宏 vs Simp 卫生宏">
+    C 的 `#define` 是文本替换，容易产生变量捕获与多次求值问题；Simp 宏操作 AST、在编译期求值并做卫生重命名，更接近 Scheme/Rust 的卫生宏模型。
+  </TabItem>
+  <TabItem label="契约 vs 测试 vs 证明">
+    `Contract:` 是运行时每次调用的前后条件检查；`Veri:` 对有界域穷举（`proved`）或无界域采样（`tested`）；二者都不是静态类型证明。有限域 `proved` 的结论也只限定在该输入域内。
+  </TabItem>
+</Tabs>
+
+## 在教程中如何使用术语
+
+- 第一次出现某概念时给出标准名称与英文，必要时说明 Simp 关键字（例如“遮蔽（shadowing，使用 `:=`）”）。
+- 介绍 Simp 特有语法时明确标注：`Contract:`、`Veri:`、`AgentArea:`、`@` Atom、`%{}` 命名 Map、单引号泛型 `'T` 等是语法设计，其背后概念使用上面的标准术语。
+- 描述系统行为时优先使用可验证的术语，例如“按值深拷贝”“按引用传递能力句柄”“有界穷举验证”，避免“智能共享”“自动同步魔法”这类模糊说法。
+- 引用实现细节时区分“当前实现”与“语言保证”：例如当前单进程 Actor 调度是单线程协作式，`Veri` 的 `proved` 只针对有限完整域。
+
+<Aside type="caution" title="避免生造新词">
+  如果某个概念已有标准名称（如 closure、shadowing、CRDT、capability、algebraic effects、design by contract），请直接复用标准名称并在首次出现时给简短定义；只有在描述 Simp 独有的语法或运行时对象时，才使用 Simp 自己的名字（如 `AgentArea`、`CodeDoc`、`CodeDocUpdate`）。
+</Aside>
+
+下一节：[第 2 章 · 基础语法](../../ch02/)

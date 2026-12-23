@@ -1,0 +1,128 @@
+---
+title: "5.4 共享句柄、分布式边界与内存规则"
+description: "总结跨本地、Actor 与分布式 VM 的复制规则，讲解 CRDT 共享句柄、StateCell、序列化限制与内存模型实践。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 为什么需要显式共享句柄
+
+Actor 隔离让普通数据在边界自动复制，这解决了“共享可变状态”的竞态问题，但有些场景确实需要多个 Actor 协作：
+
+- 多个编码 Agent 同时修改同一份代码的不同函数；
+- 多个服务组件读写同一份配置映射；
+- 状态迁移与热更新需要在多个引用同一状态的地方保持一致性。
+
+如果直接把 List/Map 放进消息里，每个 Actor 只会拿到副本，无法协作。Simp 的做法是提供**显式共享句柄（explicit shared handle）**：它们不是普通数据容器，而是具有运行时身份的能力对象，跨本地 Actor 边界按引用传递。
+
+| 句柄 | 作用 | 合并/一致性模型 |
+| ---- | ---- | ---- |
+| `CodeDoc` | 按实体 ID 保存源码片段 | 基于实体 ID 的 CRDT：不同实体自动合并，同一实体并发写入保留显式冲突 |
+| `SharedMap` | 共享键值映射 | LWW（Last-Write-Wins，最后写入胜出）合并 |
+| `StateCell` | 带 schema 版本的状态单元 | 显式 `State.migrate`，失败原子回滚 |
+| `Subscription` | `observe` 返回的订阅对象 | 取消订阅；不是数据容器 |
+| `CodeDocUpdate` / `SharedMapUpdate` | 副本同步用的更新对象 | 用于 `export`/`import` 与同步 |
+
+<Aside type="note" title="CRDT 术语">
+  CRDT（Conflict-free Replicated Data Type）指一类可在多个副本上并发修改、通过网络交换更新后确定性地合并到一致状态的数据结构。Simp 的 `CodeDoc` 采用按实体 ID 分片、同实体冲突显式保留的语义；`SharedMap` 采用 LWW 寄存器语义。它们属于无锁协作（lock-free collaboration）模型，不是数据库事务。
+</Aside>
+
+## 本地跨 Actor 按引用传递
+
+`actor_copy` 在边界上会原样返回这些共享句柄，因此多个 Actor 持有的是同一个运行时对象：
+
+```simp
+area := AgentArea "workspace":
+    shared code := CodeDoc.new("project")
+    shared tasks := SharedMap.new("tasks")
+    tasks["t1"] = "parse"
+    code["fn:entry"] = "fun entry()= None"
+
+// area.code 和 area.tasks 可以把同一个句柄传给多个 Actor
+```
+
+在示例 `examples/concurrency/agent_area.simp` 中可以看到副本 `replica`/`fork`、`sync`/`merge`、冲突查看 `conflicts()` 与观察者 `observe` 的用法。
+
+把共享句柄放进消息与普通容器的区别：
+
+```simp
+// 普通 List：Actor 拿到深拷贝，无法协作修改
+worker <- @update([1, 2, 3])
+
+// CodeDoc 句柄：Actor 拿到同一个共享对象，修改会合并
+worker <- @patch(area.code)
+```
+
+<Aside type="caution" title="共享句柄不会自动变成线程安全">
+  当前单进程调度是协作式的，因此 Lua 层面一次只执行一个处理器；共享句柄依靠 CRDT 合并规则处理不同副本的并发修改。不要把共享句柄当成“可以随意在多个操作系统线程同时写”的普通表，跨进程共享需要通过副本同步协议交换更新。
+</Aside>
+
+## 分布式 VM 的序列化边界
+
+分布式 Actor VM 默认使用文件邮箱传输消息：每个节点是独立操作系统进程，有独立 Lua 运行时和独立堆。**跨节点没有共享内存**。
+
+`selfhost/runtime.lua` 的 VM 序列化规则：
+
+- 支持序列化的值：`None`、Atom、数字、布尔、字符串、`List`、`Tuple`、`Map`、标签值（如 `@tag(payload)`）、`Pid`、`RemotePid`。
+- 不能序列化：函数、闭包、线程、共享 CRDT 句柄（会报 `cannot serialize ...`）。
+- 跨节点消息是**按值传递**：接收节点得到反序列化出的新对象，两边修改互不影响。
+- 与 Actor 边界深拷贝不同，分布式 VM 序列化**不支持循环引用**（会报 `cannot serialize cyclic value to distributed VM`）；需要跨节点传递的图结构应先拆环或改为按 ID 引用。
+- `RemotePid` 是远程 Actor 的能力引用：本地用与本地 `Pid` 相同的 `<-`、`ask` 语法发消息，底层写入文件邮箱并由远程节点处理。
+- 如果需要在两个节点间同步 CRDT 数据，应在各自节点持有本地 `CodeDoc`/`SharedMap` 副本，并在应用层通过导出/导入协议交换更新数据；CRDT 句柄本身不能直接跨 VM 消息发送。
+
+<Mermaid chart={`sequenceDiagram
+    participant A as 节点 alpha（独立堆）
+    participant FS as 共享文件邮箱
+    participant B as 节点 beta（独立堆）
+    A->>FS: 序列化消息（按值）
+    B->>FS: 轮询读取并反序列化
+    B->>B: 处理请求，修改自己的数据
+    B->>FS: 序列化响应
+    A->>FS: 读取并反序列化响应
+    Note over A,B: 没有共享内存；共享数据靠消息或 CRDT 更新同步
+`} caption="图 5-4：分布式 VM 跨进程边界使用序列化消息按值传递；共享状态需要在各节点维护副本并同步更新。" />
+
+## 完整边界规则表
+
+下表把不同操作场景放在一起对比（假设值是普通数据，非共享句柄）：
+
+| 值类别 | 本地赋值/传参 | 闭包捕获 | 本地 Actor 边界 | 分布式 VM 消息 |
+| ---- | ---- | ---- | ---- | ---- |
+| `Int`、`Decimal`、`Str`、`Bool`、`None`、`Atom` | 值不可变，共享引用无副作用 | 捕获绑定 | 不可变返回值/复制 | 序列化按值 |
+| `List`、`Map`、`Tuple`、标签值 | 复制引用（别名） | 捕获绑定 | 深拷贝（保留环） | 序列化按值 |
+| 函数/闭包 | 复制引用 | 捕获词法绑定 | 禁止发送 | 禁止序列化 |
+| `Pid` / `RemotePid` | 复制引用 | 捕获绑定 | 按引用传递 | 序列化为 Pid/RemotePid |
+| `CodeDoc` / `SharedMap` / `StateCell` / `Subscription` | 复制引用 | 捕获绑定 | 按引用传递 | 句柄本身禁止序列化 |
+| 普通 Lua 表 / 宿主对象 | 可能按 Lua 引用 | — | 非受支持数据值 | 禁止序列化 |
+
+<Aside type="tip" title="选择数据传递方式的决策树">
+  1. 只是把不可变标量/小数据发给另一个 Actor？直接发消息，自动深拷贝。
+  2. 只想给每个 Actor 一份独立数据？也直接发消息，利用边界深拷贝隔离。
+  3. 多个 Actor 要共同修改同一份代码或配置？用 `CodeDoc` / `SharedMap` 句柄并在本地传递。
+  4. 跨进程/跨节点协作修改？各自保留 CRDT 副本，通过导出/导入更新同步。
+  5. 需要跨节点调用行为？用远程 `Pid` / `RemotePid` 发送消息，不要把函数当消息发。
+</Aside>
+
+## 内存生命周期与性能建议
+
+<Tabs>
+  <TabItem label="GC 基础">
+    - 由 LuaJIT/Lua 追踪式垃圾回收管理；没有手动释放。
+    - 闭包捕获的绑定会延长其引用对象的生命周期。
+    - 循环引用可被 Lua GC 回收，但长期存活闭包引用的对象不会回收。
+  </TabItem>
+  <TabItem label="Actor 生命周期">
+    - Actor 停止或崩溃后从活动表/名字表移除，未处理请求收到停止错误。
+    - 无其他引用的 Actor 状态可被 GC 回收。
+    - `Pid` 是身份/能力句柄，不会让已停止 Actor 继续工作。
+  </TabItem>
+  <TabItem label="性能提示">
+    - Actor 边界深拷贝是 O(数据大小)；避免频繁发送超大 List/Map。
+    - 分布式 VM 需要文件序列化与轮询，延迟高于本地消息；批量/异步设计更合适。
+    - 分布式序列化不支持函数、CRDT 句柄和循环引用；Actor 本地深拷贝则有 `seen` 表可保留循环。
+    - 共享句柄减少复制成本，但需要理解 CRDT 合并与冲突语义。
+  </TabItem>
+</Tabs>
+
+下一节：[第 6 章 · 函数与模式匹配](../../ch06/)

@@ -1,0 +1,18 @@
+---
+title: "第 3 章 · 导读"
+description: "集合章节导读：List、Map、Tuple、Atom、切片、Option/Result 与标准库。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+本章介绍 Simp 最常用的数据结构和标准库：
+
+<Mermaid chart={`flowchart TD
+  A["基础值"] --> B["List 列表"]
+  A --> C["Map 与 Record"]
+  A --> D["Tuple 元组"]
+  B --> E["切片 与 不齐长嵌套"]
+  C --> F["Option 与 Result"]
+  E --> G["标准库集合函数"]
+  F --> G
+`} caption="图 3-0：本章数据结构的组合关系。" />

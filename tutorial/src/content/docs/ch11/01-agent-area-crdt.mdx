@@ -1,0 +1,101 @@
+---
+title: "11.1 AgentArea 与代码 CRDT"
+description: "学习 AgentArea 的 shared/observe 语法、CodeDoc 实体级代码 CRDT 冲突与 SharedMap 的 LWW 合并。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## `AgentArea:` 块
+
+多 Agent 协作的主要语法放在首字母大写的 `AgentArea:` 缩进代码块里：
+
+```simp
+area := AgentArea "workspace":
+    shared code := CodeDoc.new("project")
+    shared tasks := SharedMap.new("tasks")
+
+    observe code |change|{
+        if change.cause == "put":
+            print("changed", change.id)
+    }
+
+    tasks["t1"] = "parse"
+    code["fn:entry"] = "fun entry()= None"
+```
+
+- `shared name := expr` 把共享句柄存入返回的 `AgentArea`，并绑定局部变量供后续语句使用。
+- `observe target |change|{ ... }` 订阅 `CodeDoc` 或 `SharedMap` 的修改、合并、导入事件。
+- `AgentArea` 也可以写成 `AgentArea:`（默认标签 `agent-area`）或 `AgentArea Workspace:`（标签 `Workspace`）。
+
+## `CodeDoc`：实体级代码 CRDT
+
+```simp
+left := area.code.replica("left")
+right := area.code.replica("right")
+left.put("fn:foo", "fun foo()= 1")
+right.put("fn:bar", "fun bar()= 2")
+left.sync(right)
+```
+
+常用方法：
+
+- `put(id, source)` / `code[id] = source`：写入实体源码。
+- `get(id)` / `source(id)`：读取当前赢家源码。
+- `delete(id)` / `remove(id)`：删除实体。
+- `replica(name)` / `fork(name)`：创建独立副本。
+- `merge(other)` / `sync(other)` / `export()` / `import(update)`：同步更新。
+- `conflicts()`：列出发生并发冲突的实体。
+- `snapshot()`：导出实体 ID 到源码的快照。
+- `observe(callback)`：注册观察者（也可用 `AgentArea` 的 `observe` 语法）。
+
+并发规则：
+
+- 不同实体的修改自动合并。
+- 同一实体并发写入不同内容时，不会静默覆盖，而是保留为显式冲突实体，`conflicts()` 列出所有候选版本。
+- 基于已合并状态再次 `put` 即可解决冲突。
+
+## `SharedMap`：LWW 共享 Map
+
+```simp
+m := SharedMap.new("settings")
+m["theme"] = "dark"
+print(m.get("theme"), m.keys(), m.entries())
+```
+
+`SharedMap` 使用 LWW（最后写入者胜出）合并，支持 `replica`、`fork`、`merge`、`sync`、`export`、`import`、`observe`。
+
+<Tabs>
+  <TabItem label="观察事件">
+    事件记录包含 `kind`、`cause`、`id`/`key`、`source`/`value`、`conflict`、`deleted` 字段。`observe` 返回订阅对象，可调用 `.cancel()`。
+  </TabItem>
+  <TabItem label="跨 Actor 共享句柄">
+    `CodeDoc`、`SharedMap`、`StateCell` 跨 Actor 按引用传递，不会被深拷贝；普通 List/Map 仍按值复制。
+  </TabItem>
+</Tabs>
+
+<Mermaid chart={`flowchart TD
+  A["Agent A 副本"] -->|"put fn:foo"| C["sync / merge"]
+  B["Agent B 副本"] -->|"put fn:bar"| C
+  C --> D["不同实体自动合并"]
+  C --> E["同一实体并发 -> Conflict"]
+  E --> F["conflicts() 列出候选"]
+  F --> G["基于合并状态重新 put 解决"]
+`} caption="图 11-1：CodeDoc 的实体级合并与冲突处理。" />
+
+<Steps>
+1. 用 `replica` 创建各 Agent 的独立副本。
+2. 各副本独立写入实体，不阻塞、不加锁。
+3. 定期 `sync` 合并；检查 `conflicts()`。
+4. 对冲突实体重新提交解决版本，或交给评审 Agent 处理。
+</Steps>
+
+## 与内存模型的关系
+
+- `CodeDoc`、`SharedMap`、订阅/更新对象以及 `StateCell` 是显式共享句柄，在本地 Actor 边界按引用传递，不会被深拷贝；普通 List/Map 仍然按值复制。
+- 多个独立进程之间不共享句柄：应在各进程维护本地副本，通过 `export`/`import` 交换更新数据完成同步；具体边界规则见[5.4 共享句柄、分布式边界与内存规则](../../ch05/04-shared-handles-boundaries/)。
+- 当前单进程调度是协作式单线程，但多个副本仍可能在不同进程中并发推进，所以冲突与合并语义必须被理解，而不能假设“永远没有冲突”。
+
+示例：`examples/concurrency/agent_area.simp`。
+
+下一节：[11.2 Semantic 与分布式 VM](../02-semantic-vm/)

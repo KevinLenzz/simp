@@ -1,0 +1,105 @@
+---
+title: "7.1 模块与 use"
+description: "学习 Simp 模块定义、嵌套模块、私有成员、use 导入语法及文件模块解析规则。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## `mod` 与作用域
+
+可以在同一文件中定义模块，也可以把模块放在独立文件：
+
+```simp
+mod Math:
+    fun add(a, b)=
+        return a + b
+    fun double(x)=
+        return add(x, x)
+    $secret := 42
+
+print(Math.add(1, 2))
+```
+
+- 模块名首字母大写，函数名首字母小写。
+- `$` 开头的变量/模块是私有成员，不导出到模块外部。
+- 模块可以嵌套；点号既是模块路径也是字段访问。
+
+## 文件模块
+
+`src/Tetris.simp`：
+
+```simp
+fun board_width()=
+    return 10
+```
+
+`src/main.simp`：
+
+```simp
+use Tetris
+
+print(Tetris.board_width())
+```
+
+`use Tetris` 会查找：
+
+1. 当前文件目录下的 `Tetris.simp` 或 `Tetris/mod.simp`；
+2. 项目根目录下的 `src/Tetris.simp` 或 `src/Tetris/mod.simp`。
+
+因此项目 `test/` 里的测试文件也可以直接 `use` 主源码中的模块。
+
+## 导入形式
+
+| 写法 | 作用 |
+| ---- | ---- |
+| `use Math` | 使用 `Math.add(...)` 形式访问模块成员 |
+| `use Math.add` | 直接导入 `add`，以 `add(...)` 调用 |
+| `use Math.{add, double}` | 具名导入多个成员 |
+| `use Math...` | 导入模块的所有公开成员与子模块 |
+| `use A.{B, c...}` | 组合导入子模块与成员 |
+
+```simp
+use Math.{add, double}
+print(add(2, 3), double(4))
+```
+
+<Mermaid chart={`flowchart TD
+  A["源文件 main.simp"] --> B["use Tetris"]
+  B --> C{"当前目录有 Tetris.simp ?"}
+  C -->|"是"| D["加载当前目录模块"]
+  C -->|"否"| E["查找项目 src/Tetris.simp"]
+  E --> F["解析模块并检查导出"]
+`} caption="图 7-1：项目内模块解析顺序，先当前目录，再项目 src/。" />
+
+## 嵌套模块与循环依赖
+
+模块内部还可以定义子模块，通过点号逐级访问：
+
+```simp
+mod Geometry:
+    mod Point:
+        fun origin()=
+            return (0, 0)
+    fun distance(a, b)=
+        return (a[0] - b[0]) + (a[1] - b[1])
+
+print(Geometry.Point.origin())
+print(Geometry.distance((1, 2), (3, 4)))
+```
+
+- 模块成员默认公开；`$` 开头的变量或 `mod $internal:` 是私有的，外部访问会报 `private-access`。
+- 导入多个模块时注意命名冲突：`use A.{add}` 和 `use B.{add}` 会让 `add` 产生歧义或遮蔽，建议用模块限定名或重命名导入（若当前实现支持）。
+- 模块解析失败会报 `unknown-module`，成员不存在报 `unknown-member`；常见原因是文件名大小写、目录位置或忘记导出（以 `$` 开头）。
+
+<Aside type="tip" title="调试模块问题">
+  使用 `./simpc check <文件>` 获取完整诊断；在 VS Code 中悬停或跳转定义可以确认实际解析到的模块文件。
+</Aside>
+
+## 练习
+
+1. 创建 `mod Greeter`，包含公开函数 `hello(name)` 和私有变量 `$prefix := "Hello"`；从外部调用 `Greeter.hello("Ada")`，再尝试访问 `Greeter.$prefix` 并观察诊断。
+2. 在项目 `src/` 中创建 `MathUtil.simp`，在 `main.simp` 中分别用 `use MathUtil` 和 `use MathUtil.{square}` 调用。
+3. 画图或口述：从 `src/test/` 下的测试文件 `use Report` 时，模块解析顺序是什么？
+
+下一节：[7.2 项目清单、锁文件与工作区](../02-projects/)

@@ -1,0 +1,103 @@
+---
+title: "0.3 Running Simp for the First Time"
+description: "Run a built-in example from the repository, view the file contents, and understand print output and the minimal edit workflow."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Run Your First Program
+
+From the repository root, run:
+
+```sh
+./simp examples/basics/hello_world.simp
+```
+
+You should see output similar to the following:
+
+```text
+Hello, world!
+```
+
+Congratulations—you have run a Simp program for the first time. `./simp` is a launcher script provided by the repository; it uses the frozen self-hosted compiler seed to read and run `.simp` files.
+
+## Open and Read the Source Code
+
+Open `examples/basics/hello_world.simp` in an editor; you will see something like:
+
+```simp
+print("Hello, world!")
+```
+
+This line has two parts:
+
+- `print(...)`: calls a print function that displays the content inside the parentheses.
+- `"Hello, world!"`: a string (text); the double quotes mark the beginning and end of the string.
+
+## Modify It
+
+Change the file contents to:
+
+```simp
+print("你好，Simp！")
+print("我正在学习编程。")
+```
+
+Run it again:
+
+```sh
+./simp examples/basics/hello_world.simp
+```
+
+You will see two lines of Chinese output. The program executes **from top to bottom**, so it prints the first line first, then the second line.
+
+<Aside type="note" title="If You Don't Want to Modify Repository Files Yet">
+  You can copy the example to a temporary location and modify it there, for example:
+
+  ```sh
+  cp examples/basics/hello_world.simp /tmp/hello.simp
+  ./simp /tmp/hello.simp
+  ```
+</Aside>
+
+## What Happens During Execution
+
+<Mermaid chart={`sequenceDiagram
+    participant You as You
+    participant Cli as ./simp
+    participant Compiler as Self-hosted compiler
+    participant Runtime as Lua runtime
+    You->>Cli: Enter .simp path
+    Cli->>Compiler: Read source
+    Compiler->>Compiler: Lex / parse<br/>semantic checks
+    Compiler-->>Runtime: Emit Lua with<br/>embedded runtime
+    Runtime-->>You: Print output
+`} caption="Figure 0-3: The main steps of the toolchain when running a Simp program for the first time." />
+
+## View Help and Check Code
+
+The toolchain also has a few commonly used commands:
+
+```sh
+./simpc --help
+./simpc check examples/basics/hello_world.simp
+```
+
+`check` only performs static checks and does not actually run the program. For beginners, it can tell you about spelling errors or syntax errors in advance.
+
+## Common Problems
+
+<Tabs>
+  <TabItem label="Command not found">
+    Make sure you are in the repository root and that you typed `./simp` (with a dot and slash in front). If it does not have execute permission, you can use `bash simp` instead.
+  </TabItem>
+  <TabItem label="File not found">
+    Use `pwd` and `ls` to confirm your current directory, and check the spelling of the file path. Paths are case-sensitive.
+  </TabItem>
+  <TabItem label="Garbled output">
+    Make sure your terminal supports UTF-8 encoding; modern terminals generally support it by default.
+  </TabItem>
+</Tabs>
+
+Next section: [0.4 Variables, Text, Numbers, and Choices](../04-values-and-choices/)

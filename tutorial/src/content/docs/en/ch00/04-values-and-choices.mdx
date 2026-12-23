@@ -1,0 +1,131 @@
+---
+title: "0.4 Variables, Text, Numbers, and Choices"
+description: "Learn variables :=, strings, numbers, booleans, if conditionals, and the most basic programming mindset."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import TraceRunner from '../../../../components/TraceRunner.astro';
+import MemoryBoxes from '../../../../components/MemoryBoxes.astro';
+
+## Variables: Giving Data a Name
+
+A variable is like a named box that can hold text, numbers, or other data. Simp uses `:=` to create a new variable:
+
+```simp
+name := "Ada"
+age := 20
+print(name)
+print(age)
+```
+
+- `name` holds the text `"Ada"`.
+- `age` holds the number `20`.
+- To modify an existing variable later, use `=`:
+
+```simp
+age = 21
+print(age)
+```
+
+<Aside type="note" title="Memory Trick">
+  `:=` means "create a new box"; `=` means "replace what's inside an existing box with something new."
+</Aside>
+
+## More Than One Kind of Data
+
+Simp is a dynamically typed language: a variable can hold different types of data, and you do not need to declare types in advance.
+
+```simp
+title := "Simp"
+count := 3
+price := 12.5
+ready := true
+nothing := None
+```
+
+| Data | Example | Meaning |
+| ---- | ---- | ---- |
+| String | `"你好"` | A piece of text |
+| Integer | `42` | A number without a fractional part |
+| Decimal | `3.14` | A number with a fractional part |
+| Boolean | `true` / `false` | True / false |
+| `None` | `None` | Represents "no value" |
+
+## Computing with Expressions
+
+An **expression** is a piece of code that evaluates to a result. For example:
+
+```simp
+a := 10
+b := 3
+print(a + b)
+print(a - b)
+print(a * b)
+print(a / b)
+print("合计：" + str(a + b))
+```
+
+`str(...)` converts a number into a string, because when `+` joins text, both sides should be strings.
+
+## Making the Program Choose
+
+`if` lets the program execute different paths based on a condition:
+
+```simp
+score := 86
+if score >= 60:
+    print("及格")
+else:
+    print("需要努力")
+```
+
+Simp uses **indentation** to indicate which statements belong to `if`. Above, the two lines after `if score >= 60:` are each indented by 4 spaces, indicating that they belong to the `if` and `else` branches respectively.
+
+<Mermaid chart={`flowchart TD
+  A["Start"] --> B{"score >= 60 ?"}
+  B -->|"Yes"| C["Print Pass"]
+  B -->|"No"| D["Print Needs effort"]
+  C --> E["End"]
+  D --> E
+`} caption="Figure 0-4: An if conditional evaluates the condition first, then takes only one of the branches." />
+
+## Watch the Decision Process with TraceRunner
+
+<TraceRunner title="Step-by-step conditional demonstration" steps={[
+  { code: "score := 75", output: "(no output)", note: "The variable score has the value 75." },
+  { code: "if score >= 60:", output: "(condition is true)", note: "75 is greater than or equal to 60, so execution enters the if branch." },
+  { code: 'print("及格")', output: "Pass", note: "The else branch is not executed." }
+]} />
+
+## Multiple Conditions: elif
+
+```simp
+score := 75
+if score >= 90:
+    print("优秀")
+elif score >= 60:
+    print("及格")
+else:
+    print("需要努力")
+```
+
+The program checks conditions from top to bottom; after **the first** branch whose condition holds executes, all remaining branches are skipped.
+
+## Try It Out: Variable Boxes
+
+Click "Next" and observe how `:=` creates a new box, `=` modifies a box, and how variables with the same name inside an indented block do not affect each other:
+
+<MemoryBoxes title="Variable boxes: :=, =, and indented blocks" />
+
+## Quiz
+
+<Quiz
+  question="After executing `a := 2`, `a = 5`, and `print(a)`, what does the screen output?"
+  options={["2", "5", "7", "The program reports an error"]}
+  answer={1}
+  explanation=":= creates a variable and assigns 2; = changes the existing variable's value to 5, so it prints 5."
+/>
+
+Next section: [0.5 Repetition, Functions, and Errors](../05-loops-functions-errors/)

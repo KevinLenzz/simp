@@ -1,0 +1,15 @@
+---
+title: "Chapter 10 · Introduction"
+description: "Introduction to the Actors and algebraic effects chapter: isolated state, message passing, effect handling, and Fail."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+Simp's concurrency model consists of two core primitives:
+
+<Mermaid chart={`flowchart TD
+  A["Actor isolated state and messages"] --> C["Reliable concurrent systems"]
+  B["Algebraic effects and handlers"] --> C
+  C --> D["Failures can be unified as the Fail effect"]
+  C --> E["Distributed VM forwards Actor messages"]
+`} caption="Figure 10-0: Actors handle execution isolation, and algebraic effects handle composable control flow." />

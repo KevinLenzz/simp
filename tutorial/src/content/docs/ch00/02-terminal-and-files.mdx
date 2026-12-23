@@ -1,0 +1,101 @@
+---
+title: "0.2 终端、路径与文件"
+description: "给零基础读者解释终端、当前目录、相对路径、文件和目录。"
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 终端是什么
+
+**终端**（Terminal）是一个用文字和电脑对话的窗口。你在里面输入命令，按回车，电脑执行命令并把输出显示出来。
+
+它和手机上的“文件管理器”没有本质区别：都可以打开文件夹、运行程序、查看文件；只是终端用文字而不是鼠标点击。
+
+打开终端后，你会看到一个**提示符**和**当前目录**。例如教程仓库根目录下可能显示：
+
+```sh
+./simp examples/basics/hello_world.simp
+```
+
+这表示：在当前目录运行 `./simp`，并给它一个参数 `examples/basics/hello_world.simp`。
+
+## 路径：文件在地图上的地址
+
+**路径**用来指出一个文件或文件夹在哪里。有两种常见写法：
+
+- **相对路径**：从“我现在所在的目录”开始找。例如 `examples/basics/hello_world.simp`。
+- **绝对路径**：从系统根目录开始写。在 Linux/macOS 上通常以 `/` 开头，例如 `/home/ada/project/simp`。
+
+一个点 `.` 表示“当前目录”，两个点 `..` 表示“上一级目录”。例如：
+
+- `./simp`：当前目录下的 `simp`。
+- `../../README.md`：往上两级目录中的 `README.md`。
+
+<Aside type="tip" title="先确认自己在哪">
+  不确定当前在哪个目录时，可以先观察终端提示符，或者运行 `pwd`（显示当前目录）。
+</Aside>
+
+## 目录树示例
+
+仓库根目录大概长这样：
+
+<FileTree>
+- simp
+- simpc
+- examples/
+  - basics/
+    - hello_world.simp
+  - collections/
+  - concurrency/
+- selfhost/
+  - src/
+  - runtime.lua
+- tutorial/
+  - AGENTS.md
+  - PLAN.md
+</FileTree>
+
+## 命令的基本格式
+
+一条命令通常由“程序名 + 参数”组成：
+
+```text
+./simp   examples/basics/hello_world.simp
+   ↑                  ↑
+ 程序名              参数：要处理的文件
+```
+
+几个你马上会用到的命令：
+
+| 命令 | 作用 |
+| ---- | ---- |
+| `pwd` | 显示当前所在目录 |
+| `ls` | 列出当前目录的文件 |
+| `cd 某个目录` | 进入某个目录 |
+| `cat 文件名` | 在终端显示文件内容 |
+| `./simp 文件.simp` | 编译并运行一个 Simp 文件 |
+
+<Aside type="caution" title="空格很重要">
+  路径中如果真的有空格，需要用引号包起来；学习阶段建议把项目放在没有空格的路径下，少踩坑。
+</Aside>
+
+## 终端里的“当前目录”图
+
+<Mermaid chart={`flowchart TD
+  R["仓库根目录"] --> A["examples"]
+  R --> B["selfhost"]
+  R --> C["tutorial"]
+  A --> D["basics"]
+  D --> E["hello_world.simp"]
+`} caption="图 0-2：相对路径从当前目录出发，沿着目录树走到目标文件。" />
+
+## 小练习
+
+<Steps>
+1. 打开终端，进入仓库根目录（能看到 `simp` 文件的那一层）。
+2. 输入 `ls`，确认能看到 `examples`、`selfhost`、`tutorial` 等目录。
+3. 输入 `./simp examples/basics/hello_world.simp`，观察输出。
+</Steps>
+
+下一节：[0.3 第一次运行 Simp](../03-first-simp/)

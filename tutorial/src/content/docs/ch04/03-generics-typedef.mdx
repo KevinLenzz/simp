@@ -1,0 +1,202 @@
+---
+title: "4.3 泛型、类型别名与记录类型"
+description: "详细讲解 Simp 的 OCaml 风格泛型参数、类型别名 typedef、嵌套复合类型、联合类型回退与开放命名 Map 记录。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 为什么需要泛型参数
+
+如果给“两个参数类型相同”的函数写具体类型，就要为 `Int`、`Str`、`List` 等各写一遍。Simp 用**参数化多态（parametric polymorphism）**风格的泛型参数解决这个问题，语法受 OCaml 的单引号类型变量启发：
+
+```simp
+fun same'T(x: 'T, y: 'T)=
+    return true
+fun same(x, y)=
+    return false
+
+print(same(1, 2))       // true
+print(same(1, 2.5))     // false：Int 与 Decimal 动态类型不同
+print(same("界", "🙂"))  // true：都是 Char
+print(same("界", "ab"))  // false：Char 与 Str 不同
+```
+
+`fun same'T(...)` 中的 `'T` 是类型参数声明；参数位置写的 `'T` 引用它。与 Haskell/ML 的隐式类型变量不同，这里要在函数名后显式写 `'T`，静态检查器会确认你使用的泛型变量已经声明（否则报 `undeclared-type-parameter`）。
+
+## 类型实参的写法
+
+复合类型用单引号依次写类型实参，这与很多语言用尖括号不同，是为了避免 `<`、`>` 与比较/通道语法冲突：
+
+| 写法 | 含义 |
+| ---- | ---- |
+| `List'Int` | 整数列表 |
+| `Map'Str'Int` | 字符串键、整数值的 Map |
+| `List'List'Book` | 元素是 `List'Book` 的列表 |
+| `Tuple'Int'Str` | 第一个元素是 Int、第二个是 Str 的二元组 |
+| `Tuple'Int'(List'Book)` | 多参数复合类型用括号分组 |
+
+```simp
+fun sum_ints(xs: List'Int): Int =
+    total := 0
+    for x in xs:
+        total = total + x
+    return total
+
+print(sum_ints([1, 2, 3]))   // 6
+print(sum_ints([1, "a"]))    // 运行时类型检查失败
+
+fun pair(t: Tuple'Int'Str)=
+    return t[0]
+print(pair((1, "a")))        // 1
+```
+
+## 泛型绑定规则
+
+泛型检查不是简单比较“名字”，而是维护一张**类型绑定表**（运行时的 `G` 表）。核心规则如下：
+
+1. **按动态类型绑定**：绑定 `'T` 时会记录实际值的动态类型：`Int`、`Decimal`、`Char`、`Str`、`List`、`Some` 等都会区分。
+2. **同一次子句匹配必须一致**：同一子句中多次出现的 `'T` 必须绑定到同一类型。`same(1, 2)` 中两个 `Int` 一致；`same(1, "a")` 不一致，因此子句不匹配。
+3. **每次函数调用重新绑定**：类型变量属于当前子句调用，不是全局变量；上一次调用绑定过 `Str` 不会影响下一次调用绑定 `Int`。
+4. **不同子句独立绑定**：多子句函数的不同子句各自匹配、各自绑定，一个子句的类型绑定不会污染后续子句。
+5. **联合类型只在匹配成功时提交绑定**：`List'a | List'Any` 先尝试左分支，如果失败并尝试右分支，左分支半途写入的绑定不会污染后面的参数检查。
+6. **`None` 暂不绑定**：`Option'T` 遇到 `Some(v)` 会检查并绑定 `v` 的类型；遇到 `None` 时不产生约束，因此需要其他参数共同确定 `'T`。
+
+下面的例子展示嵌套容器与 `Option` 的一致性检查：
+
+```simp
+fun check'a(xs: List'List'a, y: Option'a)=
+    return true
+fun check(xs, y)=
+    return false
+
+print(check([[1], [2]], Some(3)))       // true
+print(check([[1], [2]], Some("no")))    // false
+print(check([[1], [2.5]], None))        // false：元素类型不一致
+print(check([], Some("ok")))            // true：空列表不绑定 'a，由 Some("ok") 绑定
+print(check([[1]], None))               // true：None 不添加约束
+```
+
+<Mermaid chart={`flowchart TD
+  A["调用 带泛型的子句"] --> B["初始化空绑定表 G"]
+  B --> C["逐个参数匹配并写入 G"]
+  C --> D{\"类型变量 是否一致?\"}
+  D -->|"不一致"| E["子句不匹配<br/>尝试下一个子句"]
+  D -->|"一致"| F["检查守卫与返回值"]
+  F --> G["执行子句体"]
+  E --> H["下一子句使用新的 G"]
+`} caption="图 4-3：泛型绑定表 G 的生命周期绑定在单次子句匹配上，而不是全局状态。" />
+
+## 联合类型与失败回退
+
+联合类型使用 `|`，可以出现在变量标注、参数、返回值和 `typedef` 中：
+
+```simp
+fun choose'a(xs: List'a | List'Any, y: 'a)=
+    return 1
+fun choose(xs, y)=
+    return 0
+
+print(choose([1, "ab"], "cd"))  // 1：左分支失败，右分支匹配，'a 绑定为 Str
+print(choose([1, 2], "cd"))     // 0：左分支绑定了 Int，右分支要求 Any 但 y 与 'a 不一致
+```
+
+联合类型的检查顺序是书写顺序。运行时实现会对每个分支使用试探性绑定表，只有该分支整体匹配成功才把绑定合并回主表；否则换下一个分支。
+
+<Aside type="tip" title="联合类型不是运行时继承">
+  `A | B` 表示“值匹配 A 或匹配 B”，不是面向对象里的父类子类关系。Simp 没有类与继承，联合类型只是类型描述中的析取（sum/union）。
+</Aside>
+
+## 类型别名 `typedef`
+
+`typedef` 支持三种常见形式：
+
+```simp
+typedef UserId = Int                          // 普通别名
+typedef Box'T = List'T                        // 泛型别名
+typedef Number = Int | Decimal                // 联合类型别名
+```
+
+<Aside type="caution" title="别名范围">
+  当前 `typedef` 用于展开**值类型描述**（标量、集合、记录、联合、泛型参数等），不要依赖它声明任意函数签名；函数参数与返回类型请直接写在函数头上。
+</Aside>
+
+实际常用写法如下：
+
+```simp
+typedef UserId = Int
+typedef Names = List'Str
+typedef Box'T = List'T
+typedef Number = Int | Decimal
+
+fun make(id: UserId, names: Names): Box'UserId=
+    return [id, names.len()]
+
+fun total(values: List'Number): Int=
+    return values.len()
+
+print(make(7, ["Ada", "Lin"]))  // [7, 2]
+print(total([1, 2.5, 3]))       // 3
+```
+
+别名在编译期展开（`Types.simp` 的 `expand_type_tokens`），运行时接收到的仍是展开后的类型描述。使用别名可以减少重复，也可以把业务类型语义放进名字里；记住它不会创建新的运行时 `kind`，所以 `typedef UserId = Int` 的值运行时类型仍然是 `Int`。
+
+## 开放命名 Map 记录
+
+Simp 的命名 Map 记录类似 Elixir struct：`Book%{id: 1, "name": "Simp"}` 在普通 Map 上带一个 `kind = Book` 标签。它支持结构化、开放的字段约束：
+
+```simp
+fun pick'K'V(book: Book%{@id, "name", 'K, 'V}, k: 'K, v: 'V)=
+    return true
+fun pick(book, k, v)=
+    return false
+
+book := Book%{id: 1, "name": "Simp", [true]: @a, "extra": 2}
+print(pick(book, true, "extra"))  // true
+print(pick(Book%{id: 1, "name": "Simp", [true]: @a}, true, 5)) // false
+print(pick(Book%{id: 1, "name": "Simp", [true]: @a, [2]: 3}, true, 5)) // true
+```
+
+记录类型描述 `Book%{@id, "name", 'K, 'V}` 的含义是：
+
+- `kind` 必须是 `Book`；
+- `@id` 和 `"name"` 是必需键，必须有值；
+- 其他额外键（key）的动态类型分别匹配 `'K`、`'V` 泛型变量，同一次匹配中相同变量必须一致；
+- 没有列出的额外键允许存在，字段集合不是封闭 Schema；
+- 必需键只要求存在；额外键约束的是键的动态类型，键对应的值类型不会在这里被检查，除非另外用字段模式或模式标注约束。
+
+这与“对象类”有本质差别：没有构造函数、私有字段、方法查找表或继承，只有 Map 的 `kind` 标签和结构检查。需要严格 schema 演化时，可以结合第 11 章的 `State.kernel` / `State.migrate`。
+
+<Tabs>
+  <TabItem label="类型别名示例">
+    参考 `examples/generics/type_alias_and_map_keys.simp`。
+  </TabItem>
+  <TabItem label="子句独立绑定">
+    参考 `examples/generics/clause_bindings.simp`。
+  </TabItem>
+  <TabItem label="嵌套容器">
+    参考 `examples/generics/nested_containers.simp`。
+  </TabItem>
+  <TabItem label="联合回退">
+    参考 `examples/generics/union_fallback.simp`。
+  </TabItem>
+</Tabs>
+
+## 泛型的边界
+
+<Tabs>
+  <TabItem label="能做到">
+    - 用类型变量表达“多个参数具有相同动态类型”。
+    - 用 `List'T`、`Map'K'V`、`Tuple'...`、`Option'T` 检查嵌套结构。
+    - 用联合类型与多子句实现按类型分派。
+    - 用类型别名组合复杂描述，减少重复。
+  </TabItem>
+  <TabItem label="不能做到">
+    - 不能在编译期推导或证明所有值满足类型。
+    - 没有类型类（type class）、高阶类型（higher-kinded type）、泛型约束子句或子类型化。
+    - 运行时检查不会检查 Map 记录的额外字段集合是否“固定”。
+    - 类型参数不能跨函数调用保存；它们是每次子句匹配的局部绑定。
+  </TabItem>
+</Tabs>
+
+下一节：[4.4 类型、模式匹配与契约的分层](../04-type-patterns-contracts/)

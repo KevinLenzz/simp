@@ -1,0 +1,58 @@
+---
+title: "第 5 章 · 内存模型"
+description: "系统讲解 Simp 的值语义与引用语义、别名、浅拷贝、词法作用域与闭包、垃圾回收、Actor 隔离复制与共享句柄。"
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+第 4 章讲的是“值是什么类型”，本章回答另一个核心问题：**值放在哪里、赋值和传参时会发生什么、谁和谁共享同一份数据、数据什么时候被回收**。这就是语言的内存模型（memory model）。
+
+## 先统一标准术语
+
+Simp 实际运行在 LuaJIT 或 Lua 上，所以底层对象由宿主语言管理；我们关心的是从 Simp 代码可观察到的规则。用标准术语描述：
+
+- **值语义（value semantics）**：赋值/传参复制的是值本身，修改副本不影响原值。Simp 的数值、布尔、`None`、Atom、字符串属于这一类（不可变标量）。
+- **引用语义（reference semantics）**：赋值/传参复制的是指向对象的引用，多个名字可以指向同一个可变对象；通过其中一个名字修改内容，其他名字也会看到变化。Simp 的 `List`、`Map` 等可变容器属于这一类。
+- **别名（aliasing）**：多个变量名指向同一个对象。`b := a` 对容器来说建立别名，而不是复制内容。
+- **按共享传递（call-by-sharing，也常称 call-by-object-reference）**：函数调用时，参数是新的局部绑定，但指向同一个可变对象；函数里修改对象内容会影响调用者，而重新绑定参数名不会影响调用者的变量。Python、Ruby、Java 的对象参数都采用类似规则，Simp 的可变容器也是如此。
+- **词法作用域（lexical scoping）与遮蔽（shadowing）**：变量的可见性由代码书写位置决定；内层用 `:=` 声明同名变量会遮蔽外层变量。
+- **闭包（closure）**：函数连同它定义处捕获的词法环境绑定一起形成的值。Simp 的闭包捕获的是**绑定位置**，能看到该绑定后续的更新。
+- **垃圾回收（garbage collection，GC）**：由 LuaJIT/Lua 的追踪式垃圾回收器自动回收不可达对象；语言不提供手动 `free`。
+- **共享无状态并发（shared-nothing / Actor model）**：Actor 之间不共享普通可变内存，消息在边界按值深拷贝；只有显式能力句柄（capability handle）可以按引用共享。
+- **显式共享（explicit sharing）**：`CodeDoc`、`SharedMap`、`StateCell` 等句柄跨 Actor 边界保持同一身份，用 CRDT（Conflict-free Replicated Data Type，无冲突复制数据类型）或受控状态容器协调修改。
+
+<Aside type="tip" title="为什么术语重要">
+  很多“内存模型”争论其实是把“变量重新绑定”“修改对象内容”“复制对象”“共享句柄”混在一起。后面每一节都会明确区分这四件事。
+</Aside>
+
+## 本章要解决的问题
+
+<Steps>
+1. 解释为什么 `b := a` 后修改 `b[0]` 会同时改变 `a`，而 `a[:]` 不会。
+2. 理解 `:=` 遮蔽、`=` 赋值、闭包捕获和变量生命周期之间的关系。
+3. 掌握 Actor 边界上哪些值被深拷贝、哪些值按引用传递、哪些值禁止发送。
+4. 看懂 `CodeDoc`、`SharedMap`、分布式 VM 对共享数据施加的边界和成本。
+</Steps>
+
+## 内存模型全景
+
+<Mermaid chart={`flowchart TD
+  A["变量绑定与值"] --> B["不可变标量<br/>值语义"]
+  A --> C["可变容器<br/>List Map"]
+  A --> G["显式共享句柄<br/>CodeDoc SharedMap<br/>StateCell"]
+  C --> D["本地：引用共享<br/>别名可见修改"]
+  D --> E["Actor 边界<br/>深拷贝隔离"]
+  E --> F["分布式 VM<br/>消息按值序列化"]
+  G --> H["本地跨 Actor<br/>按引用传递"]
+  H --> I["分布式 VM<br/>交换更新数据"]
+`} caption="图 5-0：Simp 内存模型全景。普通容器在本地按引用访问、跨 Actor 边界深拷贝；协作共享必须使用显式句柄或 CRDT。" />
+
+## 本章阅读路线
+
+- [5.1 变量、值与引用](01-values-vs-references/)：别名、浅拷贝、可变容器与参数传递。
+- [5.2 作用域、闭包与生命周期](02-scope-closures-lifecycle/)：词法作用域、遮蔽、闭包捕获与 GC。
+- [5.3 Actor 隔离与消息复制](03-actor-isolation-copy/)：共享无状态 Actor、深拷贝、能力句柄与边界限制。
+- [5.4 共享句柄、分布式边界与内存规则](04-shared-handles-boundaries/)：CRDT 句柄、分布式 VM 序列化与完整规则表。
+
+下一节：[5.1 变量、值与引用](01-values-vs-references/)

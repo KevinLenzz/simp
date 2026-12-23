@@ -1,0 +1,102 @@
+---
+title: "8.1 Type Annotations and Generics"
+description: "Learn Simp's optional type annotations, union types, typedef, generic parameters, and runtime checks."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<Aside type="tip" title="Read the full type model first">
+  This section is a practical overview of type annotations and generics. For a complete explanation of value categories, runtime representation, type-checking boundaries, and memory semantics, see [Chapter 4 · Type Model](../../ch04/); for the relationship between types and memory, see [Chapter 5 · Memory Model](../../ch05/).
+</Aside>
+
+## Types are optional constraints
+
+Simp does not require type annotations, but you can add them:
+
+```simp
+count: Int = 3
+name: Str = "Ada"
+items: List'Int = [1, 2, 3]
+user: User = User%{name: "Ada", age: 20}
+```
+
+Type annotations are mainly used for:
+
+- Documentation and readability;
+- Runtime type checks (`R.typed` / `patternTyped`);
+- Static checks and generic clause constraints;
+- LSP hover and completion inference.
+
+Note that this is not a static type proof: `./simpc check` will not statically report an error for `x: Int = "hello"`; value checks happen at runtime. An annotation on a variable declaration is only checked at declaration time; subsequent `=` assignments do not make the variable statically typed. Function parameter and return annotations are checked on every call/return. For detailed rules, see [4.2 Optional Type Annotations and Runtime Checks](../../ch04/02-type-annotations/).
+
+## Union types and typedef
+
+```simp
+typedef Number = Int | Decimal | Str
+
+fun show(x: Number)=
+    return str(x)
+```
+
+`|` denotes a variant/union type. Map type names do not fix a set of fields; `User%{...}` is simply a Map value with a type name.
+
+## Generic parameters
+
+Type parameters use the single-quote form, similar to OCaml style:
+
+```simp
+fun id'T(x: 'T): 'T =
+    return x
+
+fun list_len'T(items: List'T): Int =
+    return len(items)
+```
+
+For nested composite types with multiple parameters, you can group them with parentheses:
+
+```simp
+fun merge_maps'K'V(a: Map'K'V, b: Map'K'V): Map'K'V =
+    return a.merge(b)
+```
+
+<Mermaid chart={`flowchart TD
+  A["Call generic function"] --> B["Infer 'T from arguments"]
+  B --> C["Check annotation constraints"]
+  C --> D["Execute function body"]
+`} caption="Figure 8-1: Generic parameters are checked together with dynamic types at call time." />
+
+## Runtime check behavior
+
+- Integer values (without a fractional part) and values with a fractional part are distinguished by `Int`/`Decimal` checks, but both are computed as arbitrary-precision decimals.
+- `List'a` checks every element, while `Option'a` does not bind the type parameter when the value is `None`.
+- Dynamic types do not become a static compile-time type system just because annotations are written; type mismatches can still trigger errors at runtime.
+- The record type `User%{@field, "key", 'T}` constrains `kind`, required keys, and the dynamic types of extra keys; extra keys not listed are allowed, so the field set is open.
+- Union types use a tentative binding table when falling back after a failure, so generic bindings from a failed branch do not pollute later branches.
+- `Option'T` does not bind `'T` when it encounters `None`; to constrain two values to the same type, `'T` must appear on both parameters.
+
+```simp
+fun same_pair'T(x: Option'T, y: 'T)=
+    return "same type"
+fun same_pair(x, y)=
+    return "mismatch"
+
+print(same_pair(Some(1), 2))       // same type
+print(same_pair(Some(1), "text"))  // mismatch
+print(same_pair(None, "text"))     // same type: None does not constrain 'T; "text" binds it to Char
+```
+
+<Tabs>
+  <TabItem label="Type aliases">
+    See `examples/generics/type_alias_and_map_keys.simp` and `examples/generics/union_fallback.simp`.
+  </TabItem>
+  <TabItem label="Generic containers">
+    See `examples/generics/nested_containers.simp` and `examples/generics/clause_bindings.simp`.
+  </TabItem>
+  <TabItem label="Further reading">
+    Return to [Chapter 4 · Type Model](../../ch04/) to review value categories, runtime checks, open records, and contract layers.
+  </TabItem>
+</Tabs>
+
+Next section: [8.2 Contract and Capability Security](../02-contracts-capabilities/)

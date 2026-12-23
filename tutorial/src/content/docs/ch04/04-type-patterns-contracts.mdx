@@ -1,0 +1,150 @@
+---
+title: "4.4 类型、模式匹配与契约的分层"
+description: "把运行时类型、模式匹配、Contract、Veri 与 State 放在一起比较，理解每层保证什么、适合解决什么问题。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+## 五种机制不要混为一谈
+
+Simp 提供了多种“对程序行为作约束”的工具，它们的工作时机与保证强度不同：
+
+| 机制 | 工作时机 | 典型写法 | 失败表现 | 适合约束 |
+| ---- | ---- | ---- | ---- | ---- |
+| 运行时值标签 | 每次操作时 | `@ok`、`Some(v)`、`kind` | 操作类型不匹配报错 | 值本身是什么 |
+| 模式匹配 | 运行时分支/分派 | `match`、多子句 `fun` | 无匹配子句 / 走后备分支 | 值的结构解构与分派 |
+| 可选类型标注 | 绑定、函数入口/出口等边界 | `x: Int`、`List'Str`、`User%{...}` | `expected ..., got ...` | 数据结构外形与局部类型期望 |
+| `Contract:` 契约 | 每次函数调用前后 | `require`、`ensure`、`requires @cap` | 契约错误或能力错误 | 前置条件、后置条件、能力权限 |
+| `Veri:` 性质检验 | 显式 `Veri.verify` 或语义发布门禁 | `where`、`ensure`、`cover` | `VeriCounterexample` | 输入输出不变量、等价性、边界 |
+
+<Mermaid chart={`flowchart TD
+  A["运行时值标签"] --> B["模式匹配 解构 分派"]
+  B --> C["可选类型标注<br/>运行时结构检查"]
+  C --> D["Contract: 调用前后业务契约<br/>与能力令牌"]
+  D --> E["Veri: 输入输出性质<br/>有限域穷举或样例搜索"]
+  E --> F["State / Live 发布门禁<br/>schema 迁移 影子流量 回滚"]
+`} caption="图 4-4：约束强度逐层增加，但成本和适用场景不同。越往下越适合发布前的关键不变量，而不是替代所有普通类型。" />
+
+## 模式匹配：最常用的分派方式
+
+在动态类型语言里，模式匹配承担了类似 ML/Elixir 的多态分派工作：根据值的标签和结构决定走哪个分支。
+
+```simp
+fun describe(value)=
+    return match value:
+        0 => "zero"
+        n when n < 0 => "negative int"
+        Some(x) => "some:" + str(x)
+        Ok(x) => "ok:" + str(x)
+        Err(e) => "err:" + str(e)
+        [head | _] => "non-empty list starts with " + str(head)
+        User%{name: n} => "user " + n
+        _ => "other"
+```
+
+实践建议：
+
+- 先用 `match` 或多子句覆盖不同标签，再考虑是否需要类型标注。
+- 把更具体的模式放在前面；`non-exhaustive-match` 和 `unreachable-pattern` 诊断会提示潜在问题。
+- 如果函数签名需要说明“这里期望什么结构”，在参数模式上加标注，例如 `fun greet(user: User%{name: n})`。
+- 记得用 `None`、`Option`、`Result` 表示缺失与失败，而不是用特殊数字或空字符串模拟。
+
+## 类型标注：边界上的轻量检查
+
+类型标注适合做“入口门卫”：
+
+```simp
+fun draw_line(points: List'Tuple'Int'Int, color: Str)=
+    return len(points)
+```
+
+它适合：
+
+- 告诉调用者和工具这里有结构期望；
+- 在函数入口快速拒绝明显错误的数据外形；
+- 配合 LSP 在悬停时展示标注；
+- 在模式匹配里筛选符合结构的值。
+
+不要指望它：
+
+- 检查每个字段的业务含义（比如“年龄必须大于 0”）；
+- 检查跨调用累计状态；
+- 代替对库函数的正确性验证；
+- 证明任意输入都满足输出不变量。
+
+## Contract：运行时业务契约
+
+`Contract:` 借鉴 Eiffel 的 design by contract 思想，在函数调用前后执行动态谓词：
+
+```simp
+fun withdraw(balance, amount)=
+    return balance - amount
+
+Contract:
+    withdraw(balance, amount):
+        require balance >= 0 && amount >= 0 && amount <= balance
+        ensure result >= 0
+```
+
+它和类型标注的区别：
+
+- **执行频率不同**：函数参数标注在子句匹配时检查；契约每次调用都会运行前置/后置表达式。
+- **表达能力不同**：契约可以直接写业务关系（余额不少于取款额），类型标注只描述值结构。
+- **关注点不同**：契约还可以配合 `requires @cap_name` 检查能力令牌（capability token），把权限作为显式参数传入。
+- **失败语义不同**：契约失败是运行时业务错误，不是“尝试下一个函数子句”。
+
+能力安全（capability-based security）的经典定义是“持有令牌才拥有相应权限”。Simp 的 `Cap.issue`、`Cap.file_read`、`Cap.file_write` 生成可调用令牌，契约的 `requires` 在入口检查令牌。注意这是动态门禁，不是静态权限类型系统；彻底隔离仍需受限运行环境配合。
+
+## Veri：把不变量变成可检验规格
+
+`Veri:` 参考 CrossHair 式的合约驱动检验与属性测试（property-based testing，QuickCheck 谱系），但保持动态类型、无需类型标注：
+
+```simp
+fun add(a, b)=
+    return a + b
+
+Veri:
+    check add(x, y):
+        where is_int(x) && x >= 0 && x <= 20 && is_int(y) && y >= 0 && y <= 20
+        ensure result == x + y
+        example 2, 3
+        cover result == 40
+```
+
+运行 `Veri.verify("add")` 后：
+
+- 当所有参数都能构成**有限完整域**时，工具枚举所有输入，成功报告 `proved`；
+- 当输入域无界或无法穷举时，工具使用边界样本加确定性随机搜索，成功报告 `tested`；
+- 失败时返回 `VeriCounterexample`，包含反例输入、实际结果和失败原因。
+
+<Aside type="caution" title="proved 与 tested 的差别">
+  `proved` 只对当前有限完整输入域成立，不代表对无穷域或未声明输入成立；`tested` 是抽样测试，不能当作数学证明。Veri 是动态类型语言的实用验证工具，不是依赖类型证明助手。
+</Aside>
+
+## 如何选择
+
+<Tabs>
+  <TabItem label="只是区分值形状">
+    用多子句函数、`match` 或类型标注。
+  </TabItem>
+  <TabItem label="业务规则在每次调用前后要成立">
+    用 `Contract:` 写 `require`/`ensure`，权限入口用 `requires @cap`。
+  </TabItem>
+  <TabItem label="关键算法有输入输出不变量">
+    用 `Veri:` 写 `where`/`ensure`，并加 `example` 回归用例。
+  </TabItem>
+  <TabItem label="数据结构要跨版本迁移">
+    用 `State.kernel`、`State.evolve_kernel`、`State.migration` 和 `Live.deploy` 门禁，见[第 11 章](../../ch11/)。
+  </TabItem>
+</Tabs>
+
+<Quiz
+  question="`x: Int = 1` 之后执行 `x = 2.5`，下面哪项最准确？"
+  options={["编译失败，因为变量声明为 Int 后不能赋值为小数", "允许执行；变量声明时的标注只在初始绑定时检查，变量仍然是动态类型", "自动把 2.5 截断成 2", "自动把变量变成静态 Decimal 变量"]}
+  answer={1}
+  explanation="Simp 的变量标注不是静态类型声明，声明时的类型检查只作用于初始绑定；后续赋值仍按动态语义进行，不会隐式转换或重新标注。如果希望每次入口检查类型或业务条件，应使用函数参数/返回标注或 Contract。"
+/>
+
+下一节：[第 5 章 · 内存模型](../../ch05/)

@@ -1,0 +1,17 @@
+---
+title: "第 8 章 · 导读"
+description: "类型、契约与形式化验证章节导读：可选类型标注、泛型、Contract、Capability 与 Veri。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+Simp 是动态类型语言，但提供一整套可选、可组合的约束机制：
+
+<Mermaid chart={`flowchart TD
+  A["动态类型值"] --> B["可选类型标注 与 泛型"]
+  B --> C["Contract: 契约 与 能力"]
+  B --> D["Veri: 形式化检验"]
+  C --> E["Semantic.verify / bind 门禁"]
+  D --> E
+  E --> F["内容寻址节点 + 安全发布"]
+`} caption="图 8-0：从动态值到契约、形式化检验与语义发布门禁。" />

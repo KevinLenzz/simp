@@ -1,0 +1,194 @@
+---
+title: "4.2 可选类型标注与运行时检查"
+description: "讲清 Simp 的 : Type 标注在哪里检查、如何检查、支持哪些类型，以及它和静态类型检查的区别。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 标注是可选的运行时约束
+
+在 Simp 里，类型标注写在绑定、参数、返回值、状态或模式上，语法类似 Python 类型提示与 Rust 类型标注的混合体，但**执行模型不同**：
+
+```simp
+count: Int = 3
+
+fun add(a: Int, b: Int): Int =
+    return a + b
+```
+
+你需要记住三句话：
+
+1. **不写类型也能运行**。Simp 是动态类型语言，变量绑定什么值，运行时就是什么类型。
+2. **写了类型不会让编译器做静态证明**。`./simpc check` 会检查标注语法、类型别名和类型参数声明，但不会证明所有赋值都满足标注。
+3. **标注会在特定边界触发运行时检查**。检查失败时程序在运行时报错，而不是编译失败。
+
+<Mermaid chart={`flowchart TD
+  A["源代码<br/>带可选标注"] --> B["simpc check<br/>语法 作用域 类型参数"]
+  B --> C["生成 Lua<br/>保留运行时检查"]
+  C --> D["运行时<br/>R.typed / patternTyped"]
+  D -->|"通过"| E["继续执行"]
+  D -->|"失败"| F["运行时错误<br/>expected ..., got ..."]
+`} caption="图 4-2：类型标注会通过静态检查和运行时检查两道关卡；静态检查主要保证标注本身合法，运行时检查负责真正的值匹配。" />
+
+## 哪些地方会触发检查
+
+| 位置 | 例子 | 行为 |
+| ---- | ---- | ---- |
+| 带标注的变量声明 | `x: Int = 1` | 绑定后立即检查初始值 |
+| 函数参数模式 | `fun f(x: Int)= ...` | 函数子句匹配时检查；不匹配则尝试下一个子句 |
+| 函数返回类型 | `fun f(): Int = ...` | 返回时检查返回值 |
+| Actor 状态初始化 | `state count: Int = initial` | 初始化 state 时检查 |
+| 模式中的类型标注 | `User%{name: n: Str}` 或 `x: Int` | 模式匹配时检查，失败则分支不匹配 |
+| 泛型参数绑定的类型参数 | `fun f'T(x: 'T, y: 'T)= ...` | 同一次子句匹配中检查两个值动态类型一致 |
+| `typedef` 别名 | `typedef Number = Int \| Decimal` | 声明后自动展开到标注中 |
+| `Contract:` 与 `Veri:` | 见第 8 章 | 运行时包装器或检验器执行，不属于类型标注本身 |
+
+### 变量声明只检查一次
+
+```simp
+x: Int = 1
+x = 2.5          // 允许：变量是动态的，后续赋值不会重新套用声明时的标注
+print(x)         // 2.5
+```
+
+带标注的变量声明会在创建绑定时检查一次，但变量并没有变成“静态的 Int 变量”。后续用 `=` 重新赋值仍然遵循动态类型语义。如果你希望每次调用入口都检查参数和返回值，应该把标注写在函数参数和返回类型上；如果希望每次读写都检查业务不变量，使用 `Contract:`。
+
+### 函数参数和返回值每次调用都检查
+
+```simp
+fun parse_score(value: Int): Int =
+    return value
+
+print(parse_score(90))       // 90
+print(parse_score("ninety")) // 没有匹配子句 / 类型检查失败
+```
+
+对于多子句函数，带类型标注的参数可以当作模式条件的一部分。下面这个例子中，`1` 走第一个子句，字符串和 `1.5` 走后备子句：
+
+```simp
+fun describe(x: Int)=
+    return "int"
+fun describe(_)=
+    return "fallback"
+
+print(describe(1), describe("a"), describe(1.5))
+// int fallback fallback
+```
+
+如果函数只有带标注的子句且没有后备子句，参数类型不匹配时会报告 `no matching clause for describe`。返回类型不匹配则报告类似：
+
+```text
+expected Int, got Str
+```
+
+## 支持的类型描述
+
+下面是类型检查器 `R.typed` 当前支持的主要写法。它们既可以用于变量声明，也可以用于参数、返回值和模式标注。
+
+| 类型写法 | 匹配的值 | 说明 |
+| ---- | ---- | ---- |
+| `Any` | 任意值 | 不限制类型 |
+| `Int` | 没有小数部分的数值 | 大整数也可以；`1.0` 规范化后是 `1`，也能通过 |
+| `Decimal` | 任意数值 | 注意：当前实现对 `Decimal` 的关键字检查接受 Int 与 Decimal 数值 |
+| `Number` | 任意数值 | `Int` 与 `Decimal` 的并集别名式写法 |
+| `Str` | 任意字符串 | 单字符字符串也属于 `Str` |
+| `Char` | 恰好一个 Unicode 码点的字符串 | `"a"`、`"界"`、`"🙂"` 等 |
+| `Bool` | `true` / `false` | 布尔值 |
+| `None` | `None` | 空 Option |
+| `List'T` | 每个元素都匹配 `'T` 的 List | 会递归检查每个元素 |
+| `Map'K'V` | 每个键匹配 `K`、每个值匹配 `V` 的 Map | 键和值都会检查 |
+| `Tuple'T1'T2` | 长度与各位置类型都匹配的 Tuple | 数量不匹配会失败 |
+| `Option'T` | `None` 或 `Some(v)` 且 `v` 匹配 `T` | `None` 不会绑定泛型参数 |
+| `Result` | `Ok(...)` 或 `Err(...)` | 只检查标签外形 |
+| `User` | `kind` 为 `User` 的命名 Map | 例如 `User%{name: "Ada"}` |
+| `User%{@name, "email", 'V}` | 带必需键与额外键类型约束的命名 Map | `@name`、`"email"` 为必需键，`'V` 约束额外键（key）的动态类型 |
+| `Int \| Decimal` | 匹配任意一个分支 | 联合类型；分支可以带括号分组 |
+| `'T` | 当前子句绑定的泛型类型变量 | 同一参数名在同一次匹配中保持一致 |
+
+<Aside type="caution" title="Decimal 检查比较宽松">
+  当前运行时实现里，`x: Decimal = 1` 会通过，因为 `Decimal` 接受任意数值；而 `x: Int = 1.5` 会失败。需要“一定是带小数部分的数”时，请结合运行时判断或 `Contract:`/`Veri:` 明确写出条件，不要只依赖类型名猜测。
+</Aside>
+
+## 联合类型与类型别名
+
+`typedef` 用来给类型起名字，支持非泛型、泛型与联合类型：
+
+```simp
+typedef UserId = Int
+typedef Names = List'Str
+typedef Box'T = List'T
+typedef Number = Int | Decimal
+
+fun make(id: UserId, names: Names): Box'UserId =
+    return [id, len(names)]
+
+fun total(values: List'Number): Int =
+    return len(values)
+
+print(make(7, ["Ada", "Lin"]))
+print(total([1, 2.5, 3]))
+```
+
+别名会在声明后自动展开到类型标注中，所以 `UserId` 最终就是 `Int`，`Box'UserId` 展开为 `List'Int`。这类似 C 的 `typedef` 或 Rust 的类型别名，是给类型表达式起名，不是创建新的运行时类型。
+
+## 命名 Map 记录的结构化检查
+
+命名 Map 的检查是“带标签 + 必需字段 + 可选额外键约束”的组合，类似开放记录（open record）或结构化类型（structural typing），而不是固定字段的类：
+
+```simp
+fun pick'K'V(book: Book%{@id, "name", 'K, 'V}, k: 'K, v: 'V)=
+    return true
+fun pick(book, k, v)=
+    return false
+
+book := Book%{id: 1, "name": "Simp", [true]: @a, "extra": 2}
+print(pick(book, true, "extra"))                                // true
+print(pick(Book%{id: 1, "name": "Simp", [true]: @a}, true, 5)) // false：缺少第二个额外键
+```
+
+关键点：
+
+- `Book%{...}` 要求 Map 的 `kind` 是 `Book`。
+- 列出的必需键必须存在，缺少任意一个都会失败。
+- 用单引号写的泛型键（如 `'K`、`'V`）用于约束**除必需键之外的其他键（key）**的动态类型，且可以出现多个；必需键的值类型不会在这里被检查。
+- 没有写泛型键时，多余字段允许存在；命名 Map 不固定字段集合。
+- 这更接近 Elixir 结构体“带名字的 Map”与结构化记录检查的结合，不属于面向对象的继承或子类型体系。
+
+## 运行时检查的边界
+
+<Steps>
+1. **类型标注不是编译期类型证明**：`./simpc check` 对 `x: Int = "hello"` 不报错，因为值匹配要等运行时才知道。
+2. **标注不会自动传播**：变量后续赋值可以改变值类别；函数参数和返回值在入口/出口检查。
+3. **没有隐式类型转换**：不会把字符串 `"42"` 自动当数字算；请使用 `parse_int` 等显式转换并处理 `Option`/`Result`。
+4. **复杂约束请用契约**：跨多次操作的不变量、前置/后置条件、能力权限，用 `Contract:`；输入输出性质用 `Veri:`。
+5. **模式匹配仍然是主要分派方式**：先考虑多子句函数和 `match`，类型标注用于在边界上表达“这里期望什么”。
+</Steps>
+
+<Tabs>
+  <TabItem label="检查通过">
+    ```simp
+    typedef Number = Int | Decimal
+    x: Number = 1.5
+    y: Number = 2
+    print(x, y)
+    ```
+  </TabItem>
+  <TabItem label="运行时失败">
+    ```simp
+    x: Int = "hello"
+    print(x)
+    // 运行时错误：expected Int, got Str
+    ```
+  </TabItem>
+  <TabItem label="函数返回检查">
+    ```simp
+    fun broken(): Int =
+        return "not a number"
+    print(broken())
+    // 运行时错误：expected Int, got Str
+    ```
+  </TabItem>
+</Tabs>
+
+下一节：[4.3 泛型、类型别名与记录类型](../03-generics-typedef/)

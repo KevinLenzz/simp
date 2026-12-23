@@ -1,0 +1,148 @@
+---
+title: "8.3 Veri 形式化检验"
+description: "参考 CrossHair 的动态类型形式化检验：Veri: 缩进块、where/ensure/cover、有限域穷举证明与反例。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 设计思路
+
+`Veri:` 块把 CrossHair 式的**合约驱动检验**带进 Simp，但保持动态类型，不需要类型标注：
+
+- `check name(args):` 绑定目标函数和符号参数名。
+- `where` 描述输入约束，支持动态谓词 `is_int`、`is_bool`、`is_str`、`is_list`、`is_map`、`one_of` 以及比较/逻辑组合。
+- `ensure` 描述返回值不变量，可引用 `result` 和参数名。
+- 支持 `cover`、`same_as`、`example`、`fuzz`、`raises`。
+- 对有限完整输入域做**穷举证明**，报告 `proved`；对无界域做确定性种子驱动的边界/随机搜索，报告 `tested`；失败返回 `VeriCounterexample`。
+
+<Mermaid chart={`flowchart TD
+  A["Veri: 检查规格"] --> B["解析动态 where 约束"]
+  B --> C{"是否能构成有限完整域?"}
+  C -->|"是"| D["穷举全部输入组合"]
+  C -->|"否"| E["边界样本 + 确定性 fuzz"]
+  D --> F{"是否全部满足 ensure / cover?"}
+  E --> F
+  F -->|"是"| G["返回 proved 或 tested 报告"]
+  F -->|"否"| H["返回 VeriCounterexample"]
+`} caption="图 8-3：Veri 的检验路径。" />
+
+## 基本语法
+
+```simp
+fun add(a, b)=
+    return a + b
+
+Veri:
+    check add(x, y):
+        where is_int(x) && x >= 0 && x <= 20 && is_int(y) && y >= 0 && y <= 20
+        ensure result == x + y
+        example 2, 3
+        cover result == 40
+```
+
+运行检验：
+
+```simp
+print(Veri.verify("add"))
+print(Veri.specs())
+```
+
+`Veri.verify` 返回 `Result`：成功是 `Ok(report)`，失败是 `Err(counterexample)`。
+
+## 全部子句
+
+<Tabs>
+  <TabItem label="where">
+    约束输入：
+
+    ```simp
+    where is_int(x) && x >= 0 && x <= 20
+    where one_of(kind, ["a", "b", "c"])
+    where flag == true || flag == false
+    ```
+  </TabItem>
+  <TabItem label="ensure / cover">
+    ```simp
+    ensure result == x + y
+    ensure result >= 0
+    cover result == 40
+    ```
+  </TabItem>
+  <TabItem label="same_as">
+    验证两个实现行为等价：
+
+    ```simp
+    check twice(x):
+        where is_int(x) && x >= -5 && x <= 5
+        same_as twice_alt
+    ```
+  </TabItem>
+  <TabItem label="example / fuzz / raises">
+    ```simp
+    example 2, 3
+    fuzz 200
+    raises
+    ```
+    `example` 是具体回归输入，`fuzz` 控制无界域搜索次数，`raises` 要求目标必须抛出错误。
+  </TabItem>
+</Tabs>
+
+## 有限域证明与反例
+
+如果所有参数都有有限完整域（有限整数区间、布尔值、等式析取、`one_of` 列表），Veri 会枚举所有满足 `where` 的输入组合并报告 `proved`；否则使用样本与随机搜索报告 `tested`。
+
+```simp
+Veri:
+    check bad(x):
+        where is_int(x) && x >= 0 && x <= 3
+        ensure result > x
+```
+
+对上面 `bad(x) = x` 的检查会失败，返回类似：
+
+```text
+Err(VeriCounterexample{@name: bad, @reason: postcondition failed, @args: [0], ...})
+```
+
+## 与 Semantic 的集成
+
+`Veri:` 规格带内容哈希并注册到语义库：
+
+- `Semantic.verify(name)` / `Semantic.bind(alias, hash)` 会运行绑定到该函数别名的 Veri 检验。
+- 检验失败时拒绝发布/切换新版本。
+- 规格哈希只依赖检查名称与条件描述，检验是无共享状态的确定性搜索，因此可以把规格或分片分发到不同 worker 或 VM 节点并行执行。
+
+<Aside type="tip" title="示例">
+  完整示例见 `examples/concurrency/veri_formal.simp` 与 `examples/concurrency/semantic_contract.simp`。
+</Aside>
+
+<Steps>
+1. 先给函数写 `Contract:` 表达式前置/后置条件。
+2. 对关键不变量与边界写 `Veri:` 检查。
+3. 在热更新或语义发布前执行 `Veri.verify` / `Semantic.verify` 门禁。
+</Steps>
+
+## 如何读懂 Veri 报告
+
+- `proved`：参数的 `where` 约束构成了有限完整域，工具穷举了所有满足约束的输入组合并通过 `ensure`/`cover`。注意它只对当前 `where` 描述的输入域成立。
+- `tested`：输入域无界或无法完整枚举，工具执行了边界样本与确定性随机搜索（`fuzz` 控制次数）并通过。它是测试证据，不是数学证明。
+- `Err(VeriCounterexample{...})`：找到反例，包含失败原因、参数、实际结果等；先把反例作为 `example` 加入回归，再修复实现或修正规格。
+- `same_as` 用于验证两个实现行为等价；`raises` 断言目标必须抛错；`cover` 用来确认某些分支/结果确实可达。
+
+写规格时先写清晰但较窄的 `where`，确认基础性质后再逐步扩大域；不要用过于宽泛的条件让测试退化成随机搜索，也不要为了得到 `proved` 把输入域缩得过小而失去意义。
+
+## 本章小结
+
+- Simp 的动态类型模型下，类型标注、模式匹配、`Contract:`、`Veri:` 是不同层次的约束工具：模式匹配做结构分派，类型标注做边界外形检查，契约检查每次调用前后条件与能力令牌，Veri 检验输入输出不变量。
+- `Contract:` 的 `require` / `ensure` / `requires @cap` 是运行时门禁；能力令牌体现 object-capability 思想，但不是静态沙箱证明。
+- `Veri:` 参考 CrossHair 与属性测试思路：有限域穷举报告 `proved`，无界域确定性搜索报告 `tested`，失败返回反例；规格与语义库/发布门禁集成。
+
+## 练习
+
+1. 给一个 `average(xs)` 函数写 `Contract:`：要求 `len(xs) > 0`，后置条件 `result >= 0`（假设输入非负）；测试空列表和合法列表。
+2. 用 `Veri:` 验证 `abs(x) >= 0` 对所有 `-100 <= x <= 100` 的整数成立，观察返回 `proved` 还是 `tested`。
+3. 写一个 `Veri:` 检查故意失败的函数（例如 `bad(x) = x` 要求 `result > x`），记录反例并修复它。
+4. 使用 `Cap.file_read` 与 `Cap.file_write` 创建两个能力令牌，写一个带 `requires @fs_read` 的函数，尝试传入错误令牌并解释错误。
+
+下一节：[第 9 章 · 宏与元编程](../../ch09/)

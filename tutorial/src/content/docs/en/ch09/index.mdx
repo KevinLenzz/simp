@@ -1,0 +1,17 @@
+---
+title: "Chapter 9 · Introduction"
+description: "Introduction to the macros and metaprogramming chapter: hygienic AST macros, compile-time evaluation, Lua interoperability, and C FFI."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+This chapter explains how to make code generate code, how to extend the syntax, and how to interoperate with the host Lua/C world:
+
+<Mermaid chart={`flowchart TD
+  A["macro definition"] --> B["Compile-time AST expansion"]
+  B --> C["Hygienic renaming"]
+  C --> D["Generate ordinary Simp AST"]
+  D --> E["Subsequent checks and code generation"]
+  F["Lua modules"] --> G["Runtime interoperability"]
+  H["C FFI"] --> G
+`} caption="Figure 9-0: Macros work at compile time; Lua/C interoperability works at runtime." />

@@ -1,0 +1,95 @@
+---
+title: "10.1 The Actor Model"
+description: "Learn Simp Actor definitions, state, message patterns, spawn, asynchronous sends, ask, supervision, monitoring, and hot upgrades."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Minimal Actor
+
+```simp
+actor Counter(initial):
+    state count: Int = initial
+
+    on @add(n) when n > 0:
+        count = count + n
+        return count
+
+    on @get:
+        return count
+
+    on @stop:
+        stop()
+
+counter := spawn Counter(10) as @counter
+print(counter.ask(@get).unwrap())
+counter <- @add(5)
+print(counter.ask(@get).unwrap())
+```
+
+- `state name [: Type] = expr` declares private Actor state, accessible only by that Actor's handlers.
+- `on pattern [when guard]:` handles messages; messages are usually `@atom` or `@tag(payload)`.
+- `spawn Actor(args...) as @name` creates an Actor; `whereis(@name)` returns `Option'Pid`.
+- `pid <- msg` sends asynchronously with the message copied at the boundary; `ask(pid, msg)` waits synchronously and returns a `Result`.
+- `monitor(pid)` / `demonitor(pid)` watch other Actors for stop/crash events; the monitor receives `@down(pid, reason)`.
+- `upgrade(pid, NewActor)` replaces behavior while preserving the `state` table.
+- An Actor's state can only be read and written by that Actor's own handlers; outside code cannot access it directly and can only request it via messages.
+- `@get` is an Atom message; `@add(n)` is a tagged value with a payload; `on _:` is a catch-all clause to prevent unmatched messages from crashing the Actor.
+
+<Aside type="note" title="Standard terminology and origins">
+  The Actor model was proposed by Hewitt et al. in 1973; engineering implementations of shared-nothing Actors are commonly found in Erlang/OTP, Akka, and others. Simp's keywords are `actor`, `state`, `on`, `spawn`, `<-`, and `ask`, following the classic semantics of "isolated state + mailbox messages + sequential execution per handler." For complete memory and copy rules, see [Chapter 5 · Actor Isolation and Message Copying](../../ch05/03-actor-isolation-copy/).
+</Aside>
+
+<Mermaid chart={`sequenceDiagram
+    participant Main as Main flow
+    participant A as Counter Actor
+    Main->>A: spawn Counter(10)
+    Main->>A: ask @get
+    A-->>Main: Ok(10)
+    Main->>A: <- @add(5)
+    Main->>A: ask @get
+    A-->>Main: Ok(15)
+    Main->>A: ask @stop
+    A-->>Main: stopped
+`} caption="Figure 10-1: Asynchronous messages and synchronous requests between the main flow and an Actor." />
+
+## Isolation and copying
+
+Actor states are isolated from one another; constructor arguments, messages, and `ask` return values all copy mutable data to avoid shared mutable state. The following reference-type shared handles are exceptions and are passed by reference:
+
+- `CodeDoc` / `SharedMap` shared handles;
+- `StateCell`;
+- `Pid` / `RemotePid`;
+- Runtime capability objects such as subscription objects.
+
+Functions, closures, threads, and ordinary shared tables cannot be sent as ordinary messages.
+
+Quick overview of copy rules:
+
+- Constructor arguments, inbound messages, and `ask` return values deep-copy ordinary data such as `List`, `Tuple`, `Map`, and tagged values, preserving cyclic references;
+- `Atom`, `None`, `Pid`, `RemotePid`, and explicitly shared handles (`CodeDoc`, `SharedMap`, `StateCell`, subscription objects, etc.) are passed by reference;
+- Functions/closures, threads, userdata, and so on cannot be sent;
+- Externally modifying a passed-in List/Map does not affect state inside the Actor, and vice versa.
+
+These rules ensure Actors share no mutable state by default, avoiding data races; when cooperative sharing is needed, explicitly use shared handles. See [Sections 5.3 and 5.4](../../ch05/03-actor-isolation-copy/) for details.
+
+## Supervision and lifecycle
+
+- `stop(reason)` stops normally; `crash(reason)` fails explicitly.
+- When a monitored Actor stops, the monitor receives `@down(pid, reason)`; it can restart or log based on this.
+- `upgrade` is used for local Actor behavior hot upgrades; for cross-node and state migration, combine it with the `Live` flow in [Chapter 11](../../ch11/03-live-update/).
+
+<Tabs>
+  <TabItem label="Supervision">
+    See `examples/concurrency/actor_supervisor.simp`.
+  </TabItem>
+  <TabItem label="Hot upgrade">
+    See `examples/concurrency/actor_upgrade.simp`.
+  </TabItem>
+  <TabItem label="Scheduling limits">
+    Single-process Actor scheduling is single-threaded and cooperative: each handler yields voluntarily after completing execution; there is no preemptive threading or shared memory.
+  </TabItem>
+</Tabs>
+
+Next section: [10.2 Algebraic Effects and Fail](../02-effects/)

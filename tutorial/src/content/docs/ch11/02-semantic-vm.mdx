@@ -1,0 +1,92 @@
+---
+title: "11.2 Semantic 与分布式 VM"
+description: "学习内容寻址语义节点、别名切换、Lua 动态发布，以及文件邮箱型分布式 Actor VM 的远程调用。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## `Semantic`：内容寻址语义库
+
+顶层函数会自动注册到语义库：节点 ID 是内容哈希，函数名只是指向节点的别名。
+
+```simp
+fun parse_v1(text)=
+    return "v1:" + text
+fun parse_v2(text)=
+    return "v2:" + text
+
+h1 := Semantic.hash("parse_v1")
+h2 := Semantic.hash("parse_v2")
+print(h1 != h2)
+print(Semantic.bind("parse", h1))
+print(Semantic.call("parse", "x"))   // v1:x
+print(Semantic.call("parse", h2))    // v2:x
+```
+
+- `Semantic.hash(name)`：查询别名/哈希对应的节点哈希。
+- `Semantic.bind(alias, hash_or_alias)`：切换别名指针，保留旧节点。
+- `Semantic.call(target, args...)`：按别名或哈希调用。
+- `Semantic.publish(alias, lua_source, verify_source?)`：用 Lua `loadstring/load` 动态插入函数、按源码计算哈希并验证后绑定。
+- `Semantic.verify(target)`：执行验证/Veri 门禁。
+- `Semantic.nodes()`：列出节点。
+
+## 分布式 Actor VM
+
+运行时内置文件邮箱型分布式 VM，不需要编译到 BEAM：
+
+```simp
+// 节点 beta
+VM.configure("beta", "/shared/vm")
+VM.serve("/shared/vm/STOP_beta")
+```
+
+```simp
+// 节点 alpha
+VM.configure("alpha", "/shared/vm")
+remote := VM.spawn("beta", "Echo", "remote")
+print(remote.ask(@ping(42)))    // Ok(remote:42)
+remote <- @stop
+```
+
+- 每个操作系统进程是一个 VM 节点；`VM.configure(node, root)` 设置节点 ID 与共享邮箱根目录。
+- `VM.spawn(node, "ActorName", args...)` 在本地或远程节点创建 Actor，返回 `Pid` 或 `RemotePid`。
+- 远程 Pid 与本地 Pid 使用相同的 `<-`、`ask`、`is_pid` 语法。
+- `VM.poll()` 处理当前收件箱；`VM.serve(stop_path)` 持续轮询并驱动本地 Actor。
+- 两个节点都需要定义并注册同名 `actor`（编译器会自动生成 `R.vm_register_actor`）。
+- 消息通过 Lua 表达式序列化/反序列化，支持 List、Tuple、Map、Atom、None、数字、布尔、字符串、Pid、RemotePid 和标签值；函数/闭包、CRDT 句柄不能序列化，循环引用也会报错。跨节点消息按值复制，没有跨进程共享内存。
+- `RemotePid` 是远程能力句柄；向远程 Actor 发送普通 List/Map 会在远端得到一份副本，修改不会同步回发送方。
+
+<Mermaid chart={`sequenceDiagram
+    participant A as 节点 alpha
+    participant FS as 共享邮箱目录
+    participant B as 节点 beta
+    A->>FS: spawn 请求
+    B->>FS: 读取 spawn 消息
+    B->>B: 创建 Echo Actor
+    B->>FS: 回复 RemotePid
+    A->>FS: ask @ping(42)
+    B->>FS: 处理并写入 reply
+    A-->>A: 得到 Ok(remote:42)
+`} caption="图 11-2：跨节点 spawn/ask 的文件邮箱消息流程。" />
+
+<Aside type="caution" title="当前实现边界">
+  默认传输是共享文件系统邮箱，适合本机多进程与共享卷部署；跨主机需要共享挂载或后续替换传输层。单进程调度仍是协作式，真正的多节点并行来自多个独立进程。
+</Aside>
+
+<Tabs>
+  <TabItem label="语义热替换">
+    ```simp
+    ok := Semantic.bind("parse", Semantic.hash("parse_v2"))
+    print(is_ok(ok))
+    ```
+  </TabItem>
+  <TabItem label="动态发布">
+    ```simp
+    pub := Semantic.publish("twice", "return function(x) return x * 2 end")
+    print(is_ok(pub), Semantic.call("twice", 21))
+    ```
+  </TabItem>
+</Tabs>
+
+下一节：[11.3 State 迁移与 Live 热更新](../03-live-update/)

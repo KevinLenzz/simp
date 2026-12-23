@@ -1,0 +1,194 @@
+---
+title: "4.2 Optional Type Annotations and Runtime Checks"
+description: "Clarify where Simp's : Type annotations are checked, how they are checked, which types are supported, and how this differs from static type checking."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Annotations are optional runtime constraints
+
+In Simp, type annotations appear on bindings, parameters, return values, states, or patterns. The syntax resembles a mix of Python type hints and Rust type annotations, but **the execution model is different**:
+
+```simp
+count: Int = 3
+
+fun add(a: Int, b: Int): Int =
+    return a + b
+```
+
+Three sentences to remember:
+
+1. **Code runs without types.** Simp is a dynamically typed language; whatever value a variable binds at runtime determines its type.
+2. **Writing types does not make the compiler prove them statically.** `./simpc check` checks annotation syntax, type aliases, and type parameter declarations, but does not prove that every assignment satisfies its annotation.
+3. **Annotations trigger runtime checks at specific boundaries.** When a check fails, the program raises a runtime error rather than failing to compile.
+
+<Mermaid chart={`flowchart TD
+  A["Source code<br/>with optional annotations"] --> B["simpc check<br/>syntax scope type parameters"]
+  B --> C["Generate Lua<br/>keep runtime checks"]
+  C --> D["Runtime<br/>R.typed / patternTyped"]
+  D -->|"pass"| E["Continue execution"]
+  D -->|"fail"| F["Runtime error<br/>expected ..., got ..."]
+`} caption="Figure 4-2: Type annotations pass through two gates, static checking and runtime checking; static checking mainly ensures the annotations themselves are valid, while runtime checking verifies that actual values match." />
+
+## Where checks are triggered
+
+| Location | Example | Behavior |
+| ---- | ---- | ---- |
+| Annotated variable declaration | `x: Int = 1` | Checks the initial value immediately after binding |
+| Function parameter pattern | `fun f(x: Int)= ...` | Checked when a function clause matches; on mismatch, try the next clause |
+| Function return type | `fun f(): Int = ...` | Checks the return value on return |
+| Actor state initialization | `state count: Int = initial` | Checked when initializing the state |
+| Type annotation in a pattern | `User%{name: n: Str}` or `x: Int` | Checked during pattern matching; on failure the branch does not match |
+| Type parameters bound by generic parameters | `fun f'T(x: 'T, y: 'T)= ...` | Checks within the same clause match that both values have the same dynamic type |
+| `typedef` alias | `typedef Number = Int \| Decimal` | Automatically expanded into annotations after declaration |
+| `Contract:` and `Veri:` | See Chapter 8 | Executed by runtime wrappers or verifiers; not part of type annotations themselves |
+
+### Variable declarations are checked only once
+
+```simp
+x: Int = 1
+x = 2.5          // allowed: variables are dynamic, later assignments do not reapply the declaration annotation
+print(x)         // 2.5
+```
+
+An annotated variable declaration checks once when the binding is created, but the variable does not become a "static Int variable". Subsequent reassignment with `=` still follows dynamic typing semantics. If you want parameters and return values checked on every call entry, put annotations on function parameters and return types; if you want business invariants checked on every read and write, use `Contract:`.
+
+### Function parameters and return values are checked on every call
+
+```simp
+fun parse_score(value: Int): Int =
+    return value
+
+print(parse_score(90))       // 90
+print(parse_score("ninety")) // no matching clause / type check failed
+```
+
+For multi-clause functions, annotated parameters act as part of the pattern condition. In the following example, `1` takes the first clause, while the string and `1.5` take the fallback clause:
+
+```simp
+fun describe(x: Int)=
+    return "int"
+fun describe(_)=
+    return "fallback"
+
+print(describe(1), describe("a"), describe(1.5))
+// int fallback fallback
+```
+
+If a function has only annotated clauses and no fallback clause, a mismatched argument type reports `no matching clause for describe`. A return type mismatch reports something like:
+
+```text
+expected Int, got Str
+```
+
+## Supported type descriptions
+
+Below are the main forms currently supported by the type checker `R.typed`. They can be used in variable declarations as well as parameter, return value, and pattern annotations.
+
+| Type syntax | Matching values | Notes |
+| ---- | ---- | ---- |
+| `Any` | Any value | Does not restrict the type |
+| `Int` | Numbers with no fractional part | Big integers also work; `1.0` normalizes to `1` and passes as well |
+| `Decimal` | Any numeric value | Note: the current implementation's keyword check for `Decimal` accepts both Int and Decimal numbers |
+| `Number` | Any numeric value | A union-alias-style spelling of `Int` and `Decimal` |
+| `Str` | Any string | Single-character strings also belong to `Str` |
+| `Char` | A string of exactly one Unicode code point | `"a"`, `"界"`, `"🙂"`, etc. |
+| `Bool` | `true` / `false` | Boolean values |
+| `None` | `None` | The empty Option |
+| `List'T` | A List whose elements all match `'T` | Recursively checks every element |
+| `Map'K'V` | A Map whose keys match `K` and values match `V` | Both keys and values are checked |
+| `Tuple'T1'T2` | A Tuple whose length and per-position types match | Fails if the length does not match |
+| `Option'T` | `None` or `Some(v)` where `v` matches `T` | `None` does not bind a generic parameter |
+| `Result` | `Ok(...)` or `Err(...)` | Only checks the tag shape |
+| `User` | A named Map whose `kind` is `User` | For example `User%{name: "Ada"}` |
+| `User%{@name, "email", 'V}` | A named Map with required keys and extra-key type constraints | `@name` and `"email"` are required keys, and `'V` constrains the dynamic type of extra keys |
+| `Int \| Decimal` | Matches either branch | Union type; branches can be grouped with parentheses |
+| `'T` | The generic type variable bound in the current clause | The same parameter name stays consistent within one match |
+
+<Aside type="caution" title="Decimal checks are fairly permissive">
+  In the current runtime implementation, `x: Decimal = 1` passes because `Decimal` accepts any numeric value, whereas `x: Int = 1.5` fails. When you need to require "a number with a fractional part", combine runtime checks or explicitly write the condition with `Contract:`/`Veri:` rather than relying on the type name alone.
+</Aside>
+
+## Union types and type aliases
+
+`typedef` names types and supports non-generic, generic, and union types:
+
+```simp
+typedef UserId = Int
+typedef Names = List'Str
+typedef Box'T = List'T
+typedef Number = Int | Decimal
+
+fun make(id: UserId, names: Names): Box'UserId =
+    return [id, len(names)]
+
+fun total(values: List'Number): Int =
+    return len(values)
+
+print(make(7, ["Ada", "Lin"]))
+print(total([1, 2.5, 3]))
+```
+
+Aliases are automatically expanded into type annotations after declaration, so `UserId` is ultimately `Int` and `Box'UserId` expands to `List'Int`. This resembles C's `typedef` or Rust type aliases: it names a type expression rather than creating a new runtime type.
+
+## Structural checking for named Map records
+
+Checking a named Map combines "tag + required fields + optional extra-key constraints", similar to an open record or structural typing rather than a class with fixed fields:
+
+```simp
+fun pick'K'V(book: Book%{@id, "name", 'K, 'V}, k: 'K, v: 'V)=
+    return true
+fun pick(book, k, v)=
+    return false
+
+book := Book%{id: 1, "name": "Simp", [true]: @a, "extra": 2}
+print(pick(book, true, "extra"))                                // true
+print(pick(Book%{id: 1, "name": "Simp", [true]: @a}, true, 5)) // false: missing the second extra key
+```
+
+Key points:
+
+- `Book%{...}` requires the Map's `kind` to be `Book`.
+- Every listed required key must exist; missing any one causes failure.
+- Generic keys written with a single quote (such as `'K` and `'V`) constrain the dynamic type of **keys other than the required keys**, and multiple such keys may appear; the value types of required keys are not checked here.
+- When no generic keys are written, extra fields are allowed; a named Map does not have a fixed field set.
+- This is closer to a combination of Elixir structs as "Maps with a name" and structural record checks; it is not an object-oriented inheritance or subtype system.
+
+## Boundaries of runtime checks
+
+<Steps>
+1. **Type annotations are not compile-time type proofs**: `./simpc check` does not report an error for `x: Int = "hello"`, because value matching is only known at runtime.
+2. **Annotations do not propagate automatically**: later assignments can change a variable's value category; function parameters and return values are checked at entry/exit.
+3. **There are no implicit type conversions**: the string `"42"` is not automatically treated as a number; use explicit conversions such as `parse_int` and handle `Option`/`Result`.
+4. **Use contracts for complex constraints**: invariants across multiple operations, preconditions/postconditions, and capability permissions belong in `Contract:`; input/output properties belong in `Veri:`.
+5. **Pattern matching remains the primary dispatch mechanism**: start with multi-clause functions and `match`, and use type annotations at boundaries to express "what is expected here".
+</Steps>
+
+<Tabs>
+  <TabItem label="Check passes">
+    ```simp
+    typedef Number = Int | Decimal
+    x: Number = 1.5
+    y: Number = 2
+    print(x, y)
+    ```
+  </TabItem>
+  <TabItem label="Runtime failure">
+    ```simp
+    x: Int = "hello"
+    print(x)
+    // runtime error: expected Int, got Str
+    ```
+  </TabItem>
+  <TabItem label="Function return check">
+    ```simp
+    fun broken(): Int =
+        return "not a number"
+    print(broken())
+    // runtime error: expected Int, got Str
+    ```
+  </TabItem>
+</Tabs>
+
+Next section: [4.3 Generics, Type Aliases, and Record Types](../03-generics-typedef/)

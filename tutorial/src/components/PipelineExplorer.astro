@@ -1,0 +1,358 @@
+---
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+const stagesZh = [
+  {
+    name: '词法分析',
+    english: 'Lexer',
+    summary: '把一整段源码切分成有类型的词（Token），同时记录行列位置，供后续报错定位。',
+    input: 'age := 21\nprint(age)',
+    output: 'age  :=  21\nprint  (  age  )',
+    detail: 'Lexer 处理缩进、注释、字符串、数字和符号，输出带行列位置的 Token 流。',
+  },
+  {
+    name: '语法分析',
+    english: 'Parser',
+    summary: '按语法规则把 Token 组装成抽象语法树（AST），表达“谁是谁的子节点、谁先算”。',
+    input: 'age := 21\nprint(age)',
+    output: 'Program\n├─ Assign(age, 21)\n└─ Call(print, [age])',
+    detail: 'Parser 使用递归下降与 Pratt 表达式解析，支持错误恢复，并为 AST 节点保留源码位置。',
+  },
+  {
+    name: '宏展开',
+    english: 'Macros',
+    summary: '在编译期展开 macro 调用，替换参数、做卫生重命名，再把新生成的 AST 交给后续阶段。',
+    input: 'twice(21)',
+    output: '((21) + (21))',
+    detail: '宏只处理代码结构，不会在浏览器或运行时执行；模板中引入的绑定会自动改名以避免名字冲突。',
+  },
+  {
+    name: '语义检查',
+    english: 'Check',
+    summary: '检查作用域、模块成员、控制流、Actor/效应规则与模式穷尽性，提前报告错误和警告。',
+    input: 'print(reslut)',
+    output: 'error[undefined-variable]: 未定义变量 reslut\n提示：是不是想写 result？',
+    detail: 'Check 还会为 LSP 和诊断提供稳定错误码；可用 ./simpc check 单独运行，不生成产物。',
+  },
+  {
+    name: '代码生成',
+    english: 'Codegen',
+    summary: '把检查通过的 AST 翻译成 Lua 代码，并把 runtime.lua 内嵌进单个输出文件。',
+    input: 'Program(AST)',
+    output: 'local age = 21\nprint(age)\n-- 顶部内嵌 runtime.lua 与 Prelude',
+    detail: '模式匹配、闭包、Actor、代数效应、装饰器、Semantic 与 VM 注册都会在生成阶段展开为 Lua 实现。',
+  },
+  {
+    name: '运行',
+    english: 'Runtime',
+    summary: 'LuaJIT 或 Lua 执行生成的程序，runtime.lua 提供集合库、Option/Result、Actor、Veri 等能力。',
+    input: 'age := 21\nprint(age)',
+    output: '21',
+    detail: '生成的程序是纯 Lua 单文件，可脱离 Simp 编译器独立分发；原生 simpc 是另一条工具链入口。',
+  },
+];
+
+const stagesEn = [
+  {
+    name: 'Lexing',
+    english: 'Lexer',
+    summary: 'Splits source text into typed tokens (with line and column positions) so later phases can report precise diagnostics.',
+    input: 'age := 21\nprint(age)',
+    output: 'age  :=  21\nprint  (  age  )',
+    detail: 'The Lexer handles indentation, comments, strings, numbers, and punctuation, producing a positioned token stream.',
+  },
+  {
+    name: 'Parsing',
+    english: 'Parser',
+    summary: 'Assembles tokens into an abstract syntax tree (AST) following grammar rules, encoding nesting and evaluation order.',
+    input: 'age := 21\nprint(age)',
+    output: 'Program\n├─ Assign(age, 21)\n└─ Call(print, [age])',
+    detail: 'The Parser uses recursive descent plus Pratt expression parsing, supports error recovery, and attaches source spans to AST nodes.',
+  },
+  {
+    name: 'Macro expansion',
+    english: 'Macros',
+    summary: 'Expands macro calls at compile time, substitutes AST arguments, performs hygienic renaming, and passes the resulting AST onward.',
+    input: 'twice(21)',
+    output: '((21) + (21))',
+    detail: 'Macros manipulate code structure during compilation; bindings introduced by templates are alpha-renamed to avoid name capture.',
+  },
+  {
+    name: 'Semantic checks',
+    english: 'Check',
+    summary: 'Checks scopes, module members, control flow, Actor/effect rules, and pattern exhaustiveness, reporting errors and warnings early.',
+    input: 'print(reslut)',
+    output: 'error[undefined-variable]: undefined variable reslut\ndid you mean result?',
+    detail: 'Check also provides stable diagnostic codes for the LSP. Run ./simpc check to inspect code without generating output.',
+  },
+  {
+    name: 'Code generation',
+    english: 'Codegen',
+    summary: 'Translates the checked AST into Lua and embeds runtime.lua into a single output file.',
+    input: 'Program(AST)',
+    output: 'local age = 21\nprint(age)\n-- runtime.lua and Prelude embedded at the top',
+    detail: 'Pattern matching, closures, Actors, algebraic effects, decorators, Semantic nodes, and VM registration all lower to Lua here.',
+  },
+  {
+    name: 'Execution',
+    english: 'Runtime',
+    summary: 'LuaJIT or Lua runs the generated program; runtime.lua supplies collections, Option/Result, Actors, Veri, and the rest of the Prelude.',
+    input: 'age := 21\nprint(age)',
+    output: '21',
+    detail: 'The resulting pure-Lua single file can be distributed without the Simp compiler; the native simpc binary is another toolchain entry point.',
+  },
+];
+
+const stages = isEn ? stagesEn : stagesZh;
+const labels = isEn
+  ? { heading: 'Click through the Simp compilation pipeline', hint: 'Pick a stage to see what it consumes and produces', tabs: 'Compilation pipeline stages', input: 'Input', output: 'Output' }
+  : { heading: '点一点：Simp 编译流水线', hint: '选择一个阶段查看它做什么', tabs: '编译流水线阶段', input: '输入', output: '输出' };
+---
+<div class="pipeline-explorer not-content" data-pipeline-explorer>
+  <div class="pe-header">
+    <span class="pe-dot" aria-hidden="true"></span>
+    <strong>{labels.heading}</strong>
+    <span class="pe-hint">{labels.hint}</span>
+  </div>
+
+  <div class="pe-tabs" role="tablist" aria-label={labels.tabs}>
+    {stages.map((stage, index) => (
+      <button
+        type="button"
+        class:list={['pe-tab', { 'is-active': index === 0 }]}
+        data-pe-tab={index}
+        role="tab"
+        aria-selected={index === 0 ? 'true' : 'false'}
+        aria-controls={`pe-panel-${index}`}
+        id={`pe-tab-${index}`}
+      >
+        <span class="pe-index">{String(index + 1).padStart(2, '0')}</span>
+        <span>{stage.name}</span>
+        <small>{stage.english}</small>
+      </button>
+    ))}
+  </div>
+
+  <div class="pe-panels">
+    {stages.map((stage, index) => (
+      <section
+        class="pe-panel"
+        id={`pe-panel-${index}`}
+        role="tabpanel"
+        aria-labelledby={`pe-tab-${index}`}
+        data-pe-panel={index}
+        hidden={index !== 0}
+      >
+        <div class="pe-panel-head">
+          <h4>{stage.name} · {stage.english}</h4>
+          <p>{stage.summary}</p>
+        </div>
+        <div class="pe-flow">
+          <div class="pe-io">
+            <span class="pe-label">{labels.input}</span>
+            <pre><code>{stage.input}</code></pre>
+          </div>
+          <span class="pe-arrow" aria-hidden="true">→</span>
+          <div class="pe-io">
+            <span class="pe-label pe-label-out">{labels.output}</span>
+            <pre><code>{stage.output}</code></pre>
+          </div>
+        </div>
+        <p class="pe-detail">{stage.detail}</p>
+      </section>
+    ))}
+  </div>
+</div>
+
+<script>
+  function bindPipeline(root: HTMLElement): void {
+    if (root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-pe-tab]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-pe-panel]'));
+
+    function select(index: number): void {
+      tabs.forEach((tab, i) => {
+        const active = i === index;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      panels.forEach((panel, i) => {
+        panel.hidden = i !== index;
+      });
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => select(index));
+    });
+    select(0);
+  }
+
+  function initPipelines(): void {
+    document.querySelectorAll<HTMLElement>('[data-pipeline-explorer]').forEach(bindPipeline);
+  }
+
+  document.addEventListener('astro:page-load', initPipelines);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPipelines);
+  } else {
+    initPipelines();
+  }
+</script>
+
+<style>
+  .pipeline-explorer {
+    margin: 1.6rem 0;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.8rem;
+    overflow: hidden;
+    background: var(--simp-surface);
+  }
+
+  .pe-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.7rem 0.95rem;
+    background: var(--simp-surface-strong);
+    border-bottom: 1px solid var(--simp-border);
+  }
+
+  .pe-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    margin-right: 0.35rem;
+  }
+
+  .pe-hint {
+    margin-left: auto;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .pe-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.5rem;
+    padding: 0.85rem 0.95rem 0;
+  }
+
+  .pe-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.55rem;
+    background: var(--simp-surface-strong);
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    text-align: left;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .pe-tab:hover {
+    border-color: var(--sl-color-accent);
+    transform: translateY(-1px);
+  }
+
+  .pe-tab.is-active {
+    border-color: var(--sl-color-accent);
+    box-shadow: 0 0 0 1px var(--sl-color-accent) inset;
+  }
+
+  .pe-index {
+    color: var(--sl-color-text-accent);
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+  }
+
+  .pe-tab small {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .pe-panel {
+    padding: 0.95rem;
+  }
+
+  .pe-panel-head h4 {
+    margin: 0 0 0.4rem;
+    font-size: var(--sl-text-lg);
+    color: var(--sl-color-white);
+  }
+
+  .pe-panel-head p {
+    margin: 0;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .pe-flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.6rem;
+    align-items: center;
+    margin-top: 0.85rem;
+  }
+
+  .pe-io {
+    min-width: 0;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.55rem;
+    background: var(--simp-code-output-bg);
+    overflow: hidden;
+  }
+
+  .pe-label {
+    display: block;
+    padding: 0.25rem 0.55rem;
+    border-bottom: 1px solid var(--simp-border);
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+  }
+
+  .pe-label-out {
+    color: var(--simp-quiz-ok-border);
+  }
+
+  .pe-io pre {
+    margin: 0;
+    padding: 0.55rem 0.65rem;
+    overflow-x: auto;
+    font-size: var(--sl-text-sm);
+  }
+
+  .pe-arrow {
+    color: var(--sl-color-text-accent);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .pe-detail {
+    margin: 0.8rem 0 0;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--simp-border);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  @media (max-width: 640px) {
+    .pe-flow {
+      grid-template-columns: 1fr;
+    }
+
+    .pe-arrow {
+      text-align: center;
+      transform: rotate(90deg);
+    }
+  }
+</style>

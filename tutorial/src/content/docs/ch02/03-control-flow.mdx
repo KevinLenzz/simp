@@ -1,0 +1,135 @@
+---
+title: "2.3 分支、循环与循环表达式"
+description: "学习 if/elif/else、while、loop、for、efor、match 表达式以及带值 break 与标签跳出。"
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## `if` 与 `if` 表达式
+
+```simp
+score := 75
+if score >= 90:
+    print("A")
+elif score >= 60:
+    print("B")
+else:
+    print("C")
+```
+
+`if` 也可以作为表达式直接返回值：
+
+```simp
+label := if score == 0: "zero" else: "other"
+sign := if n > 0:
+    1
+elif n < 0:
+    -1
+else:
+    0
+```
+
+<Aside type="caution" title="条件请显式返回 Bool">
+  当前运行时在控制流里按 Lua 真值规则判断：只有 `false` 被视为假，`0`、空字符串、`None`、空列表等都会被当成真。为了避免歧义，条件表达式请明确写成 `x != 0`、`len(xs) > 0` 或 `value != None`，让结果一定是 `true` / `false`。
+</Aside>
+
+## 循环
+
+```simp
+i := 0
+while i < 3:
+    print(i)
+    i = i + 1
+
+loop:
+    print("至少一次，然后 break")
+    break
+
+for item in [10, 20, 30]:
+    print(item)
+
+efor index, item in ["a", "b"]:
+    print(index, item)
+```
+
+- `while condition:` 条件为真时循环；每次迭代前检查条件。
+- `loop:` 无限循环，必须用 `break` 退出；适合“至少执行一次直到满足条件”的场景。
+- `for pattern in iterable:` 遍历 List、Map 条目、字符串或生成器；`pattern` 可以是解构模式。
+- `efor index, item in iterable:` 等价于 `for index, item in enumerate(iterable):`。
+- 遍历 Map 时每个元素是 `(key, value)` 元组，可以写 `for k, v in map:`。
+- `break` 提前退出当前循环；需要跳过某些元素时，可以用 `if` 包裹本轮逻辑。
+
+## 循环表达式与 `break value`
+
+`while`、`loop`、`for`、`efor` 也可以作为表达式，`break value` 提供结果：
+
+```simp
+fun first_factor(n)=
+    for i in range(2, n):
+        if n % i == 0:
+            return i
+    return n
+
+print(first_factor(91))   // 7
+```
+
+循环表达式通过 `break value` 提供结果；如果只是想从函数提前返回，可以直接在循环里 `return`。下面是一个完整的 `break value` 示例：
+
+```simp
+found := loop:
+    break 42
+print(found)               // 42
+```
+
+带标签的块可以在多层循环中跳出（类似带标签的 `break`，用于打破嵌套循环）：
+
+```simp
+outer:
+    for i in range(5):
+        for j in range(5):
+            if i + j == 4:
+                print(i, j)
+                break outer
+```
+
+<Mermaid chart={`flowchart TD
+  A["loop / while / for"] --> B{"是否遇到 break"}
+  B -->|"否"| C["继续下一轮"]
+  C --> B
+  B -->|"break value"| D["循环表达式返回 value"]
+`} caption="图 2-3：循环表达式通过带值 break 返回结果。" />
+
+## `match` 表达式
+
+```simp
+result := match value:
+    0 => "zero"
+    (a, b) => "pair:" + str(a + b)
+    n when n < 0 => "negative"
+    _ => "other"
+```
+
+`match` 也可以按顺序匹配多个模式、解构元组/列表/记录，并可使用守卫 `when`。详细模式匹配规则见[第 6 章](../../ch06/02-patterns/)。
+
+<Steps>
+1. 先写 `if` 处理分支。
+2. 重复逻辑出现时改用循环。
+3. 需要提前结束并返回值时使用带值 `break` 或把循环放进函数用 `return`。
+</Steps>
+
+## 本章小结
+
+- 变量用 `:=` 声明，`=` 修改已有变量；缩进块形成词法作用域，内层同名 `:=` 是遮蔽。
+- 运算符有优先级；`//` 是注释而不是整除；条件请显式返回 `Bool`。
+- 数值是任意精度十进制；字符串支持插值、原始字符串和多行字符串；`range` 家族返回 List。
+- `if` / `while` / `loop` / `for` / `efor` / `match` 既可作语句也可在需要时作为表达式；`break value` 和带标签块提供提前退出。
+
+## 练习
+
+1. 写一个函数 `fizzbuzz(n)`：对 `range(1, n + 1)` 中每个数，能被 3 整除打印 `Fizz`，能被 5 整除打印 `Buzz`，同时被 3 和 5 整除打印 `FizzBuzz`，否则打印数字。
+2. 写一个函数 `count_down(n)`，用 `while` 从 `n` 递减到 1 并返回一个 List；再用 `for` 实现一遍。
+3. 用 `match` 写一个函数判断传入值是 `Some(x)`、`None`、空列表、非空列表还是其他值，并返回不同描述。
+4. 解释为什么 `if []:` 在当前运行时会被当作真，应该怎样写才清晰。
+
+下一节：[第 3 章 · 集合与标准库](../../ch03/)

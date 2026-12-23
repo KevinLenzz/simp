@@ -1,0 +1,16 @@
+---
+title: "Chapter 7 · Introduction"
+description: "Chapter introduction to modules and projects: use, simp.toml, lock files, workspaces, packages, vendor, and build cache."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+This chapter moves from single-file programs to maintainable projects:
+
+<Mermaid chart={`flowchart TD
+  A["Single .simp file"] --> B["Modules and use"]
+  B --> C["simp.toml project"]
+  C --> D["Dependencies and simp.lock"]
+  D --> E["workspace and replace"]
+  E --> F["sync build run vendor"]
+`} caption="Figure 7-0: Evolution from a single-file script to reproducible project builds." />

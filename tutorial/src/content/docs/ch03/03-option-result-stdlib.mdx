@@ -1,0 +1,111 @@
+---
+title: "3.3 Option、Result 与标准库"
+description: "学习 None/Some、Ok/Err、? 传播、模式匹配处理错误，以及常用标准库函数。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## Option：可能没有值
+
+`Option` 用 `Some(value)` 表示有值，用 `None` 表示没有值：
+
+```simp
+found := Some(42)
+missing := None
+print(found.unwrap_or(0), missing.unwrap_or(0))
+print(is_some(found), is_none(missing))
+```
+
+## Result：成功或失败
+
+`Result` 用 `Ok(value)` 或 `Err(reason)` 表示操作结果：
+
+```simp
+res := parse_int("42")
+match res:
+    Ok(n) => print("解析成功：{n}")
+    Err(msg) => print("解析失败：{msg}")
+```
+
+`parse_int`、`read_file` 等标准库函数都返回 `Result` 或 `Option`，避免用异常控制普通失败。`Option` / `Result` 来自 ML/Haskell 的 option / either 类型与 Rust 的 `Option` / `Result` 传统：把“可能没有值”和“可能失败”明确编码进返回值，而不是靠空指针或异常。
+
+### 常用方法
+
+| 类别 | 方法 | 作用 |
+| ---- | ---- | ---- |
+| 判断 | `is_some`、`is_none`、`is_ok`、`is_err` | 判断标签 |
+| 取默认 | `unwrap_or(default)`、`unwrap_or_else(fn)` | 安全取默认值 |
+| 转换 | `map(fn)`、`map_err(fn)`、`and_then(fn)` | 映射内部值或串联可能失败的步骤 |
+| 解包 | `unwrap()`、`expect(message)` | 成功返回内部值，失败抛错；只在“绝不可能失败”时使用 |
+| 组合 | `or`、`or_else`、`zip`、`flatten` | 组合多个 Option / Result |
+
+```simp
+value := Ok(2).and_then(|x|{ Ok(x + 3) }).map(|x|{ x * 2 })
+print(value)                         // Ok(10)
+print(None.unwrap_or(7))             // 7
+print(parse_int("42").unwrap_or(0))  // 42
+```
+
+## `?` 传播
+
+函数中可以用 `?` 自动解包，遇到 `Err` 或 `None` 时提前返回：
+
+```simp
+fun read_number(path)=
+    text := read_file(path)?
+    n := parse_int(text.trim())?
+    return n + 1
+```
+
+`?` 依赖内置 `Fail` 效应；可以用 `handle Fail:` 接管失败值，详见[第 10 章](../../ch10/02-effects/)。
+
+<Mermaid chart={`flowchart TD
+  A["调用可能失败的函数"] --> B{"结果是 Ok/Some ?"}
+  B -->|"是"| C["解包继续执行"]
+  B -->|"否"| D["Fail 效应 提前返回 Err 或 None"]
+`} caption="图 3-3：问号操作符在函数内部传播 Option/Result 失败。" />
+
+## 标准库速览
+
+<Tabs>
+  <TabItem label="集合与字符串">
+    ```simp
+    print(" a,b ".trim().split(","))
+    print([1, 2, 3].map(|x|{x * 2}).sum())
+    print("abc".starts_with("ab"), "abc".replace("b", "x"))
+    ```
+  </TabItem>
+  <TabItem label="Option/Result 链">
+    ```simp
+    value := Ok(2).and_then(|x|{Ok(x + 3)}).map(|x|{x * 2})
+    fallback := None.unwrap_or(7)
+    print(value, fallback)
+    ```
+  </TabItem>
+  <TabItem label="文件与路径">
+    ```simp
+    print(path_join("a", "b.txt"), path_ext("notes.txt"))
+    print(is_ok(path_exists("/tmp")))
+    ```
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="完整清单">
+  常用标准库函数和错误码见 `README.md` 与 `selfhost/runtime.lua`；示例见 `examples/collections/library_stdlib.simp`。
+</Aside>
+
+## 本章小结
+
+- `List` 是有序可变序列，支持 0 基下标、切片与丰富的高阶函数；`Map` 支持任意键并保持插入顺序；`Tuple` 固定位置，`Atom` 是驻留符号。
+- 集合操作要区分原地修改与返回新集合；嵌套容器的切片是浅拷贝，别名和复制规则见[第 5 章 内存模型](../../ch05/)。
+- `Option` 用 `Some` / `None` 表达可缺失，`Result` 用 `Ok` / `Err` 表达可失败；优先用模式匹配和 `?` 传播，配合标准库链式方法写出清晰的错误处理流程。
+
+## 练习
+
+1. 写一个函数 `safe_div(a, b)`：`b == 0` 时返回 `Err(@division_by_zero)`，否则返回 `Ok(a / b)`；用 `match` 打印结果。
+2. 用 `map`、`filter`、`fold`（或 `sum`）计算 `[1, 2, 3, 4, 5, 6]` 中偶数的平方和。
+3. 用 `parse_int` 和 `?` 写一个函数，把两个字符串参数解析为整数并返回它们的乘积；分别测试合法与非法输入。
+4. 用 `Map` 实现单词计数：给定 `["simp", "lua", "simp"]`，统计出现次数并打印 `entries()`。
+
+下一节：[第 4 章 · 类型模型](../../ch04/)

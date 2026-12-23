@@ -1,0 +1,77 @@
+---
+title: "12.1 Testing, Checking, and Debugging"
+description: "Learn example regression testing, verify/Veri, JSON diagnostics, error recovery options, and common debugging strategies."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Static checks
+
+```sh
+./simpc check examples/basics/hello_world.simp
+./simpc check --json examples/projects/trail_report
+./simpc check .
+```
+
+- `check` recursively checks the project's `src/`, workspace members, and local replacement packages, and also scans `test/` and `tests/` directories.
+- `--json` outputs an array organized by file, suitable for CI and editor integration.
+- Common error codes: `undefined-variable`, `unknown-module`, `unknown-member`, `name-case`, `non-exhaustive-match`, `unreachable-pattern`.
+
+## Testing approaches
+
+<Tabs>
+  <TabItem label="Example stdout regression">
+    Repository examples usually come with both `.simp` and `.stdout` files:
+
+    ```sh
+    ./simpc examples/collections/slicing.simp /tmp/slicing.lua
+    luajit /tmp/slicing.lua | diff -u examples/collections/slicing.stdout -
+    ```
+  </TabItem>
+  <TabItem label="Veri formal verification">
+    Write `Veri:` checks in the code, then call `Veri.verify("add")` or let `Semantic.bind` gate automatically.
+  </TabItem>
+  <TabItem label="Built-in regression scripts">
+    ```sh
+    ./selfhost/verify.sh
+    ./selfhost/verify_seed.sh
+    ```
+    The first verifies the fixed point, LSP, examples, CLI, and package management; the second verifies the frozen seed.
+  </TabItem>
+</Tabs>
+
+<Mermaid chart={`flowchart TD
+  A["Edit source"] --> B["simpc check"]
+  B -->|"Has errors"| C["Locate and fix from diagnostics"]
+  C --> A
+  B -->|"Pass"| D["Run examples/unit tests"]
+  D -->|"Fail"| E["Minimal repro + add diagnostics/assertions"]
+  E --> A
+  D -->|"Pass"| F["Veri / contracts / regression"]
+  F --> G["Commit"]
+`} caption="Figure 12-1: Recommended local development and verification loop." />
+
+## Debugging tips
+
+<Steps>
+1. First reduce the issue to a minimal `.simp` file, removing unrelated dependencies.
+2. Use `print` or `str(...)` to output intermediate values; List/Map values can be printed directly.
+3. Wrap the suspected failing call in a `Veri:` check or `Contract:` assertion.
+4. Check indentation, parentheses, the difference between `:=` and `=`, and whether modules are resolved correctly.
+5. For concurrency/distributed issues, first verify message ordering with local Actors, then configure a VM directory to inspect message files.
+</Steps>
+
+<Aside type="caution" title="Temporary files">
+  Put temporary files produced during learning and testing in the system temporary directory (for example `/tmp/`) and clean them up promptly; do not commit them to the repository.
+</Aside>
+
+<Quiz
+  question="When running `./simpc check --json file.simp`, what does exit code 1 usually indicate?"
+  options={["The file does not exist", "There are error-level diagnostics", "The file is empty", "Output format error"]}
+  answer={1}
+  explanation="check exits with code 1 when error-level diagnostics exist; with only warnings it still returns 0."
+/>
+
+Next section: [12.2 Self-Hosted Compiler and Source Map](../02-self-hosting/)

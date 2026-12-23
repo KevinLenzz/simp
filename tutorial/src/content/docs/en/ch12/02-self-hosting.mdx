@@ -1,0 +1,75 @@
+---
+title: "12.2 Self-Hosted Compiler and Source Map"
+description: "Understand the structure of Simp's self-hosted compiler, the seed fixed point, native simpc builds, and how to contribute to the compiler source."
+---
+
+import { Aside, Steps, Tabs, TabItem, FileTree } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## What is self-hosting
+
+**Self-hosting** means the compiler can compile itself. Simp's compiler in `selfhost/src/` is written entirely in Simp; the generated Lua program is then bootstrapped using a frozen seed, eventually reaching a fixed point.
+
+<Mermaid chart={`flowchart TD
+  A["bootstrap/simpc_seed.lua"] -->|"Compile selfhost"| B["stage1.lua"]
+  B -->|"Compile selfhost"| C["stage2.lua"]
+  C -->|"Compile selfhost"| D["stage3.lua"]
+  C --> E["cmp stage2 stage3 fixed point"]
+  B --> F["bootstrap/simpc_seed.lua update"]
+`} caption="Figure 12-2: Self-hosting fixed-point verification. stage2 and stage3 must be identical." />
+
+## Source map
+
+<FileTree>
+- selfhost/
+  - src/
+    - main.simp      CLI entry point, project builds, build cache
+    - Lexer.simp     Lexical analysis
+    - Parser.simp    Recursive descent + Pratt parsing
+    - Macros.simp    Hygienic macro expansion
+    - Check.simp     Semantic checks and diagnostics
+    - Reach.simp     Reachability analysis
+    - Types.simp     Type annotations and generics
+    - Codegen.simp   Lua code generation
+    - Modules.simp   Module loading
+    - Project.simp   Manifest, lock file, dependencies, vendor
+    - Native.simp    clx native builds and C bridging
+    - Runtime.simp   Reads runtime.lua at compile time
+  - runtime.lua      Pure Lua runtime and Prelude
+  - verify.sh        Fixed point and full regression
+  - verify_seed.sh   Seed verification
+  - build_native.sh  Build a single native simpc
+- bootstrap/
+  - simpc_seed.lua   Frozen seed
+  - simpc_stage1.lua
+  - simpc_stage2.lua
+  - simpc_stage3.lua
+</FileTree>
+
+## Workflow for modifying the compiler
+
+<Steps>
+1. Edit `selfhost/src/` or `selfhost/runtime.lua`.
+2. Compile the new compiler with the old seed and confirm that the new compiler can self-compile to a fixed point.
+3. Run `./selfhost/verify.sh` and `./selfhost/verify_seed.sh`.
+4. Update `bootstrap/simpc_seed.lua`, `bootstrap/simpc_stage*.lua`, `selfhost/bootstrap_seed.sha256`, and `selfhost/bootstrap-version.txt`.
+5. Rebuild `./simpc` using `./selfhost/build_native.sh`, and sync any binaries that need to be deployed.
+</Steps>
+
+<Aside type="caution" title="Concurrent compilation note">
+  `clx` consumes significant memory when compiling large files; run only one large clx compilation task at a time to avoid exhausting memory through parallelism.
+</Aside>
+
+<Tabs>
+  <TabItem label="Compiler modules">
+    Start with `Lexer.simp` and `Parser.simp` to see how syntax enters the AST; then look at `Check.simp` and `Codegen.simp` to understand semantic checks and generation.
+  </TabItem>
+  <TabItem label="Runtime">
+    `selfhost/runtime.lua` contains the full pure Lua implementation of the standard library, Actors, algebraic effects, big numbers, CRDTs, Veri, distributed VM, and State/Live.
+  </TabItem>
+  <TabItem label="Testing">
+    Use `selfhost/verify.sh` to continuously verify all examples, projects, LSP, and the fixed point.
+  </TabItem>
+</Tabs>
+
+Next section: [12.3 Next Steps for Learning](../03-next-steps/)

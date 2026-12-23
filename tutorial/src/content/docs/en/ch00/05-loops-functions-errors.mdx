@@ -1,0 +1,88 @@
+---
+title: "0.5 Repetition, Functions, and Errors"
+description: "Learn for loops, define functions, understand error messages, and reuse logic with functions."
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import TraceRunner from '../../../../components/TraceRunner.astro';
+
+## Doing Things Repeatedly: for Loops
+
+To print 1 through 5, you could write five `print` statements; but what if you want to print 1 through 100? That's when you use a **loop**.
+
+```simp
+for n in range(1, 6):
+    print(n)
+```
+
+`range(1, 6)` produces the list `[1, 2, 3, 4, 5]` (including 1, excluding 6). `for n in ...:` puts each value in the list into the variable `n` in turn and executes the indented loop body.
+
+You can also loop directly over a list:
+
+```simp
+for fruit in ["苹果", "香蕉", "橙子"]:
+    print("我喜欢" + fruit)
+```
+
+<Mermaid chart={`flowchart TD
+  A["range(1, 6)"] --> B["Take each value<br/>1, 2, 3, 4, 5"]
+  B --> C["For each value n<br/>run the loop body once"]
+  C --> D["Print 1 2 3 4 5 in order"]
+`} caption="Figure 0-5: A for loop takes each element from the list in turn and executes the loop body once per element." />
+
+## Functions: Packaging a Piece of Logic
+
+If you need to "add two numbers and tell the user the result" many times, repeating it every time is tedious. You can define a **function**:
+
+```simp
+fun add(a, b)=
+    return a + b
+
+result := add(2, 3)
+print(result)
+```
+
+- `fun add(a, b)=` defines a function named `add` that takes two parameters, `a` and `b`.
+- The function body uses `return` to return the result.
+- When you call `add(2, 3)`, `a` gets `2`, `b` gets `3`, and the function returns `5`.
+
+Functions make programs easier to read, modify, and reuse.
+
+## Watch a Function Call with TraceRunner
+
+<TraceRunner title="A single function call" steps={[
+  { code: "fun add(a, b)=", output: "(function defined, not executed yet)", note: "Defining a function only records the rule." },
+  { code: "return a + b", output: "(waiting to be called)", note: "The function body executes only when it is actually called." },
+  { code: "result := add(2, 3)", output: "(result gets 5)", note: "Pass a=2 and b=3; compute 2+3 and return 5." },
+  { code: "print(result)", output: "5", note: "Print the returned value." }
+]} />
+
+## Errors Are Not the End of the World
+
+When writing programs, you will definitely encounter errors. An error message usually contains three important pieces of information:
+
+1. **File path**: which file has the error.
+2. **Line and column numbers**: roughly where the error is.
+3. **Reason for the error**: for example, "undefined variable" or "missing parenthesis."
+
+For example, suppose you misspell the variable name `result` as `reslut`:
+
+```simp
+print(reslut)
+```
+
+The checker will report an undefined variable and may even suggest something like "did you mean `result`?". When you encounter an error, follow these steps:
+
+<Steps>
+1. First read the last line of the error message to understand what it is saying.
+2. Look at the file, line number, and code snippet it points to.
+3. Check spelling, indentation, parentheses, and whether quotes are paired.
+4. Make the suspicious part smaller, then run it again.
+</Steps>
+
+<Aside type="tip" title="Indentation Rules">
+  Simp uses indentation to represent code blocks; you do not need to write `end`. Statements at the same level must be aligned; generally use 4 spaces per level, and do not mix tabs and spaces.
+</Aside>
+
+Next section: [0.6 Small Project: Grade Recorder](../06-beginner-project/)

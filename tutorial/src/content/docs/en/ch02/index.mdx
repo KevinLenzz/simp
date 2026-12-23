@@ -1,0 +1,22 @@
+---
+title: "Chapter 2 · Introduction"
+description: "Basic syntax chapter introduction: values, variables, operators, strings, numbers, range, and control flow."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+This chapter covers the fundamentals required by any Simp program:
+
+- Values, variables, assignment, and shadowing
+- Operators and precedence
+- Strings, numbers, and arbitrary-precision arithmetic
+- `range` expressions and `range(...)`
+- `if`, `while`, `loop`, `for`, `match`, and loop expressions
+
+<Mermaid chart={`flowchart TD
+  A["Values and Variables"] --> B["Operators"]
+  B --> C["Strings Numbers range"]
+  C --> D["Branching if"]
+  D --> E["Loops while for"]
+  E --> F["Loop expressions and break values"]
+`} caption="Figure 2-0: Knowledge dependencies in Chapter 2." />

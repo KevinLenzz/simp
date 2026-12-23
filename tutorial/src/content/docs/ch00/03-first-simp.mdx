@@ -1,0 +1,103 @@
+---
+title: "0.3 第一次运行 Simp"
+description: "运行仓库自带示例，查看文件内容，理解 print 输出和最小修改流程。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 运行第一个程序
+
+在仓库根目录执行：
+
+```sh
+./simp examples/basics/hello_world.simp
+```
+
+你应该会看到类似下面的输出：
+
+```text
+Hello, world!
+```
+
+恭喜，你已经完成第一次 Simp 程序运行。`./simp` 是仓库提供的启动脚本，它使用冻结的自举编译器 seed 来读取并运行 `.simp` 文件。
+
+## 打开并阅读源代码
+
+用编辑器打开 `examples/basics/hello_world.simp`，你会看到类似内容：
+
+```simp
+print("Hello, world!")
+```
+
+这一行由两部分组成：
+
+- `print(...)`：调用一个打印函数，把括号里的内容显示出来。
+- `"Hello, world!"`：一段字符串（文字），双引号表示字符串的开始和结束。
+
+## 修改它
+
+把文件内容改成：
+
+```simp
+print("你好，Simp！")
+print("我正在学习编程。")
+```
+
+再次运行：
+
+```sh
+./simp examples/basics/hello_world.simp
+```
+
+你会看到两行中文输出。程序**从上到下**执行，所以先打印第一句，再打印第二句。
+
+<Aside type="note" title="如果暂时不想改仓库文件">
+  可以复制示例到临时位置再修改，例如：
+
+  ```sh
+  cp examples/basics/hello_world.simp /tmp/hello.simp
+  ./simp /tmp/hello.simp
+  ```
+</Aside>
+
+## 运行过程发生了什么
+
+<Mermaid chart={`sequenceDiagram
+    participant You as 你
+    participant Cli as ./simp
+    participant Compiler as 自举编译器
+    participant Runtime as Lua 运行时
+    You->>Cli: 输入 .simp 路径
+    Cli->>Compiler: 读取源码
+    Compiler->>Compiler: 词法 / 语法<br/>语义检查
+    Compiler-->>Runtime: 生成含运行时<br/>的 Lua
+    Runtime-->>You: 打印输出
+`} caption="图 0-3：第一次运行 Simp 程序时工具链的主要步骤。" />
+
+## 查看帮助与检查代码
+
+工具链还有几个常用命令：
+
+```sh
+./simpc --help
+./simpc check examples/basics/hello_world.simp
+```
+
+`check` 只做静态检查，不真正运行程序。对于初学者来说，它可以提前告诉你拼写错误或语法错误。
+
+## 常见问题
+
+<Tabs>
+  <TabItem label="提示找不到命令">
+    请确认你在仓库根目录，并且输入的是 `./simp`（前面有一个点和斜杠）。如果没有执行权限，可以用 `bash simp` 代替。
+  </TabItem>
+  <TabItem label="提示找不到文件">
+    请用 `pwd` 和 `ls` 确认当前目录，并检查文件路径拼写。路径是区分大小写的。
+  </TabItem>
+  <TabItem label="输出有乱码">
+    请确认终端支持 UTF-8 编码；现代终端一般默认支持。
+  </TabItem>
+</Tabs>
+
+下一节：[0.4 变量、文字、数字与选择](../04-values-and-choices/)

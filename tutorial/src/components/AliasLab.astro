@@ -1,0 +1,392 @@
+---
+interface Props {
+  title?: string;
+}
+
+const { title = '别名实验室：:= 与切片复制' } = Astro.props;
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+---
+<div class="alias-lab not-content" data-alias-lab data-locale={isEn ? 'en' : 'zh'}>
+  <div class="al-header">
+    <span class="al-dot" aria-hidden="true"></span>
+    <strong>{title}</strong>
+    <span class="al-counter" data-al-counter>1 / 4</span>
+  </div>
+
+  <div class="al-scene">
+    <div class="al-column">
+      <div class="al-column-title">{isEn ? 'Variable bindings (names)' : '变量绑定（名字）'}</div>
+      <div class="al-bindings" data-al-bindings></div>
+    </div>
+    <div class="al-arrow" aria-hidden="true">→</div>
+    <div class="al-column">
+      <div class="al-column-title">{isEn ? 'List objects (data)' : '列表对象（数据）'}</div>
+      <div class="al-objects" data-al-objects></div>
+    </div>
+  </div>
+
+  <pre class="al-code"><code data-al-code></code></pre>
+  <div class="al-output">
+    <span class="al-label">{isEn ? 'Output' : '输出'}</span>
+    <code data-al-output></code>
+  </div>
+  <p class="al-note" data-al-note aria-live="polite"></p>
+
+  <div class="al-controls">
+    <button type="button" data-al-prev>{isEn ? 'Previous' : '上一步'}</button>
+    <button type="button" data-al-reset>{isEn ? 'Restart' : '重新开始'}</button>
+    <button type="button" data-al-next>{isEn ? 'Next' : '下一步'}</button>
+  </div>
+</div>
+
+<script>
+  interface AliasStep {
+    code: string;
+    output: string;
+    note: string;
+    bindings: Array<{ name: string; target: number }>;
+    objects: Array<{ id: number; values: number[] }>;
+  }
+
+  const aliasSteps: AliasStep[] = [
+    {
+      code: 'a := [1, 2]',
+      output: '（无输出）',
+      note: ':= 创建变量名 a，并创建列表对象 #1；变量 a 指向对象 #1。',
+      bindings: [{ name: 'a', target: 1 }],
+      objects: [{ id: 1, values: [1, 2] }],
+    },
+    {
+      code: 'b := a',
+      output: '（无输出）',
+      note: 'b := a 复制的是“指向对象的引用”，不会复制列表内容。现在 a 和 b 指向同一个对象 #1，这叫别名（aliasing）。',
+      bindings: [
+        { name: 'a', target: 1 },
+        { name: 'b', target: 1 },
+      ],
+      objects: [{ id: 1, values: [1, 2] }],
+    },
+    {
+      code: 'c := a[:]',
+      output: '（无输出）',
+      note: 'a[:] 创建新的外层列表对象 #2（浅拷贝）。c 指向 #2，和 a、b 指向的 #1 相互独立。',
+      bindings: [
+        { name: 'a', target: 1 },
+        { name: 'b', target: 1 },
+        { name: 'c', target: 2 },
+      ],
+      objects: [
+        { id: 1, values: [1, 2] },
+        { id: 2, values: [1, 2] },
+      ],
+    },
+    {
+      code: 'b[0] = 9',
+      output: 'a = [9, 2]，b = [9, 2]，c = [1, 2]',
+      note: '通过 b 修改对象 #1 的第 0 个元素；a 指向同一个对象，所以 a 也看到了变化。c 指向独立对象 #2，因此不受影响。',
+      bindings: [
+        { name: 'a', target: 1 },
+        { name: 'b', target: 1 },
+        { name: 'c', target: 2 },
+      ],
+      objects: [
+        { id: 1, values: [9, 2] },
+        { id: 2, values: [1, 2] },
+      ],
+    },
+  ];
+
+  const aliasStepsEn: AliasStep[] = [
+    {
+      code: 'a := [1, 2]',
+      output: '(no output)',
+      note: ':= creates binding a and list object #1; a points to object #1.',
+      bindings: [{ name: 'a', target: 1 }],
+      objects: [{ id: 1, values: [1, 2] }],
+    },
+    {
+      code: 'b := a',
+      output: '(no output)',
+      note: 'b := a copies the reference to the object, not the list contents. Both a and b now point to object #1: this is aliasing.',
+      bindings: [
+        { name: 'a', target: 1 },
+        { name: 'b', target: 1 },
+      ],
+      objects: [{ id: 1, values: [1, 2] }],
+    },
+    {
+      code: 'c := a[:]',
+      output: '(no output)',
+      note: 'a[:] creates a new outer list object #2 (a shallow copy). c points to #2, independent from object #1.',
+      bindings: [
+        { name: 'a', target: 1 },
+        { name: 'b', target: 1 },
+        { name: 'c', target: 2 },
+      ],
+      objects: [
+        { id: 1, values: [1, 2] },
+        { id: 2, values: [1, 2] },
+      ],
+    },
+    {
+      code: 'b[0] = 9',
+      output: 'a = [9, 2], b = [9, 2], c = [1, 2]',
+      note: 'Mutating element 0 through b changes object #1; a points to the same object and sees the change. c points to object #2 and stays unchanged.',
+      bindings: [
+        { name: 'a', target: 1 },
+        { name: 'b', target: 1 },
+        { name: 'c', target: 2 },
+      ],
+      objects: [
+        { id: 1, values: [9, 2] },
+        { id: 2, values: [1, 2] },
+      ],
+    },
+  ];
+
+  function renderAliasStep(root: HTMLElement, step: AliasStep, en: boolean): void {
+    const bindings = root.querySelector<HTMLElement>('[data-al-bindings]');
+    const objects = root.querySelector<HTMLElement>('[data-al-objects]');
+    const code = root.querySelector<HTMLElement>('[data-al-code]');
+    const output = root.querySelector<HTMLElement>('[data-al-output]');
+    const note = root.querySelector<HTMLElement>('[data-al-note]');
+
+    if (bindings) {
+      bindings.replaceChildren();
+      for (const binding of step.bindings) {
+        const card = document.createElement('div');
+        card.className = 'al-binding';
+        const name = document.createElement('strong');
+        name.textContent = binding.name;
+        const arrow = document.createElement('span');
+        arrow.textContent = en ? `→ object #${binding.target}` : `→ 对象 #${binding.target}`;
+        card.append(name, arrow);
+        bindings.append(card);
+      }
+    }
+
+    if (objects) {
+      objects.replaceChildren();
+      for (const object of step.objects) {
+        const card = document.createElement('div');
+        card.className = 'al-object';
+        const id = document.createElement('span');
+        id.className = 'al-object-id';
+        id.textContent = en ? `object #${object.id}` : `对象 #${object.id}`;
+        const values = document.createElement('span');
+        values.className = 'al-values';
+        values.textContent = `[${object.values.join(', ')}]`;
+        card.append(id, values);
+        objects.append(card);
+      }
+    }
+
+    if (code) code.textContent = step.code;
+    if (output) output.textContent = step.output;
+    if (note) note.textContent = step.note;
+  }
+
+  function bindAliasLab(root: HTMLElement): void {
+    if (root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const en = root.dataset.locale === 'en';
+    const steps = en ? aliasStepsEn : aliasSteps;
+    const prev = root.querySelector<HTMLButtonElement>('[data-al-prev]');
+    const next = root.querySelector<HTMLButtonElement>('[data-al-next]');
+    const reset = root.querySelector<HTMLButtonElement>('[data-al-reset]');
+    const counter = root.querySelector<HTMLElement>('[data-al-counter]');
+    let current = 0;
+
+    function show(index: number): void {
+      current = Math.max(0, Math.min(steps.length - 1, index));
+      renderAliasStep(root, steps[current], en);
+      if (counter) counter.textContent = `${current + 1} / ${steps.length}`;
+      if (prev) prev.disabled = current === 0;
+      if (next) next.disabled = current === steps.length - 1;
+    }
+
+    prev?.addEventListener('click', () => show(current - 1));
+    next?.addEventListener('click', () => show(current + 1));
+    reset?.addEventListener('click', () => show(0));
+    show(0);
+  }
+
+  function initAliasLabs(): void {
+    document.querySelectorAll<HTMLElement>('[data-alias-lab]').forEach(bindAliasLab);
+  }
+
+  document.addEventListener('astro:page-load', initAliasLabs);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAliasLabs);
+  } else {
+    initAliasLabs();
+  }
+</script>
+
+<style>
+  .alias-lab {
+    margin: 1.6rem 0;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.8rem;
+    overflow: hidden;
+    background: var(--simp-surface);
+  }
+
+  .al-header {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.7rem 0.95rem;
+    background: var(--simp-surface-strong);
+    border-bottom: 1px solid var(--simp-border);
+  }
+
+  .al-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    margin-right: 0.35rem;
+  }
+
+  .al-counter {
+    margin-left: auto;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .al-scene {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr);
+    gap: 0.7rem;
+    align-items: center;
+    padding: 0.95rem;
+  }
+
+  .al-column-title {
+    margin-bottom: 0.45rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+  }
+
+  .al-bindings,
+  .al-objects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-height: 3rem;
+  }
+
+  .al-binding,
+  .al-object {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.5rem;
+    background: var(--simp-code-output-bg);
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-sm);
+  }
+
+  .al-binding strong {
+    color: var(--sl-color-text-accent);
+  }
+
+  .al-binding span,
+  .al-object-id {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .al-object {
+    border-color: var(--sl-color-accent);
+    background: var(--simp-surface-strong);
+  }
+
+  .al-values {
+    color: var(--sl-color-white);
+    font-weight: 700;
+  }
+
+  .al-arrow {
+    color: var(--sl-color-text-accent);
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+
+  .al-code {
+    margin: 0 0.95rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: 0.5rem;
+    background: var(--simp-code-output-bg);
+    overflow-x: auto;
+  }
+
+  .al-output {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+    margin: 0.65rem 0.95rem 0;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--simp-quiz-ok-border);
+    border-radius: 0.5rem;
+    background: var(--simp-quiz-ok-bg);
+    overflow-x: auto;
+  }
+
+  .al-label {
+    flex: none;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    color: var(--simp-quiz-ok-border);
+  }
+
+  .al-note {
+    margin: 0.65rem 0.95rem 0;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .al-controls {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+    padding: 0.75rem 0.95rem;
+    border-top: 1px solid var(--simp-border);
+  }
+
+  .al-controls button {
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.45rem;
+    background: var(--simp-surface-strong);
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--sl-text-sm);
+  }
+
+  .al-controls button:hover:not(:disabled) {
+    border-color: var(--sl-color-accent);
+  }
+
+  .al-controls button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 640px) {
+    .al-scene {
+      grid-template-columns: 1fr;
+    }
+
+    .al-arrow {
+      text-align: center;
+      transform: rotate(90deg);
+    }
+  }
+</style>

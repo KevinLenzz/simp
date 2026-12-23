@@ -1,0 +1,424 @@
+---
+interface Props {
+  title?: string;
+}
+
+const { title = '变量盒子：:= 与 = 的区别' } = Astro.props;
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+---
+<div class="memory-boxes not-content" data-memory-boxes data-locale={isEn ? 'en' : 'zh'}>
+  <div class="mb-header">
+    <span class="mb-dot" aria-hidden="true"></span>
+    <strong>{title}</strong>
+    <span class="mb-counter" data-mb-counter>1 / 8</span>
+  </div>
+
+  <div class="mb-scene">
+    <section class="mb-scope" aria-label={isEn ? 'Outer scope' : '外层作用域'}>
+      <div class="mb-scope-title">{isEn ? 'Outer scope' : '外层作用域'}</div>
+      <div class="mb-boxes" data-mb-outer></div>
+    </section>
+    <section class="mb-scope mb-inner" data-mb-inner-wrap hidden aria-label={isEn ? 'Inner scope' : '内部作用域'}>
+      <div class="mb-scope-title">{isEn ? 'Inner scope (if block)' : '内部作用域（if 缩进块）'}</div>
+      <div class="mb-boxes" data-mb-inner></div>
+    </section>
+  </div>
+
+  <pre class="mb-code"><code data-mb-code></code></pre>
+  <div class="mb-output">
+    <span class="mb-label">{isEn ? 'Output' : '输出'}</span>
+    <code data-mb-output></code>
+  </div>
+  <p class="mb-note" data-mb-note aria-live="polite"></p>
+
+  <div class="mb-controls">
+    <button type="button" data-mb-prev>{isEn ? 'Previous' : '上一步'}</button>
+    <button type="button" data-mb-reset>{isEn ? 'Restart' : '重新开始'}</button>
+    <button type="button" data-mb-next>{isEn ? 'Next' : '下一步'}</button>
+  </div>
+</div>
+
+<script>
+  interface MemoryStep {
+    code: string;
+    output: string;
+    note: string;
+    outer: Record<string, string>;
+    inner: Record<string, string> | null;
+    active?: string;
+  }
+
+  const memorySteps: MemoryStep[] = [
+    {
+      code: 'name := "Ada"',
+      output: '（无输出）',
+      note: ':= 新建一个名叫 name 的变量，把字符串 "Ada" 放进盒子。',
+      outer: { name: '"Ada"' },
+      inner: null,
+      active: 'outer:name',
+    },
+    {
+      code: 'age := 20',
+      output: '（无输出）',
+      note: ':= 再新建一个变量 age，里面放数字 20。',
+      outer: { name: '"Ada"', age: '20' },
+      inner: null,
+      active: 'outer:age',
+    },
+    {
+      code: 'age = 21',
+      output: '（无输出）',
+      note: '= 不新建盒子，而是修改已经存在的 age：20 变成 21。',
+      outer: { name: '"Ada"', age: '21' },
+      inner: null,
+      active: 'outer:age',
+    },
+    {
+      code: 'if true:',
+      output: '（进入内部作用域）',
+      note: 'if 后面缩进的代码块会形成一个内部作用域，可以把它想成一个新的小房间。',
+      outer: { name: '"Ada"', age: '21' },
+      inner: {},
+    },
+    {
+      code: '    age := 99',
+      output: '（无输出）',
+      note: '在内部作用域里再次使用 :=，会新建一个只属于内部的 age。它遮住了外层的 age，外层的 21 没有变化。',
+      outer: { name: '"Ada"', age: '21' },
+      inner: { age: '99' },
+      active: 'inner:age',
+    },
+    {
+      code: '    print(age)',
+      output: '99',
+      note: '在内部作用域里读取 age，会优先找到当前房间里的 age，所以输出 99。',
+      outer: { name: '"Ada"', age: '21' },
+      inner: { age: '99' },
+      active: 'inner:age',
+    },
+    {
+      code: '（离开 if 块）',
+      output: '（内部作用域结束）',
+      note: '缩进块结束，内部作用域连同里面的 age 盒子一起消失。',
+      outer: { name: '"Ada"', age: '21' },
+      inner: null,
+    },
+    {
+      code: 'print(age)',
+      output: '21',
+      note: '回到外层作用域，读到的仍然是原来的 age=21。这就是遮蔽（shadowing）。',
+      outer: { name: '"Ada"', age: '21' },
+      inner: null,
+      active: 'outer:age',
+    },
+  ];
+
+  const memoryStepsEn: MemoryStep[] = [
+    {
+      code: 'name := "Ada"',
+      output: '(no output)',
+      note: ':= creates a new variable named name and puts the string "Ada" into its box.',
+      outer: { name: '"Ada"' },
+      inner: null,
+      active: 'outer:name',
+    },
+    {
+      code: 'age := 20',
+      output: '(no output)',
+      note: ':= creates another variable named age and stores the number 20.',
+      outer: { name: '"Ada"', age: '20' },
+      inner: null,
+      active: 'outer:age',
+    },
+    {
+      code: 'age = 21',
+      output: '(no output)',
+      note: '= does not create a new box; it changes the existing age binding from 20 to 21.',
+      outer: { name: '"Ada"', age: '21' },
+      inner: null,
+      active: 'outer:age',
+    },
+    {
+      code: 'if true:',
+      output: '(entering inner scope)',
+      note: 'The indented block after if creates an inner lexical scope, like a new room.',
+      outer: { name: '"Ada"', age: '21' },
+      inner: {},
+    },
+    {
+      code: '    age := 99',
+      output: '(no output)',
+      note: ':= inside the inner scope creates a new inner age binding. It shadows the outer age; outer 21 is unchanged.',
+      outer: { name: '"Ada"', age: '21' },
+      inner: { age: '99' },
+      active: 'inner:age',
+    },
+    {
+      code: '    print(age)',
+      output: '99',
+      note: 'Looking up age inside the inner scope finds the inner binding first, so it prints 99.',
+      outer: { name: '"Ada"', age: '21' },
+      inner: { age: '99' },
+      active: 'inner:age',
+    },
+    {
+      code: '(leaving the if block)',
+      output: '(inner scope ends)',
+      note: 'The indented block ends and the inner scope disappears together with its age box.',
+      outer: { name: '"Ada"', age: '21' },
+      inner: null,
+    },
+    {
+      code: 'print(age)',
+      output: '21',
+      note: 'Back in the outer scope, age still reads 21. This is lexical shadowing.',
+      outer: { name: '"Ada"', age: '21' },
+      inner: null,
+      active: 'outer:age',
+    },
+  ];
+
+  function createBox(name: string, value: string, active: boolean): HTMLElement {
+    const box = document.createElement('div');
+    box.className = active ? 'mb-box is-active' : 'mb-box';
+    const key = document.createElement('span');
+    key.className = 'mb-key';
+    key.textContent = name;
+    const val = document.createElement('span');
+    val.className = 'mb-value';
+    val.textContent = value;
+    box.append(key, val);
+    return box;
+  }
+
+  function renderBoxes(container: HTMLElement, boxes: Record<string, string>, scope: string, activeKey?: string, emptyText = '还没有变量'): void {
+    container.replaceChildren();
+    const entries = Object.entries(boxes);
+    if (entries.length === 0) {
+      const empty = document.createElement('span');
+      empty.className = 'mb-empty';
+      empty.textContent = emptyText;
+      container.append(empty);
+      return;
+    }
+    for (const [name, value] of entries) {
+      container.append(createBox(name, value, activeKey === `${scope}:${name}`));
+    }
+  }
+
+  function bindMemoryBoxes(root: HTMLElement): void {
+    if (root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const outer = root.querySelector<HTMLElement>('[data-mb-outer]');
+    const inner = root.querySelector<HTMLElement>('[data-mb-inner]');
+    const innerWrap = root.querySelector<HTMLElement>('[data-mb-inner-wrap]');
+    const code = root.querySelector<HTMLElement>('[data-mb-code]');
+    const output = root.querySelector<HTMLElement>('[data-mb-output]');
+    const note = root.querySelector<HTMLElement>('[data-mb-note]');
+    const counter = root.querySelector<HTMLElement>('[data-mb-counter]');
+    const steps = root.dataset.locale === 'en' ? memoryStepsEn : memorySteps;
+    const emptyText = root.dataset.locale === 'en' ? 'No variables yet' : '还没有变量';
+    const prev = root.querySelector<HTMLButtonElement>('[data-mb-prev]');
+    const next = root.querySelector<HTMLButtonElement>('[data-mb-next]');
+    const reset = root.querySelector<HTMLButtonElement>('[data-mb-reset]');
+    let current = 0;
+
+    function show(index: number): void {
+      current = Math.max(0, Math.min(steps.length - 1, index));
+      const step = steps[current];
+      if (outer) renderBoxes(outer, step.outer, 'outer', step.active, emptyText);
+      if (inner && innerWrap) {
+        innerWrap.hidden = step.inner === null;
+        if (step.inner !== null) renderBoxes(inner, step.inner, 'inner', step.active, emptyText);
+      }
+      if (code) code.textContent = step.code;
+      if (output) output.textContent = step.output;
+      if (note) note.textContent = step.note;
+      if (counter) counter.textContent = `${current + 1} / ${steps.length}`;
+      if (prev) prev.disabled = current === 0;
+      if (next) next.disabled = current === steps.length - 1;
+    }
+
+    prev?.addEventListener('click', () => show(current - 1));
+    next?.addEventListener('click', () => show(current + 1));
+    reset?.addEventListener('click', () => show(0));
+    show(0);
+  }
+
+  function initMemoryBoxes(): void {
+    document.querySelectorAll<HTMLElement>('[data-memory-boxes]').forEach(bindMemoryBoxes);
+  }
+
+  document.addEventListener('astro:page-load', initMemoryBoxes);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMemoryBoxes);
+  } else {
+    initMemoryBoxes();
+  }
+</script>
+
+<style>
+  .memory-boxes {
+    margin: 1.6rem 0;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.8rem;
+    overflow: hidden;
+    background: var(--simp-surface);
+  }
+
+  .mb-header {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.7rem 0.95rem;
+    background: var(--simp-surface-strong);
+    border-bottom: 1px solid var(--simp-border);
+  }
+
+  .mb-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    margin-right: 0.35rem;
+  }
+
+  .mb-counter {
+    margin-left: auto;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .mb-scene {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+    padding: 0.95rem;
+  }
+
+  .mb-scope {
+    border: 1px dashed var(--simp-border);
+    border-radius: 0.6rem;
+    padding: 0.75rem;
+    background: var(--simp-code-output-bg);
+  }
+
+  .mb-inner {
+    border-color: var(--sl-color-accent);
+  }
+
+  .mb-scope-title {
+    margin-bottom: 0.55rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    color: var(--sl-color-gray-3);
+    letter-spacing: 0.02em;
+  }
+
+  .mb-boxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    min-height: 3.4rem;
+    align-items: center;
+  }
+
+  .mb-box {
+    display: flex;
+    flex-direction: column;
+    min-width: 5.8rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    background: var(--simp-surface);
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .mb-box.is-active {
+    border-color: var(--sl-color-accent);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 14px rgb(79 70 229 / 20%);
+  }
+
+  .mb-key {
+    padding: 0.18rem 0.5rem;
+    background: var(--simp-surface-strong);
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-text-accent);
+  }
+
+  .mb-value {
+    padding: 0.4rem 0.5rem;
+    font-family: var(--sl-font-mono);
+    font-weight: 700;
+    color: var(--sl-color-white);
+  }
+
+  .mb-empty {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+
+  .mb-code {
+    margin: 0 0.95rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: 0.5rem;
+    background: var(--simp-code-output-bg);
+    overflow-x: auto;
+  }
+
+  .mb-output {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+    margin: 0.65rem 0.95rem 0;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--simp-quiz-ok-border);
+    border-radius: 0.5rem;
+    background: var(--simp-quiz-ok-bg);
+    overflow-x: auto;
+  }
+
+  .mb-label {
+    flex: none;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    color: var(--simp-quiz-ok-border);
+  }
+
+  .mb-note {
+    margin: 0.65rem 0.95rem 0;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .mb-controls {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+    padding: 0.75rem 0.95rem;
+    border-top: 1px solid var(--simp-border);
+  }
+
+  .mb-controls button {
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.45rem;
+    background: var(--simp-surface-strong);
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--sl-text-sm);
+  }
+
+  .mb-controls button:hover:not(:disabled) {
+    border-color: var(--sl-color-accent);
+  }
+
+  .mb-controls button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+</style>

@@ -1,0 +1,55 @@
+---
+title: "Chapter 4 · Type Model"
+description: "A systematic look at Simp's dynamic type model, value taxonomy, runtime type annotations, generics, union types, record types, and contract layering."
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+Earlier chapters introduced Simp's syntax and collections. This chapter takes a different angle: **how a program determines at runtime what a value is, what it can do, and what it cannot do**. That is the question the language's type model answers.
+
+## Terminology first
+
+Simp is not a statically typed language, nor is it a language that erases types and ignores them entirely. A more accurate description is:
+
+- **Dynamic typing**: type information is attached to runtime values, and a variable's type is determined by the value currently bound to it rather than fixed at compile time. This lineage is common in languages such as Lisp, Smalltalk, Python, Ruby, and Elixir.
+- **Optional type annotations**: you can write `x: Int = 1`, but the annotation is not a compile-time proof; it triggers a **runtime type check** at specific boundaries (similar to a simplified combination of Racket contracts or Python type hints with runtime validation, rather than a full gradual typing system).
+- **Algebraic data type / tagged union style**: `Option`, `Result`, and tagged values are represented as "tag + payload" and paired with pattern matching, an idea from ML, Haskell, Rust, and similar languages.
+- **Named records (tagged maps)**: `User%{name: "Ada"}` is a Map with a type name, much like an Elixir struct being just a tagged Map; it is not an object class with fixed fields, and it has no inheritance.
+- **Contracts and formal verification**: `Contract:` draws on Eiffel's design by contract (preconditions/postconditions) and object-capability ideas; `Veri:` draws on property-based testing and bounded exhaustive verification (in the spirit of QuickCheck and CrossHair).
+
+<Aside type="tip" title="Why start with terminology">
+  The same capability may have different names in different languages. When understanding a type model, the most important distinction is that **dynamically typed values**, **runtime type checks**, **pattern matching**, **static type proofs**, and **contracts** are not the same thing.
+</Aside>
+
+## What this chapter covers
+
+<Steps>
+1. Distinguish every kind of runtime value in Simp, along with its equality and mutability.
+2. Understand where `: Type` annotations are checked, what they check, and what they do not check.
+3. Master generic parameters `'T`, `typedef` type aliases, union types, and named Map records.
+4. Put types, pattern matching, `Contract:`, and `Veri:` at the right layers.
+</Steps>
+
+## The type model at a glance
+
+<Mermaid chart={`flowchart TD
+  A["Runtime value"] --> B["Kind"]
+  A --> C["Scalars<br/>num text atom"]
+  A --> D["Containers<br/>List Map Tuple"]
+  A --> E["Fns / handles<br/>Fn Pid"]
+  B --> F["Pattern matching<br/>and destructuring"]
+  F --> G["Optional types<br/>runtime checks"]
+  G --> H["Contract:<br/>pre / post / cap"]
+  H --> I["Veri:<br/>invariants / fuzz"]
+  I --> J["State / Live<br/>release gate"]
+`} caption="Figure 4-0: Layers from runtime values to type annotations, contracts, and formal verification. Lower layers guarantee basic structure, while upper layers progressively add business constraints." />
+
+## Reading path for this chapter
+
+- [4.1 Value Taxonomy and Runtime Representation](01-value-taxonomy/): first get to know each kind of value, equality, and numeric precision.
+- [4.2 Optional Type Annotations and Runtime Checks](02-type-annotations/): clarify when `x: Int = 1` is actually checked and where it is not.
+- [4.3 Generics, Type Aliases, and Record Types](03-generics-typedef/): master `'T`, `typedef`, union types, and `User%{...}`.
+- [4.4 Types, Pattern Matching, and Contract Layering](04-type-patterns-contracts/): know when to use type annotations and when to use `Contract:` or `Veri:`.
+
+Next section: [4.1 Value Taxonomy and Runtime Representation](01-value-taxonomy/)

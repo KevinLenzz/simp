@@ -1,0 +1,94 @@
+---
+title: "7.2 Project Manifest, Lock File, and Workspace"
+description: "Learn simp.toml structure, dependency declarations, simp.lock verification, workspace, replace, network sync, and build cache."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Minimal `simp.toml`
+
+```toml
+module = "github.com/example/my_app"
+target = "luajit"
+```
+
+The project entry point is `src/main.simp`, and an optional `src/lib.simp` is loaded before the entry point.
+
+## Dependency declarations
+
+```toml
+[dependencies]
+Tools = { git = "github.com/acme/tools", version = "v1.2.0" }
+Raylib = { git = "github.com/tsnake41/raylib-lua", version = "v6.2.0", kind = "lua", host = "rl" }
+```
+
+Three main kinds of dependencies are supported:
+
+- Default Simp source dependency: the module name maps to `use Alias`.
+- `kind = "lua"`: embed a Lua entry point, a native Lua C module, or a host table.
+- `kind = "c"`: parse C signatures and call them through LuaJIT FFI or a native bridge.
+
+## Workspaces and replacement
+
+```toml
+[workspace]
+members = ["packages/units"]
+
+[replace]
+"github.com/example/levels" = "packages/levels"
+```
+
+- `workspace` treats local directories as members of the same repository, matched by module name.
+- `replace` directly overrides a dependency repository with a local directory, taking precedence over workspace/cache.
+- Local paths must be relative and must not escape the safe boundary.
+- Replacement mappings are useful for monorepo development: edit local package source and rebuild directly without publishing a version first.
+- `target = "luajit" | "lua5.4" | "lua5.5"` determines the default output directory and dependency check target; `--target` temporarily overrides it.
+
+## Dependency kinds and host integration
+
+Besides pure Simp source dependencies, projects can declare two kinds of external dependencies:
+
+- **Lua ecosystem dependencies**: `kind = "lua"` can specify `entry` to statically bundle a Lua entry point, `host` to bind a host-provided global table, or declare a native Lua C module (`module`, `native`, `pkg_config`, etc.).
+- **C FFI dependencies**: `kind = "c"` parses declarations and generates FFI/native bridges; a local C toolchain is required.
+
+External dependencies do not automatically run arbitrary install scripts; however, building C/Lua dependencies requires a local toolchain, and the first fetch still requires trusting the source.
+
+## Lock file and sync
+
+```sh
+./simpc sync
+./simpc sync --locked
+./simpc build --locked
+```
+
+`simp.lock` records the selected versions and a SHA-256 for each source tree. `--locked` requires the build result to match the lock file exactly; it fails if the manifest or dependency contents change, preventing silent drift.
+
+<Mermaid chart={`flowchart TD
+  A["simp.toml"] --> B["Resolve dependency graph"]
+  B --> C{"replace / workspace match?"}
+  C -->|"Yes"| D["Use local source tree"]
+  C -->|"No"| E["Fetch from SIMP_CACHE or git"]
+  D --> F["Compute source tree SHA-256"]
+  E --> F
+  F --> G["Write / verify simp.lock"]
+  G --> H["build or vendor"]
+`} caption="Figure 7-2: Dependency resolution, hash verification, and lock file generation flow." />
+
+## Build cache
+
+- The project's `.simp/cache/build.json` records source/runtime digests and output paths.
+- Digests are based on a fast hash of source files and runtime text; unchanged inputs skip redundant code generation.
+- Deleting the cache directory usually triggers a clean rebuild.
+
+<Aside type="caution" title="Security boundary">
+  Simp does not automatically execute arbitrary scripts in dependencies; however, compiling C/Lua dependencies requires a local toolchain (`cc`, `ar`, possibly `clx`). The first fetch of a dependency still requires trusting the source; lock files detect subsequent content drift and are not digital signatures.
+</Aside>
+
+## Exercises
+
+1. Create a minimal project using `simpc init` or by hand: `simp.toml` and `src/main.simp`. Run `./simpc build --bundle -o /tmp/app.lua .` and confirm the output location.
+2. Add a local `packages/demo` member to `[workspace]`, `use` it from `src/main.simp`, modify the member's source, and rebuild to observe whether the cache takes effect.
+3. Run `./simpc sync`, `./simpc sync --locked`, and `./simpc build --locked` respectively, and explain why a lock file mismatch must fail rather than update silently.
+
+Next section: [7.3 packages, vendor, and Cache](../03-packages-vendor-cache/)

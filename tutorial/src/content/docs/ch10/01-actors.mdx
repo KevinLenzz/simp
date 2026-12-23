@@ -1,0 +1,95 @@
+---
+title: "10.1 Actor 模型"
+description: "学习 Simp Actor 定义、state、消息模式、spawn、异步发送、ask、监督、监控与热升级。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 最小 Actor
+
+```simp
+actor Counter(initial):
+    state count: Int = initial
+
+    on @add(n) when n > 0:
+        count = count + n
+        return count
+
+    on @get:
+        return count
+
+    on @stop:
+        stop()
+
+counter := spawn Counter(10) as @counter
+print(counter.ask(@get).unwrap())
+counter <- @add(5)
+print(counter.ask(@get).unwrap())
+```
+
+- `state name [: Type] = expr` 声明 Actor 私有状态，只能由该 Actor 的 handler 访问。
+- `on pattern [when guard]:` 处理消息；消息通常是 `@atom` 或 `@tag(payload)`。
+- `spawn Actor(args...) as @name` 创建 Actor，`whereis(@name)` 返回 `Option'Pid`。
+- `pid <- msg` 异步发送，消息在边界复制；`ask(pid, msg)` 同步等待并返回 `Result`。
+- `monitor(pid)` / `demonitor(pid)` 监听其他 Actor 停止/崩溃；收到 `@down(pid, reason)`。
+- `upgrade(pid, NewActor)` 在保留 `state` 表的情况下替换行为。
+- Actor 的 state 只能由所属 Actor 的处理器读写；外部无法直接访问，只能发消息请求。
+- `@get` 是 Atom 消息；`@add(n)` 是带载荷的标签值；`on _:` 是兜底子句，用于避免未匹配消息导致 Actor 崩溃。
+
+<Aside type="note" title="标准术语与来源">
+  Actor model 由 Hewitt 等人于 1973 年提出；工程上的无共享 Actor 实现常见于 Erlang/OTP、Akka 等。Simp 的关键词是 `actor`、`state`、`on`、`spawn`、`<-`、`ask`，语义遵循“隔离状态 + 邮箱消息 + 单处理器顺序执行”的经典模型。完整的内存与复制规则见[第 5 章 · Actor 隔离与消息复制](../../ch05/03-actor-isolation-copy/)。
+</Aside>
+
+<Mermaid chart={`sequenceDiagram
+    participant Main as 主流程
+    participant A as Counter Actor
+    Main->>A: spawn Counter(10)
+    Main->>A: ask @get
+    A-->>Main: Ok(10)
+    Main->>A: <- @add(5)
+    Main->>A: ask @get
+    A-->>Main: Ok(15)
+    Main->>A: ask @stop
+    A-->>Main: 停止
+`} caption="图 10-1：主流程与 Actor 的异步消息和同步请求。" />
+
+## 隔离与复制
+
+Actor 状态相互隔离；构造参数、消息、`ask` 返回值都会复制可变数据，避免共享可变状态。以下引用型共享句柄是例外，按引用传递：
+
+- `CodeDoc` / `SharedMap` 共享句柄；
+- `StateCell`；
+- `Pid` / `RemotePid`；
+- 订阅对象等运行时能力对象。
+
+函数、闭包、线程和普通共享表不能作为普通消息发送。
+
+复制规则速览：
+
+- 构造参数、入站消息、`ask` 返回值都会深拷贝 `List`、`Tuple`、`Map`、标签值等普通数据，保留循环引用；
+- `Atom`、`None`、`Pid`、`RemotePid` 以及显式共享句柄（`CodeDoc`、`SharedMap`、`StateCell`、订阅对象等）按引用传递；
+- 函数/闭包、线程、userdata 等不可发送；
+- 外部修改传入的 List/Map 不会影响 Actor 内状态，反向同理。
+
+这些规则让 Actor 之间默认没有共享可变状态，从而避免数据竞争；需要协作共享时再显式使用共享句柄。详见[5.3 与 5.4](../../ch05/03-actor-isolation-copy/)。
+
+## 监督与生命周期
+
+- `stop(reason)` 正常停止，`crash(reason)` 显式失败。
+- 被 `monitor` 的 Actor 停止时，监视者会收到 `@down(pid, reason)`；可以据此重启或记录。
+- `upgrade` 用于本地 Actor 行为热升级；跨节点和状态迁移请结合[第 11 章](../../ch11/03-live-update/)的 `Live` 流程。
+
+<Tabs>
+  <TabItem label="监督">
+    参考 `examples/concurrency/actor_supervisor.simp`。
+  </TabItem>
+  <TabItem label="热升级">
+    参考 `examples/concurrency/actor_upgrade.simp`。
+  </TabItem>
+  <TabItem label="调度限制">
+    单进程 Actor 调度是单线程协作式：每个 handler 执行完后主动让出；没有抢占线程或共享内存。
+  </TabItem>
+</Tabs>
+
+下一节：[10.2 代数效应与 Fail](../02-effects/)

@@ -1,0 +1,123 @@
+---
+title: "3.1 List、Map、Tuple 与 Atom"
+description: "学习 Simp 的列表、Map、记录、元组和 Atom 的创建、访问与常用操作。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+## List：有序列表
+
+```simp
+nums := [1, 2, 3]
+nums.push_back(4)
+print(nums[0], nums[2], len(nums))
+print(nums.map(|x|{x * 2}))
+```
+
+- 下标从 0 开始；越界读取、写入会在运行时检查并报错。
+- 常用操作：`push_back`、`push_front`、`insert`、`remove`、`pop_back`、`pop_front`、`erase`、`resize`、`clear`、`slice`、`reverse`、`sort`、`swap`。
+- 高阶函数：`map`、`filter`、`flat_map`、`filter_map`、`partition`、`group_by`、`unique`、`take`、`skip`、`find`、`find_if`、`index_of`、`sum`、`sum_by`、`min_by`、`max_by`、`sort_by`。
+- 修改类方法（如 `push_back`、`sort`、`reverse`）会原地修改同一个列表对象；`map`、`filter`、`slice`、`take`、`skip` 等会返回新列表，原列表不变。别名的效果见[第 5 章 · 内存模型](../../ch05/01-values-vs-references/)。
+- 列表支持单维切片与多维切片，详见[3.2 切片与不齐长嵌套列表](../02-slicing-and-ragged/)。
+
+```simp
+xs := [3, 1, 2]
+ys := xs.slice(0, 2)
+xs.sort()
+print(xs)          // [1, 2, 3]：原地排序
+print(ys)          // [3, 1]：新列表不受影响
+print(xs.map(|x|{ x * 2 }))
+```
+
+## Map 与记录
+
+```simp
+user := {name: "Ada", age: 20}
+print(user.name)             // 点号读取 atom 键
+print(user[@age])            // 显式 atom 键
+user[@age] = 21
+print(user.entries())
+```
+
+带类型名的记录：
+
+```simp
+User%{name: "Ada", age: 20}
+u: User = {name: "Ada", age: 20}
+```
+
+- 键可以是任意值，不只是字符串；`{[expr]: value}` 支持计算键。
+- `has_key`、`get_or`、`put`、`update`、`merge`、`keys`、`values`、`entries`、`map_values` 等方法在标准库中提供。
+- `put`、`update` 原地修改当前 Map 并返回它；`merge` 与 `map_values` 返回新 Map（浅共享元素）。Map 的字段并不是固定 Schema，可以动态增删键。
+- 记录类型名（如 `User%{...}`）可用于模式匹配和运行期类型检查，但字段不是固定 Schema。
+- `entries()` 返回按插入顺序排列的 `(key, value)` 元组列表；遍历 Map 时写 `for k, v in m:` 可以直接解构。
+
+```simp
+m := {a: 1, b: 2}
+m.put(@c, 3)
+m.update(@a, |v|{ v + 10 })
+print(m.get_or(@missing, 0))   // 0
+for k, v in m:
+    print(k, v)
+```
+
+## Tuple 与解构
+
+```simp
+pair := (1, "one")
+a, b := pair
+print(a, b)
+```
+
+Tuple 是固定位置、固定长度的复合值，适合一次返回多个结果；槽位不能重新赋值，但嵌套的可变容器仍可修改。
+
+```simp
+q, r := divmod(17, 5)
+print(q, r)       // 3 2
+```
+
+## Atom
+
+Atom 写成 `@name`，适合作为标签、状态或模式匹配常量：
+
+```simp
+state := @pending
+match state:
+    @pending => print("等待中")
+    @done => print("完成")
+    _ => print("其他")
+```
+
+<Mermaid chart={`flowchart TD
+  A["Map 字面量"] --> B["键: 值对"]
+  B --> C["键 可以是 String Atom 数字 表达式"]
+  C --> D["record User%{name: Ada}"]
+  C --> E["map {[key_expr]: value}"]
+`} caption="图 3-1：Map 和 Record 的键值结构。" />
+
+<Tabs>
+  <TabItem label="Map 方法">
+    ```simp
+    m := {a: 1, b: 2}
+    print(m.has_key(@a), m.get_or(@c, 0))
+    m.put(@c, 3).update(@a, |v|{v + 10})
+    print(m.entries())
+    ```
+  </TabItem>
+  <TabItem label="函数式集合">
+    ```simp
+    print([1, 2, 3, 4].filter(|x|{x % 2 == 0}))
+    print([1, 2, 3].sum_by(|x|{x * 10}))
+    ```
+  </TabItem>
+  <TabItem label="解构">
+    ```simp
+    User%{name: name, age: age} := User%{name: "Ada", age: 20}
+    print(name, age)
+    ```
+  </TabItem>
+</Tabs>
+
+下一节：[3.2 切片与不齐长嵌套列表](../02-slicing-and-ragged/)

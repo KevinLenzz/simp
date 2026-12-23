@@ -1,0 +1,92 @@
+---
+title: "11.2 Semantic and Distributed VM"
+description: "Learn content-addressable semantic nodes, alias switching, Lua dynamic publishing, and remote calls in the file-mailbox distributed Actor VM."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## `Semantic`: content-addressable semantic library
+
+Top-level functions are automatically registered in the semantic library: node IDs are content hashes, and function names are merely aliases pointing to nodes.
+
+```simp
+fun parse_v1(text)=
+    return "v1:" + text
+fun parse_v2(text)=
+    return "v2:" + text
+
+h1 := Semantic.hash("parse_v1")
+h2 := Semantic.hash("parse_v2")
+print(h1 != h2)
+print(Semantic.bind("parse", h1))
+print(Semantic.call("parse", "x"))   // v1:x
+print(Semantic.call("parse", h2))    // v2:x
+```
+
+- `Semantic.hash(name)`: queries the node hash corresponding to an alias/hash.
+- `Semantic.bind(alias, hash_or_alias)`: switches the alias pointer while retaining the old node.
+- `Semantic.call(target, args...)`: calls by alias or hash.
+- `Semantic.publish(alias, lua_source, verify_source?)`: dynamically inserts a function using Lua `loadstring/load`, computes its hash from source, verifies, and binds it.
+- `Semantic.verify(target)`: runs verification/Veri gates.
+- `Semantic.nodes()`: lists nodes.
+
+## Distributed Actor VM
+
+The runtime includes a file-mailbox distributed VM built in; no BEAM compilation is required:
+
+```simp
+// Node beta
+VM.configure("beta", "/shared/vm")
+VM.serve("/shared/vm/STOP_beta")
+```
+
+```simp
+// Node alpha
+VM.configure("alpha", "/shared/vm")
+remote := VM.spawn("beta", "Echo", "remote")
+print(remote.ask(@ping(42)))    // Ok(remote:42)
+remote <- @stop
+```
+
+- Each OS process is a VM node; `VM.configure(node, root)` sets the node ID and shared mailbox root directory.
+- `VM.spawn(node, "ActorName", args...)` creates an Actor on a local or remote node, returning a `Pid` or `RemotePid`.
+- Remote Pids use the same `<-`, `ask`, and `is_pid` syntax as local Pids.
+- `VM.poll()` processes the current inbox; `VM.serve(stop_path)` continuously polls and drives local Actors.
+- Both nodes need to define and register an `actor` with the same name (the compiler automatically generates `R.vm_register_actor`).
+- Messages are serialized/deserialized through Lua expressions, supporting List, Tuple, Map, Atom, None, numbers, booleans, strings, Pid, RemotePid, and tagged values; functions/closures and CRDT handles cannot be serialized, and cyclic references also error. Cross-node messages are copied by value, with no cross-process shared memory.
+- `RemotePid` is a remote capability handle; sending an ordinary List/Map to a remote Actor gives the remote side a copy, and modifications are not synchronized back to the sender.
+
+<Mermaid chart={`sequenceDiagram
+    participant A as Node alpha
+    participant FS as Shared mailbox directory
+    participant B as Node beta
+    A->>FS: spawn request
+    B->>FS: Read spawn message
+    B->>B: Create Echo Actor
+    B->>FS: Reply with RemotePid
+    A->>FS: ask @ping(42)
+    B->>FS: Process and write reply
+    A-->>A: Receive Ok(remote:42)
+`} caption="Figure 11-2: File-mailbox message flow for cross-node spawn/ask." />
+
+<Aside type="caution" title="Current implementation boundaries">
+  The default transport is a shared filesystem mailbox, suitable for multi-process and shared-volume deployments on one host; cross-host requires a shared mount or replacing the transport layer later. Single-process scheduling remains cooperative; true multi-node parallelism comes from multiple independent processes.
+</Aside>
+
+<Tabs>
+  <TabItem label="Semantic hot replacement">
+    ```simp
+    ok := Semantic.bind("parse", Semantic.hash("parse_v2"))
+    print(is_ok(ok))
+    ```
+  </TabItem>
+  <TabItem label="Dynamic publishing">
+    ```simp
+    pub := Semantic.publish("twice", "return function(x) return x * 2 end")
+    print(is_ok(pub), Semantic.call("twice", 21))
+    ```
+  </TabItem>
+</Tabs>
+
+Next section: [11.3 State Migration and Live Hot Updates](../03-live-update/)

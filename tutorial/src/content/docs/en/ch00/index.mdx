@@ -1,0 +1,43 @@
+---
+title: "Chapter 0 · Introduction"
+description: "A beginner-friendly Simp learning path, learning goals, and reading method for complete beginners."
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+Welcome to Chapter 0. **This chapter assumes you have no programming experience at all**: it's fine if you don't know what a variable, function, terminal, or file path is—we will start with these concepts.
+
+## What You Can Do After This Chapter
+
+<Steps>
+1. Explain what a "program," "code," "terminal," "file," and "path" are.
+2. Run a Simp program from the repository root and understand its output.
+3. Write simple programs using variables, strings, numbers, `if` conditionals, and `for` loops.
+4. Define your own functions and know how to locate and fix errors when you encounter them.
+5. Complete a small project: a **grade recorder**.
+6. Use the FAQ checklist and self-test questions to check whether you are ready for the next chapter.
+</Steps>
+
+## Learning Path
+
+<Mermaid chart={`flowchart TD
+  A["0.1 What Is a Program"] --> B["0.2 Terminal and Files"]
+  B --> C["0.3 Run Your First Program"]
+  C --> D["0.4 Variables and Conditionals"]
+  D --> E["0.5 Loops Functions Errors"]
+  E --> F["0.6 Grade Recorder"]
+  F --> G["0.7 FAQ Self-Check"]
+`} caption="Figure 0-1: Chapter 0 learning path. It is easiest to read in order." />
+
+## What You Need
+
+- A computer where you can open a terminal and run commands.
+- The code directory of this repository (the directory containing the `simp` executable script).
+- A mindset that allows yourself to make mistakes: **an error is not a failure; it is the program telling you how to fix things.**
+
+<Aside type="tip" title="About Code Blocks">
+  Blocks with a gray background in the tutorial are code. Those marked `sh` are terminal commands, and those marked `simp` are Simp programs. Type them in as shown first, then try changing something.
+</Aside>
+
+Next section: [0.1 Programs, Tools, and Computers](01-what-is-program/)

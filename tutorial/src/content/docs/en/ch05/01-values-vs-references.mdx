@@ -1,0 +1,200 @@
+---
+title: "5.1 Variables, Values, and References"
+description: "Understand bindings, objects, aliasing, shallow copying, structural equality, mutable containers, and call-by-sharing parameter semantics through runnable examples."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import AliasLab from '../../../../components/AliasLab.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Bindings and objects are two different things
+
+In Simp, a variable name can be understood as a **binding**: a name that points to a value or object.
+
+- `x := 3`: creates a binding `x` in the current scope pointing to the number `3`.
+- `x = 5`: modifies binding `x` so it points to the number `5`.
+- For a container `a := [1, 2]`: binding `a` points to a mutable List object.
+- `b := a`: creates a new binding `b` pointing to **the same List object**.
+- `a[0] = 9`: follows binding `a` to the object and modifies element 0 inside that object.
+
+<Mermaid chart={`flowchart LR
+  A["Variable name a"] --> O["List object #1<br/>[1, 2]"]
+  B["Variable name b<br/>b := a"] --> O
+  C["Variable name c<br/>c := a[:]"] --> P["List object #2<br/>[1, 2]"]
+`} caption="Figure 5-1: a and b point to the same object; a[:] creates a new outer object for c." />
+
+Click through the steps below to observe how variable bindings and List objects change:
+
+<AliasLab title="Aliasing Lab: := and slice copying" />
+
+## Runnable verification: aliasing and shallow copying
+
+```simp
+a := [1, 2]
+b := a
+c := a[:]
+b[0] = 9
+print("a =", a)   // a = [9, 2]
+print("b =", b)   // b = [9, 2]
+print("c =", c)   // c = [1, 2]
+```
+
+- `b := a` does not copy the list; `a` and `b` are aliases.
+- `a[:]` and `a.slice(...)` create a new **outer list**; this is called a shallow copy.
+- Maps have the same aliasing behavior:
+
+```simp
+m := {x: 1}
+n := m
+n[@x] = 5
+print(m, n)   // {@x: 5} {@x: 5}
+```
+
+### Where exactly is a shallow copy "shallow"?
+
+A shallow copy only copies the outer container; elements inside the container still share references:
+
+```simp
+inner := [1, 2]
+a := [inner, [3]]
+b := a[:]          // Shallow copy: a new outer List
+b[0][0] = 9        // Modifies the same inner List that b[0] points to
+print(a)           // [[9, 2], [3]]
+print(a == b)      // true
+```
+
+If you want to recursively copy a nested structure, you need to write a recursive function that copies layer by layer; Simp's `[:]`, `slice`, `map`, `filter`, etc. only operate on the current layer (`map`/`filter` also reuse the elements themselves).
+
+## Immutable scalars and mutable containers
+
+| Value category | Mutability | Behavior after assignment/argument passing |
+| ---- | ---- | ---- |
+| `Int`, `Decimal` | Immutable | Operations produce new values; modifying a binding only changes which value the name points to |
+| `Str`, `Bool`, `None`, `Atom` | Immutable | Cannot be "modified in place" |
+| `List`, `Map`, named Map records | Mutable | Assignment/argument passing copies the reference; modifications are visible through aliases |
+| `Tuple` | Fixed slots | Cannot write `t[0] = ...` (runtime invalid list assignment), but internal elements that are mutable containers can still be modified |
+| Functions/closures | Immutable objects | Passed by reference; the environment bindings captured by a closure are mutable |
+| `Pid`/shared handles | Capability objects | Passed by reference locally; see 5.3 and 5.4 for cross-Actor rules |
+
+### Fixed slots of Tuples and inner aliases
+
+```simp
+t := (1, [2])
+u := t
+u[1][0] = 7
+print(t)        // (1, [7]): the inner list is still shared
+
+// t[0] = 9     // Runtime error: invalid list assignment
+```
+
+A Tuple prevents "replacing the value at slot 0", but it does not freeze mutable containers nested inside it.
+
+## Structural equality and object identity
+
+Simp's `==` performs **structural equality** on values, rather than only testing whether they are the same object:
+
+```simp
+print([1, 2] == [1, 2])     // true: same contents
+print([1, 2] == [1, 3])     // false
+print({a: 1} == {a: 1})     // true
+print(Some(1) == Some(1))   // true
+```
+
+Therefore:
+
+- `a == b` cannot be used to test "do these share the same mutable object".
+- Two independent objects with the same contents are separate: modifying one does not affect the other, yet `==` is still `true`.
+- Runtime equality comparison handles cyclic references (using a set of already-visited pairs to avoid infinite recursion), and printing cyclic structures uses `...` to indicate a cycle.
+
+## Argument passing: call-by-sharing
+
+When you pass a list as an argument to a function, the function parameter is a **new local binding** pointing to the same list object:
+
+```simp
+fun mutate(xs)=
+    xs.push_back(9)    // Modifies the shared object: visible to the caller
+    xs = [0]           // Only rebinds the local parameter xs: invisible to the caller
+    return xs
+
+a := [1, 2]
+r := mutate(a)
+print(a)   // [1, 2, 9]
+print(r)   // [0]
+```
+
+This behavior corresponds to the definition above: **call-by-sharing**. Distinguish two things:
+
+1. **Modifying the object's contents** (`xs.push_back`, `xs[0] = ...`, `m[@k] = ...`): affects all bindings that share the object.
+2. **Modifying the binding itself** (`xs = ...`, `m = ...`): only makes the current variable name point to another object and does not affect other bindings.
+
+## Methods that mutate the receiver vs. methods that return a new object
+
+The standard library provides both "in-place mutation" and "return a new collection" methods; distinguish them when reading documentation:
+
+<Tabs>
+  <TabItem label="In-place mutation (mutating)">
+    - List: `push_back` / `push_front` / `insert` / `remove` / `pop_back` / `pop_front` / `erase` / `resize` / `extend` / `clear` / `reverse` / `sort` / `swap`
+    - Map: `put` / `update` / `erase`
+
+    ```simp
+    xs := [3, 1, 2]
+    xs.sort()           // Ascending by default; modifies xs in place
+    print(xs)           // [1, 2, 3]
+    ```
+  </TabItem>
+  <TabItem label="Returns a new collection (non-mutating)">
+    - List: `[:]` / `slice` / `map` / `filter` / `flat_map` / `filter_map` / `take` / `skip` / `take_while` / `skip_while`, etc. (refer to the runtime implementation for details)
+    - Map: `merge` / `map_values` return a new Map; values reused within them are shallow-shared.
+
+    ```simp
+    xs := [1, 2, 3]
+    ys := xs.map(|x|{ x * 2 })
+    print(xs)           // [1, 2, 3]
+    print(ys)           // [2, 4, 6]
+    ```
+  </TabItem>
+</Tabs>
+
+<Aside type="caution" title="In-place methods and aliasing">
+  Methods such as `sort`, `reverse`, `push_back`, `put`, and `update` modify the receiver object. If that object has other aliases, those other names will also see the changes. Before sharing data, think clearly: do you want "mutating the same object together", or "each holds an independent copy"?
+</Aside>
+
+## Why closures remember variables
+
+A closure captures environment bindings, not a snapshot of values. The counter below creates an independent environment each time `make_counter` is called:
+
+```simp
+make_counter := |start|{
+    count := start;
+    ||{
+        count = count + 1;
+        count
+    }
+}
+c1 := make_counter(10)
+c2 := make_counter(100)
+print(c1())   // 11
+print(c1())   // 12
+print(c2())   // 101
+```
+
+`c1` and `c2` each capture a different `count` binding; repeated calls to the same closure share the binding it captured. See the next section for more details on lexical scoping, shadowing, and lifetime.
+
+## Explicit copying and idempotent cleanup
+
+Because containers are shared by reference, you can adopt these strategies when passing data across boundaries or modules:
+
+1. **Passing to an Actor**: ordinary Lists/Maps are automatically deep-copied at the Actor boundary, so external modifications do not affect the Actor's internal state; however, the Actor's `ask` return value is likewise copied for the caller.
+2. **Between local modules**: if you want to prevent callers from modifying internal state, return a shallow copy `xs[:]` or construct a new collection; if elements are deeply nested and require complete isolation, write a recursive copy function.
+3. **Collaborative sharing**: if multiple Actors really do need to modify the same data together, use explicit shared handles such as `CodeDoc` and `SharedMap`, rather than cramming an ordinary List into a message.
+4. **Large data**: deep copying has time and memory costs; avoid repeatedly sending huge Lists in messages—use chunking, send only necessary fields, or use shared handles.
+
+<Quiz
+  question="After executing `a := [1, 2]`, `b := a`, `c := b[:]`, `b[0] = 9`, what are `a`, `b`, and `c` respectively?"
+  options={["a=[1,2] b=[9,2] c=[1,2]", "a=[9,2] b=[9,2] c=[1,2]", "a=[9,2] b=[9,2] c=[9,2]", "The program errors"]}
+  answer={1}
+  explanation="b := a creates an alias, so modifying b[0] modifies the shared object, making both a and b equal to [9, 2]; c := b[:] creates a new outer list object and therefore remains [1, 2]."
+/>
+
+Next section: [5.2 Scope, Closures, and Lifetime](../02-scope-closures-lifecycle/)

@@ -1,0 +1,94 @@
+---
+title: "7.2 项目清单、锁文件与工作区"
+description: "学习 simp.toml 结构、依赖声明、simp.lock 校验、workspace、replace、联网同步与构建缓存。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 最小 `simp.toml`
+
+```toml
+module = "github.com/example/my_app"
+target = "luajit"
+```
+
+项目入口是 `src/main.simp`，可选的 `src/lib.simp` 会在入口前加载。
+
+## 依赖声明
+
+```toml
+[dependencies]
+Tools = { git = "github.com/acme/tools", version = "v1.2.0" }
+Raylib = { git = "github.com/tsnake41/raylib-lua", version = "v6.2.0", kind = "lua", host = "rl" }
+```
+
+支持三种主要依赖：
+
+- 默认 Simp 源码依赖：模块名映射到 `use Alias`。
+- `kind = "lua"`：嵌入 Lua 入口、原生 Lua C 模块或宿主表。
+- `kind = "c"`：解析 C 签名并通过 LuaJIT FFI 或原生桥接调用。
+
+## 工作区与替换
+
+```toml
+[workspace]
+members = ["packages/units"]
+
+[replace]
+"github.com/example/levels" = "packages/levels"
+```
+
+- `workspace` 把本地目录作为同仓库成员，按模块名匹配。
+- `replace` 直接覆盖某个依赖仓库为本地目录，优先于工作区/缓存。
+- 本地路径必须是相对路径且不能越出安全范围。
+- 替换映射适合 monorepo 联调：改本地包源码后直接重新 build，不需要先发布版本。
+- `target = "luajit" | "lua5.4" | "lua5.5"` 决定默认输出目录和依赖检查目标；`--target` 可临时覆盖。
+
+## 依赖类型与宿主集成
+
+除了纯 Simp 源码依赖，项目还能声明两类外部依赖：
+
+- **Lua 生态依赖**：`kind = "lua"` 可指定 `entry` 静态打包 Lua 入口、`host` 绑定宿主提供的全局表，或声明原生 Lua C 模块（`module`、`native`、`pkg_config` 等）。
+- **C FFI 依赖**：`kind = "c"` 解析声明并生成 FFI/原生桥接；需要本机 C 工具链。
+
+外部依赖不会自动执行任意安装脚本；但构建 C/Lua 依赖时需要本机工具链，首次拉取仍需信任来源。
+
+## 锁文件与同步
+
+```sh
+./simpc sync
+./simpc sync --locked
+./simpc build --locked
+```
+
+`simp.lock` 记录选中的版本和每个源码树的 SHA-256。`--locked` 要求构建结果与锁文件完全一致；如果清单或依赖内容改变会失败，防止静默漂移。
+
+<Mermaid chart={`flowchart TD
+  A["simp.toml"] --> B["解析依赖图"]
+  B --> C{"replace / workspace 命中?"}
+  C -->|"是"| D["使用本地源码树"]
+  C -->|"否"| E["从 SIMP_CACHE 缓存或 git 拉取"]
+  D --> F["计算源码树 SHA-256"]
+  E --> F
+  F --> G["写入 / 校验 simp.lock"]
+  G --> H["build 或 vendor"]
+`} caption="图 7-2：依赖解析、哈希校验与锁文件生成流程。" />
+
+## 构建缓存
+
+- 项目 `.simp/cache/build.json` 记录源码/运行时摘要与输出路径。
+- 摘要基于源文件和运行时文本的快速哈希；未变化时跳过重复代码生成。
+- 删除缓存目录通常能触发一次干净重建。
+
+<Aside type="caution" title="安全边界">
+  Simp 不自动执行依赖中的任意脚本；但编译 C/Lua 依赖需要本机工具链（`cc`、`ar`、可能还有 `clx`）。首次拉取依赖仍需信任来源，锁文件用于发现后续内容漂移，不是数字签名。
+</Aside>
+
+## 练习
+
+1. 用 `simpc init` 或手工创建一个最小项目：`simp.toml`、`src/main.simp`，运行 `./simpc build --bundle -o /tmp/app.lua .` 并确认产物位置。
+2. 在 `[workspace]` 中增加一个本地 `packages/demo` 成员，在 `src/main.simp` 里 `use` 它，修改成员源码后重新构建观察缓存是否生效。
+3. 分别运行 `./simpc sync`、`./simpc sync --locked`、`./simpc build --locked`，解释锁文件不一致时为什么要失败而不是静默更新。
+
+下一节：[7.3 packages、vendor 与缓存](../03-packages-vendor-cache/)

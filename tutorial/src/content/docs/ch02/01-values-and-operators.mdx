@@ -1,0 +1,142 @@
+---
+title: "2.1 值、变量与运算符"
+description: "学习 Simp 的动态类型、变量定义 :=、赋值 =、遮蔽、注释、运算符与优先级。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import MemoryBoxes from '../../../components/MemoryBoxes.astro';
+
+## 变量与赋值
+
+```simp
+name := "Ada"        // 定义新变量
+age := 20
+age = 21             // 修改已有变量
+```
+
+- `:=` 用于声明新变量，也用于在同一作用域中遮蔽旧变量。
+- `=` 用于给已存在的变量赋值；给未声明变量赋值会在静态检查时报错。
+- 可以在声明时写类型标注：`count: Int = 0`；这是可选约束，不是强制。
+
+```simp
+x := 1
+if true:
+    x := "shadow"    // 内部是新的同名局部变量
+    print(x)
+print(x)             // 外层仍是 1
+```
+
+<Aside type="note" title="作用域">
+  Simp 以缩进块形成词法作用域，修改外部变量使用 `=`；用 `:=` 会在当前块中创建新的同名绑定。
+</Aside>
+
+<MemoryBoxes title="作用域盒子：:= 遮蔽与 = 修改" />
+
+## 值类型
+
+| 值 | 字面量例子 | 说明 |
+| ---- | ---- | ---- |
+| Int | `0`、`42`、`-7` | 任意精度整数，没有固定 64 位上限 |
+| Decimal | `0.1`、`3.14159` | 任意精度十进制小数，不使用二进制浮点近似 |
+| Str | `"hello"`、`` `raw {text}` `` | 双引号支持插值与转义；反引号是原始字符串 |
+| Bool | `true`、`false` | 布尔值 |
+| None | `None` | Option 的空值 |
+| List | `[1, 2, 3]` | 动态数组，从 0 开始下标 |
+| Map / Record | `{name: "Ada"}`、`User%{name: "Ada"}` | 动态键 Map 或带类型名的记录 |
+| Tuple | `(1, "a")` | 固定位置元组 |
+| Atom | `@pending` | 类似 Elixir 的原子标记 |
+
+## 运算符与优先级
+
+从高到低大致为：
+
+1. 括号、调用、索引、属性访问、一元运算符 `-`、`!`、`not`
+2. `*`、`/`、`%`
+3. `+`、`-`
+4. `range` 运算符 `..` / `..<` / `<..` / `<..<` / `..>` 等
+5. 比较 `==`、`!=`、`<`、`<=`、`>`、`>=`
+6. `&&` / `and`
+7. `||` / `or`
+
+注意：
+
+- 一元负号优先级高于 `..`，所以 `-1..2` 表示从 `-1` 到 `2`。
+- `+` 对两个数字是加法，对两个字符串是拼接；混合类型不会自动转换，请用 `str(...)`。
+- `!` 是逻辑非，也可写作 `not`；`&&` / `and`、`||` / `or` 分别是逻辑与、逻辑或。
+- 比较运算符 `==`、`!=`、`<`、`<=`、`>`、`>=` 和逻辑运算返回布尔值。
+- `//` 在 Simp 里不是整除运算符，而是**单行注释开头**；需要整数商和余数时请用 `divmod` 或标准库函数。
+
+### 比较、逻辑与相等
+
+```simp
+print(1 == 1.0)          // true：数值比较
+print(1 != 2)            // true
+print(2 < 3 && 3 <= 3)   // true
+print(!false || false)   // true
+print("Simp" == "Simp")  // true
+```
+
+`==` 对复合值做结构相等比较（内容相等），`!=` 是它的否定：
+
+```simp
+print([1, 2] == [1, 2])       // true
+print({name: "Ada"} == {name: "Ada"}) // true
+print(Some(1) == Some(1))     // true
+```
+
+这类相等比较的细节（别名 vs 内容相同）会在[第 5 章 内存模型](../../ch05/01-values-vs-references/)展开。
+
+<Aside type="caution" title="不要把非 Bool 当条件">
+  当前运行时沿用 Lua 真值规则：控制流里只有 `false` 为假，`0`、`""`、`None`、空列表等都会被当作真。为了代码清晰和可移植，条件表达式请显式写 `score >= 60`、`len(items) > 0` 或 `value != None`，不要依赖隐式真值。
+</Aside>
+
+### 条件表达式与块
+
+普通 `if` 是语句；Simp 也支持把 `if` 当作表达式直接返回值：
+
+```simp
+score := 75
+level := if score >= 90: "A" elif score >= 60: "B" else: "C"
+print(level)
+```
+
+多行分支表达式在[2.3 分支、循环与循环表达式](../03-control-flow/)详细说明。
+
+## 注释
+
+```simp
+// 单行注释
+
+/*
+  多行块注释
+*/
+
+(** 文档注释会挂到函数或声明上，用于 LSP 悬停与文档展示 *)
+fun greet(name)=
+    return "Hello, " + name
+```
+
+<Tabs>
+  <TabItem label="字符串拼接">
+    ```simp
+    print("Simp" + " " + "Tutorial")
+    ```
+  </TabItem>
+  <TabItem label="数字运算">
+    ```simp
+    a := 10
+    b := 3
+    print(a + b, a - b, a * b, a / b, a % b)
+    ```
+  </TabItem>
+  <TabItem label="方法调用">
+    第一个参数是接收者的函数可以用 `.` 链式调用：
+
+    ```simp
+    print("  Ada  ".trim().lower())
+    print([1, 2, 3].map(|x|{x * 2}))
+    ```
+  </TabItem>
+</Tabs>
+
+下一节：[2.2 字符串、数字与 range](../02-strings-numbers-range/)

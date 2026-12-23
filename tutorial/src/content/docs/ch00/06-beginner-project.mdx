@@ -1,0 +1,165 @@
+---
+title: "0.6 小项目：成绩记录器"
+description: "把变量、列表、循环、函数和判断组合起来，完成一个零基础小项目。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+import TraceRunner from '../../../components/TraceRunner.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+这一节我们把前面学到的知识组合起来：写一个能统计成绩的 Simp 程序。
+
+## 项目目标
+
+输入一组成绩，程序输出：
+
+- 总人数；
+- 平均分；
+- 最高分；
+- 是否全部及格。
+
+为了先专注于逻辑，我们暂时把成绩直接写在程序里，而不是从键盘读取。
+
+## 第一步：保存成绩列表
+
+在临时目录创建 `scores.simp`（或者按老师要求放到自己的练习目录）：
+
+```simp
+scores := [88, 72, 95, 60, 79]
+```
+
+方括号 `[...]` 表示 **List（列表）**，列表可以存放多个值。`scores[0]` 是第一个成绩 `88`，Simp 的下标从 0 开始。
+
+## 第二步：定义求和函数
+
+```simp
+fun total(items)=
+    sum := 0
+    for item in items:
+        sum = sum + item
+    return sum
+```
+
+这里 `sum := 0` 是循环外的累加器，`sum = sum + item` 在每次循环时把当前成绩加到总和里。
+
+## 第三步：找出最高分
+
+```simp
+fun max_score(items)=
+    best := items[0]
+    for item in items:
+        if item > best:
+            best = item
+    return best
+```
+
+## 第四步：判断是否全部及格
+
+```simp
+fun all_pass(items)=
+    for item in items:
+        if item < 60:
+            return false
+    return true
+```
+
+注意 `return false` 会在发现第一个不及格时立刻结束函数；如果循环全部走完都没返回，就执行最后的 `return true`。
+
+## 第五步：组合成完整程序
+
+```simp
+scores := [88, 72, 95, 60, 79]
+
+fun total(items)=
+    sum := 0
+    for item in items:
+        sum = sum + item
+    return sum
+
+fun max_score(items)=
+    best := items[0]
+    for item in items:
+        if item > best:
+            best = item
+    return best
+
+fun all_pass(items)=
+    for item in items:
+        if item < 60:
+            return false
+    return true
+
+count := len(scores)
+average := total(scores) / count
+print("人数：{count}")
+print("平均分：{average}")
+print("最高分：{max_score(scores)}")
+print("全部及格：{all_pass(scores)}")
+```
+
+字符串里的 `{count}`、`{average}` 是 **字符串插值**：把变量的值放进文字里。
+
+<Mermaid chart={`flowchart TD
+  A["scores 列表"] --> B["total<br/>求和"]
+  A --> C["max_score<br/>最高分"]
+  A --> D["all_pass<br/>全部及格"]
+  A --> E["len<br/>人数"]
+  B --> F["打印结果"]
+  C --> F
+  D --> F
+  E --> F
+`} caption="图 0-6：成绩记录器的数据流：列表被多个函数读取，结果最终打印出来。" />
+
+## 运行与验证
+
+保存文件后，在仓库根目录运行：
+
+```sh
+./simp /tmp/scores.simp
+```
+
+或者把你自己的路径替换成实际路径。预期输出类似：
+
+```text
+人数：5
+平均分：78.8
+最高分：95
+全部及格：true
+```
+
+<TraceRunner title="计算平均分的步骤" steps={[
+  { code: "count := len(scores)", output: "count = 5", note: "列表里有 5 个成绩。" },
+  { code: "total(scores)", output: "394", note: "函数内部循环累加所有成绩，返回 394。" },
+  { code: "average := total(scores) / count", output: "average = 78.8", note: "用总分除以人数，得到平均分。" },
+  { code: 'print("平均分：{average}")', output: "平均分：78.8", note: "插值把计算结果显示在文字里。" }
+]} />
+
+## 动手扩展
+
+<Tabs>
+  <TabItem label="练习 1：最低分">
+    仿照 `max_score` 写一个 `min_score(items)`，找出最低分并打印。
+  </TabItem>
+  <TabItem label="练习 2：及格人数">
+    写一个 `pass_count(items)`，统计分数大于等于 60 的人数。提示：在循环里使用计数器变量。
+  </TabItem>
+  <TabItem label="练习 3：添加新成绩">
+    在 `scores` 列表末尾加入 `55`，重新运行，看看哪些结果发生变化。
+  </TabItem>
+</Tabs>
+
+<Quiz
+  question="如果 scores 是空列表，`max_score` 里的 `items[0]` 会发生什么？"
+  options={["返回 0", "返回 false", "运行时报告下标越界错误", "自动忽略"]}
+  answer={2}
+  explanation="空列表没有下标 0，Simp 会在运行时检查并报错。写函数时要考虑输入是否可能为空，这个主题会在后续章节深入。"
+/>
+
+## 第 0 章小结
+
+<Aside type="tip" title="你已经掌握的技能">
+  你现在能解释程序是什么，会在终端运行 Simp，会使用变量、字符串、数字、`if`、`for`、函数和列表，并知道如何阅读错误信息、完成一个小项目。下一章开始，我们会用更系统的方式介绍 Simp 的工具链与完整语法。
+</Aside>
+
+下一节：[0.7 常见问题与自测清单](../07-faq-and-self-check/)

@@ -1,0 +1,123 @@
+---
+interface Props {
+  question: string;
+  options: string[];
+  answer: number;
+  explanation?: string;
+}
+
+const { question, options, answer, explanation = '' } = Astro.props;
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+---
+<div class="tutorial-quiz not-content" data-answer={answer} data-explanation={explanation} data-locale={isEn ? 'en' : 'zh'}>
+  <p class="quiz-question">{question}</p>
+  <div class="quiz-options">
+    {options.map((option, index) => (
+      <button type="button" class="quiz-option" data-index={index}>{option}</button>
+    ))}
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+<script>
+  function bindQuiz(quiz: HTMLElement): void {
+    if (quiz.dataset.bound === 'true') return;
+    quiz.dataset.bound = 'true';
+    const answer = Number(quiz.dataset.answer);
+    const explanation = quiz.dataset.explanation || '';
+    const feedback = quiz.querySelector<HTMLElement>('.quiz-feedback');
+    const buttons = Array.from(quiz.querySelectorAll<HTMLButtonElement>('.quiz-option'));
+    buttons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const picked = Number(button.dataset.index);
+        buttons.forEach((item) => {
+          item.classList.remove('is-correct', 'is-wrong');
+          item.disabled = false;
+        });
+        const ok = picked === answer;
+        button.classList.add(ok ? 'is-correct' : 'is-wrong');
+        buttons[answer]?.classList.add('is-correct');
+        if (feedback) {
+          feedback.classList.toggle('is-ok', ok);
+          feedback.classList.toggle('is-bad', !ok);
+          const isEn = quiz.dataset.locale === 'en';
+          feedback.textContent = ok
+            ? `${isEn ? 'Correct. ' : '回答正确。'}${explanation}`
+            : `${isEn ? 'Try again. ' : '再想想。'}${explanation}`;
+        }
+      });
+    });
+  }
+
+  function initQuizzes(): void {
+    document.querySelectorAll<HTMLElement>('.tutorial-quiz').forEach(bindQuiz);
+  }
+
+  document.addEventListener('astro:page-load', initQuizzes);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initQuizzes);
+  } else {
+    initQuizzes();
+  }
+</script>
+<style>
+  .tutorial-quiz {
+    margin: 1.6rem 0;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.8rem;
+    background: var(--simp-surface);
+  }
+
+  .quiz-question {
+    margin: 0 0 0.75rem;
+    font-weight: 700;
+    color: var(--sl-color-white);
+  }
+
+  .quiz-options {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .quiz-option {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.55rem;
+    background: var(--simp-surface-strong);
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font: inherit;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+
+  .quiz-option:hover {
+    transform: translateX(2px);
+    border-color: var(--sl-color-accent);
+  }
+
+  .quiz-option.is-correct {
+    border-color: var(--simp-quiz-ok-border);
+    background: var(--simp-quiz-ok-bg);
+  }
+
+  .quiz-option.is-wrong {
+    border-color: var(--simp-quiz-bad-border);
+    background: var(--simp-quiz-bad-bg);
+  }
+
+  .quiz-feedback {
+    min-height: 1.4em;
+    margin: 0.75rem 0 0;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+
+  .quiz-feedback.is-ok {
+    color: var(--simp-quiz-ok-border);
+  }
+
+  .quiz-feedback.is-bad {
+    color: var(--simp-quiz-bad-border);
+  }
+</style>

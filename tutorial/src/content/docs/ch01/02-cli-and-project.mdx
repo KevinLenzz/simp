@@ -1,0 +1,100 @@
+---
+title: "1.2 CLI、构建产物与项目结构"
+description: "掌握 simp 与 simpc 的常用命令、输出布局、项目清单和增量缓存。"
+---
+
+import { Aside, Steps, Tabs, TabItem, FileTree } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 两个入口：`simp` 与 `simpc`
+
+| 入口 | 作用 |
+| ---- | ---- |
+| `./simp` | LuaJIT 运行冻结 seed 的便捷脚本，适合快速运行和验证源码 |
+| `./simpc` | 自举编译器原生二进制，内嵌目标运行时，可脱离仓库独立运行 |
+| `luajit bootstrap/simpc_seed.lua` | 直接运行纯 Lua seed |
+
+常用命令：
+
+```sh
+./simpc --help
+./simpc examples/basics/hello_world.simp /tmp/hello.lua
+./simpc check examples/basics/hello_world.simp
+./simpc check --json examples/projects/trail_report
+./simpc build --bundle -o /tmp/app.lua examples/projects/trail_report
+./simpc run examples/basics/hello_world.simp
+./simpc init my_app
+```
+
+<Tabs>
+  <TabItem label="单文件">
+    ```sh
+    ./simpc examples/basics/hello_world.simp /tmp/hello.lua
+    luajit /tmp/hello.lua
+    ```
+    不指定输出时默认写到 `target/<Lua 目标>/<debug 或 release>/single/...`。
+  </TabItem>
+  <TabItem label="项目构建">
+    ```sh
+    ./simpc build --bundle -o /tmp/app.lua .
+    ./simpc build --native -r -o /tmp/app .
+    ./simpc run .
+    ```
+    构建目录会优先读取 `simp.toml` 中的 `target` 配置；`--native` 需要 `clx`。
+  </TabItem>
+  <TabItem label="静态检查">
+    ```sh
+    ./simpc check src/
+    ./simpc check examples/tetris/test/TetrisTest.simp
+    ```
+    检查不会生成可执行产物，适合放进编辑器保存动作和 CI。
+  </TabItem>
+</Tabs>
+
+## 项目目录结构
+
+<FileTree>
+- my_app/
+  - simp.toml
+  - simp.lock
+  - src/
+    - main.simp
+    - lib.simp
+  - packages/
+    - shared/
+      - simp.toml
+      - src/lib.simp
+  - vendor/
+  - target/
+  - .simp/
+    - cache/build.json
+</FileTree>
+
+- `simp.toml`：项目模块名、目标、依赖、工作区成员、替换映射、外部宿主包。
+- `simp.lock`：锁定依赖版本与源码树 SHA-256。
+- `src/main.simp`：入口；可选 `src/lib.simp` 在入口前加载。
+- `packages/`：本地工作区成员或替换源，详见第 7 章。
+- `vendor/`：`simpc vendor` 生成的冻结依赖快照；当前主要用于导出和审计，构建仍读取本地替换或缓存。
+- `.simp/cache/build.json`：构建缓存，记录源码与运行时摘要以及输出路径；源码摘要未变时跳过重复生成。
+
+## 项目构建流程图
+
+<Mermaid chart={`flowchart TD
+  A["simp.toml + simp.lock"] --> B["project_load_packages 解析依赖"]
+  B --> C["解析 src/lib.simp 与 src/main.simp"]
+  C --> D["resolve_uses 加载模块"]
+  D --> E["Check 语义检查"]
+  E --> F["Codegen 生成 Lua"]
+  F --> G["写入 target/.../main.lua 或 --native 产物"]
+  G --> H["记录 .simp/cache/build.json"]
+`} caption="图 1-2：项目构建从清单与锁文件开始，到生成产物并写入缓存结束。" />
+
+<Aside type="tip" title="构建选项">
+  - `--profile debug|release` 或 `--release`：切换构建配置目录。
+  - `--target luajit|lua5.4|lua5.5`：选择目标 Lua 版本标识。
+  - `--bundle`：输出到 bundle 布局（当前自举编译器统一生成单文件 Lua）。
+  - `--strict`（默认）与 `--defer-errors`：出错时拒绝生成，或带错误桩运行。
+  - `--stub-unused`：用不可达错误桩替换未使用函数。
+</Aside>
+
+下一节：[1.3 LSP、诊断与学习路径](../03-lsp-and-diagnostics/)

@@ -1,0 +1,164 @@
+---
+title: "6.1 Functions, Default Arguments, and Closures"
+description: "Learn Simp function definitions, return values, default arguments, *args, **kwargs, first-class functions, and closures."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+## Basic functions
+
+```simp
+fun add(a, b)=
+    return a + b
+
+print(add(2, 3))
+```
+
+- Function names start with a lowercase letter; module names start with an uppercase letter.
+- Ordinary functions must use `return` to return a value; without an explicit `return`, they return `None`.
+- Functions can be recursive and can call each other; top-level functions can be used before they are defined within a module.
+- Type annotations on function parameters and return values are optional runtime checks; see [Chapter 4: Type Model](../../ch04/02-type-annotations/).
+- Simp functions are not object methods; dot-chaining is merely syntactic sugar that passes the first argument as the receiver (uniform function call syntax style), and works for both standard library and custom functions.
+
+```simp
+fun factorial(n)=
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
+
+print(factorial(6))   // 720
+```
+
+## Default arguments and variadic arguments
+
+```simp
+fun greet(name, greeting: Str \\ "Hello")=
+    return greeting + ", " + name
+
+print(greet("Ada"))          // Hello, Ada
+print(greet("Ada", "Hi"))    // Hi, Ada
+
+fun sum_all(*nums)=
+    total := 0
+    for n in nums:
+        total = total + n
+    return total
+```
+
+`**kwargs` is also supported for receiving keyword arguments; functions with default arguments do not require type annotations—the `: Str` above is only an optional annotation.
+
+Default arguments have several rules:
+
+- Default values are written after the parameter name, separated by a double backslash `\\`: `greeting: Str \\ "Hello"`, `limit \\ 10`. Default parameters cannot be combined with `*args` / `**kwargs`, and anonymous closures do not support defaults.
+- Default parameters must be placed at the end of the parameter list and must be simple variable names.
+- Default values are evaluated at call time and can reference preceding parameters or default values.
+- `*nums` collects extra positional arguments into a list; `**kwargs` collects extra keyword arguments into a Map. `*args` and `**kwargs` can be forwarded to wrapped functions, which is the basis for decorators and proxy functions.
+
+```simp
+fun repeat(text, times \\ 2)=
+    out := []
+    for i in range(times):
+        out.push_back(text)
+    return out
+
+print(repeat("ha"))        // [ha, ha]
+print(repeat("ha", 3))     // [ha, ha, ha]
+
+fun describe_args(*nums, **opts)=
+    return {count: len(nums), options: opts}
+
+print(describe_args(1, 2, 3, label = "demo"))
+print(describe_args())
+```
+
+## Closures: functions as values
+
+Simp's closure syntax is `|params|{ statement1; statement2 }`, with statements separated by semicolons:
+
+```simp
+double := |x|{ x * 2 }
+add_one := |x|{ return x + 1 }
+print(double(21), add_one(41))
+```
+
+Block-body closures can contain multiple statements inside braces separated by semicolons; the last expression serves as the return value:
+
+```simp
+make_counter := |start|{
+    count := start;
+    ||{ count = count + 1; count }
+}
+counter := make_counter(10)
+print(counter(), counter())
+```
+
+<Aside type="note" title="Indentation and semicolons">
+  Ordinary statement blocks use newlines and indentation, without semicolons; only single-line closure brace bodies need semicolons to separate statements.
+</Aside>
+
+Closures capture the **binding location** in the lexical scope rather than a snapshot of the value at definition time, so subsequent modifications to outer variables are visible to the closure; closures created by multiple calls to the same function each have their own captured environment. See [Chapter 5 · Scope, Closures, and Lifetime](../../ch05/02-scope-closures-lifecycle/) for details on capture, variable shadowing, and lifetime.
+
+## Functions are first-class values
+
+Functions can be placed in lists, passed as arguments, and returned from functions:
+
+```simp
+fun apply(f, value)=
+    return f(value)
+
+print(apply(|x|{x * x}, 7))
+print([1, 2, 3].map(|x|{x + 10}))
+```
+
+## Method chaining
+
+If a function's first argument is the receiver, it can be called with a dot:
+
+```simp
+fun shout(text)=
+    return text.upper() + "!"
+
+print("hello".shout())
+```
+
+Standard library functions such as `map`, `filter`, `trim`, and `split` compose naturally in chains. This style of "placing the first argument before the dot" is UFCS (uniform function call syntax) style chaining, not class method lookup: `"hello".shout()` and `shout("hello")` are the same call.
+
+```simp
+fun shout(text)=
+    return text.upper() + "!"
+
+print("hello".shout())     // HELLO!
+print(shout("hello"))      // HELLO!
+```
+
+Functions are first-class values: you can store functions in variables, pass them as arguments, return them from functions, and compose two functions into a new function:
+
+```simp
+fun compose(f, g)=
+    return |x|{ f(g(x)) }
+
+double := |x|{ x * 2 }
+inc := |x|{ x + 1 }
+both := compose(double, inc)
+print(both(5))   // 12
+```
+
+<Tabs>
+  <TabItem label="Type annotations">
+    ```simp
+    fun make_pair(x: Int, y: Str): Tuple'Int'Str =
+        return (x, y)
+    ```
+    Annotations are runtime/tooling constraints and do not change the dynamic typing nature.
+  </TabItem>
+  <TabItem label="Returning multiple values">
+    ```simp
+    fun min_max(items)=
+        return (min(items), max(items))
+    lo, hi := min_max([4, 1, 9])
+    print(lo, hi)
+    ```
+  </TabItem>
+</Tabs>
+
+Next section: [6.2 Multiple Clauses and Pattern Matching](../02-patterns/)

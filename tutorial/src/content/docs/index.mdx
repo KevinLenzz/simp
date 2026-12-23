@@ -1,0 +1,78 @@
+---
+title: "Simp 语言教程"
+description: "从零基础到分布式多 Agent 编程的 Simp 语言完整教程。"
+---
+
+import { CardGrid, LinkCard, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../components/Mermaid.astro';
+
+欢迎来到 **Simp 语言教程**。这不是一份只罗列语法的参考手册，而是一条从“第一次写程序”到“用 Actor、Contract、Veri、AgentArea、分布式 VM 和热更新构建系统”的完整学习路线。
+
+## 先选你的起点
+
+<Tabs>
+  <TabItem label="完全零基础">
+    从 [第 0 章](ch00/) 开始。你不需要写过任何代码，也不需要知道终端是什么。我们会先解释“程序是什么”，再带你运行第一条 Simp 程序，最后完成一个小项目。
+  </TabItem>
+  <TabItem label="有其他语言经验">
+    可以从 [第 1 章](ch01/) 开始。这里直接介绍 Simp 的设计、编译流水线、CLI、模块、模式匹配、契约、宏、并发与分布式能力。
+  </TabItem>
+</Tabs>
+
+<Aside type="tip" title="学习建议">
+  不要只读不练。每个概念后面尽量自己输入一次代码、改一个值、再运行看看输出；遇到错误先读错误信息，再去对应章节查概念。
+</Aside>
+
+## 学习地图
+
+<Mermaid chart={`flowchart TD
+  A["第 0 章 零基础入门"] --> B["第 1 章 全景与工具链"]
+  B --> C["第 2-3 章 语法 集合"]
+  C --> D["第 4-5 章 类型 内存模型"]
+  D --> E["第 6-7 章 函数 模式 模块 项目"]
+  E --> F["第 8-10 章 契约 Veri 宏 Actor 效应"]
+  F --> G["第 11 章 多 Agent 分布式 VM 热更新"]
+  G --> H["第 12 章 综合实战与自举"]
+`} caption="图 0：教程路线图。第 0 章单独面向零基础读者，第 1 章起面向有编程基础的读者。" />
+
+## 教程结构
+
+<CardGrid>
+  <LinkCard title="第 0 章：完全零基础入门" href="ch00/" description="从程序、终端、文件讲起，完成第一个可运行的小项目。" />
+  <LinkCard title="第 1 章：全景与工具链" href="ch01/" description="理解 Simp 的设计哲学、编译流水线、构建命令与项目结构。" />
+  <LinkCard title="第 4-5 章：类型模型与内存模型" href="ch04/" description="系统理解动态值分类、运行时类型标注、别名、闭包捕获、Actor 复制与共享句柄。" />
+  <LinkCard title="第 8 章：契约与 Veri" href="ch08/" description="学习 Contract 能力契约、Capability 令牌与 CrossHair 风格的 Veri 形式化检验。" />
+  <LinkCard title="第 11 章：多 Agent 与分布式 VM" href="ch11/" description="学习 AgentArea、代码 CRDT、Semantic 语义库、分布式 Actor VM 与 Live 热更新。" />
+</CardGrid>
+
+## Simp 是什么
+
+Simp 是一门**过程式、动态类型、缩进语法**的编程语言：
+
+- 用 `:=` 定义变量、用 `=` 修改值，支持变量遮蔽与类型标注，但不强制写类型。
+- 用 `fun` 定义函数、`mod` 组织模块、`actor` 编写隔离状态并发、`effect` 编写代数效应。
+- 支持模式匹配、泛型、宏、闭包、生成器、任意精度整数与小数。
+- 编译器完全自举，使用 Simp 编写并生成纯 Lua 程序；也可以构建为单个原生二进制 `simpc`。
+- 面向 AI 与多 Agent 协作提供内容寻址语义库、`Contract:`、`Veri:`、`AgentArea:`、分布式 Actor VM 与 `State`/`Live` 热更新机制。
+
+## 如何运行本教程
+
+教程站点本身使用 pnpm 与 Astro Starlight 构建：
+
+```sh
+cd tutorial
+pnpm install
+pnpm dev
+```
+
+构建静态站点：
+
+```sh
+pnpm build
+```
+
+构建产物位于 `tutorial/dist/`，是纯前端静态文件，可直接部署到 GitHub Pages。仓库自带 GitHub Actions 工作流会在推送到 `main` 后自动构建并发布教程；本地验证子路径部署可以运行：
+
+```sh
+SITE_URL=https://kevinlenzz.github.io BASE_PATH=/simp pnpm build
+```

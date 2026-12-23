@@ -1,0 +1,122 @@
+---
+title: "6.3 Decorators and Operator Overloading"
+description: "Learn Simp decorators, FunTools.wraps metadata, default and stacked decorators, operator overloading with op, and sorting callback restrictions."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Decorators
+
+A decorator is written before a function definition, with syntax starting with `@`, similar to Python style:
+
+```simp
+use FunTools.wraps
+
+fun log_calls(fn)=
+    @wraps(fn)
+    fun wrapper(*args, **kwargs)=
+        print("calling {fn[@name]}")
+        return fn(*args, **kwargs)
+    return wrapper
+
+@log_calls
+fun add(a, b)=
+    return a + b
+```
+
+You can also apply a decorator directly to any expression:
+
+```simp
+value := @decorator(expr)
+```
+
+`FunTools.wraps` copies the original function's `name`, `doc`, and `wrapped` metadata onto the wrapper function for reflection and debugging. It fulfills the same role as Python's `functools.wraps`: without copying metadata, a plain higher-order function wrapper leaves debugging tools, documentation, and reflection seeing only the name `wrapper`. `@wraps(fn)` is itself a decorator applied to the inner `wrapper` function definition.
+
+Decorators are essentially **higher-order functions**: they take a function/value and return a new function/value. Writing `@decorator` before `fun` is just syntactic sugar, equivalent to passing the defined result to `decorator`. Decorators are applied from bottom to top (inside out); when called, execution enters from the outermost decorator inward.
+
+```simp
+@outer
+@inner
+fun target(x)=
+    return x + 1
+// Equivalent to target = outer(inner(target))
+```
+
+## Decorator execution order
+
+<Mermaid chart={`flowchart TD
+  A["@outer @inner fun f"] --> B["Wrap with inner first"]
+  B --> C["Then wrap with outer"]
+  C --> D["Calling f enters outer first, then inner"]
+`} caption="Figure 6-2: Multiple decorators wrap from inside out and are entered from outside in when called." />
+
+## Operator overloading
+
+You can define operator behavior with `op`:
+
+```simp
+op +(a, b)=
+    return a + b
+
+print(1 + 2)
+```
+
+Overloaded functions are registered through `R.ops`; if an overload implementation uses the same operator internally, it falls back to the built-in behavior to avoid infinite recursion. This design resembles limiting recursive overloads to the built-in implementation: when writing `op +(a, b)= return a + b`, the `+` on the right side will not call the overload you just defined again.
+
+A more practical example is a custom vector or complex record:
+
+```simp
+fun make_vec(x, y)=
+    return Vec%{x: x, y: y}
+
+op +(a, b)=
+    return Vec%{x: a.x + b.x, y: a.y + b.y}
+
+print(make_vec(1, 2) + make_vec(3, 4))   // Vec{@x: 4, @y: 6}
+```
+
+Notes:
+
+- Operator overloading is registered globally, mainly extending operations on specific values through syntax like `op +` and `op ==`; do not use it to silently change what standard library operations mean for ordinary numbers/strings.
+- Standard library functions that accept callbacks, such as sorting and grouping, impose restrictions on callbacks (for example, they cannot perform operations that block an Actor; the static checker reports `blocking-callback`).
+- Overloaded functions still follow dynamic typing rules; there is no compile-time operator resolution.
+
+## Combining decorators and closures
+
+```simp
+make_greeter := |prefix|{
+    |name|{ return prefix + ", " + name }
+}
+hello := make_greeter("Hello")
+print(hello("Ada"))
+```
+
+<Tabs>
+  <TabItem label="Built-in decorator examples">
+    See `examples/functions/log_calls.simp`, `wrapper_metadata.simp`, and `stacked_decorators.simp`.
+  </TabItem>
+  <TabItem label="Operator overloading example">
+    See `examples/functions/operator_overload.simp`.
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="More">
+  Decorators essentially take a decorated function/value and return a new value; many standard library tools are ordinary functions themselves and can be applied directly with decorator syntax.
+</Aside>
+
+## Chapter summary
+
+- Functions are fundamental first-class values: they support ordinary parameters, default parameters, `*args`, `**kwargs`, recursion, closures, and UFCS-style dot chaining.
+- Multi-clause functions and `match` use pattern matching to dispatch in order; common patterns include list head/tail, tuple/record destructuring, Atoms, tags, guards, Pins, and string prefixes; static checks report exhaustiveness and unreachable patterns.
+- Decorators are syntactic sugar for wrapping higher-order functions, and `FunTools.wraps` copies function metadata; `op` defines operator overloading and prevents overloads from recursively calling themselves internally.
+
+## Exercises
+
+1. Write a `compose` function that takes two functions and returns their composition; verify the result with `compose(|x|{x * 2}, |x|{x + 1})(5)`.
+2. Write a `repeat_call(fn, n)` that returns a new function which calls `fn` consecutively `n` times when invoked.
+3. Implement `classify_number(n)` using multi-clause functions and guards: negative numbers, zero, positive even numbers, and positive odd numbers each return a different Atom; include a fallback branch.
+4. Write a decorator `trace(fn)` that prints arguments and return values before and after the call, and uses `FunTools.wraps` to preserve the original function name; then stack it twice to observe the execution order.
+5. For the pair record `Point%{x: x, y: y}`, overload `+` to combine the coordinates of two points.
+
+Next section: [Chapter 7 · Modules, Projects, and Package Management](../../ch07/)

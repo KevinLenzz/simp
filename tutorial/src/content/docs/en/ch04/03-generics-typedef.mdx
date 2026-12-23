@@ -1,0 +1,202 @@
+---
+title: "4.3 Generics, Type Aliases, and Record Types"
+description: "A detailed look at Simp's OCaml-style generic parameters, typedef type aliases, nested composite types, union-type fallback, and open named Map records."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Why generic parameters are needed
+
+If you write concrete types for a function that requires "both parameters have the same type", you would have to write one version each for `Int`, `Str`, `List`, and so on. Simp solves this with **parametric polymorphism**-style generic parameters, with syntax inspired by OCaml's single-quote type variables:
+
+```simp
+fun same'T(x: 'T, y: 'T)=
+    return true
+fun same(x, y)=
+    return false
+
+print(same(1, 2))       // true
+print(same(1, 2.5))     // false: Int and Decimal have different dynamic types
+print(same("界", "🙂"))  // true: both are Char
+print(same("界", "ab"))  // false: Char and Str differ
+```
+
+In `fun same'T(...)`, `'T` is a type parameter declaration; writing `'T` in the parameter position refers to it. Unlike implicit type variables in Haskell/ML, `'T` must be written explicitly after the function name; the static checker verifies that every generic variable you use has been declared (otherwise it reports `undeclared-type-parameter`).
+
+## Writing type arguments
+
+Composite types list their type arguments sequentially with single quotes, unlike the angle brackets used in many languages, to avoid conflicts between `<` and `>` and comparison/channel syntax:
+
+| Syntax | Meaning |
+| ---- | ---- |
+| `List'Int` | A list of integers |
+| `Map'Str'Int` | A Map with string keys and integer values |
+| `List'List'Book` | A list whose elements are `List'Book` |
+| `Tuple'Int'Str` | A pair whose first element is Int and second is Str |
+| `Tuple'Int'(List'Book)` | Multi-argument composite types are grouped with parentheses |
+
+```simp
+fun sum_ints(xs: List'Int): Int =
+    total := 0
+    for x in xs:
+        total = total + x
+    return total
+
+print(sum_ints([1, 2, 3]))   // 6
+print(sum_ints([1, "a"]))    // runtime type check fails
+
+fun pair(t: Tuple'Int'Str)=
+    return t[0]
+print(pair((1, "a")))        // 1
+```
+
+## Generic binding rules
+
+Generic checking does not simply compare names; it maintains a **type binding table** (the runtime `G` table). The core rules are:
+
+1. **Bind by dynamic type**: binding `'T` records the actual value's dynamic type: `Int`, `Decimal`, `Char`, `Str`, `List`, `Some`, and so on are all distinguished.
+2. **Must be consistent within one clause match**: multiple occurrences of `'T` in the same clause must bind to the same type. In `same(1, 2)`, the two `Int` values match; in `same(1, "a")` they do not, so the clause does not match.
+3. **Rebind on every function call**: type variables belong to the current clause invocation, not to global state; a previous call binding `Str` does not affect the next call binding `Int`.
+4. **Different clauses bind independently**: different clauses of a multi-clause function match and bind separately, and one clause's type bindings do not pollute later clauses.
+5. **Union types commit bindings only when matching succeeds**: `List'a | List'Any` tries the left branch first; if it fails and the right branch is tried, bindings written halfway through the left branch do not pollute subsequent parameter checks.
+6. **`None` does not bind yet**: `Option'T` checks and binds the type of `v` when it encounters `Some(v)`; when it encounters `None` it produces no constraint, so other parameters must jointly determine `'T`.
+
+The following example shows consistency checking across nested containers and `Option`:
+
+```simp
+fun check'a(xs: List'List'a, y: Option'a)=
+    return true
+fun check(xs, y)=
+    return false
+
+print(check([[1], [2]], Some(3)))       // true
+print(check([[1], [2]], Some("no")))    // false
+print(check([[1], [2.5]], None))        // false: element types are inconsistent
+print(check([], Some("ok")))            // true: the empty list does not bind 'a, so Some("ok") binds it
+print(check([[1]], None))               // true: None adds no constraint
+```
+
+<Mermaid chart={`flowchart TD
+  A["Call a generic clause"] --> B["Initialize an empty binding table G"]
+  B --> C["Match parameters one by one and write into G"]
+  C --> D{\"Are type variables consistent?\"}
+  D -->|"inconsistent"| E["Clause does not match<br/>try next clause"]
+  D -->|"consistent"| F["Check guards and return value"]
+  F --> G["Execute clause body"]
+  E --> H["Next clause uses a fresh G"]
+`} caption="Figure 4-3: The generic binding table G lives for a single clause match rather than being global state." />
+
+## Union types and fallback on failure
+
+Union types use `|` and can appear in variable annotations, parameters, return values, and `typedef`:
+
+```simp
+fun choose'a(xs: List'a | List'Any, y: 'a)=
+    return 1
+fun choose(xs, y)=
+    return 0
+
+print(choose([1, "ab"], "cd"))  // 1: left branch fails, right branch matches, 'a binds to Str
+print(choose([1, 2], "cd"))     // 0: left branch binds Int, right branch requires Any but y is inconsistent with 'a
+```
+
+Union types are checked in the order they are written. The runtime implementation uses a tentative binding table for each branch and merges the bindings back into the main table only if the entire branch matches; otherwise it tries the next branch.
+
+<Aside type="tip" title="Union types are not runtime inheritance">
+  `A | B` means "the value matches A or matches B", not a parent-child class relationship in object orientation. Simp has no classes or inheritance; a union type is simply a disjunction (sum/union) in a type description.
+</Aside>
+
+## Type aliases with `typedef`
+
+`typedef` supports three common forms:
+
+```simp
+typedef UserId = Int                          // plain alias
+typedef Box'T = List'T                        // generic alias
+typedef Number = Int | Decimal                // union type alias
+```
+
+<Aside type="caution" title="Scope of aliases">
+  Currently `typedef` is used to expand **value type descriptions** (scalars, collections, records, unions, generic parameters, etc.). Do not rely on it to declare arbitrary function signatures; write function parameter and return types directly on the function header.
+</Aside>
+
+A typical usage looks like this:
+
+```simp
+typedef UserId = Int
+typedef Names = List'Str
+typedef Box'T = List'T
+typedef Number = Int | Decimal
+
+fun make(id: UserId, names: Names): Box'UserId=
+    return [id, names.len()]
+
+fun total(values: List'Number): Int=
+    return values.len()
+
+print(make(7, ["Ada", "Lin"]))  // [7, 2]
+print(total([1, 2.5, 3]))       // 3
+```
+
+Aliases are expanded at compile time (`expand_type_tokens` in `Types.simp`), and what the runtime receives is still the expanded type description. Aliases reduce repetition and let you put business-type semantics into names; remember that they do not create a new runtime `kind`, so a value of `typedef UserId = Int` still has runtime type `Int`.
+
+## Open named Map records
+
+Simp's named Map records resemble Elixir structs: `Book%{id: 1, "name": "Simp"}` is an ordinary Map carrying a `kind = Book` tag. They support structural, open field constraints:
+
+```simp
+fun pick'K'V(book: Book%{@id, "name", 'K, 'V}, k: 'K, v: 'V)=
+    return true
+fun pick(book, k, v)=
+    return false
+
+book := Book%{id: 1, "name": "Simp", [true]: @a, "extra": 2}
+print(pick(book, true, "extra"))  // true
+print(pick(Book%{id: 1, "name": "Simp", [true]: @a}, true, 5)) // false
+print(pick(Book%{id: 1, "name": "Simp", [true]: @a, [2]: 3}, true, 5)) // true
+```
+
+The record type description `Book%{@id, "name", 'K, 'V}` means:
+
+- `kind` must be `Book`;
+- `@id` and `"name"` are required keys and must have values;
+- the dynamic types of other extra keys must match the `'K` and `'V` generic variables respectively, and the same variable must stay consistent within one match;
+- extra keys not listed are allowed to exist; the field set is not a closed schema;
+- required keys only need to exist; the extra-key constraints concern the dynamic types of the keys themselves, and the value types of those keys are not checked here unless constrained separately by field patterns or pattern annotations.
+
+This is fundamentally different from an "object class": there are no constructors, private fields, method lookup tables, or inheritance, only the Map's `kind` tag and structural checks. When strict schema evolution is needed, combine with `State.kernel` / `State.migrate` from Chapter 11.
+
+<Tabs>
+  <TabItem label="Type alias example">
+    See `examples/generics/type_alias_and_map_keys.simp`.
+  </TabItem>
+  <TabItem label="Independent clause bindings">
+    See `examples/generics/clause_bindings.simp`.
+  </TabItem>
+  <TabItem label="Nested containers">
+    See `examples/generics/nested_containers.simp`.
+  </TabItem>
+  <TabItem label="Union fallback">
+    See `examples/generics/union_fallback.simp`.
+  </TabItem>
+</Tabs>
+
+## Limits of generics
+
+<Tabs>
+  <TabItem label="What it can do">
+    - Express "multiple parameters have the same dynamic type" with type variables.
+    - Check nested structures with `List'T`, `Map'K'V`, `Tuple'...`, and `Option'T`.
+    - Dispatch by type using union types and multiple clauses.
+    - Combine complex descriptions with type aliases to reduce repetition.
+  </TabItem>
+  <TabItem label="What it cannot do">
+    - It cannot deduce or prove at compile time that all values satisfy the types.
+    - There are no type classes, higher-kinded types, generic constraint clauses, or subtyping.
+    - Runtime checks do not check whether a Map record's extra field set is "fixed".
+    - Type parameters cannot persist across function calls; they are local bindings for each clause match.
+  </TabItem>
+</Tabs>
+
+Next section: [4.4 Types, Pattern Matching, and Contract Layering](../04-type-patterns-contracts/)

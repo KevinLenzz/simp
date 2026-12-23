@@ -1,0 +1,46 @@
+---
+title: "12.3 下一步怎么学"
+description: "学完教程后的下一步：深入示例、阅读源码、编写 Veri 检查、参与自举编译器开发。"
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 回顾
+
+你已经完成了从零基础到高级特性的完整路线：
+
+- **语言基础**：变量、表达式、字符串、数字、集合、函数、模式、模块。
+- **类型与内存模型**：动态运行时值分类、可选运行时类型标注、泛型与开放记录、别名/浅拷贝/按共享传递、词法作用域与闭包、Actor 复制与显式共享句柄。
+- **工程工具链**：`simpc` 命令、项目、依赖、锁文件、构建缓存、LSP。
+- **高级能力**：Contract 与 Capability、Veri 形式化检验、卫生宏、Lua/C 互操作、Actor、代数效应。
+- **AI 与分布式**：AgentArea 代码 CRDT、内容寻址 Semantic、分布式 Actor VM、State 迁移与 Live 热更新。
+
+## 继续深入的方向
+
+1. **多写 Veri 检查**：把关键业务不变量变成可证明、可回归的 `Veri:` 规格。
+2. **阅读示例**：从 `examples/basics` 到 `examples/concurrency`、`examples/projects`，每个都能独立运行。
+3. **理解并发边界**：先用本地 Actor，再尝试两个进程的分布式 VM 示例。
+4. **尝试热更新**：在 `examples/concurrency/live_update.simp` 基础上增加自己的策略版本与迁移。
+5. **参与编译器**：阅读 `selfhost/src/`，从一个小错误或一个测试用例开始改进。
+
+## 常用命令速查
+
+```sh
+./simpc check <file-or-project>
+./simpc run <file-or-project>
+./simpc build --bundle -o /tmp/app.lua <project>
+./simpc build --native -o /tmp/app <project>
+./selfhost/verify.sh
+./selfhost/verify_seed.sh
+```
+
+## 结业练习
+
+1. **命令行工具**：写一个从 `cli_args()` 读取文件路径、用 `read_file` 读取、解析数字并输出的 Simp 程序，用 `parse_int`/`Result` 处理错误。
+2. **带契约的模块**：把核心逻辑拆成 `src/` 下模块，为公共函数写 `Contract:`，关键不变量写 `Veri:`，并用 `./simpc check` 和测试脚本验证。
+3. **并发状态服务**：用 Actor + `ask` 实现一个计数器/任务队列，给 `ask` 返回的 `Result` 写错误处理；有共享配置时用 `SharedMap`。
+4. **发布门禁实验**：为同一函数写 v1/v2，接入 `Semantic.bind` 与 `Live.deploy` 的 shadow 对比，观察拒绝与回滚。
+
+<Aside type="tip" title="保持好习惯">
+  小步修改、频繁检查；把临时文件放在临时目录；重要逻辑用 Veri 和测试保护；需要结构性变化时显式迁移状态，而不是偷偷热改内核。遇到概念不确定时，回到[1.4 术语、渊源与概念对照](../../ch01/04-terminology-lineage/)使用标准术语确认。
+</Aside>

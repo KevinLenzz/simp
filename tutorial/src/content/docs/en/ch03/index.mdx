@@ -1,0 +1,18 @@
+---
+title: "Chapter 3 · Overview"
+description: "Collection chapter overview: List, Map, Tuple, Atom, slicing, Option/Result, and the standard library."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+This chapter introduces Simp's most commonly used data structures and standard library features:
+
+<Mermaid chart={`flowchart TD
+  A["Basic values"] --> B["List"]
+  A --> C["Map and Record"]
+  A --> D["Tuple"]
+  B --> E["Slicing and ragged nesting"]
+  C --> F["Option and Result"]
+  E --> G["Standard library collection functions"]
+  F --> G
+`} caption="Figure 3-0: How the data structures in this chapter combine." />

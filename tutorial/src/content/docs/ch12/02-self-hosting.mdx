@@ -1,0 +1,75 @@
+---
+title: "12.2 自举编译器与源码地图"
+description: "理解 Simp 自举编译器结构、seed 固定点、原生 simpc 构建与参与源码开发的流程。"
+---
+
+import { Aside, Steps, Tabs, TabItem, FileTree } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 自举是什么
+
+**自举**（self-hosting）指编译器能够编译自身。Simp 的编译器 `selfhost/src/` 完全使用 Simp 编写，生成的 Lua 程序再通过冻结 seed 启动，最终形成固定点。
+
+<Mermaid chart={`flowchart TD
+  A["bootstrap/simpc_seed.lua"] -->|"编译 selfhost"| B["stage1.lua"]
+  B -->|"编译 selfhost"| C["stage2.lua"]
+  C -->|"编译 selfhost"| D["stage3.lua"]
+  C --> E["cmp stage2 stage3 固定点"]
+  B --> F["bootstrap/simpc_seed.lua 更新"]
+`} caption="图 12-2：自举固定点验证。stage2 与 stage3 必须完全一致。" />
+
+## 源码地图
+
+<FileTree>
+- selfhost/
+  - src/
+    - main.simp      命令行入口、项目构建、构建缓存
+    - Lexer.simp     词法分析
+    - Parser.simp    递归下降 + Pratt 解析
+    - Macros.simp    卫生宏展开
+    - Check.simp     语义检查与诊断
+    - Reach.simp     可达性分析
+    - Types.simp     类型标注与泛型
+    - Codegen.simp   Lua 代码生成
+    - Modules.simp   模块加载
+    - Project.simp   清单、锁文件、依赖、vendor
+    - Native.simp    clx 原生构建与 C 桥接
+    - Runtime.simp   编译期读取 runtime.lua
+  - runtime.lua      纯 Lua 运行时与 Prelude
+  - verify.sh        固定点与完整回归
+  - verify_seed.sh   seed 校验
+  - build_native.sh  构建单个原生 simpc
+- bootstrap/
+  - simpc_seed.lua   冻结 seed
+  - simpc_stage1.lua
+  - simpc_stage2.lua
+  - simpc_stage3.lua
+</FileTree>
+
+## 修改编译器的流程
+
+<Steps>
+1. 修改 `selfhost/src/` 或 `selfhost/runtime.lua`。
+2. 用旧 seed 编译新编译器并确认新编译器能自编译固定点。
+3. 运行 `./selfhost/verify.sh` 与 `./selfhost/verify_seed.sh`。
+4. 更新 `bootstrap/simpc_seed.lua`、`bootstrap/simpc_stage*.lua`、`selfhost/bootstrap_seed.sha256` 与 `selfhost/bootstrap-version.txt`。
+5. 使用 `./selfhost/build_native.sh` 重新构建 `./simpc`，并同步需要部署的二进制。
+</Steps>
+
+<Aside type="caution" title="并发编译注意">
+  `clx` 编译大型文件时内存消耗较高，一次只运行一个 clx 大文件编译任务，避免并行耗尽内存。
+</Aside>
+
+<Tabs>
+  <TabItem label="编译器模块">
+    从 `Lexer.simp`、`Parser.simp` 看语法如何进入 AST；再看 `Check.simp`、`Codegen.simp` 了解语义检查与生成。
+  </TabItem>
+  <TabItem label="运行时">
+    `selfhost/runtime.lua` 包含标准库、Actor、代数效应、大数、CRDT、Veri、分布式 VM 与 State/Live 的全部纯 Lua 实现。
+  </TabItem>
+  <TabItem label="测试">
+    通过 `selfhost/verify.sh` 持续验证所有示例、项目、LSP 和固定点。
+  </TabItem>
+</Tabs>
+
+下一节：[12.3 下一步怎么学](../03-next-steps/)

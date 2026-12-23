@@ -1,0 +1,23 @@
+{
+  "name": "simp-tutorial",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "@astrojs/mdx": "^8.2.1",
+    "@astrojs/starlight": "^0.43.4",
+    "@panzoom/panzoom": "^4.6.2",
+    "astro": "^7.5.3",
+    "mermaid": "^13.0.0"
+  },
+  "devDependencies": {}
+}

@@ -1,0 +1,131 @@
+---
+title: "10.2 代数效应与 Fail"
+description: "学习 effect 声明、Koka 风格效应标注、handle/handler、多效应与 Fail/? 统一处理。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 声明与使用效应
+
+```simp
+effect Ask:
+    ask(): Int
+
+fun answer(): <Ask> Int =
+    return ask() + 1
+
+n := handle Ask:
+    ask() => 40
+do:
+    answer()
+print(n) // 41
+```
+
+- `effect Name:` 声明操作签名，操作可以当普通函数调用，也可以写 `Ask.ask()`。
+- 函数返回类型前可以用 `<Effect1, Effect2>` 标注使用的效应；这是松散契约，运行期按 handler 动态分派。
+- `handle Effect:` 的每个子句 `op(params) => expr` 返回用于恢复的值，不需要手动 `resume`。这种“操作由处理器给出恢复值”的语义来自代数效应与处理器（algebraic effects and handlers）研究，Koka、Eff 等语言推广了这一模型。
+- `abort(value)` 退出最近的 handler 并直接返回 `value`；与返回恢复值不同，它放弃后续计算。
+- 未捕获的效应操作会继续沿调用栈向外传播；如果没有任何 handler，则报错或由内置 `Fail` 机制处理。
+- 效应标注支持一行多个效应；同时存在多个 handler 时，书写顺序决定嵌套层级（靠前的效应在外层）。
+
+## 多效应与具名 handler
+
+```simp
+handler Standard:
+    Ask.ask() => 40
+    Log.log(message) => print(message)
+
+handle Standard do:
+    answer()
+```
+
+一次 `handle` 可以接管多个效应：
+
+```simp
+x := handle Ask, Log:
+    Ask.ask() => 40
+    Log.log(message) => print(message)
+do:
+    answer()
+```
+
+书写顺序决定嵌套顺序：靠前的效应在外层。
+
+<Mermaid chart={`flowchart TD
+  A["调用 effect 操作"] --> B["沿调用栈向上找 handler"]
+  B --> C{"匹配到子句?"}
+  C -->|"是"| D["执行子句 返回恢复值"]
+  C -->|"否"| E["继续向外传播"]
+  D --> F["继续执行"]
+  E --> G["未捕获: 报错或 Fail 展开"]
+`} caption="图 10-2：代数效应沿调用栈寻找最近的处理子句。" />
+
+## `Result` / `Option` / `?` 与 Fail
+
+`?` 在遇到 `Err` 或 `None` 时触发内置 `Fail` 效应，默认行为是让当前函数提前返回该失败值：
+
+```simp
+fun parse_step(text)=
+    n := parse_int(text)?
+    return Ok(n + 1)
+```
+
+也可以显式接管 `Fail`：
+
+```simp
+recovered := handle Fail:
+    fail(value) => 0
+do:
+    parse_step("bad")?
+```
+
+<Tabs>
+  <TabItem label="基础效应">
+    参考 `examples/effects/algebraic_effects.simp`。
+  </TabItem>
+  <TabItem label="多效应">
+    参考 `examples/effects/multi_effect_handler.simp` 与 `named_handler.simp`。
+  </TabItem>
+  <TabItem label="Fail 与表达式传播">
+    参考 `examples/effects/fail_as_effect.simp` 与 `expression_propagation.simp`。
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="生成器与 yield">
+  `yield` 保留为生成器语法；它与代数效应共用协作式调度基础设施，但不要混用未经过测试的跨 `pcall` 让出模式。
+</Aside>
+
+## 为什么用代数效应
+
+代数效应把“做什么”（操作声明）和“怎么处理”（handler）分开，类似把依赖注入、错误处理、日志、状态读取等横切关注点提升为一等控制流：
+
+- 业务函数只声明它需要的操作（如 `Ask.ask()`），不依赖具体实现；
+- 测试或生产环境可以提供不同 handler（返回固定值、访问数据库、记录日志）；
+- 与 `Option`/`Result` 的 `?` 传播统一：`?` 失败触发内置 `Fail`，可以默认提前返回，也可以显式 `handle Fail` 恢复或提取错误值。
+
+```simp
+fun safe_add(a, b)=
+    x := parse_int(a)?
+    y := parse_int(b)?
+    return Ok(x + y)
+
+print(safe_add("2", "3"))  // Ok(5)
+print(safe_add("2", "x"))  // Err(...) 或由 Fail 效应处理
+```
+
+## 本章小结
+
+- Actor 模型通过私有 state、FIFO 邮箱和消息传递实现共享无状态并发；消息与构造参数/返回值在边界深拷贝，显式共享句柄与 Pid 按引用传递。单进程调度为单线程协作式。
+- 代数效应用 `effect` 声明操作、用 `handle` 提供处理器；子句返回恢复值，`abort` 退出当前处理器；多效应书写顺序决定嵌套顺序。
+- `Result`/`Option` 与 `?` 建立在内置 `Fail` 效应上：默认在函数边界提前返回失败，显式 `handle Fail` 可以接管、恢复或提取失败值。
+- 代码、状态与生命周期细节可回看[第 5 章 内存模型](../../ch05/)，分布式 Actor 见[第 11 章](../../ch11/02-semantic-vm/)。
+
+## 练习
+
+1. 修改 `Counter` Actor，增加 `on @reset:` 把 `count` 设为 0，并用 `ask` 验证状态变化。
+2. 写一个 `Log` 效应和 `handler ConsoleLog`，让业务函数只调用 `log(message)`；再用另一个 `MemoryLog` 处理器收集消息到 List 中。
+3. 用 `handle Fail:` 把 `parse_step("bad")?` 的失败值转换成可打印的错误信息；比较 `abort(value)` 与普通返回值的区别。
+4. 解释为什么把函数/闭包作为 Actor 消息发送会报错；如果确实需要多 Actor 共享可修改状态，应该使用哪类对象？
+
+下一节：[第 11 章 · 多 Agent、分布式 VM 与热更新](../../ch11/)

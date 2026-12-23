@@ -1,0 +1,111 @@
+---
+title: "11.3 State 迁移与 Live 热更新"
+description: "学习在不重启服务的情况下安全热更新：不可变 schema、显式状态迁移、影子流量、原子切换与自动回滚。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 为什么不能无约束热改
+
+当项目变大时，热更新的风险主要来自三件事：
+
+1. **结构性状态变化**：改了数据结构，内存与持久化里还是旧结构。
+2. **校验成本**：改动一个模块可能破坏别处的不变量。
+3. **爆炸半径**：错误逻辑立刻生效，可能污染持久化数据。
+
+Simp 的三层机制分别对应：
+
+- `State`：稳定内核与数据契约、显式迁移。
+- `Contract:` / `Veri:`：新逻辑的契约与形式化门禁。
+- `Live`：影子流量、原子切换与回滚。
+
+## 状态层：`State`
+
+```simp
+State.kernel("User", 1, |u|{ u.has_key(@name) })
+State.evolve_kernel("User", 2, |u|{ u.has_key(@name) && u.has_key(@age) })
+State.migration("User", 1, 2, |u|{ return u.put(@age, 0) })
+
+user := State.cell("current", "User", 1, User%{name: "Ada"})
+print(State.migrate(user, 2))    // Ok(2)
+print(user.get().age)            // 0
+```
+
+- `State.kernel(name, version, validator)`：声明不可变内核 schema 版本；同版本不可篡改，修改必须走显式 `evolve_kernel`。
+- `State.migration(schema, from, to, fn)`：注册显式迁移函数。
+- `State.cell(name, schema, version, initial)`：创建状态容器。
+- 迁移失败时旧值和旧版本会原子恢复，不会留下半迁移状态。
+
+## 策略层：`Live`
+
+```simp
+fun policy(x)=
+    return x * 10
+
+fun policy_v2(x)=
+    return x * 9
+
+Veri:
+    check policy(x):
+        where is_int(x) && x >= 0 && x <= 10
+        ensure result <= 100
+
+d := Live.deploy("policy", Semantic.hash("policy_v2"), {
+    shadow: [[1], [2]],
+    strict_shadow: false,
+    auto_rollback: true
+})
+print(is_ok(d), Live.call("policy", 2))
+```
+
+`Live.deploy(alias, target, options)` 的流水线：
+
+1. 解析目标：已有 `Semantic` 哈希/别名，或 Lua 源码字符串（即时 `load`）。
+2. 包装当前 `Contract:` 契约。
+3. 执行 `Veri` 检验与语义验证；失败拒绝。
+4. 影子流量样本运行旧版本与新版本，报告差异；`strict_shadow: true` 时差异即拒绝。
+5. 执行 `options.migrate` 状态迁移；失败恢复状态检查点。
+6. 全部通过后原子切换 `Semantic` 别名。
+
+`Live.call` 在开启 `auto_rollback: true` 且策略抛错时，会自动回滚到上一版本并重试。也可以手动 `Live.rollback`、`Live.active`、`Live.history`。
+
+<Mermaid chart={`flowchart TD
+  A["候选策略"] --> B["Contract 包装"]
+  B --> C["Veri / Semantic 验证"]
+  C -->|"失败"| X["拒绝并保留旧版本"]
+  C -->|"通过"| D["影子流量对比"]
+  D -->|"严格模式有差异"| X
+  D --> E["执行状态迁移"]
+  E -->|"失败"| Y["恢复状态检查点"]
+  E -->|"成功"| F["原子切换别名"]
+  F --> G["Live.call 服务请求"]
+  G -->|"抛错且启用 auto_rollback"| H["回滚到上一版本重试"]
+`} caption="图 11-3：Live 热更新的验证、迁移、切换与回滚流程。" />
+
+<Steps>
+1. 先用 `State` 定义稳定 schema 与迁移。
+2. 给策略函数写 `Contract:` 和关键 `Veri:` 不变量。
+3. 通过 `Live.deploy` 发布候选策略，先观察影子流量报告。
+4. 线上出错依赖自动回滚；必要时手动 `Live.rollback`。
+</Steps>
+
+<Aside type="tip" title="适合热更新什么">
+  业务规则、工作流、界面与交互逻辑等策略层适合 AI 即时热改；持久化 schema、基础通信与权限账本等稳定内核应保持精简并通过显式迁移和审计变更。
+</Aside>
+
+## 本章小结
+
+- `AgentArea:` 把共享 CRDT 句柄与观察者组织在一起；`CodeDoc` 按实体 ID 合并源码并显式保留冲突，`SharedMap` 使用 LWW 合并。
+- `Semantic` 用内容哈希标识函数节点，别名可指向不同版本；`Contract:`/`Veri:` 与 `Semantic.verify`/`bind` 组成发布门禁。
+- 分布式 Actor VM 以文件邮箱加 Lua 序列化消息提供位置透明调用；跨节点按值传递且不支持函数/CRDT 句柄/循环引用。
+- `State` 负责稳定内核 schema、不可篡改版本与显式迁移；`Live.deploy` 将契约、Veri、影子流量、状态迁移、原子切换与回滚串成完整热更新流程。
+
+## 练习
+
+1. 创建 `AgentArea`，两个 `CodeDoc` 副本分别修改不同实体后 `sync`，检查 `snapshot()`；再让两个副本修改同一实体制造冲突并调用 `conflicts()`。
+2. 用 `Semantic.hash` 比较两个版本函数，`Semantic.bind` 切换别名，并用 `Semantic.call` 按哈希和别名调用。
+3. 跑通两个终端进程的分布式 VM 示例，记录消息文件内容，再尝试发送一个循环引用的 List，观察序列化错误。
+4. 在 `live_update.simp` 基础上新增一个 `policy_v3`，故意改坏一个 Veri 不变量，确认 `Live.deploy` 拒绝；修复后启用 `auto_rollback` 测试运行时回滚。
+
+下一节：[第 12 章 · 综合实战与继续深入](../../ch12/)

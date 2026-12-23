@@ -1,0 +1,399 @@
+---
+const values = [0, 1, 2, 3, 4, 5];
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+const labels = isEn
+  ? {
+      title: 'Slice lab: a[start:stop:step]',
+      hint: 'start inclusive, stop exclusive, 0-based indices',
+      presets: 'Common slice presets',
+      start: 'start',
+      stop: 'stop',
+      step: 'step',
+      rulesTitle: 'Why do empty, negative, and negative-step slices produce these results?',
+      rules: [
+        'When start is omitted, positive steps start at index 0 and negative steps start at the last element.',
+        'When stop is omitted, positive steps go to the end and negative steps go to the beginning.',
+        'Negative indices count from the end: -1 is the last element, -2 is the second to last.',
+        'Slice bounds are positions between elements; the start side is included and the stop side is excluded.',
+        'A step of 0 is invalid and raises an error.',
+      ],
+    }
+  : {
+      title: '切片实验室：a[起点:终点:步长]',
+      hint: '左闭右开，下标从 0 开始',
+      presets: '常用切片预设',
+      start: '起点 start',
+      stop: '终点 stop',
+      step: '步长 step',
+      rulesTitle: '为什么空着、负数、负步长会得到这些结果？',
+      rules: [
+        '省略 start 时，正步长从下标 0 开始，负步长从最后一个元素开始。',
+        '省略 stop 时，正步长走到末尾，负步长一直走到开头。',
+        '负数下标从末尾往前数：-1 是最后一个元素，-2 是倒数第二个。',
+        '起点和终点指的是元素之间的“缝”，切片包含起点一侧，不包含终点一侧。',
+        '步长不能为 0，否则会报错。',
+      ],
+    };
+---
+<div class="slice-lab not-content" data-slice-lab data-locale={isEn ? 'en' : 'zh'}>
+  <div class="sl-header">
+    <span class="sl-dot" aria-hidden="true"></span>
+    <strong>{labels.title}</strong>
+    <span class="sl-hint">{labels.hint}</span>
+  </div>
+
+  <div class="sl-array" data-sl-array>
+    {values.map((value, index) => (
+      <span class:list={['sl-cell', { 'is-selected': index >= 1 && index < 3 }]} data-sl-cell={index}>
+        <span class="sl-value">{value}</span>
+        <span class="sl-index">{index}</span>
+      </span>
+    ))}
+  </div>
+
+  <div class="sl-presets" aria-label={labels.presets}>
+    <button type="button" data-sl-start="1" data-sl-stop="3" data-sl-step="1">a[1:3]</button>
+    <button type="button" data-sl-start="" data-sl-stop="2" data-sl-step="1">a[:2]</button>
+    <button type="button" data-sl-start="3" data-sl-stop="" data-sl-step="1">a[3:]</button>
+    <button type="button" data-sl-start="" data-sl-stop="" data-sl-step="2">a[::2]</button>
+    <button type="button" data-sl-start="" data-sl-stop="" data-sl-step="-1">a[::-1]</button>
+    <button type="button" data-sl-start="-2" data-sl-stop="" data-sl-step="1">a[-2:]</button>
+    <button type="button" data-sl-start="" data-sl-stop="-2" data-sl-step="1">a[:-2]</button>
+  </div>
+
+  <div class="sl-controls">
+    <label>
+      <span>{labels.start}</span>
+      <input type="text" inputmode="numeric" value="1" data-sl-input="start" aria-label={labels.start} />
+    </label>
+    <label>
+      <span>{labels.stop}</span>
+      <input type="text" inputmode="numeric" value="3" data-sl-input="stop" aria-label={labels.stop} />
+    </label>
+    <label>
+      <span>{labels.step}</span>
+      <input type="text" inputmode="numeric" value="1" data-sl-input="step" aria-label={labels.step} />
+    </label>
+  </div>
+
+  <div class="sl-readout">
+    <code class="sl-expr" data-sl-expr>a[1:3]</code>
+    <span class="sl-eq">=</span>
+    <code class="sl-result" data-sl-result>[1, 2]</code>
+  </div>
+  <p class="sl-note" data-sl-note aria-live="polite"></p>
+
+  <details class="sl-rules">
+    <summary>{labels.rulesTitle}</summary>
+    <ul>
+      {labels.rules.map((rule) => (
+        <li>{rule}</li>
+      ))}
+    </ul>
+  </details>
+</div>
+
+<script>
+  const list = [0, 1, 2, 3, 4, 5];
+
+  interface SliceResult {
+    indices: number[];
+    values: number[];
+  }
+
+  function computeSlice(start: number | null, stop: number | null, step: number, en = false): SliceResult {
+    if (step === 0) throw new Error(en ? 'step must not be 0' : '步长 step 不能为 0');
+    const n = list.length;
+    let begin: number;
+    let end: number;
+
+    if (start === null) {
+      begin = step > 0 ? 0 : n - 1;
+    } else {
+      begin = start < 0 ? start + n : start;
+      begin = step > 0 ? Math.max(0, Math.min(n, begin)) : Math.max(-1, Math.min(n - 1, begin));
+    }
+
+    if (stop === null) {
+      end = step > 0 ? n : -1;
+    } else {
+      end = stop < 0 ? stop + n : stop;
+      end = step > 0 ? Math.max(0, Math.min(n, end)) : Math.max(-1, Math.min(n - 1, end));
+    }
+
+    const indices: number[] = [];
+    for (let i = begin; step > 0 ? i < end : i > end; i += step) {
+      indices.push(i);
+    }
+    return { indices, values: indices.map((i) => list[i]) };
+  }
+
+  function parseOptionalInt(raw: string, label: string, en = false): number | null {
+    const value = raw.trim();
+    if (value === '') return null;
+    if (!/^-?\d+$/.test(value)) {
+      throw new Error(en ? `${label} must be an integer (blank or negative allowed)` : `${label} 必须是整数（可以留空、可以写负数）`);
+    }
+    return Number(value);
+  }
+
+  function bindSliceLab(root: HTMLElement): void {
+    if (root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+
+    const inputs = {
+      start: root.querySelector<HTMLInputElement>('[data-sl-input="start"]'),
+      stop: root.querySelector<HTMLInputElement>('[data-sl-input="stop"]'),
+      step: root.querySelector<HTMLInputElement>('[data-sl-input="step"]'),
+    };
+    const cells = Array.from(root.querySelectorAll<HTMLElement>('[data-sl-cell]'));
+    const expr = root.querySelector<HTMLElement>('[data-sl-expr]');
+    const result = root.querySelector<HTMLElement>('[data-sl-result]');
+    const note = root.querySelector<HTMLElement>('[data-sl-note]');
+    const presets = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sl-start]'));
+    const en = root.dataset.locale === 'en';
+
+    function update(): void {
+      if (!inputs.start || !inputs.stop || !inputs.step) return;
+      const startRaw = inputs.start.value.trim();
+      const stopRaw = inputs.stop.value.trim();
+      const stepRaw = inputs.step.value.trim();
+      const stepText = stepRaw === '' ? '1' : stepRaw;
+      const suffix = stepText === '' || stepText === '1' ? '' : `:${stepText}`;
+      if (expr) expr.textContent = `a[${startRaw}:${stopRaw}${suffix}]`;
+
+      try {
+        const start = parseOptionalInt(startRaw, en ? 'start' : '起点 start', en);
+        const stop = parseOptionalInt(stopRaw, en ? 'stop' : '终点 stop', en);
+        const step = parseOptionalInt(stepText, en ? 'step' : '步长 step', en) ?? 1;
+        const sliced = computeSlice(start, stop, step, en);
+        const selected = new Set(sliced.indices);
+        cells.forEach((cell) => {
+          cell.classList.toggle('is-selected', selected.has(Number(cell.dataset.slCell)));
+        });
+        if (result) result.textContent = `[${sliced.values.join(', ')}]`;
+        if (note) {
+          note.classList.remove('is-error');
+          note.textContent = en
+            ? `Selected indices: ${sliced.indices.length ? sliced.indices.join(', ') : '(none)'}; ${sliced.values.length} element(s).`
+            : `选中下标：${sliced.indices.length ? sliced.indices.join(', ') : '（没有元素）'}；共 ${sliced.values.length} 个元素。`;
+        }
+      } catch (error) {
+        cells.forEach((cell) => cell.classList.remove('is-selected'));
+        if (result) result.textContent = en ? '(cannot compute)' : '（无法计算）';
+        if (note) {
+          note.classList.add('is-error');
+          note.textContent = error instanceof Error ? error.message : String(error);
+        }
+      }
+    }
+
+    presets.forEach((button) => {
+      button.addEventListener('click', () => {
+        if (inputs.start) inputs.start.value = button.dataset.slStart ?? '';
+        if (inputs.stop) inputs.stop.value = button.dataset.slStop ?? '';
+        if (inputs.step) inputs.step.value = button.dataset.slStep ?? '';
+        update();
+      });
+    });
+
+    Object.values(inputs).forEach((input) => {
+      input?.addEventListener('input', update);
+    });
+
+    update();
+  }
+
+  function initSliceLabs(): void {
+    document.querySelectorAll<HTMLElement>('[data-slice-lab]').forEach(bindSliceLab);
+  }
+
+  document.addEventListener('astro:page-load', initSliceLabs);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSliceLabs);
+  } else {
+    initSliceLabs();
+  }
+</script>
+
+<style>
+  .slice-lab {
+    margin: 1.6rem 0;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.8rem;
+    overflow: hidden;
+    background: var(--simp-surface);
+  }
+
+  .sl-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.7rem 0.95rem;
+    background: var(--simp-surface-strong);
+    border-bottom: 1px solid var(--simp-border);
+  }
+
+  .sl-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    margin-right: 0.35rem;
+  }
+
+  .sl-hint {
+    margin-left: auto;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .sl-array {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 1rem 0.95rem 0.4rem;
+  }
+
+  .sl-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 3rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.5rem;
+    background: var(--simp-code-output-bg);
+    overflow: hidden;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .sl-cell.is-selected {
+    border-color: var(--sl-color-accent);
+    background: var(--simp-surface-strong);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgb(79 70 229 / 18%);
+  }
+
+  .sl-value {
+    padding: 0.45rem 0.7rem;
+    font-family: var(--sl-font-mono);
+    font-weight: 700;
+    color: var(--sl-color-white);
+  }
+
+  .sl-index {
+    width: 100%;
+    padding: 0.12rem 0.4rem;
+    border-top: 1px solid var(--simp-border);
+    color: var(--sl-color-gray-3);
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    text-align: center;
+  }
+
+  .sl-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0.55rem 0.95rem;
+  }
+
+  .sl-presets button {
+    padding: 0.3rem 0.55rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 999px;
+    background: var(--simp-surface-strong);
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+  }
+
+  .sl-presets button:hover {
+    border-color: var(--sl-color-accent);
+  }
+
+  .sl-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.65rem;
+    padding: 0.45rem 0.95rem 0.8rem;
+  }
+
+  .sl-controls label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .sl-controls input {
+    width: 100%;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.45rem;
+    background: var(--simp-code-output-bg);
+    color: var(--sl-color-white);
+    font-family: var(--sl-font-mono);
+    font: inherit;
+  }
+
+  .sl-controls input:focus {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 1px;
+  }
+
+  .sl-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0 0.95rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--simp-quiz-ok-border);
+    border-radius: 0.55rem;
+    background: var(--simp-quiz-ok-bg);
+    overflow-x: auto;
+  }
+
+  .sl-expr,
+  .sl-result {
+    font-family: var(--sl-font-mono);
+    font-weight: 700;
+    color: var(--sl-color-white);
+  }
+
+  .sl-eq {
+    color: var(--simp-quiz-ok-border);
+  }
+
+  .sl-note {
+    margin: 0.6rem 0.95rem 0;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .sl-note.is-error {
+    color: var(--simp-quiz-bad-border);
+  }
+
+  .sl-rules {
+    margin: 0.85rem 0.95rem 0.95rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--simp-border);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .sl-rules summary {
+    cursor: pointer;
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+  }
+
+  .sl-rules ul {
+    margin: 0.55rem 0 0;
+  }
+</style>

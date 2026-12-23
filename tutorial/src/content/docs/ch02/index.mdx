@@ -1,0 +1,22 @@
+---
+title: "第 2 章 · 导读"
+description: "基础语法章节导读：值、变量、运算符、字符串、数字、range 与控制流。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+本章覆盖编写任何 Simp 程序都离不开的基础：
+
+- 值、变量、赋值与遮蔽
+- 运算符与优先级
+- 字符串、数字与任意精度计算
+- `range` 表达式和 `range(...)`
+- `if`、`while`、`loop`、`for`、`match` 与循环表达式
+
+<Mermaid chart={`flowchart TD
+  A["值 与 变量"] --> B["运算符"]
+  B --> C["字符串 数字 range"]
+  C --> D["分支 if"]
+  D --> E["循环 while for"]
+  E --> F["循环表达式 与 break 值"]
+`} caption="图 2-0：第 2 章知识依赖关系。" />

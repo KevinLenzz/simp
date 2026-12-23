@@ -1,0 +1,219 @@
+---
+title: "4.1 值的分类与运行时表示"
+description: "详细讲解 Simp 的运行时值分类：Int、Decimal、Str、Char、Bool、None、Atom、List、Map、Tuple、Tagged、函数与能力句柄。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+## 运行时标签与动态派发
+
+在 Simp 中，每个值在运行时都能被识别为某一种类别。编译器生成的 Lua 代码用 `kind` 字段或无包装的 Lua 标量来区分它们；理解这些类别有助于解释为什么某些操作会成功、某些会报错。
+
+<Mermaid chart={`flowchart LR
+  V["值"] --> S["标量值"]
+  V --> C["复合容器"]
+  V --> T["标签化值"]
+  V --> F["可调用与能力"]
+  S --> S1["Int / Decimal"]
+  S --> S2["Str / Char"]
+  S --> S3["Bool / None / Atom"]
+  C --> C1["List / Tuple"]
+  C --> C2["Map / 命名 Map 记录"]
+  T --> T1["Option: Some / None"]
+  T --> T2["Result: Ok / Err"]
+  T --> T3["Actor 消息标签 @tag(payload)"]
+  F --> F1["函数 / 闭包 Fn"]
+  F --> F2["Pid / RemotePid"]
+  F --> F3["CodeDoc / SharedMap / StateCell"]
+`} caption="图 4-1：Simp 运行时值的家族。后面的内存模型章节会解释它们在赋值与传递时的复制规则。" />
+
+<Aside type="note" title="动态类型不等于没有类型">
+  “动态类型”指类型检查主要发生在运行时，而不是说值没有类别。变量可以绑定不同类别的值，但每个值本身仍然有明确类别；例如对数字做 `+` 是算术加法，对两个字符串做 `+` 是拼接，类型不匹配时会报告运行时错误。
+</Aside>
+
+## 数值：Int 与 Decimal
+
+Simp 提供两大类数值：
+
+| 类型 | 字面量例子 | 含义 |
+| ---- | ---- | ---- |
+| `Int` | `0`、`42`、`-7` | 任意精度整数，仅受内存限制 |
+| `Decimal` | `0.1`、`3.14159`、`1.5e3` | 任意精度十进制小数，不使用二进制浮点近似 |
+
+它们有几个重要性质：
+
+1. **十进制精确计算**：`0.1 + 0.2` 得到 `0.3`，`0.1 * 0.2` 得到 `0.02`，不会出现二进制浮点误差。
+2. **没有固定 64 位上限**：整数和小数都使用十进制字符串大数算法，计算 `123456789012345678901234567890 * 2` 不会溢出。
+3. **规范形式会去掉末尾的零**：`1.0` 去掉小数末尾的 `0` 后就是整数 `1`，所以在运行时类型判断中它表现为没有小数部分的数值；`1.50` 同样规范为 `1.5`。
+4. **循环小数保留 34 位有效数字**：能终止的小数除法会给出完整小数；无限循环小数（例如 `1 / 3`）保留 34 位有效数字。
+5. **宿主边界可能损失精度**：把数值传给 `Lua.math`、C FFI 或 `simpc --native` 的 C 桥接时，会转换为机器数值（通常是双精度浮点数），这时高精度可能丢失。
+
+<Tabs>
+  <TabItem label="精确小数">
+    ```simp
+    print(0.1 + 0.2)       // 0.3
+    print(0.1 * 0.2)       // 0.02
+    print(1.50)            // 1.5
+    ```
+  </TabItem>
+  <TabItem label="大整数与幂">
+    ```simp
+    big := 123456789012345678901234567890
+    print(big * 2)
+    print(pow(2, 100))
+    ```
+  </TabItem>
+  <TabItem label="精度边界">
+    ```simp
+    print(1 / 3)           // 保留 34 位有效数字
+    print(Lua.math.sqrt(2)) // 转成机器浮点数，只有约 15-17 位精度
+    ```
+  </TabItem>
+</Tabs>
+
+<Aside type="caution" title="不要把 Decimal 当定点数">
+  Decimal 的精度是动态的，没有固定小数位数；它是“能表示多少就精确到多少，除法循环时才截断到 34 位有效数字”。如果业务需要固定小数位和显式舍入规则，应使用 `round`、`floor` 等函数明确处理。
+</Aside>
+
+## 文本：Str 与 Char
+
+Simp 只有一种字符串字面量语法（双引号、反引号原始字符串和三引号多行字符串），但类型系统区分两个概念：
+
+- **`Str`**：任意长度的 UTF-8 字符串。
+- **`Char`**：恰好一个 Unicode 码点的字符串。例如 `"a"`、`"界"`、`"🙂"` 都可以作为 `Char`。
+
+几个容易混淆的点：
+
+1. `Char` 在内存中仍然用字符串表示，不是单独的字符对象。
+2. 普通下标 `s[0]` 按**字节**索引；对中文或 emoji 使用下标前应了解 UTF-8 编码，按码点操作可以使用 `utf8_chars`、`utf8_len`、`utf8_slice` 等标准库函数。
+3. 单个字符的字符串既能通过 `Str` 检查（`"a"` 属于字符串），也能通过 `Char` 检查；`Char` 只限制长度为一个 Unicode 码点。
+4. 泛型参数 `'T` 在绑定动态类型时，会把单字符字符串识别为 `Char`，把多字符字符串识别为 `Str`。因此 `same(1, "a")` 与 `same("a", "ab")` 会落入不同分支。
+
+```simp
+print("hello"[1])          // e（按字节下标，ASCII 与字节一致）
+print(utf8_len("你好"))     // 2
+print(utf8_chars("你好"))   // [你, 好]
+```
+
+<Aside type="tip" title="为什么区分 Char 和 Str">
+  很多函数式语言把字符和字符串分开。Simp 为了保持“字符是单码点字符串”的简洁表示，复用了字符串内部表示，但在类型标注和泛型绑定中保留 `Char` 这个区分，方便写类似“首字符”或“单字符标记”的约束。
+</Aside>
+
+## Bool、None、Atom 与标签化值
+
+### Bool 与 None
+
+- `true` / `false` 是布尔值。条件表达式最好显式返回 `Bool`；当前运行时在控制流里按 Lua 真值规则判断，只有 `false` 为假，`0`、空字符串、`None`、空列表等在条件中都会被当成真。不要把其他类型当作布尔值依赖，写清楚 `x != 0`、`len(xs) > 0`、`x != None` 更安全。
+- `None` 是 `Option` 的空值。Simp 没有 `nil`，也不使用 `null`；API 用 `None` 明确表达“可能没有值”。
+
+```simp
+found := None
+match found:
+    Some(value) => print("有值：{value}")
+    None => print("没有值")
+```
+
+### Atom：驻留的符号
+
+`@name` 形式的字面量叫 **Atom（原子）**，概念来自 Lisp / Erlang / Elixir 的 atom：它是程序中的符号常量，常用于状态、标签和 Map 的字段键。
+
+```simp
+state := @pending
+print(state)          // @pending
+print(@pending)       // @pending
+```
+
+特点：
+
+- Atom 在运行时会被驻留（interned），同名 Atom 指向同一个规范对象，因此相等性判断很简单。
+- 可以用作 Map 的键：`user := {name: "Ada"}` 等价于使用 `@name` 作为键。
+- 普通字段访问 `user.name` 会自动按 `@name` 原子键读取；显式写 `user[@name]` 也可以。
+
+### 标签化值（Tagged Values / 变体值）
+
+Simp 用“标签 + 载荷”表示和/或类型，类似 ML/Haskell 的代数数据类型（ADT）构造子、Rust 的枚举变体：
+
+| 值 | 构造方式 | 典型用途 |
+| ---- | ---- | ---- |
+| `Some(value)` | 标准库/语言构造 | 有值的 `Option` |
+| `None` | 单例值 | 无值的 `Option` |
+| `Ok(value)` | 标准库构造 | 成功的 `Result` |
+| `Err(reason)` | 标准库构造 | 失败的 `Result` |
+| `@tag(payload)` | Actor 消息 / 标签值 | 消息传递、状态标记 |
+
+标签化值通常配合模式匹配使用：
+
+```simp
+result := parse_int("42")
+match result:
+    Ok(n) => print("数字：{n}")
+    Err(message) => print("失败：{message}")
+```
+
+`Ok(1) == Ok(1)` 是 `true`：Simp 的 `==` 对复合值做结构相等比较，而不是要求两边是同一个对象。关于这一点，下一章内存模型会展开。
+
+## 集合：List、Tuple、Map 与命名 Map 记录
+
+| 类别 | 写法例子 | 是否可变 | 关键特点 |
+| ---- | ---- | ---- | ---- |
+| `List` | `[1, 2, 3]` | 可变 | 有序、从 0 开始下标、支持动态扩容与切片 |
+| `Tuple` | `(1, "a")` | 固定位置 | 按位置存放固定数量的值，元素槽位不可重新赋值 |
+| `Map` | `{name: "Ada", age: 20}` | 可变 | 有序键值表，键可以是字符串、Atom、数字等任意值 |
+| 命名 Map 记录 | `User%{name: "Ada", age: 20}` | 可变 | 带 `kind = User` 标签的 Map，类似带标签的结构体 |
+
+```simp
+user := User%{name: "Ada", age: 20}
+print(user.name, user[@age])
+```
+
+<Aside type="note" title="如何判断命名 Map">
+  判断一个 Map 是否是 `User` 记录，常用方式是在模式匹配或函数参数中写 `User%{...}`：
+
+  ```simp
+  fun greet(user: User%{name: n})=
+      return "Hello, " + n
+  ```
+
+  命名 Map 的“类型名”只是 Map 上的标签，不具备类继承体系。
+</Aside>
+
+命名 Map 的特点：
+
+- `User%{...}` 与普通 `{...}` 的差别是 `kind` 标签不同，普通 Map 的 `kind` 是 `Map`。
+- 字段不是固定 Schema：可以继续添加新键，记录类型检查通常只要求必需键存在并满足可选类型约束。
+- 它受 Elixir 结构体“带名字的 Map”启发，但更开放，更接近带标签的 map。
+
+## 函数与能力型值
+
+除了普通数据，Simp 的运行时还有：
+
+- **函数 / 闭包（`Fn`）**：一等值，可存入变量、作为参数、从函数返回。闭包会捕获词法作用域中的绑定（见第 5 章内存模型）。
+- **`Pid` 与 `RemotePid`**：Actor 的身份/能力句柄。`pid <- msg` 发异步消息，`ask(pid, msg)` 发同步请求。Pid 在 Actor 边界按引用传递，不会复制。
+- **共享句柄**：`CodeDoc`、`SharedMap`、`StateCell`、`Subscription` 等用于显式共享的运行时对象，跨 Actor 边界保持同一身份。
+- **标准库对象**：如 `SharedMap` 的更新对象、`StateCell` 等。
+
+这些值的复制规则、生命周期和跨进程边界的行为与普通 List/Map 不同，将在[第 5 章 内存模型](../../ch05/) 详细说明。
+
+## 相等性预览
+
+动态类型并不意味着只有“引用相同才相等”。Simp 的 `==` 对值做**结构相等**比较：
+
+```simp
+print([1, 2] == [1, 2])       // true
+print({a: 1} == {a: 1})       // true
+print(Some(1) == Some(1))     // true
+print(1 == 1.0)               // true（1.0 规范化为 1）
+```
+
+但结构相等不等于共享引用：两个内容相同的列表可以是两个不同对象，修改其中一个不会影响另一个。要复制列表，应显式使用切片 `a[:]` 或 `map`/`filter` 等返回新列表的操作（浅拷贝的细节见下一章）。
+
+<Quiz
+  question="下面关于 Simp 数值的说法，哪一项正确？"
+  options={["Decimal 使用 IEEE 754 二进制浮点，所以 0.1 + 0.2 有误差", "Int 最多只能表示 64 位整数", "0.1 + 0.2 精确得到 0.3，因为 Decimal 使用十进制大数表示", "1.0 与 1 在运行时永远无法相等"]}
+  answer={2}
+  explanation="Simp 的 Int 和 Decimal 都使用任意精度十进制字符串计算，因此 0.1 + 0.2 得到 0.3；1.0 会规范化成 1。宿主 Lua.math / C 边界转换为机器数时才可能损失精度。"
+/>
+
+下一节：[4.2 可选类型标注与运行时检查](../02-type-annotations/)

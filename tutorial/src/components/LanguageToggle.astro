@@ -1,0 +1,67 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '');
+const pathname = Astro.url.pathname;
+let path = pathname;
+if (base && path.startsWith(base)) path = path.slice(base.length) || '/';
+if (!path.startsWith('/')) path = `/${path}`;
+
+const isEn = Astro.locals.starlightRoute.locale === 'en' || path === '/en' || path.startsWith('/en/');
+const zhPath = isEn ? path.replace(/^\/en(?=\/|$)/, '') || '/' : path;
+const enPath = isEn ? path : path === '/' ? '/en/' : `/en${path}`;
+
+function withBase(target: string): string {
+  const href = `${base}${target}`;
+  return href.startsWith('/') ? href : `/${href}`;
+}
+
+const zhHref = withBase(zhPath);
+const enHref = withBase(enPath);
+const ariaLabel = isEn ? 'Switch language' : '切换语言';
+---
+<nav class="lang-toggle not-content" aria-label={ariaLabel}>
+  <a
+    href={zhHref}
+    class:list={['lang-option', { 'is-active': !isEn }]}
+    lang="zh-CN"
+    hreflang="zh-CN"
+    aria-current={!isEn ? 'page' : undefined}
+  >中文</a>
+  <a
+    href={enHref}
+    class:list={['lang-option', { 'is-active': isEn }]}
+    lang="en"
+    hreflang="en"
+    aria-current={isEn ? 'page' : undefined}
+  >EN</a>
+</nav>
+
+<style>
+  .lang-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 999px;
+    background: var(--sl-color-gray-6);
+    font-size: var(--sl-text-xs);
+    line-height: 1;
+  }
+
+  .lang-option {
+    padding: 0.3rem 0.55rem;
+    border-radius: 999px;
+    color: var(--sl-color-gray-2);
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .lang-option:hover {
+    color: var(--sl-color-white);
+  }
+
+  .lang-option.is-active {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+</style>

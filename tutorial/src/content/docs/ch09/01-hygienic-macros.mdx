@@ -1,0 +1,118 @@
+---
+title: "9.1 卫生 AST 宏"
+description: "学习 Simp 宏定义、AST 参数、模板插值 {{ }}、控制块 {% %}、默认/命名参数与 finished 钩子。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 宏的基本写法
+
+```simp
+macro twice(x)=
+    ({{x}} + {{x}})
+
+print(twice(21))
+```
+
+- `macro` 定义编译期模板宏，参数是 AST 节点。
+- `{{expr}}` 把编译期求值结果替换为代码；`{% ... %}` 是编译期控制流（`if`、`for`、`let` 等）。
+- 宏是**卫生**的（hygienic macros，借鉴 Scheme `syntax-rules` 与 Rust 宏传统）：模板中引入的绑定会自动进行 alpha 重命名，自由标识符按宏定义位置解析，避免捕获调用方的同名变量；语言不提供关闭卫生的语法。
+- 卫生宏解决的是“名字冲突/变量捕获”问题：比如宏内部定义 `tmp`，调用方也有 `tmp`，展开后两者仍是不同的绑定。
+- 宏不是文本替换，而是处理 AST；因此参数有结构（变量、调用、字面量等），可以查询 `.kind`、`.args`、`.name` 并在编译期做计算。
+
+## 控制流模板
+
+```simp
+macro show(flag, *items)=
+    {% if flag %}
+        {% for item in items %}
+            print({{item}})
+        {% else %}
+            print("off")
+```
+
+宏参数支持默认值与命名实参：
+
+```simp
+macro greet(name, greeting = "hi")=
+    {% let line = greeting + ", " + name %}
+    print({{line}})
+
+greet("Ada", greeting: "hello")
+```
+
+<Mermaid chart={`flowchart TD
+  A["macro 调用 AST"] --> B["收集宏定义"]
+  B --> C["替换参数哨兵"]
+  C --> D["编译期求值"]
+  D --> E["卫生重命名"]
+  E --> F["插入普通 AST"]
+`} caption="图 9-1：卫生宏展开流程。" />
+
+## 编译期求值辅助
+
+宏表达式在编译期求值，支持字面量、字符串/数值运算、比较/逻辑、列表、闭包、`if` 表达式，以及：
+
+- `len`、`str`、`quote`、`name`、`kind`；
+- `is_var`、`is_call`、`is_number`、`is_string`、`is_list` 等 AST 判断；
+- `.name`、`.kind`、`.args`、`.line`、`.stringify` 等 AST 属性；
+- `range`、`map`、`filter`、`fold`、`any`、`all` 等辅助。
+
+```simp
+macro classify(n)=
+    {% if n > 10 %}
+        {{ quote("big") }}
+    {% else %}
+        {{ quote("small") }}
+```
+
+## 声明符号表与 finished 钩子
+
+宏可以使用 `decls`、`decl_names`、`find_decl`、`module_members`、`effect_ops`、`actor_states`、`actor_handlers` 查询项目声明；符号属性包括 `.name`、`.kind`、`.module`、`.members`、`.ops`、`.states`、`.arity`、`.result_type` 等。
+
+```simp
+macro finished()=
+    {% for d in decl_names() %}
+        // 基于声明生成额外代码
+```
+
+`macro finished()` 在所有普通宏展开后自动执行一次，适合生成汇总表或校验声明。注意 `finished` 钩子生成的是代码；如果只是想做编译期断言/检查，可以在宏里用错误报告或配合测试。
+
+## 宏的边界与排错
+
+- 宏展开发生在词法/语法解析之后、语义检查与代码生成之前；展开结果必须是合法 AST。
+- 编译期求值支持常见字面量运算、列表/闭包/`if` 表达式以及 AST 判断辅助函数，但它运行在编译器内部，不是完整的通用编译期解释器。
+- 宏不能关闭卫生；不要依赖调用方变量名进行隐式捕获，应把外部变量作为参数显式传入。
+- 宏错误带 `[macro]` 错误码与调用位置；如果报错位置指向调用点，检查参数 AST 的形状与数量；如果指向展开代码，检查模板渲染结果。
+- 宏模板里的 `{% ... %}` 与 `{{ ... }}` 受 Crystal 模板语法启发：`{{ }}` 输出表达式结果，`{% %}` 控制流本身不直接输出代码。
+
+<Tabs>
+  <TabItem label="调试技巧">
+    先用 `macro` 配合 `quote` 输出或用一个最小调用触发展开错误；检查参数是 `var`、`call` 还是字面量，再决定是否用 `is_*` 辅助函数分支。
+  </TabItem>
+  <TabItem label="与其他语言对照">
+    - Scheme：`syntax-rules` 卫生模式宏；
+    - Rust：`macro_rules!` 声明宏（按 token 树匹配）；
+    - Crystal：`{{ }}` / `{% %}` 模板插值与控制流。
+    Simp 取 AST 模板宏 + 卫生重命名 + 编译期求值辅助的组合。
+  </TabItem>
+</Tabs>
+
+<Tabs>
+  <TabItem label="卫生绑定">
+    查看 `examples/macros/hygienic_bindings.simp`。
+  </TabItem>
+  <TabItem label="编译期辅助">
+    查看 `examples/macros/comptime_helpers.simp`。
+  </TabItem>
+  <TabItem label="符号表反射">
+    查看 `examples/macros/reflection_hook.simp`。
+  </TabItem>
+</Tabs>
+
+<Aside type="caution" title="排错">
+  宏错误通常带 `[macro]` 错误码和调用位置；先检查模板是否渲染出合法表达式，再检查卫生绑定与参数个数。
+</Aside>
+
+下一节：[9.2 Lua 互操作与 C FFI](../02-lua-interop-c/)

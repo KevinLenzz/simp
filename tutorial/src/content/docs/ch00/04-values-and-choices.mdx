@@ -1,0 +1,131 @@
+---
+title: "0.4 变量、文字、数字与选择"
+description: "学习变量 :=、字符串、数字、布尔值、if 判断和最基本的程序思维。"
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+import Quiz from '../../../components/Quiz.astro';
+import TraceRunner from '../../../components/TraceRunner.astro';
+import MemoryBoxes from '../../../components/MemoryBoxes.astro';
+
+## 变量：给数据起名字
+
+变量像一个有名字的盒子，里面可以放文字、数字或其他数据。Simp 用 `:=` 创建新变量：
+
+```simp
+name := "Ada"
+age := 20
+print(name)
+print(age)
+```
+
+- `name` 里面是文字 `"Ada"`。
+- `age` 里面是数字 `20`。
+- 之后想修改已有变量，用 `=`：
+
+```simp
+age = 21
+print(age)
+```
+
+<Aside type="note" title="记忆小窍门">
+  `:=` 是“新建一个盒子”；`=` 是“把已经存在的盒子里的东西换成新的”。
+</Aside>
+
+## 不只一种数据
+
+Simp 是动态类型语言：变量里可以放不同类型的数据，不需要提前声明类型。
+
+```simp
+title := "Simp"
+count := 3
+price := 12.5
+ready := true
+nothing := None
+```
+
+| 数据 | 例子 | 含义 |
+| ---- | ---- | ---- |
+| 字符串 | `"你好"` | 一段文字 |
+| 整数 | `42` | 没有小数部分的数 |
+| 小数 | `3.14` | 带小数部分的数 |
+| 布尔值 | `true` / `false` | 真 / 假 |
+| `None` | `None` | 表示“没有值” |
+
+## 用表达式计算
+
+**表达式**是可以算出结果的一段代码。例如：
+
+```simp
+a := 10
+b := 3
+print(a + b)
+print(a - b)
+print(a * b)
+print(a / b)
+print("合计：" + str(a + b))
+```
+
+`str(...)` 把数字转换成字符串，因为 `+` 连接文字时两边都应该是字符串。
+
+## 让程序做选择
+
+`if` 让程序根据条件执行不同路径：
+
+```simp
+score := 86
+if score >= 60:
+    print("及格")
+else:
+    print("需要努力")
+```
+
+Simp 用**缩进**表示哪些语句属于 `if`。上面 `if score >= 60:` 后面的两行分别缩进 4 个空格，表示它们分别属于 `if` 和 `else` 的分支。
+
+<Mermaid chart={`flowchart TD
+  A["开始"] --> B{"score >= 60 ?"}
+  B -->|"是"| C["打印 及格"]
+  B -->|"否"| D["打印 需要努力"]
+  C --> E["结束"]
+  D --> E
+`} caption="图 0-4：if 判断会先计算条件，然后只走其中一条分支。" />
+
+## 用 TraceRunner 看判断过程
+
+<TraceRunner title="条件判断逐步演示" steps={[
+  { code: "score := 75", output: "（无输出）", note: "变量 score 的值是 75。" },
+  { code: "if score >= 60:", output: "（条件为 true）", note: "75 大于等于 60，所以进入 if 分支。" },
+  { code: 'print("及格")', output: "及格", note: "else 分支不会执行。" }
+]} />
+
+## 多个条件：elif
+
+```simp
+score := 75
+if score >= 90:
+    print("优秀")
+elif score >= 60:
+    print("及格")
+else:
+    print("需要努力")
+```
+
+程序从上往下检查条件，**第一个成立**的分支执行后，其余分支就跳过。
+
+## 动手看看：变量盒子
+
+点“下一步”，观察 `:=` 新建盒子、`=` 修改盒子，以及缩进块里的同名变量是怎样互不影响的：
+
+<MemoryBoxes title="变量盒子：:=、= 和缩进块" />
+
+## 小测验
+
+<Quiz
+  question="执行 `a := 2`、`a = 5`、`print(a)` 后，屏幕输出什么？"
+  options={["2", "5", "7", "程序报错"]}
+  answer={1}
+  explanation=":= 创建变量并赋值 2，= 修改已有变量的值为 5，因此打印 5。"
+/>
+
+下一节：[0.5 重复、函数与错误](../05-loops-functions-errors/)

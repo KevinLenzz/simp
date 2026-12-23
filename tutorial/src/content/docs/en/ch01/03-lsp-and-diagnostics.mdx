@@ -1,0 +1,55 @@
+---
+title: "1.3 LSP, Diagnostics, and Learning Path"
+description: "Use the language server, VS Code extension, and diagnostics to boost productivity, and learn how to approach later chapters."
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Language Server
+
+`./simpc serve --stdio` starts a language server written in Simp, intended for use with the VS Code extension. Editor features include:
+
+- Live diagnostics (publishes problems on save or change)
+- Go to definition, declaration, references, rename, and document highlights
+- Code completion, signature help, and hover type information
+- Semantic highlighting, document symbols, workspace symbols, and quick fixes
+
+## Where Diagnostics Come From
+
+<Mermaid chart={`sequenceDiagram
+    participant E as Editor buffer
+    participant S as Simp LSP
+    participant M as Modules /<br/>Check
+    participant P as Parser
+    E->>S: didOpen / didChange
+    S->>P: lex + parse<br/>+ macro expand
+    S->>M: resolve_uses<br/>+ check_document
+    M-->>S: Diagnostics
+    S-->>E: publishDiagnostics
+`} caption="Figure 1-3: How the LSP re-parses and publishes diagnostics after an edit." />
+
+- Error codes are stable, such as `undefined-variable`, `unknown-module`, `unknown-member`, `name-case`, and `break-outside-loop`.
+- Module resolution first looks in the directory of the current file, then in the project's `src/` directory; therefore test files in a project's `test/` directory can also `use` main source modules.
+- Diagnostics include the file, line and column, source snippet, underlines, and error code; common typos come with suggested fixes.
+
+## Common Checking Workflow
+
+<Steps>
+1. First look at the red squiggly lines in the editor to confirm the error code and location.
+2. Run `./simpc check <file or project>` to get the full diagnostics in the terminal.
+3. Add `--json` when machine-readable output is needed.
+4. After fixing the issue, run `./simpc run` or `./simp` to verify.
+</Steps>
+
+## Suggested Learning Paths
+
+- **Readers with Python / Lua / Go / Rust experience**: Skim Chapter 1 quickly, then focus on Chapters 2-7 to master syntax, types, memory, functions, and modules, and read Chapters 8-11 according to your interests.
+- **Interested in AI programming and distributed systems**: `Contract:`/`Veri:` in Chapter 8 and `AgentArea:`/`Semantic`/`VM`/`Live` in Chapter 11 are the core topics.
+- **Want to contribute to the compiler**: Read alongside `selfhost/src/`, `selfhost/verify.sh`, and the self-hosting chapter in Chapter 12.
+
+<Aside type="tip" title="Next Steps">
+  The next section first standardizes terminology and conceptual lineage; then Chapter 2 begins the formal study of syntax. We recommend opening the corresponding examples as you read, running them, and modifying them.
+</Aside>
+
+Next section: [1.4 Terminology, Lineage, and Concept Mapping](04-terminology-lineage/)

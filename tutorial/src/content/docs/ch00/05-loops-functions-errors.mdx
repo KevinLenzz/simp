@@ -1,0 +1,88 @@
+---
+title: "0.5 重复、函数与错误"
+description: "学习 for 循环、定义函数、理解错误信息，以及如何用函数复用逻辑。"
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+import TraceRunner from '../../../components/TraceRunner.astro';
+
+## 重复做事情：for 循环
+
+如果要打印 1 到 5，可以写五行 `print`；但如果要打印 1 到 100 呢？这时候用 **循环**。
+
+```simp
+for n in range(1, 6):
+    print(n)
+```
+
+`range(1, 6)` 产生列表 `[1, 2, 3, 4, 5]`（包含 1，不包含 6）。`for n in ...:` 会依次把列表中的每个值放进变量 `n`，并执行缩进的循环体。
+
+也可以用列表直接循环：
+
+```simp
+for fruit in ["苹果", "香蕉", "橙子"]:
+    print("我喜欢" + fruit)
+```
+
+<Mermaid chart={`flowchart TD
+  A["range(1, 6)"] --> B["依次取出<br/>1, 2, 3, 4, 5"]
+  B --> C["每取出一个值 n<br/>执行一次循环体"]
+  C --> D["按顺序输出 1 2 3 4 5"]
+`} caption="图 0-5：for 循环会依次取出列表中的每个元素，并执行一遍循环体。" />
+
+## 函数：把一段逻辑打包起来
+
+如果你多次需要“把两个数相加并告诉用户结果”，每次都重复写很麻烦。可以定义**函数**：
+
+```simp
+fun add(a, b)=
+    return a + b
+
+result := add(2, 3)
+print(result)
+```
+
+- `fun add(a, b)=` 定义一个名叫 `add` 的函数，接收两个参数 `a` 和 `b`。
+- 函数体里用 `return` 返回结果。
+- 调用 `add(2, 3)` 时，`a` 得到 `2`，`b` 得到 `3`，返回 `5`。
+
+函数让程序更容易阅读、修改和复用。
+
+## 用 TraceRunner 看函数调用
+
+<TraceRunner title="一次函数调用" steps={[
+  { code: "fun add(a, b)=", output: "（定义函数，还没有执行）", note: "定义函数只是把规则记下来。" },
+  { code: "return a + b", output: "（等待调用）", note: "函数体在真正被调用时才会执行。" },
+  { code: "result := add(2, 3)", output: "（result 得到 5）", note: "传入 a=2、b=3，计算 2+3 并返回 5。" },
+  { code: "print(result)", output: "5", note: "把返回值打印出来。" }
+]} />
+
+## 错误不是世界末日
+
+写程序一定会遇到错误。错误信息通常包含三块重要信息：
+
+1. **文件路径**：哪个文件出错。
+2. **行号和列号**：大概在哪个位置出错。
+3. **错误原因**：例如“变量未定义”“缺少括号”等。
+
+例如把变量名 `result` 拼成 `reslut`：
+
+```simp
+print(reslut)
+```
+
+检查器会提示未定义变量，甚至会给出 “did you mean `result`?” 这样的建议。遇到错误时按下面步骤做：
+
+<Steps>
+1. 先读错误信息的最后一行，理解它在说什么。
+2. 看它指向的文件、行号和代码片段。
+3. 检查拼写、缩进、括号和引号是否成对。
+4. 把可疑的地方改小，再运行一次。
+</Steps>
+
+<Aside type="tip" title="缩进规则">
+  Simp 用缩进表示代码块，不需要写 `end`。同一层的语句必须对齐；一般每个层级使用 4 个空格，不要混用 Tab 和空格。
+</Aside>
+
+下一节：[0.6 小项目：成绩记录器](../06-beginner-project/)

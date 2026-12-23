@@ -1,0 +1,110 @@
+---
+title: "0.7 FAQ and Self-Check Checklist"
+description: "The most common terminal, path, indentation, quote, and error problems when learning Simp as a beginner, plus a self-check checklist before Chapter 1."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+You do not need to memorize this section all at once. Come back and check it when you run into problems; once you can explain every symptom, continue learning.
+
+## Terminal and Path Problems
+
+<Tabs>
+  <TabItem label="command not found">
+    Symptom: after entering `./simp`, it says the command or file cannot be found. First confirm:
+
+    1. You are in the repository root (the directory where you can see the `simp` file);
+    2. You typed `./simp`, with a dot and slash in front;
+    3. Running `ls` shows files and directories such as `simp`, `examples`, and `selfhost`.
+
+    If it still will not execute, try `bash simp examples/basics/hello_world.simp`.
+  </TabItem>
+  <TabItem label="No such file or directory">
+    This usually means the path is wrong, or you are not in the directory you think you are. Run `pwd` to see the current directory and `ls` to see what is in it. Linux/macOS paths are case-sensitive; `Examples` and `examples` are two different names.
+  </TabItem>
+  <TabItem label="Spaces in the path">
+    When a path contains spaces, wrap it in quotes, for example `"./my folder/hello.simp"`. During the learning stage, it is best to put practice files in paths without spaces or non-English characters to avoid trouble.
+  </TabItem>
+</Tabs>
+
+## Common Simp Code Errors
+
+| Symptom | Possible cause | How to fix |
+| ---- | ---- | ---- |
+| `undefined variable "reslut"` | Misspelled variable name | Check the spelling; the error message usually suggests `did you mean "result"?` |
+| Indentation error or `expected ...` | Indentation not aligned, or tabs and spaces mixed | Use the same number of spaces for code at the same level (4 spaces recommended); do not mix tabs |
+| Unterminated string | Quotes not paired | Check that double quotes are paired; if you need a double quote inside a string, escape it with `\"` |
+| `expected = got ...` | Wrong syntax for a function definition | A normal function is `fun name(params)=`; the equals sign comes after the parameter parentheses |
+| Condition never holds / wrong result | Used `=` instead of `==` for comparison | `=` is assignment; `==` compares equality |
+| Using `break` outside a loop | `break` can only appear inside a loop | Check the indentation level; `break` must be inside the loop body |
+| Using `=` for a new variable | This variable has not been declared with `:=` yet | Use `:=` the first time; use `=` for later modifications |
+
+<Aside type="caution" title="Indentation Is Not Decoration">
+  Simp uses indentation to determine which code belongs to the same block, just like Python. When indentation is wrong, the program's control flow changes completely; if the reported error location looks strange, first check the indentation on the error line and the lines above it.
+</Aside>
+
+## How to Read Error Messages
+
+An error message usually looks like this:
+
+```text
+simpc: hello.simp:3:7: undefined variable "nmae"; did you mean "name"?
+  | print(nmae)
+  |       ^~~~ [undefined-variable]
+```
+
+Read it in order:
+
+1. **File path**: `hello.simp`.
+2. **Location**: line 3, column 7 (counting from 1).
+3. **Reason**: undefined variable `nmae`, with a hint that it might be `name`.
+4. **Source snippet**: the caret `^~~~` marks the error location.
+5. **Error code**: `undefined-variable`, used to look up documentation or match in an editor.
+
+When you encounter errors, do not change ten places at once: fix the topmost error first, save, and run again.
+
+## How to Save and Modify Practice Files
+
+<Steps>
+1. Create a practice directory in the repository root, for example `my-practice`.
+2. Create a file `my-practice/hello.simp` in an editor (such as VS Code).
+3. Enter the code and save.
+4. Run `./simp my-practice/hello.simp` in the terminal.
+5. Change only a small part each time, then run and check the output.
+</Steps>
+
+<Aside type="tip" title="VS Code and Language Server">
+  The repository includes a VS Code extension and Simp language server, so you can see red squiggly lines, completions, and go-to-definition in your editor. During the beginner stage, focus on understanding how to run things in the terminal; Chapters 1 and 12 will introduce LSP and diagnostics.
+</Aside>
+
+## Self-Check Before Chapter 1
+
+Try to complete the following tasks without looking at the answers; if you get stuck, go back to the corresponding section to review.
+
+<Tabs>
+  <TabItem label="Self-check 1: Terminal">
+    Explain what `pwd`, `ls`, `cd`, and `./simp file.simp` each do; why can't `./simp` necessarily be written as `simp` (depending on environment configuration)? Can you explain the relationship between the current directory and a relative path?
+  </TabItem>
+  <TabItem label="Self-check 2: Variables and choices">
+    Write a program: define `age := 17`, use `if` to determine whether the person is an adult and print different text; then modify `age` and run it again.
+  </TabItem>
+  <TabItem label="Self-check 3: Loops and functions">
+    Write a function `sum_to(n)` that computes `1 + 2 + ... + n` and returns the result; implement it using `for` and `range(1, n + 1)`. Calling `sum_to(10)` should give 55.
+  </TabItem>
+  <TabItem label="Self-check 4: Lists and errors">
+    Define the list `[3, 1, 2]`, print its length with `len`, and read the first element using an index; deliberately set the index to 99, observe the error, and explain what it says.
+  </TabItem>
+</Tabs>
+
+## Hints for Self-Check Answers
+
+- Self-check 1: `pwd` shows the current directory; `ls` lists the directory contents; `cd directory` enters a directory; `./simp file` runs the Simp launcher script and passes the source file path. `./` explicitly refers to a file in the current directory, avoiding dependence on `PATH` configuration.
+- Self-check 2: `if age >= 18: ... else: ...`; change `age = 18` and run again to observe the branch change.
+- Self-check 3: Inside the function, define `sum := 0`, loop with `for x in range(1, n + 1): sum = sum + x`, and finally `return sum`.
+- Self-check 4: Accessing `nums[99]` reports a list index-out-of-bounds error, because the list has only 3 elements and the valid indices are 0, 1, and 2.
+
+<Aside type="tip" title="You Are Ready for the Next Chapter">
+  If you can run examples, explain variables and conditionals, write simple loops and functions, and read basic error messages, you have the foundation needed for Chapter 1. Chapter 1 will use more programming and toolchain terminology; if a word is unfamiliar, feel free to come back to this chapter to look up the concept.
+</Aside>
+
+Continue reading: [Chapter 1 · Overview and Toolchain](../../ch01/)

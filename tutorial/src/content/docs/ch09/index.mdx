@@ -1,0 +1,17 @@
+---
+title: "第 9 章 · 导读"
+description: "宏与元编程章节导读：卫生 AST 宏、编译期求值、Lua 互操作与 C FFI。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+本章介绍如何让代码生成代码、如何扩展语法，以及如何与宿主 Lua/C 世界互通：
+
+<Mermaid chart={`flowchart TD
+  A["macro 定义"] --> B["编译期 AST 展开"]
+  B --> C["卫生重命名"]
+  C --> D["生成普通 Simp AST"]
+  D --> E["后续检查与代码生成"]
+  F["Lua 模块"] --> G["运行时互操作"]
+  H["C FFI"] --> G
+`} caption="图 9-0：宏在编译期工作，Lua/C 互操作在运行期工作。" />

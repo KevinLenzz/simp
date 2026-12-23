@@ -1,0 +1,107 @@
+---
+title: "8.2 Contract 与能力安全"
+description: "学习首字母大写的 Contract: 缩进块、前置后置条件、Capability 令牌与运行时契约包装。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## `Contract:` 块
+
+契约集中在首字母大写的 `Contract:` 缩进块中，块内写函数名、参数列表和契约子句：
+
+```simp
+fun add(a, b)=
+    return a + b
+
+fun write_with(cap, text)=
+    return cap(text)
+
+Contract:
+    add(x, y):
+        require x >= 0 && y >= 0
+        ensure result == x + y
+    write_with(cap, text):
+        requires @fs_write
+```
+
+- `require <表达式>`：调用前必须成立的动态前置条件。失败会抛出契约错误，不执行原函数。
+- `ensure <表达式>`：可引用 `result` 与参数名，检查返回值；失败也视为契约错误。
+- `requires @cap_name`：调用参数中必须显式传入对应能力令牌（capability token）；缺少或名称不匹配时在进入函数前拒绝。
+- 契约块执行后会用契约包装函数，并更新 `Semantic` 内容哈希节点；之后热更新候选函数也会自动套用同一契约。
+- 契约是**运行时检查**，不是编译期类型或静态证明；它适合表达业务前置/后置条件，例如余额充足、结果非负、权限令牌存在。
+
+契约的经典思想来自 Eiffel 的 design by contract（契约式设计）：调用方保证前置条件，被调用方保证后置条件，违反契约就是程序错误。Racket contracts 也采用类似的运行时边界检查思路。
+
+<Mermaid chart={`flowchart TD
+  A["调用方"] --> B["contract_wrap 包装器"]
+  B --> C["检查能力令牌 cap_name"]
+  C --> D["检查 require 前置条件"]
+  D --> E["调用原函数"]
+  E --> F["检查 ensure 后置条件"]
+  F --> G["返回结果或抛出契约错误"]
+`} caption="图 8-2：契约包装器在函数调用前后执行检查。" />
+
+## 能力安全：Capability 令牌
+
+Capability 是一个**可调用令牌**，只有持有者能调用它封装的操作；函数需要某个能力时，应把它作为显式参数传入：
+
+```simp
+audit := Cap.issue("audit", |message|{
+    print("audit", message);
+    return "ok"
+})
+```
+
+也可以绑定到具体文件：
+
+```simp
+read_cap := Cap.file_read("/tmp/secret.txt")
+write_cap := Cap.file_write("/tmp/out.txt")
+```
+
+- `Cap.issue(name, handler)` / `Cap.mint(...)`：创建任意能力。
+- `Cap.file_read(path)`：创建只能读取该文件的 `fs_read` 能力。
+- `Cap.file_write(path)`：创建只能写入该文件的 `fs_write` 能力。
+- `Cap.name(cap)`、`Cap.check(cap, name)`、`Cap.call(cap, ...)` 可用于检查与调用。
+
+<Aside type="caution" title="动态合约不是静态权限证明">
+  Simp 仍然允许普通函数调用内置 `read_file` 等能力。`Contract:` 的 `requires` 是对显式传入能力令牌的运行时门禁；如果需要在沙箱里彻底禁止环境访问，应使用合约声明与受控运行环境共同约束。
+
+  能力安全（capability-based security）的核心是“持有令牌即拥有对应权限，并且权限只能通过显式参数传递”。这是动态权限模型，不是类型系统；调用者仍然可以主动把令牌交给其他函数。
+</Aside>
+
+## 契约与函数子句的配合
+
+契约块绑定的是函数名与参数名；多子句函数也可以写契约，参数名对应函数子句里的模式变量或参数名。热更新时，`Semantic.bind`/`Live.deploy` 会把契约自动套用到新函数节点上，因此旧版本满足的后置条件新版本也必须满足。
+
+```simp
+fun clamp_positive(x)=
+    return if x < 0: 0 else: x
+
+Contract:
+    clamp_positive(x):
+        ensure result >= 0
+```
+
+能力令牌也可以传给多个函数，用名字区分权限，避免把“读文件能力”误用成“写文件能力”。创建能力时尽量给它最小的操作范围，例如 `Cap.file_read("/tmp/secret.txt")` 只绑定这个文件。
+
+<Tabs>
+  <TabItem label="能力检查失败">
+    ```simp
+    write_with("not-a-cap", "x")
+    // 运行时错误：contract requires capability: fs_write
+    ```
+  </TabItem>
+  <TabItem label="前置条件失败">
+    ```simp
+    add(-1, 2)
+    // 运行时错误：contract precondition failed
+    ```
+  </TabItem>
+  <TabItem label="示例文件">
+    `examples/concurrency/semantic_contract.simp` 展示了 Contract、Cap 与 Veri 的组合。
+  </TabItem>
+</Tabs>
+
+下一节：[8.3 Veri 形式化检验](../03-veri/)

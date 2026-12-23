@@ -1,0 +1,128 @@
+---
+title: "5.4 Shared Handles, Distributed Boundaries, and Memory Rules"
+description: "Summarize copying rules across local, Actor, and distributed VM boundaries, and explain CRDT shared handles, StateCell, serialization restrictions, and memory model practices."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Why explicit shared handles are needed
+
+Actor isolation makes ordinary data automatically copy at boundaries, which solves race problems around "shared mutable state", but some scenarios genuinely require multiple Actors to collaborate:
+
+- Multiple coding Agents simultaneously modifying different functions of the same codebase;
+- Multiple service components reading and writing the same configuration map;
+- State migration and hot updates needing consistency across multiple places that reference the same state.
+
+If you put a List/Map directly into a message, each Actor only gets a copy and cannot collaborate. Simp's approach is to provide **explicit shared handles**: they are not ordinary data containers, but capability objects with runtime identity, passed by reference across local Actor boundaries.
+
+| Handle | Purpose | Merge/consistency model |
+| ---- | ---- | ---- |
+| `CodeDoc` | Stores source fragments keyed by entity ID | Entity-ID-based CRDT: different entities merge automatically, concurrent writes to the same entity preserve explicit conflicts |
+| `SharedMap` | Shared key-value map | LWW (Last-Write-Wins) merge |
+| `StateCell` | State cell with schema versioning | Explicit `State.migrate`, with atomic rollback on failure |
+| `Subscription` | Subscription object returned by `observe` | Cancels subscriptions; not a data container |
+| `CodeDocUpdate` / `SharedMapUpdate` | Update objects used for replica synchronization | Used for `export`/`import` and synchronization |
+
+<Aside type="note" title="CRDT terminology">
+  CRDT (Conflict-free Replicated Data Type) refers to a class of data structures that can be modified concurrently on multiple replicas and deterministically merged into a consistent state after exchanging updates over the network. Simp's `CodeDoc` uses per-entity-ID sharding semantics that preserve conflicts on the same entity explicitly; `SharedMap` uses LWW register semantics. They belong to the lock-free collaboration model, not database transactions.
+</Aside>
+
+## Passing by reference across local Actors
+
+`actor_copy` returns these shared handles unchanged at boundaries, so multiple Actors hold the same runtime object:
+
+```simp
+area := AgentArea "workspace":
+    shared code := CodeDoc.new("project")
+    shared tasks := SharedMap.new("tasks")
+    tasks["t1"] = "parse"
+    code["fn:entry"] = "fun entry()= None"
+
+// area.code and area.tasks can pass the same handle to multiple Actors
+```
+
+In the example `examples/concurrency/agent_area.simp`, you can see the usage of replicas `replica`/`fork`, `sync`/`merge`, conflict inspection with `conflicts()`, and observers with `observe`.
+
+The difference between putting a shared handle and an ordinary container into a message:
+
+```simp
+// Ordinary List: the Actor gets a deep copy and cannot collaboratively modify
+worker <- @update([1, 2, 3])
+
+// CodeDoc handle: the Actor gets the same shared object, and modifications merge
+worker <- @patch(area.code)
+```
+
+<Aside type="caution" title="Shared handles do not automatically become thread-safe">
+  The current single-process scheduling is cooperative, so only one handler executes at a time at the Lua level; shared handles rely on CRDT merge rules to handle concurrent modifications to different replicas. Do not treat shared handles as ordinary tables that "can be written freely by multiple OS threads at the same time"; cross-process sharing requires exchanging updates through a replica synchronization protocol.
+</Aside>
+
+## Serialization boundary of the distributed VM
+
+The distributed Actor VM uses file mailboxes to transmit messages by default: each node is an independent OS process with its own Lua runtime and its own heap. **There is no shared memory across nodes**.
+
+VM serialization rules in `selfhost/runtime.lua`:
+
+- Serializable values: `None`, Atoms, numbers, booleans, strings, `List`, `Tuple`, `Map`, tagged values (such as `@tag(payload)`), `Pid`, `RemotePid`.
+- Not serializable: functions, closures, threads, shared CRDT handles (reports `cannot serialize ...`).
+- Cross-node messages are **passed by value**: the receiving node gets newly deserialized objects, and modifications on either side do not affect the other.
+- Unlike Actor-boundary deep copying, distributed VM serialization **does not support cyclic references** (reports `cannot serialize cyclic value to distributed VM`); graph structures that need to cross nodes should first be broken into acyclic form or changed to ID-based references.
+- `RemotePid` is a capability reference to a remote Actor: locally you send messages with the same `<-` and `ask` syntax as for a local `Pid`, and underneath it writes to a file mailbox handled by the remote node.
+- If CRDT data needs to be synchronized between two nodes, each node should hold a local `CodeDoc`/`SharedMap` replica and exchange update data at the application layer through an export/import protocol; CRDT handles themselves cannot be sent directly in VM messages.
+
+<Mermaid chart={`sequenceDiagram
+    participant A as Node alpha (independent heap)
+    participant FS as Shared file mailbox
+    participant B as Node beta (independent heap)
+    A->>FS: Serialize message (by value)
+    B->>FS: Poll, read, and deserialize
+    B->>B: Handle request, modify own data
+    B->>FS: Serialize response
+    A->>FS: Read and deserialize response
+    Note over A,B: No shared memory, sync via messages/CRDT updates
+`} caption="Figure 5-4: The distributed VM passes serialized messages by value across process boundaries; shared state requires maintaining replicas on each node and synchronizing updates." />
+
+## Complete boundary rule table
+
+The table below compares different operation scenarios side by side (assuming values are ordinary data, not shared handles):
+
+| Value category | Local assignment/passing | Closure capture | Local Actor boundary | Distributed VM message |
+| ---- | ---- | ---- | ---- | ---- |
+| `Int`, `Decimal`, `Str`, `Bool`, `None`, `Atom` | Value is immutable; sharing a reference has no side effects | Captures binding | Immutable return value/copy | Serialized by value |
+| `List`, `Map`, `Tuple`, tagged values | Copies reference (alias) | Captures binding | Deep copy (preserves cycles) | Serialized by value |
+| Functions/closures | Copies reference | Captures lexical binding | Forbidden to send | Forbidden to serialize |
+| `Pid` / `RemotePid` | Copies reference | Captures binding | Passed by reference | Serialized as Pid/RemotePid |
+| `CodeDoc` / `SharedMap` / `StateCell` / `Subscription` | Copies reference | Captures binding | Passed by reference | Handle itself forbidden to serialize |
+| Ordinary Lua tables / host objects | Possibly by Lua reference | — | Unsupported data value | Forbidden to serialize |
+
+<Aside type="tip" title="Decision tree for choosing how to pass data">
+  1. Just sending immutable scalars/small data to another Actor? Send a message directly; it is automatically deep-copied.
+  2. Just want each Actor to have its own independent data? Also send a message directly, using boundary deep copying for isolation.
+  3. Multiple Actors need to jointly modify the same code or configuration? Use `CodeDoc` / `SharedMap` handles and pass them locally.
+  4. Collaborative modification across processes/nodes? Keep a CRDT replica on each side and synchronize updates via export/import.
+  5. Need to invoke behavior across nodes? Send messages with a remote `Pid` / `RemotePid`; do not send functions as messages.
+</Aside>
+
+## Memory lifetime and performance recommendations
+
+<Tabs>
+  <TabItem label="GC basics">
+    - Managed by LuaJIT/Lua's tracing garbage collector; no manual freeing.
+    - Bindings captured by closures extend the lifetime of the objects they reference.
+    - Cyclic references can be reclaimed by Lua's GC, but objects referenced by long-lived closures will not be reclaimed.
+  </TabItem>
+  <TabItem label="Actor lifetime">
+    - After an Actor stops or crashes, it is removed from the active table/name table, and unprocessed requests receive a stopped error.
+    - Actor state with no other references can be reclaimed by the GC.
+    - `Pid` is an identity/capability handle and will not keep a stopped Actor working.
+  </TabItem>
+  <TabItem label="Performance tips">
+    - Deep copying at Actor boundaries is O(data size); avoid frequently sending huge Lists/Maps.
+    - The distributed VM involves file serialization and polling, with higher latency than local messages; batch/asynchronous designs are more suitable.
+    - Distributed serialization does not support functions, CRDT handles, or cyclic references; local Actor deep copying has a `seen` table and can preserve cycles.
+    - Shared handles reduce copying costs, but require understanding CRDT merge and conflict semantics.
+  </TabItem>
+</Tabs>
+
+Next section: [Chapter 6 · Functions and Pattern Matching](../../ch06/)

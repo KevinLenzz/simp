@@ -1,0 +1,16 @@
+---
+title: "第 12 章 · 导读"
+description: "综合实战章节导读：测试、诊断、自举源码地图与进阶路线。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+最后一章把前面所有主题串起来：
+
+<Mermaid chart={`flowchart TD
+  A["写代码"] --> B["simpc check"]
+  B --> C["运行与测试"]
+  C --> D["Veri / Contract"]
+  D --> E["打包/发布/热更新"]
+  E --> F["阅读 selfhost 与贡献"]
+`} caption="图 12-0：从编写到验证、发布与深入源码的完整闭环。" />

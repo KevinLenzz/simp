@@ -1,0 +1,110 @@
+---
+title: "0.7 常见问题与自测清单"
+description: "零基础学习 Simp 时最常见的终端、路径、缩进、引号、报错问题，以及进入第 1 章前的自测清单。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+这一节不用一次记完。遇到问题时回来查，确认每个现象都能解释，再继续往下学。
+
+## 终端和路径问题
+
+<Tabs>
+  <TabItem label="提示 command not found">
+    现象：输入 `./simp` 后提示找不到命令或文件。先确认：
+
+    1. 你已经在仓库根目录（能看到 `simp` 文件的目录）；
+    2. 输入的是 `./simp`，前面有一个点和斜杠；
+    3. 用 `ls` 能看到 `simp`、`examples`、`selfhost` 等文件目录。
+
+    如果仍然不能执行，可以试试 `bash simp examples/basics/hello_world.simp`。
+  </TabItem>
+  <TabItem label="提示 No such file or directory">
+    通常是路径写错，或者当前不在你以为的目录。运行 `pwd` 看当前目录，用 `ls` 看目录里有什么；Linux/macOS 的路径区分大小写，`Examples` 和 `examples` 是两个不同名字。
+  </TabItem>
+  <TabItem label="路径里有空格">
+    路径有空格时要用引号包住，例如 `"./my folder/hello.simp"`。学习阶段建议把练习文件放在没有空格和中文的路径下，少踩坑。
+  </TabItem>
+</Tabs>
+
+## Simp 代码常见错误
+
+| 现象 | 可能原因 | 怎么改 |
+| ---- | ---- | ---- |
+| `undefined variable "reslut"` | 变量名拼写错误 | 检查拼写；错误信息通常会提示 `did you mean "result"?` |
+| 缩进错误或 `expected ...` | 缩进没对齐、混用 Tab 和空格 | 同一层代码用相同数量的空格（建议 4 个空格），不要混用 Tab |
+| 字符串没有结束 | 引号没有成对 | 检查双引号是否成对；字符串里需要双引号时用转义 `\"` |
+| `expected = got ...` | 函数定义语法写错 | 普通函数是 `fun 名字(参数)=`，等号在参数括号后面 |
+| 条件不成立 / 结果不对 | 用了 `=` 而不是 `==` 做比较 | `=` 是赋值，`==` 是比较相等 |
+| 循环外使用 `break` | `break` 只能出现在循环里 | 检查缩进层级，`break` 要放进循环体 |
+| 给新变量用 `=` | 还没用 `:=` 声明过这个变量 | 第一次出现用 `:=`，以后修改用 `=` |
+
+<Aside type="caution" title="缩进不是装饰">
+  Simp 用缩进判断哪些代码属于同一个代码块，就像 Python。缩进不对时，程序的控制流会完全改变；如果报错位置看起来很奇怪，先检查报错行和它上面的缩进。
+</Aside>
+
+## 怎么读错误信息
+
+一条错误信息通常像这样：
+
+```text
+simpc: hello.simp:3:7: undefined variable "nmae"; did you mean "name"?
+  | print(nmae)
+  |       ^~~~ [undefined-variable]
+```
+
+按顺序读：
+
+1. **文件路径**：`hello.simp`。
+2. **位置**：第 3 行第 7 列（从 1 开始数）。
+3. **原因**：未定义变量 `nmae`，并提示可能是 `name`。
+4. **源码片段**：箭头 `^~~~` 标出出错位置。
+5. **错误码**：`undefined-variable`，用于查文档或在编辑器里匹配。
+
+遇到错误时不要一次改十个地方：先改最上面的一个错误，保存，再运行一次。
+
+## 如何保存和修改练习文件
+
+<Steps>
+1. 在仓库根目录新建练习目录，例如 `my-practice`。
+2. 用编辑器（如 VS Code）新建文件 `my-practice/hello.simp`。
+3. 输入代码并保存。
+4. 在终端运行 `./simp my-practice/hello.simp`。
+5. 每次只改一小处，再运行看输出。
+</Steps>
+
+<Aside type="tip" title="VS Code 与语言服务器">
+  仓库带有 VS Code 扩展和 Simp 语言服务器，可以在编辑器里看到红色波浪线、补全和定义跳转。初学阶段先把终端运行弄明白；到第 1 章和第 12 章会介绍 LSP 和诊断。
+</Aside>
+
+## 进入第 1 章前的自测
+
+试着不看答案完成下面任务；如果卡住了，回到对应小节复习。
+
+<Tabs>
+  <TabItem label="自测 1：终端">
+    解释 `pwd`、`ls`、`cd`、`./simp file.simp` 分别做什么；为什么 `./simp` 不能写成 `simp`（取决于环境配置）？能否说出当前目录和相对路径的关系？
+  </TabItem>
+  <TabItem label="自测 2：变量与选择">
+    写一个程序：定义 `age := 17`，用 `if` 判断是否成年并打印不同文字；再修改 `age` 并重新运行。
+  </TabItem>
+  <TabItem label="自测 3：循环与函数">
+    写一个函数 `sum_to(n)`，计算 `1 + 2 + ... + n` 并返回结果；用 `for` 和 `range(1, n + 1)` 实现。调用 `sum_to(10)` 应该得到 55。
+  </TabItem>
+  <TabItem label="自测 4：列表与错误">
+    定义列表 `[3, 1, 2]`，用 `len` 打印长度，用下标读取第一个元素；故意把下标写成 99，观察报错并解释它在说什么。
+  </TabItem>
+</Tabs>
+
+## 自测参考答案思路
+
+- 自测 1：`pwd` 显示当前目录；`ls` 列出目录内容；`cd 目录` 进入目录；`./simp 文件` 运行 Simp 启动脚本并传入源文件路径。`./` 明确表示当前目录下的文件，避免依赖 `PATH` 配置。
+- 自测 2：`if age >= 18: ... else: ...`；修改 `age = 18` 后再运行观察分支变化。
+- 自测 3：在函数内定义 `sum := 0`，循环 `for x in range(1, n + 1): sum = sum + x`，最后 `return sum`。
+- 自测 4：访问 `nums[99]` 会报列表下标越界错误，因为列表只有 3 个元素，合法下标是 0、1、2。
+
+<Aside type="tip" title="你已经可以进入下一章了">
+  如果你能运行示例、解释变量与条件、写出简单循环和函数、读懂基本报错，就已经具备进入第 1 章的基础。第 1 章开始会使用更多编程与工具链术语；如果某个词陌生，可以随时回到本章查概念。
+</Aside>
+
+继续阅读：[第 1 章 · 全景与工具链](../../ch01/)

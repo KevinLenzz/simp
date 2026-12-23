@@ -1,0 +1,78 @@
+---
+title: "Simp Language Tutorial"
+description: "A complete Simp language tutorial, from absolute beginner to distributed multi-agent programming."
+---
+
+import { CardGrid, LinkCard, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+Welcome to the **Simp Language Tutorial**. This is not just a reference manual listing syntax; it is a complete learning path from "writing your first program" to "building systems with Actor, Contract, Veri, AgentArea, distributed VM, and live updates."
+
+## Choose Your Starting Point
+
+<Tabs>
+  <TabItem label="Complete beginner">
+    Start with [Chapter 0](ch00/). You do not need to have written any code or know what a terminal is. We will first explain "what a program is," then walk you through running your first Simp program, and finally complete a small project.
+  </TabItem>
+  <TabItem label="Experienced in other languages">
+    You can start with [Chapter 1](ch01/). It directly introduces Simp's design, compilation pipeline, CLI, modules, pattern matching, contracts, macros, concurrency, and distributed capabilities.
+  </TabItem>
+</Tabs>
+
+<Aside type="tip" title="Study Tip">
+  Don't just read—practice. After each concept, try typing the code yourself, changing a value, and running it again to see the output. When you encounter an error, read the error message first, then look up the concept in the corresponding chapter.
+</Aside>
+
+## Learning Map
+
+<Mermaid chart={`flowchart TD
+  A["Chapter 0 Getting Started from Scratch"] --> B["Chapter 1 Overview and Toolchain"]
+  B --> C["Chapters 2-3 Syntax and Collections"]
+  C --> D["Chapters 4-5 Types and Memory Model"]
+  D --> E["Chapters 6-7 Functions Patterns Modules Projects"]
+  E --> F["Chapters 8-10 Contracts Veri Macros Actor Effects"]
+  F --> G["Chapter 11 Multi-Agent Distributed VM Live Updates"]
+  G --> H["Chapter 12 Comprehensive Practice and Bootstrapping"]
+`} caption="Figure 0: Tutorial roadmap. Chapter 0 is for complete beginners; Chapter 1 onward is for readers with programming experience." />
+
+## Tutorial Structure
+
+<CardGrid>
+  <LinkCard title="Chapter 0: Getting Started from Scratch" href="ch00/" description="Start with programs, terminals, and files, and complete your first runnable small project." />
+  <LinkCard title="Chapter 1: Overview and Toolchain" href="ch01/" description="Understand Simp's design philosophy, compilation pipeline, build commands, and project structure." />
+  <LinkCard title="Chapters 4-5: Type Model and Memory Model" href="ch04/" description="Systematically learn dynamic value classification, runtime type annotations, aliases, closure capture, Actor copying, and shared handles." />
+  <LinkCard title="Chapter 8: Contracts and Veri" href="ch08/" description="Learn Contract capability contracts, Capability tokens, and CrossHair-style Veri formal verification." />
+  <LinkCard title="Chapter 11: Multi-Agent and Distributed VM" href="ch11/" description="Learn AgentArea, code CRDT, the Semantic semantic library, distributed Actor VM, and Live hot updates." />
+</CardGrid>
+
+## What Is Simp
+
+Simp is a **procedural, dynamically typed, indentation-based** programming language:
+
+- Use `:=` to define variables and `=` to modify values; it supports variable shadowing and type annotations, but types are not mandatory.
+- Use `fun` to define functions, `mod` to organize modules, `actor` to write isolated-state concurrency, and `effect` to write algebraic effects.
+- Supports pattern matching, generics, macros, closures, generators, arbitrary-precision integers and decimals.
+- The compiler is fully self-hosted, written in Simp and generating pure Lua programs; it can also be built as a single native binary, `simpc`.
+- For AI and multi-agent collaboration, it provides a content-addressed semantic library, `Contract:`, `Veri:`, `AgentArea:`, a distributed Actor VM, and `State`/`Live` hot update mechanisms.
+
+## How to Run This Tutorial
+
+The tutorial site itself is built with pnpm and Astro Starlight:
+
+```sh
+cd tutorial
+pnpm install
+pnpm dev
+```
+
+Build the static site:
+
+```sh
+pnpm build
+```
+
+The build output is in `tutorial/dist/`, which consists of pure front-end static files and can be deployed directly to GitHub Pages. The repository includes a GitHub Actions workflow that automatically builds and publishes the tutorial after pushing to `main`. To verify subpath deployment locally, run:
+
+```sh
+SITE_URL=https://kevinlenzz.github.io BASE_PATH=/simp pnpm build
+```

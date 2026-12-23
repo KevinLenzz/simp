@@ -1,0 +1,131 @@
+---
+title: "10.2 Algebraic Effects and Fail"
+description: "Learn effect declarations, Koka-style effect annotations, handle/handler, multiple effects, and unified Fail/? handling."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Declaring and using effects
+
+```simp
+effect Ask:
+    ask(): Int
+
+fun answer(): <Ask> Int =
+    return ask() + 1
+
+n := handle Ask:
+    ask() => 40
+do:
+    answer()
+print(n) // 41
+```
+
+- `effect Name:` declares operation signatures; operations can be called like ordinary functions, or written as `Ask.ask()`.
+- Function return types can be annotated with `<Effect1, Effect2>` before the return type to indicate effects used; this is a loose contract, dynamically dispatched by handlers at runtime.
+- Each clause `op(params) => expr` of `handle Effect:` returns the value used for resumption, without manually calling `resume`. This semantics of "the handler supplies a resumption value for the operation" comes from algebraic effects and handlers research, popularized by languages such as Koka and Eff.
+- `abort(value)` exits the nearest handler and directly returns `value`; unlike returning a resumption value, it abandons the remaining computation.
+- Uncaught effect operations continue to propagate outward along the call stack; if no handler exists, an error is reported or the built-in `Fail` mechanism handles it.
+- Effect annotations support multiple effects on one line; when multiple handlers are present, the written order determines nesting level (earlier effects are on the outside).
+
+## Multiple effects and named handlers
+
+```simp
+handler Standard:
+    Ask.ask() => 40
+    Log.log(message) => print(message)
+
+handle Standard do:
+    answer()
+```
+
+A single `handle` can take over multiple effects:
+
+```simp
+x := handle Ask, Log:
+    Ask.ask() => 40
+    Log.log(message) => print(message)
+do:
+    answer()
+```
+
+The written order determines nesting order: earlier effects are on the outside.
+
+<Mermaid chart={`flowchart TD
+  A["Call effect operation"] --> B["Search up the call stack for a handler"]
+  B --> C{"Matches a clause?"}
+  C -->|"Yes"| D["Execute clause and return resumption value"]
+  C -->|"No"| E["Continue propagating outward"]
+  D --> F["Continue execution"]
+  E --> G["Uncaught: error or Fail unwinding"]
+`} caption="Figure 10-2: Algebraic effects search up the call stack for the nearest handling clause." />
+
+## `Result` / `Option` / `?` and Fail
+
+`?` triggers the built-in `Fail` effect when encountering `Err` or `None`; the default behavior is to make the current function return that failure value early:
+
+```simp
+fun parse_step(text)=
+    n := parse_int(text)?
+    return Ok(n + 1)
+```
+
+You can also explicitly take over `Fail`:
+
+```simp
+recovered := handle Fail:
+    fail(value) => 0
+do:
+    parse_step("bad")?
+```
+
+<Tabs>
+  <TabItem label="Basic effects">
+    See `examples/effects/algebraic_effects.simp`.
+  </TabItem>
+  <TabItem label="Multiple effects">
+    See `examples/effects/multi_effect_handler.simp` and `named_handler.simp`.
+  </TabItem>
+  <TabItem label="Fail and expression propagation">
+    See `examples/effects/fail_as_effect.simp` and `expression_propagation.simp`.
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="Generators and yield">
+  `yield` is retained as generator syntax; it shares the cooperative scheduling infrastructure with algebraic effects, but do not mix in untested yielding patterns across `pcall`.
+</Aside>
+
+## Why use algebraic effects
+
+Algebraic effects separate "what to do" (operation declarations) from "how to handle it" (handlers), lifting cross-cutting concerns such as dependency injection, error handling, logging, and state reads into first-class control flow:
+
+- Business functions only declare the operations they need (such as `Ask.ask()`), without depending on a concrete implementation;
+- Tests or production environments can provide different handlers (returning fixed values, accessing a database, logging);
+- Unified with `?` propagation for `Option`/`Result`: a `?` failure triggers the built-in `Fail`, which can return early by default, or be recovered/extract the error value explicitly with `handle Fail`.
+
+```simp
+fun safe_add(a, b)=
+    x := parse_int(a)?
+    y := parse_int(b)?
+    return Ok(x + y)
+
+print(safe_add("2", "3"))  // Ok(5)
+print(safe_add("2", "x"))  // Err(...) or handled by the Fail effect
+```
+
+## Chapter Summary
+
+- The Actor model achieves shared-nothing concurrency through private state, FIFO mailboxes, and message passing; messages, constructor arguments, and return values are deep-copied at boundaries, while explicit shared handles and Pids are passed by reference. Single-process scheduling is single-threaded and cooperative.
+- Algebraic effects declare operations with `effect` and provide handlers with `handle`; clauses return resumption values, `abort` exits the current handler; the written order of multiple effects determines nesting order.
+- `Result`/`Option` and `?` are built on the built-in `Fail` effect: by default it returns failure early at function boundaries, and an explicit `handle Fail` can take over, recover, or extract failure values.
+- For details on code, state, and lifecycle, revisit [Chapter 5 Memory Model](../../ch05/); for distributed Actors, see [Chapter 11](../../ch11/02-semantic-vm/).
+
+## Exercises
+
+1. Modify the `Counter` Actor to add `on @reset:` that sets `count` to 0, and verify the state change with `ask`.
+2. Write a `Log` effect and a `handler ConsoleLog`, so business functions only call `log(message)`; then use another `MemoryLog` handler to collect messages into a List.
+3. Use `handle Fail:` to convert the failure value of `parse_step("bad")?` into a printable error message; compare `abort(value)` with an ordinary return value.
+4. Explain why sending a function/closure as an Actor message errors; if multiple Actors really need shared mutable state, what kind of object should be used?
+
+Next section: [Chapter 11 · Multiple Agents, Distributed VM, and Live Updates](../../ch11/)

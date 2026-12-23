@@ -1,0 +1,55 @@
+---
+title: "第 4 章 · 类型模型"
+description: "系统讲解 Simp 的动态类型模型、值分类、运行时类型标注、泛型、联合类型、记录类型与契约分层。"
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+前面的章节已经介绍了 Simp 的语法与集合。本章换一个角度：**程序在运行时如何判断一个值是什么、能做什么、不能做什么**。这就是语言类型模型（type model）回答的问题。
+
+## 先明确术语
+
+Simp 不是静态类型语言，也不是把类型擦除后完全不管的语言。更准确的描述是：
+
+- **动态类型（dynamic typing）**：类型信息附着在运行时的值上，变量的类型由当前绑定的值决定，而不是在编译期固定。这一谱系常见于 Lisp、Smalltalk、Python、Ruby、Elixir 等语言。
+- **可选类型标注（optional type annotations）**：可以写 `x: Int = 1`，但标注不是编译期证明；它会在特定边界触发**运行时类型检查**（类似 Racket contracts 或 Python 类型提示加运行时校验的简化组合，而不是完整的 gradual typing 系统）。
+- **代数数据类型风格（algebraic data type / tagged union）**：`Option`、`Result` 以及带标签的值用“标签 + 载荷”表示，并配合模式匹配，这一思路来自 ML、Haskell、Rust 等语言。
+- **命名记录（tagged map）**：`User%{name: "Ada"}` 是带类型名的 Map，类似 Elixir 的结构体只是带标签的 Map；它不是固定字段的对象类，也没有继承。
+- **契约与形式化检验**：`Contract:` 借鉴 Eiffel 的 design by contract（前置/后置条件）与 object-capability 思想；`Veri:` 借鉴属性测试与有界穷举验证（如 QuickCheck、CrossHair 的思路）。
+
+<Aside type="tip" title="为什么先看术语">
+  同一个能力在不同语言里可能叫不同名字。理解类型模型时，最重要的是分清：**动态类型值**、**运行时类型检查**、**模式匹配**、**静态类型证明**、**契约**这几件事不是同一个东西。
+</Aside>
+
+## 本章解决什么问题
+
+<Steps>
+1. 分清 Simp 中每一种运行时值分别是什么，以及它们的相等性和可变性。
+2. 理解 `: Type` 标注在哪里检查、检查什么、不检查什么。
+3. 掌握泛型参数 `'T`、`typedef` 类型别名、联合类型与命名 Map 记录。
+4. 把类型、模式匹配、`Contract:`、`Veri:` 放在正确的层次上使用。
+</Steps>
+
+## 类型模型全景
+
+<Mermaid chart={`flowchart TD
+  A["运行时值<br/>Value"] --> B["动态标签<br/>kind"]
+  A --> C["标量值<br/>数值 文本 原子"]
+  A --> D["复合容器<br/>List Map Tuple"]
+  A --> E["函数与能力<br/>Fn Pid"]
+  B --> F["模式匹配<br/>与解构"]
+  F --> G["可选类型标注<br/>运行时检查"]
+  G --> H["Contract:<br/>前置 后置 能力"]
+  H --> I["Veri:<br/>不变量 穷举或搜索"]
+  I --> J["State / Live<br/>发布门禁"]
+`} caption="图 4-0：从运行时值到类型标注、契约与形式化检验的分层。下层保证基本结构，上层逐步增加业务约束。" />
+
+## 本章阅读路线
+
+- [4.1 值的分类与运行时表示](01-value-taxonomy/)：先认识每种值、相等性和数值精度。
+- [4.2 可选类型标注与运行时检查](02-type-annotations/)：搞清 `x: Int = 1` 到底在什么时候检查，哪些地方不会检查。
+- [4.3 泛型、类型别名与记录类型](03-generics-typedef/)：掌握 `'T`、`typedef`、联合类型与 `User%{...}`。
+- [4.4 类型、模式匹配与契约的分层](04-type-patterns-contracts/)：知道什么时候用类型标注、什么时候用 `Contract:` 或 `Veri:`。
+
+下一节：[4.1 值的分类与运行时表示](01-value-taxonomy/)

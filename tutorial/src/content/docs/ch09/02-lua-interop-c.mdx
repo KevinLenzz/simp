@@ -1,0 +1,90 @@
+---
+title: "9.2 Lua 互操作与 C FFI"
+description: "学习 Lua 标准库桥接、Lua 动态模块、C 函数声明 cdef 与原生 FFI 边界。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+## 内置 `Lua` 模块
+
+Simp 暴露了常用 Lua 库：
+
+```simp
+print(Lua.string.upper("simp"))
+print(Lua.math.sqrt(2.25))
+print(Lua.table.concat(["a", "b"], "-"))
+```
+
+## 调用 C 函数
+
+```simp
+print(C.abs(-12))
+print(C.sqrt(16), C.pow(2, 10), C.strlen("hello"))
+```
+
+当前运行时预声明了常用 C 标准库函数（数学、字符串、`atoi`/`atol`、`toupper` 等）。其他函数可先声明：
+
+```simp
+cdef("int foo(int);")
+print(C.foo(42))
+```
+
+`LuaJIT` 目标通过 FFI 调用；`simpc --native` 的原生构建会生成 C 桥接归档。高精度数值传给 Lua/C 时可能转换为机器数值，存在精度损失。
+
+### 互操作边界规则
+
+1. **参数转换**：Simp 的精确数值表会转成 Lua/C 的机器数；List/Tuple 会转成普通 Lua 数组；Map 会转成普通 Lua 表（Atom 键转字符串，不能表示的键会被跳过）；函数会包装成 Lua 可调用函数。
+2. **返回值**：Lua/C 返回的普通 Lua 值可能保持原始表形式；与 Simp 结构交互时要注意 `Lua.` 函数的下标从 1 开始，而 Simp 列表下标从 0 开始。
+3. **安全**：FFI 绕过 Simp 的动态检查，错误类型/空指针可能导致 LuaJIT 崩溃或进程崩溃；务必先检查边界条件。
+4. **精度**：需要超过双精度范围的整数/小数不要先传给 Lua 或 C 再算，尽量在 Simp 里完成精确运算后再转换。
+5. **跨平台**：不同平台 C 函数签名与库名不同；项目依赖可用 `pkg_config`/`native` 声明原生模块，构建仍依赖本机工具链。
+
+## Lua 模块依赖
+
+项目可以声明 Lua 包或宿主表：
+
+```toml
+[dependencies]
+LuaKit = { git = "github.com/acme/kit", version = "v1.0.0", kind = "lua", entry = "lib.lua" }
+Raylib = { git = "github.com/tsnake41/raylib-lua", version = "v6.2.0", kind = "lua", host = "rl" }
+```
+
+- `entry` 指向 Lua 入口文件，可静态打包进输出。
+- `host` 绑定宿主提供的全局表（例如 raylib-lua 的 `rl` 宿主）。
+- 原生 Lua C 模块支持 `module`、`native`、`pkg_config` 等属性。
+
+<Mermaid chart={`flowchart TD
+  A["Simp 代码"] --> B["Prelude / runtime.lua"]
+  A --> C["Lua 标准库包装"]
+  A --> D["C 函数 cdef / FFI"]
+  C --> E["Lua VM"]
+  D --> E
+`} caption="图 9-2：运行时互操作分层。" />
+
+<Tabs>
+  <TabItem label="何时用 Lua 库">
+    需要复用已有 Lua 生态或宿主 API 时；注意高精度数值边界会转换。
+  </TabItem>
+  <TabItem label="何时用 C">
+    需要系统调用或高性能原生函数时；在 `simpc --native` 下由 clx 生成桥接。
+  </TabItem>
+  <TabItem label="示例">
+    `examples/interop/libc_abs.simp`、`libc_math.simp`、`libc_strings.simp`；`examples/raylib/` 和 `examples/tetris/` 展示完整宿主集成。
+  </TabItem>
+</Tabs>
+
+## 本章小结
+
+- 宏是编译期 AST 模板，支持 `{{ }}` 表达式插值、`{% %}` 控制流、编译期求值和声明符号表查询；卫生重命名保证不会捕获调用方变量。
+- Lua 互操作通过 `Lua.*` 包装访问标准库与宿主；C 互操作通过 `cdef`、`C.*` 与 FFI/原生桥接完成。
+- 互操作边界的数值会转成机器数，存在精度与安全风险；跨语言调用前先验证输入、明确下标与类型转换规则。
+
+## 练习
+
+1. 写一个 `macro unless(cond, body)=` 在编译期生成 `if !cond:` 逻辑（思考卫生性：模板变量不要捕获外部名字）。
+2. 用 `macro finished()` 统计当前文件声明了多少个函数并生成一个常量/打印信息。
+3. 用 `Lua.string` 实现 Simp 字符串的字节长度与 Lua 长度对比，说明 Simp 下标从 0 开始、Lua 从 1 开始的区别。
+4. 调用 `C.abs` 和 `C.sqrt` 计算数值，再对比超大整数传给 C 后的精度变化。
+
+下一节：[第 10 章 · Actor 与代数效应](../../ch10/)

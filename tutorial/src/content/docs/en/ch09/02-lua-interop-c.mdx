@@ -1,0 +1,90 @@
+---
+title: "9.2 Lua Interoperability and C FFI"
+description: "Learn Lua standard library bridging, Lua dynamic modules, C function declarations with cdef, and native FFI boundaries."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Built-in `Lua` module
+
+Simp exposes commonly used Lua libraries:
+
+```simp
+print(Lua.string.upper("simp"))
+print(Lua.math.sqrt(2.25))
+print(Lua.table.concat(["a", "b"], "-"))
+```
+
+## Calling C functions
+
+```simp
+print(C.abs(-12))
+print(C.sqrt(16), C.pow(2, 10), C.strlen("hello"))
+```
+
+The current runtime pre-declares common C standard library functions (math, string, `atoi`/`atol`, `toupper`, etc.). Other functions can be declared first:
+
+```simp
+cdef("int foo(int);")
+print(C.foo(42))
+```
+
+The `LuaJIT` target calls through FFI; native builds of `simpc --native` generate a C bridge archive. High-precision numbers passed to Lua/C may be converted to machine numbers, causing precision loss.
+
+### Interoperability boundary rules
+
+1. **Argument conversion**: Simp's exact numeric tables are converted to Lua/C machine numbers; List/Tuple become ordinary Lua arrays; Map becomes an ordinary Lua table (Atom keys become strings, and keys that cannot be represented are skipped); functions are wrapped as Lua-callable functions.
+2. **Return values**: Ordinary Lua values returned by Lua/C may retain their raw table form; when interacting with Simp structures, note that `Lua.` function indices start at 1, whereas Simp list indices start at 0.
+3. **Safety**: FFI bypasses Simp's dynamic checks; wrong types or null pointers can crash LuaJIT or the process. Always check boundary conditions first.
+4. **Precision**: For integers/decimals requiring precision beyond double precision, do not pass them to Lua or C before computing; complete exact arithmetic in Simp first, then convert.
+5. **Cross-platform**: C function signatures and library names differ across platforms; project dependencies can use `pkg_config`/`native` to declare native modules, but builds still depend on the local toolchain.
+
+## Lua module dependencies
+
+Projects can declare Lua packages or host tables:
+
+```toml
+[dependencies]
+LuaKit = { git = "github.com/acme/kit", version = "v1.0.0", kind = "lua", entry = "lib.lua" }
+Raylib = { git = "github.com/tsnake41/raylib-lua", version = "v6.2.0", kind = "lua", host = "rl" }
+```
+
+- `entry` points to the Lua entry file, which can be statically bundled into the output.
+- `host` binds a global table provided by the host (for example, the `rl` host of raylib-lua).
+- Native Lua C modules support attributes such as `module`, `native`, and `pkg_config`.
+
+<Mermaid chart={`flowchart TD
+  A["Simp code"] --> B["Prelude / runtime.lua"]
+  A --> C["Lua standard library wrappers"]
+  A --> D["C functions cdef / FFI"]
+  C --> E["Lua VM"]
+  D --> E
+`} caption="Figure 9-2: Runtime interoperability layers." />
+
+<Tabs>
+  <TabItem label="When to use Lua libraries">
+    When you need to reuse an existing Lua ecosystem or host API; note that high-precision numeric values are converted at the boundary.
+  </TabItem>
+  <TabItem label="When to use C">
+    When you need system calls or high-performance native functions; under `simpc --native`, clx generates the bridge.
+  </TabItem>
+  <TabItem label="Examples">
+    `examples/interop/libc_abs.simp`, `libc_math.simp`, `libc_strings.simp`; `examples/raylib/` and `examples/tetris/` demonstrate complete host integration.
+  </TabItem>
+</Tabs>
+
+## Chapter Summary
+
+- Macros are compile-time AST templates supporting `{{ }}` expression interpolation, `{% %}` control flow, compile-time evaluation, and declaration symbol table queries; hygienic renaming ensures caller variables are never captured.
+- Lua interoperability accesses the standard library and host through `Lua.*` wrappers; C interoperability is achieved through `cdef`, `C.*`, and FFI/native bridging.
+- Values crossing interoperability boundaries are converted to machine numbers, carrying precision and safety risks; validate inputs and clarify index and type conversion rules before cross-language calls.
+
+## Exercises
+
+1. Write a `macro unless(cond, body)=` that generates `if !cond:` logic at compile time (think about hygiene: template variables must not capture external names).
+2. Use `macro finished()` to count how many functions the current file declares and generate a constant/printed message.
+3. Use `Lua.string` to implement byte-length comparison between Simp strings and Lua lengths, explaining the difference between Simp indexing starting at 0 and Lua indexing starting at 1.
+4. Call `C.abs` and `C.sqrt` to compute values, then compare the precision change after passing very large integers to C.
+
+Next section: [Chapter 10 · Actors and Algebraic Effects](../../ch10/)

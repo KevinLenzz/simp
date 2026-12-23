@@ -1,0 +1,76 @@
+---
+title: "1.1 Simp 的设计与编译流水线"
+description: "理解 Simp 的语言定位、设计约束、自举编译过程和运行时模型。"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+import PipelineExplorer from '../../../components/PipelineExplorer.astro';
+
+## 设计取向
+
+Simp 的语法和功能围绕几个明确取舍展开：
+
+- **过程式 + 函数式工具**：没有类与对象，函数是一等值，支持闭包、模式匹配、代数效应与宏。
+- **动态类型但可标注**：运行时按值检查类型；需要表达约束时可以用 `: Type`、泛型参数、`Contract:` 与 `Veri:`，但简单代码不强迫写类型。
+- **缩进即作用域**：用冒号和缩进代替 `end`，语句不用分号分隔（闭包单行语法除外）。
+- **Lua 运行时**：生成的程序是包含纯 Lua 运行时的单个文件，便于分发与嵌入；同时支持通过 `clx` 把编译器自身编译为原生二进制 `simpc`。
+- **面向 AI 与多 Agent 演化**：提供内容寻址语义库、锁无关 CRDT 工作区、形式化验证、分布式 Actor VM 与安全热更新原语。
+
+## 编译流水线
+
+<Mermaid chart={`flowchart TD
+  S[".simp 源码"] --> L["Lexer<br/>词法分析"]
+  L --> P["Parser<br/>递归下降 / Pratt"]
+  P --> M["Macros<br/>卫生宏展开"]
+  M --> C["Check<br/>语义检查"]
+  C --> R["Types / Reach<br/>辅助分析"]
+  R --> G["Codegen<br/>生成 Lua"]
+  G --> O["内嵌 runtime.lua<br/>的单个 Lua 文件"]
+  O --> X["LuaJIT / Lua 运行"]
+`} caption="图 1-1：Simp 编译流水线。解析、宏展开、检查与生成都在自举编译器内完成。" />
+
+下面可以逐个点击每个阶段，看看它接收什么、产出什么：
+
+<PipelineExplorer />
+
+<Tabs>
+  <TabItem label="前端">
+    - `Lexer.simp`：把源码切分为带行列位置的 token，处理缩进、注释、多行字符串与错误。
+    - `Parser.simp`：递归下降 + Pratt 表达式解析，支持错误恢复、类型标注、函数、模式、模块、宏、`Contract:`、`Veri:` 等语法。
+    - `Macros.simp`：收集宏定义、AST 参数替换、卫生重命名和编译期求值。
+  </TabItem>
+  <TabItem label="检查与分析">
+    - `Check.simp`：作用域、模块成员、控制流、泛型、Actor/效应规则、模式穷尽性警告等。
+    - `Reach.simp`：`--stub-unused` 使用的可达性分析。
+    - `Types.simp`：类型标注解析、别名展开与运行期类型描述。
+  </TabItem>
+  <TabItem label="后端与运行时">
+    - `Codegen.simp`：把 AST 生成 Lua 代码；模式匹配、闭包、Actor、代数效应、装饰器、语义注册、分布式 VM 注册都在这里生成。
+    - `runtime.lua`：纯 Lua 运行时与 Prelude，包含集合、字符串、Option/Result、大数、CRDT、形式化检验、热更新与分布式 Actor VM。
+  </TabItem>
+</Tabs>
+
+## 启动与自举
+
+- 仓库根目录的 `./simp` 是 LuaJIT 包装脚本，直接运行冻结的自举 seed `bootstrap/simpc_seed.lua`。
+- `selfhost/src/` 是编译器完整源码，本身也是 Simp 项目；它能够编译自身。
+- 每次修改编译器源码或运行时后，需要重新生成自举固定点和 seed：
+  - `./selfhost/verify.sh` 验证 stage1/stage2/stage3 固定点、LSP、示例与工具链；
+  - `./selfhost/verify_seed.sh` 验证冻结 seed；
+  - `./selfhost/build_native.sh` 用 clx 构建原生 `./simpc`。
+
+<Aside type="caution" title="修改编译器的顺序">
+  先修改 `selfhost/src/` 或 `selfhost/runtime.lua`，用旧 seed 编译出新编译器，再验证新编译器能编译自身并得到一致结果，最后更新 seed、哈希与 `bootstrap-version.txt`。
+</Aside>
+
+## 运行模型
+
+Simp 程序的运行时模型可以分成几层：
+
+1. **生成代码**：单文件 Lua，顶部内嵌运行时。
+2. **动态值**：数字、字符串、列表、Map、Tuple、函数和 tagged value 等。
+3. **并发原语**：本地 Actor 使用协作式调度器；跨节点时通过文件邮箱 VM 交换序列化消息。
+4. **共享与热更新**：`CodeDoc`/`SharedMap` 共享句柄可以跨 Actor 按引用传递；`Semantic`/`Live` 以内容哈希和别名支持原子切换。
+
+下一节：[1.2 CLI、构建产物与项目结构](../02-cli-and-project/)

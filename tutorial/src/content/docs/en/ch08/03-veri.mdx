@@ -1,0 +1,148 @@
+---
+title: "8.3 Veri Formal Verification"
+description: "CrossHair-inspired formal verification for dynamic types: Veri: indented blocks, where/ensure/cover, exhaustive finite-domain proofs, and counterexamples."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Design philosophy
+
+The `Veri:` block brings CrossHair-style **contract-driven verification** into Simp while keeping dynamic types, so no type annotations are required:
+
+- `check name(args):` binds the target function and symbolic parameter names.
+- `where` describes input constraints and supports dynamic predicates `is_int`, `is_bool`, `is_str`, `is_list`, `is_map`, `one_of`, as well as comparison/logical combinations.
+- `ensure` describes return value invariants and can reference `result` and parameter names.
+- Supports `cover`, `same_as`, `example`, `fuzz`, and `raises`.
+- For finite complete input domains, it performs an **exhaustive proof** and reports `proved`; for unbounded domains, it performs deterministic seed-driven boundary/random search and reports `tested`; on failure it returns `VeriCounterexample`.
+
+<Mermaid chart={`flowchart TD
+  A["Veri: check specification"] --> B["Parse dynamic where constraints"]
+  B --> C{"Does it form a finite complete domain?"}
+  C -->|"Yes"| D["Enumerate all input combinations"]
+  C -->|"No"| E["Boundary samples + deterministic fuzz"]
+  D --> F{"Are ensure / cover all satisfied?"}
+  E --> F
+  F -->|"Yes"| G["Return proved or tested report"]
+  F -->|"No"| H["Return VeriCounterexample"]
+`} caption="Figure 8-3: Verification paths in Veri." />
+
+## Basic syntax
+
+```simp
+fun add(a, b)=
+    return a + b
+
+Veri:
+    check add(x, y):
+        where is_int(x) && x >= 0 && x <= 20 && is_int(y) && y >= 0 && y <= 20
+        ensure result == x + y
+        example 2, 3
+        cover result == 40
+```
+
+Run the verification:
+
+```simp
+print(Veri.verify("add"))
+print(Veri.specs())
+```
+
+`Veri.verify` returns a `Result`: `Ok(report)` on success and `Err(counterexample)` on failure.
+
+## All clauses
+
+<Tabs>
+  <TabItem label="where">
+    Constrain inputs:
+
+    ```simp
+    where is_int(x) && x >= 0 && x <= 20
+    where one_of(kind, ["a", "b", "c"])
+    where flag == true || flag == false
+    ```
+  </TabItem>
+  <TabItem label="ensure / cover">
+    ```simp
+    ensure result == x + y
+    ensure result >= 0
+    cover result == 40
+    ```
+  </TabItem>
+  <TabItem label="same_as">
+    Verify that two implementations are behaviorally equivalent:
+
+    ```simp
+    check twice(x):
+        where is_int(x) && x >= -5 && x <= 5
+        same_as twice_alt
+    ```
+  </TabItem>
+  <TabItem label="example / fuzz / raises">
+    ```simp
+    example 2, 3
+    fuzz 200
+    raises
+    ```
+    `example` is a concrete regression input, `fuzz` controls the number of searches on unbounded domains, and `raises` requires the target to raise an error.
+  </TabItem>
+</Tabs>
+
+## Finite-domain proofs and counterexamples
+
+If all parameters have finite complete domains (finite integer ranges, booleans, equality disjunctions, `one_of` lists), Veri enumerates all input combinations satisfying `where` and reports `proved`; otherwise it uses samples and random search to report `tested`.
+
+```simp
+Veri:
+    check bad(x):
+        where is_int(x) && x >= 0 && x <= 3
+        ensure result > x
+```
+
+Checking `bad(x) = x` above will fail, returning something like:
+
+```text
+Err(VeriCounterexample{@name: bad, @reason: postcondition failed, @args: [0], ...})
+```
+
+## Integration with Semantic
+
+`Veri:` specifications carry content hashes and are registered in the semantic library:
+
+- `Semantic.verify(name)` / `Semantic.bind(alias, hash)` runs the Veri check bound to that function alias.
+- If verification fails, publishing/switching to the new version is rejected.
+- The spec hash depends only on the check name and condition descriptions, and verification is deterministic search with no shared state, so specs or shards can be distributed to different workers or VM nodes for parallel execution.
+
+<Aside type="tip" title="Examples">
+  Full examples are in `examples/concurrency/veri_formal.simp` and `examples/concurrency/semantic_contract.simp`.
+</Aside>
+
+<Steps>
+1. First write `Contract:` expression preconditions/postconditions for the function.
+2. Write `Veri:` checks for key invariants and boundaries.
+3. Run `Veri.verify` / `Semantic.verify` gates before hot updates or semantic publishing.
+</Steps>
+
+## How to read Veri reports
+
+- `proved`: the `where` constraints on parameters form a finite complete domain, and the tool exhaustively enumerated all input combinations satisfying the constraints and passed `ensure`/`cover`. Note that it only holds for the input domain described by the current `where`.
+- `tested`: the input domain is unbounded or cannot be fully enumerated, and the tool ran boundary samples and deterministic random search (`fuzz` controls the count) that passed. This is testing evidence, not a mathematical proof.
+- `Err(VeriCounterexample{...})`: a counterexample was found, including the failure reason, arguments, actual result, etc.; first add the counterexample as an `example` regression, then fix the implementation or the specification.
+- `same_as` verifies that two implementations are behaviorally equivalent; `raises` asserts that the target must raise an error; `cover` confirms that certain branches/results are actually reachable.
+
+When writing specifications, start with clear but narrow `where` conditions, confirm basic properties, then gradually widen the domain; do not make conditions so broad that testing degrades into random search, and do not shrink the input domain so much that a `proved` result becomes meaningless.
+
+## Chapter summary
+
+- Under Simp's dynamic type model, type annotations, pattern matching, `Contract:`, and `Veri:` are constraint tools at different layers: pattern matching does structural dispatch, type annotations check boundary shapes, contracts check per-call preconditions/postconditions and capability tokens, and Veri verifies input-output invariants.
+- `require` / `ensure` / `requires @cap` in `Contract:` are runtime gates; capability tokens embody object-capability ideas but are not static sandbox proofs.
+- `Veri:` draws on CrossHair and property-based testing ideas: exhaustive finite-domain verification reports `proved`, deterministic search on unbounded domains reports `tested`, and failures return counterexamples; specifications integrate with the semantic library and publishing gates.
+
+## Exercises
+
+1. Write a `Contract:` for an `average(xs)` function: require `len(xs) > 0` and postcondition `result >= 0` (assuming non-negative inputs); test empty and valid lists.
+2. Use `Veri:` to verify that `abs(x) >= 0` holds for all integers `-100 <= x <= 100`, and observe whether it returns `proved` or `tested`.
+3. Write a `Veri:` check for a function that intentionally fails (for example `bad(x) = x` requiring `result > x`), record the counterexample, and fix it.
+4. Use `Cap.file_read` and `Cap.file_write` to create two capability tokens, write a function with `requires @fs_read`, try passing the wrong token, and explain the error.
+
+Next section: [Chapter 9 · Macros and Metaprogramming](../../ch09/)

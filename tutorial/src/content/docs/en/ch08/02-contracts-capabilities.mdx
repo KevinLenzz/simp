@@ -1,0 +1,107 @@
+---
+title: "8.2 Contract and Capability Security"
+description: "Learn uppercase Contract: indented blocks, preconditions and postconditions, Capability tokens, and runtime contract wrapping."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## `Contract:` blocks
+
+Contracts are grouped in a capitalized `Contract:` indented block, which contains function names, parameter lists, and contract clauses:
+
+```simp
+fun add(a, b)=
+    return a + b
+
+fun write_with(cap, text)=
+    return cap(text)
+
+Contract:
+    add(x, y):
+        require x >= 0 && y >= 0
+        ensure result == x + y
+    write_with(cap, text):
+        requires @fs_write
+```
+
+- `require <expr>`: a dynamic precondition that must hold before the call. Failure raises a contract error and does not execute the original function.
+- `ensure <expr>`: can reference `result` and parameter names to check the return value; failure is also treated as a contract error.
+- `requires @cap_name`: the corresponding capability token must be explicitly passed among the call arguments; if missing or mismatched by name, the call is rejected before entering the function.
+- After the contract block runs, the function is wrapped with the contract and the `Semantic` content hash node is updated; subsequently hot-updated candidate functions also automatically get the same contract applied.
+- Contracts are **runtime checks**, not compile-time types or static proofs; they are suitable for expressing business preconditions/postconditions such as sufficient balance, non-negative results, or presence of permission tokens.
+
+The classic idea behind contracts comes from Eiffel's design by contract: the caller guarantees preconditions, the callee guarantees postconditions, and violating a contract is a program error. Racket contracts also use a similar runtime boundary-checking approach.
+
+<Mermaid chart={`flowchart TD
+  A["Caller"] --> B["contract_wrap wrapper"]
+  B --> C["Check capability token cap_name"]
+  C --> D["Check require preconditions"]
+  D --> E["Call original function"]
+  E --> F["Check ensure postconditions"]
+  F --> G["Return result or raise contract error"]
+`} caption="Figure 8-2: The contract wrapper performs checks before and after a function call." />
+
+## Capability security: Capability tokens
+
+A Capability is a **callable token**; only its holder can invoke the operation it encapsulates. When a function needs a capability, it should be passed as an explicit parameter:
+
+```simp
+audit := Cap.issue("audit", |message|{
+    print("audit", message);
+    return "ok"
+})
+```
+
+You can also bind a capability to a specific file:
+
+```simp
+read_cap := Cap.file_read("/tmp/secret.txt")
+write_cap := Cap.file_write("/tmp/out.txt")
+```
+
+- `Cap.issue(name, handler)` / `Cap.mint(...)`: create an arbitrary capability.
+- `Cap.file_read(path)`: create an `fs_read` capability that can only read that file.
+- `Cap.file_write(path)`: create an `fs_write` capability that can only write that file.
+- `Cap.name(cap)`, `Cap.check(cap, name)`, and `Cap.call(cap, ...)` can be used for inspection and invocation.
+
+<Aside type="caution" title="Dynamic contracts are not static permission proofs">
+  Simp still allows ordinary functions to call built-in capabilities such as `read_file`. `requires` in `Contract:` is a runtime gate on explicitly passed capability tokens; if you need to completely prohibit environment access in a sandbox, use contract declarations together with a controlled runtime environment.
+
+  The core idea of capability-based security is that holding a token means holding the corresponding permission, and permissions can only be passed through explicit parameters. This is a dynamic permission model, not a type system; callers can still voluntarily hand tokens to other functions.
+</Aside>
+
+## Contracts and function clauses
+
+Contract blocks bind function names and parameter names; multi-clause functions can also have contracts, with parameter names corresponding to pattern variables or parameter names in the function clauses. During hot updates, `Semantic.bind`/`Live.deploy` automatically applies the contract to new function nodes, so postconditions satisfied by the old version must also be satisfied by the new version.
+
+```simp
+fun clamp_positive(x)=
+    return if x < 0: 0 else: x
+
+Contract:
+    clamp_positive(x):
+        ensure result >= 0
+```
+
+Capability tokens can also be passed to multiple functions, using names to distinguish permissions and avoid misusing a "read file capability" as a "write file capability". When creating a capability, give it the smallest possible scope, for example `Cap.file_read("/tmp/secret.txt")` is bound only to that file.
+
+<Tabs>
+  <TabItem label="Capability check failure">
+    ```simp
+    write_with("not-a-cap", "x")
+    // Runtime error: contract requires capability: fs_write
+    ```
+  </TabItem>
+  <TabItem label="Precondition failure">
+    ```simp
+    add(-1, 2)
+    // Runtime error: contract precondition failed
+    ```
+  </TabItem>
+  <TabItem label="Example files">
+    `examples/concurrency/semantic_contract.simp` demonstrates the combination of Contract, Cap, and Veri.
+  </TabItem>
+</Tabs>
+
+Next section: [8.3 Veri Formal Verification](../03-veri/)

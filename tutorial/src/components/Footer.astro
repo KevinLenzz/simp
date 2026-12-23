@@ -1,0 +1,194 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+---
+<Default />
+<script>
+  import mermaid from 'mermaid';
+  import Panzoom from '@panzoom/panzoom';
+  import type { PanzoomObject } from '@panzoom/panzoom';
+
+  const panzoomInstances = new WeakMap<HTMLElement, PanzoomObject>();
+  let seq = 0;
+  let chain = Promise.resolve();
+
+  function ensurePanzoom(node: HTMLElement, viewport: HTMLElement): PanzoomObject {
+    const existing = panzoomInstances.get(node);
+    if (existing) return existing;
+    const instance = Panzoom(node, {
+      canvas: true,
+      cursor: 'grab',
+      minScale: 0.5,
+      maxScale: 4,
+      step: 0.3,
+      animate: true,
+      duration: 200,
+      excludeClass: 'panzoom-exclude',
+      touchAction: 'none',
+    });
+    panzoomInstances.set(node, instance);
+    node.addEventListener('panzoomstart', () => {
+      node.classList.add('is-panning');
+      viewport.classList.add('is-panning');
+    });
+    node.addEventListener('panzoomend', () => {
+      node.classList.remove('is-panning');
+      viewport.classList.remove('is-panning');
+    });
+    viewport.addEventListener(
+      'wheel',
+      (event: WheelEvent) => {
+        instance.zoomWithWheel(event);
+      },
+      { passive: false },
+    );
+    viewport.addEventListener('dblclick', (event: MouseEvent) => {
+      event.preventDefault();
+      instance.reset({ animate: true });
+    });
+    viewport.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        instance.zoomIn();
+      } else if (event.key === '-' || event.key === '_') {
+        event.preventDefault();
+        instance.zoomOut();
+      } else if (event.key === '0') {
+        event.preventDefault();
+        instance.reset({ animate: true });
+      }
+    });
+    return instance;
+  }
+
+  async function renderDiagrams(): Promise<void> {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('div.mermaid'));
+    if (nodes.length === 0) return;
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default';
+    const palette = document.documentElement.dataset.themePalette ?? 'indigo';
+    const renderKey = `${theme}:${palette}`;
+    const styles = getComputedStyle(document.documentElement);
+    const token = (name: string) => styles.getPropertyValue(name).trim();
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme,
+      fontFamily: '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif',
+      themeVariables: {
+        fontSize: '16px',
+        background: token('--background'),
+        mainBkg: token('--accent'),
+        primaryColor: token('--accent'),
+        primaryTextColor: token('--foreground'),
+        primaryBorderColor: token('--primary'),
+        secondaryColor: token('--secondary'),
+        secondaryTextColor: token('--secondary-foreground'),
+        secondaryBorderColor: token('--border'),
+        tertiaryColor: token('--muted'),
+        tertiaryTextColor: token('--foreground'),
+        tertiaryBorderColor: token('--border'),
+        textColor: token('--foreground'),
+        lineColor: token('--muted-foreground'),
+        nodeBorder: token('--primary'),
+        clusterBkg: token('--muted'),
+        clusterBorder: token('--border'),
+        titleColor: token('--foreground'),
+        edgeLabelBackground: token('--background'),
+        actorBkg: token('--accent'),
+        actorBorder: token('--primary'),
+        actorTextColor: token('--foreground'),
+        actorLineColor: token('--muted-foreground'),
+        signalColor: token('--muted-foreground'),
+        signalTextColor: token('--foreground'),
+        labelBoxBkgColor: token('--muted'),
+        labelBoxBorderColor: token('--border'),
+        labelTextColor: token('--foreground'),
+        loopTextColor: token('--foreground'),
+        noteBkgColor: token('--muted'),
+        noteTextColor: token('--foreground'),
+        noteBorderColor: token('--border'),
+      },
+      flowchart: {
+        useMaxWidth: false,
+        htmlLabels: true,
+        wrappingWidth: 200,
+        padding: 6,
+        nodeSpacing: 16,
+        rankSpacing: 28,
+        curve: 'basis',
+      },
+      sequence: {
+        useMaxWidth: false,
+        wrap: true,
+        width: 120,
+        actorMargin: 30,
+        messageMargin: 26,
+        boxMargin: 8,
+      },
+    });
+    for (const node of nodes) {
+      const viewport = node.closest<HTMLElement>('[data-mermaid-viewport]');
+      if (node.dataset.processed === 'true' && node.dataset.renderTheme === renderKey) continue;
+      const source = node.dataset.src || node.textContent || '';
+      node.dataset.src = source;
+      try {
+        const id = `simp-mermaid-${++seq}`;
+        const { svg } = await mermaid.render(id, source);
+        node.innerHTML = svg;
+        node.dataset.processed = 'true';
+        node.dataset.renderTheme = renderKey;
+        const svgEl = node.querySelector<SVGSVGElement>('svg');
+        if (svgEl) {
+          const box = svgEl.viewBox?.baseVal;
+          const rect = svgEl.getBoundingClientRect();
+          const baseWidth = Math.ceil(box && box.width > 0 ? box.width : rect.width || 600);
+          const baseHeight = Math.ceil(box && box.height > 0 ? box.height : rect.height || 200);
+          svgEl.style.display = 'block';
+          svgEl.style.maxWidth = 'none';
+          svgEl.style.width = `${baseWidth}px`;
+          svgEl.style.height = `${baseHeight}px`;
+          svgEl.setAttribute('width', String(baseWidth));
+          svgEl.setAttribute('height', String(baseHeight));
+          node.dataset.baseWidth = String(baseWidth);
+          node.dataset.baseHeight = String(baseHeight);
+        }
+        if (viewport) ensurePanzoom(node, viewport);
+        node.closest<HTMLElement>('.mermaid-figure')?.classList.add('is-ready');
+      } catch (error) {
+        node.dataset.processed = 'error';
+        node.innerHTML = '';
+        node.closest<HTMLElement>('.mermaid-figure')?.classList.remove('is-ready');
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid-error';
+        pre.textContent = document.documentElement.lang.startsWith('en')
+          ? `Mermaid render failed: ${String(error)}`
+          : `Mermaid 渲染失败：${String(error)}`;
+        node.appendChild(pre);
+      }
+    }
+  }
+
+  function scheduleRender(): void {
+    chain = chain.then(renderDiagrams).catch((error) => {
+      console.error('Mermaid render failed', error);
+    });
+  }
+
+  document.addEventListener('astro:page-load', scheduleRender);
+
+  let lastRenderKey = `${document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default'}:${document.documentElement.dataset.themePalette ?? 'indigo'}`;
+  new MutationObserver(() => {
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default';
+    const palette = document.documentElement.dataset.themePalette ?? 'indigo';
+    const nextKey = `${theme}:${palette}`;
+    if (nextKey !== lastRenderKey) {
+      lastRenderKey = nextKey;
+      scheduleRender();
+    }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-theme-palette'] });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scheduleRender);
+  } else {
+    scheduleRender();
+  }
+</script>

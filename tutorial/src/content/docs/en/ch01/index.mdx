@@ -1,0 +1,39 @@
+---
+title: "Chapter 1 · Introduction"
+description: "For readers with programming experience, introduces Simp's positioning, toolchain, and the learning goals of this chapter."
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+Chapter 1 assumes you already understand general concepts such as **variables, functions, scopes, command-line tools, builds, and dependencies**. If these are still unfamiliar to you, complete [Chapter 0](../ch00/) first.
+
+## Chapter Goals
+
+<Steps>
+1. Understand why Simp is a procedural, dynamically typed, self-hosting language.
+2. Understand the compilation pipeline from `.simp` source code to Lua or native artifacts.
+3. Become familiar with commands such as `simp`, `simpc`, `check`, `build`, and `run`, as well as the project layout.
+4. Learn how to use the language server, diagnostics, and examples to quickly locate problems.
+5. Use standard terminology to understand the type, memory, concurrency, and verification concepts in later chapters.
+</Steps>
+
+## Overview
+
+<Mermaid chart={`flowchart TB
+  A["Developer writes .simp source"] --> B["Self-hosting compiler selfhost/src"]
+  B --> C["Lexing and parsing"]
+  C --> D["Semantic checking and macro expansion"]
+  D --> E["Code generation"]
+  E --> F["Target runtime runtime.lua"]
+  F --> G["LuaJIT / Lua 5.4 / Lua 5.5"]
+  B --> H["simpc native binary (clx)"]
+  H --> I["Standalone compiled Simp programs"]
+  G --> J["CLI programs, services, distributed nodes"]
+`} caption="Figure 1-0: Simp toolchain overview. The self-hosting compiler is itself a Simp program and can also be compiled by clx into native simpc." />
+
+<Aside type="tip" title="Check the Examples First">
+  While reading this chapter, we recommend opening `examples/` alongside it, such as `examples/basics/hello_world.simp`, `examples/concurrency/actor_counter.simp`, and `examples/concurrency/veri_formal.simp`. Mapping documentation concepts to real files will make learning much faster.
+</Aside>
+
+Next section: [1.1 Simp's Design and Compilation Pipeline](01-architecture/)

@@ -1,0 +1,16 @@
+---
+title: "Chapter 12 · Introduction"
+description: "Chapter introduction to the capstone practice: testing, diagnostics, the self-hosted source map, and next steps."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+The final chapter ties all previous topics together:
+
+<Mermaid chart={`flowchart TD
+  A["Write code"] --> B["simpc check"]
+  B --> C["Run and test"]
+  C --> D["Veri / Contract"]
+  D --> E["Package/publish/hot update"]
+  E --> F["Read selfhost and contribute"]
+`} caption="Figure 12-0: The complete loop from writing code to verification, publishing, and diving into the source." />

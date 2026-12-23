@@ -1,0 +1,123 @@
+---
+title: "3.1 Lists, Maps, Tuples, and Atoms"
+description: "Learn how to create, access, and use common operations on Simp's lists, maps, records, tuples, and atoms."
+---
+
+import Mermaid from '../../../../components/Mermaid.astro';
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+## List: an ordered sequence
+
+```simp
+nums := [1, 2, 3]
+nums.push_back(4)
+print(nums[0], nums[2], len(nums))
+print(nums.map(|x|{x * 2}))
+```
+
+- Indexing starts at 0; out-of-bounds reads and writes are checked at runtime and raise an error.
+- Common operations: `push_back`, `push_front`, `insert`, `remove`, `pop_back`, `pop_front`, `erase`, `resize`, `clear`, `slice`, `reverse`, `sort`, `swap`.
+- Higher-order functions: `map`, `filter`, `flat_map`, `filter_map`, `partition`, `group_by`, `unique`, `take`, `skip`, `find`, `find_if`, `index_of`, `sum`, `sum_by`, `min_by`, `max_by`, `sort_by`.
+- Mutating methods (such as `push_back`, `sort`, and `reverse`) modify the same list object in place; `map`, `filter`, `slice`, `take`, `skip`, and similar operations return a new list and leave the original unchanged. See [Chapter 5 · Memory Model](../../ch05/01-values-vs-references/) for the effects of aliasing.
+- Lists support one-dimensional and multidimensional slicing; see [3.2 Slicing and Ragged Nested Lists](../02-slicing-and-ragged/) for details.
+
+```simp
+xs := [3, 1, 2]
+ys := xs.slice(0, 2)
+xs.sort()
+print(xs)          // [1, 2, 3]: sorted in place
+print(ys)          // [3, 1]: new list is unaffected
+print(xs.map(|x|{ x * 2 }))
+```
+
+## Map and records
+
+```simp
+user := {name: "Ada", age: 20}
+print(user.name)             // dot access reads an atom key
+print(user[@age])            // explicit atom key
+user[@age] = 21
+print(user.entries())
+```
+
+Records with a type name:
+
+```simp
+User%{name: "Ada", age: 20}
+u: User = {name: "Ada", age: 20}
+```
+
+- Keys can be any value, not just strings; `{[expr]: value}` supports computed keys.
+- Methods such as `has_key`, `get_or`, `put`, `update`, `merge`, `keys`, `values`, `entries`, and `map_values` are provided by the standard library.
+- `put` and `update` modify the current Map in place and return it; `merge` and `map_values` return a new Map (shallow-sharing elements). Map fields are not a fixed schema, so keys can be added and removed dynamically.
+- Record type names (such as `User%{...}`) can be used in pattern matching and runtime type checks, but fields are not a fixed schema.
+- `entries()` returns a list of `(key, value)` tuples in insertion order; when iterating over a Map, writing `for k, v in m:` destructures directly.
+
+```simp
+m := {a: 1, b: 2}
+m.put(@c, 3)
+m.update(@a, |v|{ v + 10 })
+print(m.get_or(@missing, 0))   // 0
+for k, v in m:
+    print(k, v)
+```
+
+## Tuple and destructuring
+
+```simp
+pair := (1, "one")
+a, b := pair
+print(a, b)
+```
+
+A Tuple is a composite value with fixed positions and fixed length, suitable for returning multiple results at once; its slots cannot be reassigned, but nested mutable containers can still be modified.
+
+```simp
+q, r := divmod(17, 5)
+print(q, r)       // 3 2
+```
+
+## Atom
+
+Atoms are written as `@name` and are useful as tags, states, or pattern-matching constants:
+
+```simp
+state := @pending
+match state:
+    @pending => print("等待中")
+    @done => print("完成")
+    _ => print("其他")
+```
+
+<Mermaid chart={`flowchart TD
+  A["Map literal"] --> B["Key: value pairs"]
+  B --> C["Keys can be String Atom number expression"]
+  C --> D["record User%{name: Ada}"]
+  C --> E["map {[key_expr]: value}"]
+`} caption="Figure 3-1: Key-value structure of Maps and Records." />
+
+<Tabs>
+  <TabItem label="Map methods">
+    ```simp
+    m := {a: 1, b: 2}
+    print(m.has_key(@a), m.get_or(@c, 0))
+    m.put(@c, 3).update(@a, |v|{v + 10})
+    print(m.entries())
+    ```
+  </TabItem>
+  <TabItem label="Functional collections">
+    ```simp
+    print([1, 2, 3, 4].filter(|x|{x % 2 == 0}))
+    print([1, 2, 3].sum_by(|x|{x * 10}))
+    ```
+  </TabItem>
+  <TabItem label="Destructuring">
+    ```simp
+    User%{name: name, age: age} := User%{name: "Ada", age: 20}
+    print(name, age)
+    ```
+  </TabItem>
+</Tabs>
+
+Next section: [3.2 Slicing and Ragged Nested Lists](../02-slicing-and-ragged/)

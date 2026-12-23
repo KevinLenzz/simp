@@ -1,0 +1,593 @@
+---
+import DefaultThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import { Icon } from '@astrojs/starlight/components';
+
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+const palettes = [
+  { id: 'indigo', zh: '靛蓝', en: 'Indigo' },
+  { id: 'rose', zh: '玫瑰', en: 'Rose' },
+  { id: 'emerald', zh: '翡翠', en: 'Emerald' },
+  { id: 'amber', zh: '琥珀', en: 'Amber' },
+  { id: 'sky', zh: '天空', en: 'Sky' },
+  { id: 'violet', zh: '紫罗兰', en: 'Violet' },
+  { id: 'claude', zh: '暖陶', en: 'Claude' },
+  { id: 'mono', zh: '极简黑白', en: 'Mono' },
+].map((palette) => ({
+  ...palette,
+  label: isEn ? palette.en : palette.zh,
+}));
+
+const labels = isEn
+  ? {
+      triggerLabel: 'Open theme editor',
+      triggerPrefix: 'Theme',
+      title: 'Theme editor',
+      subtitle: 'Color theme and appearance',
+      paletteTitle: 'Color theme (tweakcn)',
+      palettesAria: 'tweakcn color themes',
+      modesTitle: 'Appearance',
+      auto: 'Auto',
+      autoHint: 'Follow system',
+      light: 'Light',
+      lightHint: 'Always light',
+      dark: 'Dark',
+      darkHint: 'Always dark',
+      options: 'Appearance options',
+      selected: 'Selected',
+    }
+  : {
+      triggerLabel: '打开主题编辑器',
+      triggerPrefix: '主题',
+      title: '主题编辑器',
+      subtitle: '配色方案与显示模式',
+      paletteTitle: '配色方案（tweakcn）',
+      palettesAria: 'tweakcn 配色方案',
+      modesTitle: '显示模式',
+      auto: '自动',
+      autoHint: '跟随系统',
+      light: '浅色',
+      lightHint: '始终使用亮色主题',
+      dark: '深色',
+      darkHint: '始终使用暗色主题',
+      options: '显示模式选项',
+      selected: '已选择',
+    };
+---
+<div
+  class="theme-editor not-content"
+  data-theme-editor
+  data-mode="auto"
+  data-palette="indigo"
+  data-trigger-label={labels.triggerLabel}
+  data-label-auto={labels.auto}
+  data-label-light={labels.light}
+  data-label-dark={labels.dark}
+  data-selected={labels.selected}
+>
+  <div class="theme-source" aria-hidden="true">
+    <DefaultThemeSelect />
+  </div>
+  <button
+    type="button"
+    class="theme-trigger"
+    data-theme-trigger
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-label={labels.triggerLabel}
+    title={labels.triggerLabel}
+  >
+    <span class="theme-trigger-icon" aria-hidden="true">
+      <span class="te-icon te-icon-auto"><Icon name="laptop" size="1rem" /></span>
+      <span class="te-icon te-icon-light"><Icon name="sun" size="1rem" /></span>
+      <span class="te-icon te-icon-dark"><Icon name="moon" size="1rem" /></span>
+    </span>
+    <span class="theme-trigger-prefix">{labels.triggerPrefix}</span>
+    <span class="theme-trigger-sep" aria-hidden="true">·</span>
+    <span data-theme-trigger-label>{palettes[0].label}</span>
+    <span class="theme-caret" aria-hidden="true">▾</span>
+  </button>
+  <div class="theme-panel" data-theme-panel role="dialog" aria-label={labels.title} hidden>
+    <div class="theme-panel-header">
+      <strong>{labels.title}</strong>
+      <small>{labels.subtitle}</small>
+    </div>
+
+    <div class="theme-section">
+      <div class="theme-section-title">{labels.paletteTitle}</div>
+      <div class="theme-palettes" role="group" aria-label={labels.palettesAria}>
+        {palettes.map((palette, index) => (
+          <button
+            type="button"
+            class:list={['theme-palette', { 'is-active': index === 0 }]}
+            data-theme-palette-option={palette.id}
+            data-palette-label={palette.label}
+            aria-pressed={index === 0 ? 'true' : 'false'}
+          >
+            <span class="palette-chip" data-palette-chip={palette.id} aria-hidden="true"></span>
+            <span>{palette.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="theme-section">
+      <div class="theme-section-title">{labels.modesTitle}</div>
+      <div class="theme-options" role="group" aria-label={labels.options}>
+        <button type="button" class="theme-option" data-theme-option="auto" aria-pressed="false">
+          <span class="theme-option-icon" aria-hidden="true"><Icon name="laptop" size="1.1rem" /></span>
+          <span class="theme-option-text">
+            <strong>{labels.auto}</strong>
+            <small>{labels.autoHint}</small>
+          </span>
+          <span class="theme-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="theme-option" data-theme-option="light" aria-pressed="false">
+          <span class="theme-option-icon" aria-hidden="true"><Icon name="sun" size="1.1rem" /></span>
+          <span class="theme-option-text">
+            <strong>{labels.light}</strong>
+            <small>{labels.lightHint}</small>
+          </span>
+          <span class="theme-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" class="theme-option" data-theme-option="dark" aria-pressed="false">
+          <span class="theme-option-icon" aria-hidden="true"><Icon name="moon" size="1.1rem" /></span>
+          <span class="theme-option-text">
+            <strong>{labels.dark}</strong>
+            <small>{labels.darkHint}</small>
+          </span>
+          <span class="theme-option-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  type ThemeMode = 'auto' | 'light' | 'dark';
+
+  function parseTheme(value: unknown): ThemeMode {
+    return value === 'light' || value === 'dark' || value === 'auto' ? value : 'auto';
+  }
+
+  function readStoredTheme(): ThemeMode {
+    try {
+      const stored = localStorage.getItem('starlight-theme');
+      if (stored === '') return 'auto';
+      return parseTheme(stored);
+    } catch {
+      return 'auto';
+    }
+  }
+
+  function writeTheme(theme: ThemeMode): void {
+    const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+    document.documentElement.dataset.theme = theme === 'auto' ? (prefersLight ? 'light' : 'dark') : theme;
+    try {
+      localStorage.setItem('starlight-theme', theme === 'light' || theme === 'dark' ? theme : '');
+    } catch {
+      // Ignore storage failures (for example private mode restrictions).
+    }
+  }
+
+  function paletteIds(root: HTMLElement): string[] {
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('[data-theme-palette-option]')).map(
+      (button) => button.dataset.themePaletteOption ?? '',
+    );
+  }
+
+  function hasPalette(root: HTMLElement, palette: string): boolean {
+    return paletteIds(root).includes(palette);
+  }
+
+  function readStoredPalette(root: HTMLElement): string {
+    try {
+      const stored = localStorage.getItem('simp-theme-palette') ?? '';
+      return hasPalette(root, stored) ? stored : 'indigo';
+    } catch {
+      return 'indigo';
+    }
+  }
+
+  function currentPalette(root: HTMLElement): string {
+    const active = document.documentElement.dataset.themePalette ?? '';
+    return hasPalette(root, active) ? active : 'indigo';
+  }
+
+  function renderRoot(root: HTMLElement, theme: ThemeMode, palette: string): void {
+    const validPalette = hasPalette(root, palette) ? palette : 'indigo';
+    root.dataset.mode = theme;
+    root.dataset.palette = validPalette;
+
+    const modeButton = root.querySelector<HTMLButtonElement>(`[data-theme-option="${theme}"]`);
+    const modeLabel = modeButton?.querySelector('strong')?.textContent?.trim() ?? theme;
+    const paletteButton = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('[data-theme-palette-option]'),
+    ).find((button) => button.dataset.themePaletteOption === validPalette);
+    const paletteLabel = paletteButton?.dataset.paletteLabel ?? validPalette;
+
+    const triggerLabel = root.querySelector<HTMLElement>('[data-theme-trigger-label]');
+    if (triggerLabel) triggerLabel.textContent = paletteLabel;
+    const trigger = root.querySelector<HTMLButtonElement>('[data-theme-trigger]');
+    if (trigger) {
+      trigger.setAttribute(
+        'aria-label',
+        `${root.dataset.triggerLabel ?? ''}: ${paletteLabel} · ${modeLabel}`,
+      );
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-theme-option]').forEach((option) => {
+      const active = option.dataset.themeOption === theme;
+      option.classList.toggle('is-active', active);
+      option.setAttribute('aria-pressed', active ? 'true' : 'false');
+      const text = option.textContent?.trim() ?? '';
+      option.setAttribute('aria-label', `${text}${active ? ` (${root.dataset.selected ?? ''})` : ''}`);
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-theme-palette-option]').forEach((button) => {
+      const active = button.dataset.themePaletteOption === validPalette;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      const label = button.dataset.paletteLabel ?? '';
+      button.setAttribute('aria-label', `${label}${active ? ` (${root.dataset.selected ?? ''})` : ''}`);
+    });
+  }
+
+  function closePanel(root: HTMLElement): void {
+    const panel = root.querySelector<HTMLElement>('[data-theme-panel]');
+    const trigger = root.querySelector<HTMLButtonElement>('[data-theme-trigger]');
+    if (panel) panel.hidden = true;
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+  }
+
+  function openPanel(root: HTMLElement): void {
+    document.querySelectorAll<HTMLElement>('[data-theme-editor]').forEach((other) => {
+      if (other !== root) closePanel(other);
+    });
+    const panel = root.querySelector<HTMLElement>('[data-theme-panel]');
+    const trigger = root.querySelector<HTMLButtonElement>('[data-theme-trigger]');
+    if (panel) panel.hidden = false;
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+  }
+
+  function setTheme(theme: ThemeMode): void {
+    document.querySelectorAll<HTMLElement>('[data-theme-editor]').forEach((root) => {
+      const select = root.querySelector<HTMLSelectElement>('starlight-theme-select select');
+      if (select) {
+        select.value = theme;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      renderRoot(root, theme, currentPalette(root));
+    });
+    writeTheme(theme);
+  }
+
+  function setPalette(palette: string): void {
+    const firstRoot = document.querySelector<HTMLElement>('[data-theme-editor]');
+    if (!firstRoot || !hasPalette(firstRoot, palette)) return;
+    document.documentElement.dataset.themePalette = palette;
+    try {
+      localStorage.setItem('simp-theme-palette', palette);
+    } catch {
+      // Ignore storage failures.
+    }
+    document.querySelectorAll<HTMLElement>('[data-theme-editor]').forEach((root) => {
+      const select = root.querySelector<HTMLSelectElement>('starlight-theme-select select');
+      const theme = parseTheme(select?.value || readStoredTheme());
+      renderRoot(root, theme, palette);
+    });
+  }
+
+  function bindThemeEditor(root: HTMLElement): void {
+    if (root.dataset.bound === 'true') return;
+    root.dataset.bound = 'true';
+    const trigger = root.querySelector<HTMLButtonElement>('[data-theme-trigger]');
+    const panel = root.querySelector<HTMLElement>('[data-theme-panel]');
+    const sourceSelect = root.querySelector<HTMLSelectElement>('starlight-theme-select select');
+
+    const initialMode = parseTheme(sourceSelect?.value || readStoredTheme());
+    const initialPalette = currentPalette(root) || readStoredPalette(root);
+    document.documentElement.dataset.themePalette = initialPalette;
+    renderRoot(root, initialMode, initialPalette);
+
+    trigger?.addEventListener('click', () => {
+      if (!panel) return;
+      if (panel.hidden) openPanel(root);
+      else closePanel(root);
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-theme-option]').forEach((option) => {
+      option.addEventListener('click', () => {
+        setTheme(parseTheme(option.dataset.themeOption));
+        closePanel(root);
+        trigger?.focus();
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-theme-palette-option]').forEach((option) => {
+      option.addEventListener('click', () => {
+        setPalette(option.dataset.themePaletteOption ?? 'indigo');
+      });
+    });
+
+    sourceSelect?.addEventListener('change', () => {
+      renderRoot(root, parseTheme(sourceSelect.value), currentPalette(root));
+    });
+  }
+
+  function initThemeEditors(): void {
+    document.querySelectorAll<HTMLElement>('[data-theme-editor]').forEach(bindThemeEditor);
+  }
+
+  document.addEventListener('astro:page-load', initThemeEditors);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initThemeEditors);
+  } else {
+    initThemeEditors();
+  }
+
+  if (!(window as unknown as { __simpThemeEditorBound?: boolean }).__simpThemeEditorBound) {
+    (window as unknown as { __simpThemeEditorBound?: boolean }).__simpThemeEditorBound = true;
+    document.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('[data-theme-editor]')) return;
+      document.querySelectorAll<HTMLElement>('[data-theme-editor]').forEach(closePanel);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      document.querySelectorAll<HTMLElement>('[data-theme-editor]').forEach((root) => {
+        const panel = root.querySelector<HTMLElement>('[data-theme-panel]');
+        if (!panel?.hidden) {
+          closePanel(root);
+          root.querySelector<HTMLButtonElement>('[data-theme-trigger]')?.focus();
+        }
+      });
+    });
+  }
+</script>
+
+<style>
+  .theme-editor {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .theme-source {
+    display: none;
+  }
+
+  .theme-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    height: 29px;
+    padding: 0 0.58rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 999px;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .theme-trigger:hover,
+  .theme-trigger[aria-expanded='true'] {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+
+  .theme-trigger:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .theme-trigger-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .te-icon {
+    display: none;
+    align-items: center;
+  }
+
+  .theme-editor[data-mode='auto'] .te-icon-auto,
+  .theme-editor[data-mode='light'] .te-icon-light,
+  .theme-editor[data-mode='dark'] .te-icon-dark {
+    display: inline-flex;
+  }
+
+  .theme-trigger-prefix {
+    font-weight: 600;
+  }
+
+  .theme-trigger-sep {
+    opacity: 0.55;
+  }
+
+  .theme-caret {
+    font-size: 0.62rem;
+    opacity: 0.7;
+  }
+
+  .theme-panel {
+    position: absolute;
+    top: calc(100% + 0.55rem);
+    right: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    width: 18.5rem;
+    max-height: calc(100vh - 5.5rem);
+    overflow-y: auto;
+    padding: 0.6rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.8rem;
+    background: var(--simp-surface);
+    color: var(--sl-color-white);
+    box-shadow: 0 12px 32px rgb(15 23 42 / 20%);
+  }
+
+  .theme-panel[hidden] {
+    display: none;
+  }
+
+  .theme-panel-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.25rem 0.45rem 0.45rem;
+    border-bottom: 1px dashed var(--simp-border);
+  }
+
+  .theme-panel-header strong {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .theme-panel-header small {
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+
+  .theme-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .theme-section-title {
+    padding-inline: 0.25rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+  }
+
+  .theme-palettes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .theme-palette {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.38rem 0.45rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 0.5rem;
+    background: var(--simp-surface);
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--sl-text-xs);
+    text-align: left;
+  }
+
+  .theme-palette:hover {
+    border-color: var(--sl-color-accent);
+  }
+
+  .theme-palette:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 1px;
+  }
+
+  .theme-palette.is-active {
+    border-color: var(--sl-color-accent);
+    background: var(--simp-surface-strong);
+    font-weight: 700;
+  }
+
+  .palette-chip {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 1px solid var(--simp-border);
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--chip-bg, #fff) 50%, var(--chip-primary, #4f46e5) 50%);
+  }
+
+  .theme-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .theme-option {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.55rem;
+    background: transparent;
+    color: var(--sl-color-white);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+  }
+
+  .theme-option:hover {
+    background: var(--simp-surface-strong);
+  }
+
+  .theme-option:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 1px;
+  }
+
+  .theme-option.is-active {
+    border-color: var(--sl-color-accent);
+    background: var(--simp-surface-strong);
+  }
+
+  .theme-option-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.45rem;
+    background: var(--simp-code-output-bg);
+    color: var(--sl-color-text-accent);
+  }
+
+  .theme-option-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    min-width: 0;
+  }
+
+  .theme-option-text strong {
+    font-size: var(--sl-text-sm);
+    line-height: 1.2;
+  }
+
+  .theme-option-text small {
+    font-size: var(--sl-text-xs);
+    line-height: 1.25;
+    color: var(--sl-color-gray-3);
+  }
+
+  .theme-option-check {
+    margin-left: auto;
+    color: var(--sl-color-text-accent);
+    font-weight: 700;
+    visibility: hidden;
+  }
+
+  .theme-option.is-active .theme-option-check {
+    visibility: visible;
+  }
+</style>

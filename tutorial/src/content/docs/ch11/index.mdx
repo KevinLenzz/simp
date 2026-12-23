@@ -1,0 +1,32 @@
+---
+title: "第 11 章 · 导读"
+description: "多 Agent 与分布式章节导读：AgentArea、代码 CRDT、Semantic、VM、State 与 Live。"
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+这是 Simp 最前沿的一章，围绕三个问题展开：
+
+1. 多个 Agent 如何**无锁并发修改代码**？
+2. 代码和函数如何成为**内容寻址语义节点**并跨节点分发？
+3. 如何在不停机的情况下**安全热更新**策略与状态？
+
+<Mermaid chart={`flowchart TD
+  A["AgentArea: CodeDoc / SharedMap"] --> B["Semantic 内容寻址函数"]
+  B --> C["Veri / Contract 验证"]
+  C --> D["状态与策略发布"]
+  D --> E["State 迁移 + Live 热更新"]
+  E --> F["分布式 VM 多节点运行"]
+`} caption="图 11-0：多 Agent 协作、形式化门禁与热更新的整体架构。" />
+
+<Aside type="tip" title="阅读顺序">
+  建议按 11.1 → 11.2 → 11.3 顺序阅读；每节都可以结合 `examples/concurrency/` 下的示例运行。涉及跨 Actor/跨进程数据共享时，请先阅读[第 5 章 内存模型](../../ch05/04-shared-handles-boundaries/)。
+</Aside>
+
+## 标准术语与设计来源
+
+- **CRDT**（无冲突复制数据类型）：让多个副本无锁并发修改后确定性合并；`CodeDoc` 按实体 ID 分片并在同一实体并发写入时保留显式冲突，`SharedMap` 使用 LWW 寄存器。
+- **内容寻址（content-addressable）**：借鉴 Git、Nix 等系统用内容哈希标识对象；`Semantic` 的节点 ID 是函数/规格内容哈希，名字只是可切换的别名指针。
+- **位置透明 Actor VM**：借鉴 Erlang/OTP 的分布式 Actor 思想，`RemotePid` 与本地 `Pid` 使用同样的 `<-` / `ask` 语法，当前传输层是共享文件邮箱。
+- **状态 schema 演进与灰度发布**：`State.kernel` / `State.migration` 类似数据库 schema migration；`Live.deploy` 的影子流量（shadow traffic）、原子切换（atomic cutover）与自动回滚（auto rollback）借鉴蓝绿/金丝雀发布和事务性状态迁移。

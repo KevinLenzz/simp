@@ -1,0 +1,150 @@
+---
+title: "4.4 Types, Pattern Matching, and Contract Layering"
+description: "Compare runtime types, pattern matching, Contract, Veri, and State to understand what each layer guarantees and which problems it suits."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Do not conflate the five mechanisms
+
+Simp provides several tools for "constraining program behavior", with different timings and strengths of guarantee:
+
+| Mechanism | When it runs | Typical syntax | Failure behavior | Suitable for constraining |
+| ---- | ---- | ---- | ---- | ---- |
+| Runtime value tags | On every operation | `@ok`, `Some(v)`, `kind` | Operation type mismatch raises an error | What a value itself is |
+| Pattern matching | Runtime branching/dispatch | `match`, multi-clause `fun` | No matching clause / fallback branch | Structural destructuring and dispatch of values |
+| Optional type annotations | Boundaries such as bindings and function entry/exit | `x: Int`, `List'Str`, `User%{...}` | `expected ..., got ...` | Data structure shape and local type expectations |
+| `Contract:` contracts | Before and after every function call | `require`, `ensure`, `requires @cap` | Contract error or capability error | Preconditions, postconditions, capability permissions |
+| `Veri:` property checks | Explicit `Veri.verify` or semantic release gates | `where`, `ensure`, `cover` | `VeriCounterexample` | Input/output invariants, equivalence, boundaries |
+
+<Mermaid chart={`flowchart TD
+  A["Runtime value tags"] --> B["Pattern matching destructuring dispatch"]
+  B --> C["Optional type annotations<br/>runtime structural checks"]
+  C --> D["Contract: pre/post-call business contracts<br/>and capability tokens"]
+  D --> E["Veri: input/output properties<br/>finite-domain exhaustion or sample search"]
+  E --> F["State / Live release gate<br/>schema migration shadow traffic rollback"]
+`} caption="Figure 4-4: Constraint strength increases layer by layer, but cost and applicable scenarios differ. Lower layers suit critical pre-release invariants rather than replacing all ordinary types." />
+
+## Pattern matching: the most common dispatch mechanism
+
+In a dynamically typed language, pattern matching takes on the polymorphic dispatch role that ML/Elixir provide: choosing a branch based on a value's tags and structure.
+
+```simp
+fun describe(value)=
+    return match value:
+        0 => "zero"
+        n when n < 0 => "negative int"
+        Some(x) => "some:" + str(x)
+        Ok(x) => "ok:" + str(x)
+        Err(e) => "err:" + str(e)
+        [head | _] => "non-empty list starts with " + str(head)
+        User%{name: n} => "user " + n
+        _ => "other"
+```
+
+Practical advice:
+
+- Start by covering different tags with `match` or multiple clauses, then consider whether type annotations are needed.
+- Put more specific patterns first; `non-exhaustive-match` and `unreachable-pattern` diagnostics warn about potential issues.
+- If a function signature needs to state "what structure is expected here", annotate the parameter pattern, for example `fun greet(user: User%{name: n})`.
+- Remember to use `None`, `Option`, and `Result` to represent absence and failure rather than simulating them with special numbers or empty strings.
+
+## Type annotations: lightweight checks at boundaries
+
+Type annotations work well as an "entry gatekeeper":
+
+```simp
+fun draw_line(points: List'Tuple'Int'Int, color: Str)=
+    return len(points)
+```
+
+They are good for:
+
+- telling callers and tools that a structure is expected here;
+- quickly rejecting obviously malformed data shapes at function entry;
+- displaying annotations on hover with LSP;
+- filtering values that match a structure during pattern matching.
+
+Do not expect them to:
+
+- check the business meaning of each field (for example, "age must be greater than 0");
+- check accumulated state across calls;
+- replace correctness verification of library functions;
+- prove that arbitrary inputs satisfy output invariants.
+
+## Contract: runtime business contracts
+
+`Contract:` draws on Eiffel's design by contract idea and executes dynamic predicates before and after function calls:
+
+```simp
+fun withdraw(balance, amount)=
+    return balance - amount
+
+Contract:
+    withdraw(balance, amount):
+        require balance >= 0 && amount >= 0 && amount <= balance
+        ensure result >= 0
+```
+
+How it differs from type annotations:
+
+- **Different execution frequency**: function parameter annotations are checked during clause matching; contracts run precondition/postcondition expressions on every call.
+- **Different expressiveness**: contracts can directly state business relationships (the balance is at least the withdrawal amount), whereas type annotations only describe value structure.
+- **Different concerns**: contracts can also check capability tokens with `requires @cap_name`, passing permissions as explicit parameters.
+- **Different failure semantics**: a contract failure is a runtime business error, not "try the next function clause".
+
+The classic definition of capability-based security is "holding the token grants the corresponding permission". Simp's `Cap.issue`, `Cap.file_read`, and `Cap.file_write` produce callable tokens, and a contract's `requires` checks the token at entry. Note that this is a dynamic gate, not a static permission type system; full isolation still requires a restricted runtime environment.
+
+## Veri: turning invariants into checkable specifications
+
+`Veri:` is inspired by CrossHair-style contract-driven verification and property-based testing (in the QuickCheck lineage), while remaining dynamically typed and requiring no type annotations:
+
+```simp
+fun add(a, b)=
+    return a + b
+
+Veri:
+    check add(x, y):
+        where is_int(x) && x >= 0 && x <= 20 && is_int(y) && y >= 0 && y <= 20
+        ensure result == x + y
+        example 2, 3
+        cover result == 40
+```
+
+After running `Veri.verify("add")`:
+
+- When all parameters form a **finite complete domain**, the tool enumerates every input and reports `proved` on success;
+- When the input domain is unbounded or cannot be exhaustively enumerated, the tool uses boundary samples plus deterministic random search and reports `tested` on success;
+- On failure it returns `VeriCounterexample`, containing the counterexample inputs, actual result, and failure reason.
+
+<Aside type="caution" title="The difference between proved and tested">
+  `proved` holds only for the current finite complete input domain, not for infinite domains or undeclared inputs; `tested` is sampling-based testing and cannot be treated as a mathematical proof. Veri is a practical verification tool for dynamically typed languages, not a dependently typed proof assistant.
+</Aside>
+
+## How to choose
+
+<Tabs>
+  <TabItem label="Just distinguishing value shapes">
+    Use multi-clause functions, `match`, or type annotations.
+  </TabItem>
+  <TabItem label="Business rules must hold before and after every call">
+    Use `Contract:` with `require`/`ensure`, and `requires @cap` at permission entry points.
+  </TabItem>
+  <TabItem label="Critical algorithms have input/output invariants">
+    Use `Veri:` with `where`/`ensure`, and add `example` regression cases.
+  </TabItem>
+  <TabItem label="Data structures need cross-version migration">
+    Use `State.kernel`, `State.evolve_kernel`, `State.migration`, and `Live.deploy` gates; see [Chapter 11](../../ch11/).
+  </TabItem>
+</Tabs>
+
+<Quiz
+  question="After `x: Int = 1`, what best describes executing `x = 2.5`?"
+  options={["Compilation fails because a variable declared as Int cannot be assigned a decimal", "It is allowed; the declaration annotation is checked only at initial binding, and the variable remains dynamically typed", "2.5 is automatically truncated to 2", "The variable automatically becomes a statically typed Decimal variable"]}
+  answer={1}
+  explanation="Simp's variable annotations are not static type declarations; the check at declaration time applies only to the initial binding, and later assignments follow dynamic semantics without implicit conversion or re-annotation. If you want types or business conditions checked at every entry point, use function parameter/return annotations or Contract."
+/>
+
+Next section: [Chapter 5 · Memory Model](../../ch05/)

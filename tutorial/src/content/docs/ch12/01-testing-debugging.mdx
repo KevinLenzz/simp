@@ -1,0 +1,77 @@
+---
+title: "12.1 测试、检查与调试"
+description: "学习示例回归、verify/Veri、JSON 诊断、错误恢复选项与常见调试策略。"
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+## 静态检查
+
+```sh
+./simpc check examples/basics/hello_world.simp
+./simpc check --json examples/projects/trail_report
+./simpc check .
+```
+
+- `check` 递归检查项目的 `src/`、工作区成员与本地替换包，也会扫描 `test/`、`tests/` 目录。
+- `--json` 输出按文件组织的数组，适合 CI 与编辑器集成。
+- 常见错误码：`undefined-variable`、`unknown-module`、`unknown-member`、`name-case`、`non-exhaustive-match`、`unreachable-pattern`。
+
+## 测试方式
+
+<Tabs>
+  <TabItem label="示例 stdout 回归">
+    仓库示例通常同时有 `.simp` 与 `.stdout`：
+
+    ```sh
+    ./simpc examples/collections/slicing.simp /tmp/slicing.lua
+    luajit /tmp/slicing.lua | diff -u examples/collections/slicing.stdout -
+    ```
+  </TabItem>
+  <TabItem label="Veri 形式化检查">
+    在代码中写 `Veri:` 检查，然后调用 `Veri.verify("add")` 或在 `Semantic.bind` 时自动门禁。
+  </TabItem>
+  <TabItem label="内置回归脚本">
+    ```sh
+    ./selfhost/verify.sh
+    ./selfhost/verify_seed.sh
+    ```
+    第一个验证固定点、LSP、示例、CLI 与包管理；第二个验证冻结 seed。
+  </TabItem>
+</Tabs>
+
+<Mermaid chart={`flowchart TD
+  A["修改源码"] --> B["simpc check"]
+  B -->|"有 error"| C["根据诊断定位修复"]
+  C --> A
+  B -->|"通过"| D["运行示例/单测"]
+  D -->|"失败"| E["最小复现 + 加诊断/断言"]
+  E --> A
+  D -->|"通过"| F["Veri / 契约 / 回归"]
+  F --> G["提交"]
+`} caption="图 12-1：推荐的本地开发与验证闭环。" />
+
+## 调试技巧
+
+<Steps>
+1. 先把问题缩成最小的 `.simp` 文件，去掉无关依赖。
+2. 用 `print` 或 `str(...)` 输出中间值；复杂值可直接打印 List/Map。
+3. 把疑似失败的调用包成 `Veri:` 检查或 `Contract:` 断言。
+4. 检查缩进、括号、`:=` 与 `=` 的区别，以及模块是否被正确解析。
+5. 对并发/分布式问题，先用本地 Actor 验证消息顺序，再配置 VM 目录检查消息文件。
+</Steps>
+
+<Aside type="caution" title="临时文件">
+  学习和测试产生的临时文件请放在系统临时目录（例如 `/tmp/`）并及时清理，不要提交到仓库。
+</Aside>
+
+<Quiz
+  question="运行 `./simpc check --json file.simp` 时，退出码 1 通常表示什么？"
+  options={["文件不存在", "存在 error 级诊断", "文件为空", "输出格式错误"]}
+  answer={1}
+  explanation="check 在存在 error 级诊断时退出码为 1；只有 warning 时仍返回 0。"
+/>
+
+下一节：[12.2 自举编译器与源码地图](../02-self-hosting/)

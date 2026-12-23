@@ -1,0 +1,141 @@
+---
+title: "2.2 Strings, Numbers, and range"
+description: "Master string interpolation, raw strings, multiline strings, arbitrary-precision numbers, range expressions, and the semantics of range(...)."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Strings
+
+```simp
+name := "Ada"
+print("Hello, {name}")          // interpolation
+print(`raw {name} \n`)        // raw string: no escape processing or interpolation
+print("""
+多行字符串
+第二行
+""")
+```
+
+- Double-quoted strings support `{expression}` interpolation and escapes such as `\n`, `\t`, and `\{`.
+- Backtick strings are raw strings that preserve content completely: no escape processing and no `{name}` interpolation.
+- Triple-quoted strings are used for multiline text; newlines and indentation can be preserved inside the triple quotes.
+- Single-character strings (such as `"a"` or `"界"`) can be distinguished by the `Char` type annotation in dynamic typing; ordinary indexing is by byte, so use `utf8_len`, `utf8_chars`, and `utf8_slice` when handling Chinese or emoji.
+
+### Escapes and Interpolation
+
+| Syntax | Meaning |
+| ---- | ---- |
+| `\n` | Newline |
+| `\t` | Tab character |
+| `\"` | Double-quote character |
+| `\{` | Literal left curly brace, avoiding interpolation |
+| `{expr}` | Insert the stringified result of an expression inside a double-quoted string |
+
+```simp
+price := 12.5
+print("价格：{price}，数量：{2 + 3}")
+print("花括号：\{not interpolation}")
+print(`原始字符串：{name} 和 \n 原样保留`)
+```
+
+## Arbitrary-Precision Numbers
+
+Simp's Int and Decimal use decimal strings for exact arithmetic:
+
+- Neither integers nor decimals have a fixed 64-bit limit.
+- Integer times decimal and decimal times decimal are both exact.
+- Decimal division that terminates outputs the full decimal; non-terminating repeating division keeps 34 significant digits.
+- Math functions `abs`, `min`, `max`, `clamp`, `floor`, `ceil`, `round`, `gcd`, `divmod`, `parse_int`, `parse_decimal`, `sqrt`, `pow`, and others support very large Int/Decimal values.
+
+```simp
+print(0.1 * 0.2)              // 0.02
+print(123456789012345678901234567890 * 2)
+print(pow(2, 100))
+print(sqrt(2))                // 34 significant digits; perfect squares return exact results
+```
+
+<Aside type="tip" title="Trailing Zeros in Decimals">
+  Decimal removes meaningless trailing `0`s. For example, `0.1 + 0.2` outputs `0.3` rather than `0.30000000000000004`.
+</Aside>
+
+Boundaries to keep in mind:
+
+- Numeric values are converted to machine numbers (usually IEEE 754 double precision) when passed to `Lua.math`, `Lua.string.format`, C FFI, or native C bridges, which may lose precision for large numbers.
+- Dividing two integers `7 / 2` yields `3.5`; use `divmod` when you need both quotient and remainder.
+- Use `parse_int` / `parse_decimal`, which return `Option`, to parse strings; do not assume input is always valid.
+- `sqrt` returns exact results for perfect squares and keeps 34 significant digits for non-perfect squares.
+
+## range Expressions Return a List
+
+Simp uses the `..` family to represent integer intervals, and **the result is always a List**. `..` is no longer used for string concatenation (use `+` for strings).
+
+```simp
+print(-1..2)        // [-1, 0, 1, 2]
+print(7..<10)       // [7, 8, 9]
+print(8<..10)       // [9, 10]
+print(2<..<7)       // [3, 4, 5, 6]
+print(2..-1)        // [2, 1, 0, -1]
+print(2..>-1)       // [2, 1, 0]
+```
+
+Meanings:
+
+- `a..b`: Both ends included; decreasing when `a > b`.
+- `a..<b`: Right end excluded.
+- `a<..b`: Left end excluded.
+- `a<..<b`: Both ends excluded.
+- For the decreasing direction, use `..>` / `>..` / `>..>` to mark strict endpoints.
+- Endpoints can be integer expressions but must have clear integer bounds; `..` is no longer used to concatenate strings.
+
+```simp
+start := -1
+stop := 2
+print(start..stop)   // [-1, 0, 1, 2]
+print(7..<10)        // [7, 8, 9]
+print(2..>-1)        // [2, 1, 0]: right end strictly excluded
+```
+
+## `range(...)`
+
+```simp
+print(range(5))             // [0, 1, 2, 3, 4]
+print(range(1, 10, 2))      // [1, 3, 5, 7, 9]
+print(range(100, 2, 5))     // [100, 95, ..., 5]
+```
+
+- `range(stop)`, `range(start, stop)`, `range(start, stop, step)`.
+- `stop` is excluded from the result.
+- It increases when `start < stop` and automatically decreases when `start > stop`.
+- The third parameter defaults to `1` and must be a positive integer; zero, negative values, or decimals cause a runtime check error.
+
+<Mermaid chart={`flowchart TD
+  A["range(1, 10, 2)"] --> B["Generate in order<br/>1, 3, 5, 7, 9"]
+  B --> C["Collect into a List"]
+  C --> D["Return [1, 3, 5, 7, 9]"]
+`} caption="Figure 2-2: range(...) returns a List, not a generator." />
+
+To adjust the start, end, and step by hand and observe slicing results, open [3.2 Slicing Lab](../../ch03/02-slicing-and-ragged/).
+
+<Tabs>
+  <TabItem label="Python-style Slicing">
+    ```simp
+    a := [0, 1, 2, 3, 4, 5]
+    print(a[1:3], a[:2], a[3:], a[::-1])
+    ```
+  </TabItem>
+  <TabItem label="Negative Step">
+    ```simp
+    print([0, 1, 2, 3, 4][5:0:-2]) // [5, 3, 1]
+    ```
+  </TabItem>
+  <TabItem label="String Slicing">
+    ```simp
+    print("abcdef"[1:4])   // bcd
+    print("abcdef"[::-1])  // fedcba
+    ```
+  </TabItem>
+</Tabs>
+
+Next section: [2.3 Branching, Loops, and Loop Expressions](../03-control-flow/)

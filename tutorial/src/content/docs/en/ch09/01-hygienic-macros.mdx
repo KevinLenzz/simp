@@ -1,0 +1,118 @@
+---
+title: "9.1 Hygienic AST Macros"
+description: "Learn Simp macro definitions, AST parameters, template interpolation {{ }}, control blocks {% %}, default/named arguments, and the finished hook."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Basic macro syntax
+
+```simp
+macro twice(x)=
+    ({{x}} + {{x}})
+
+print(twice(21))
+```
+
+- `macro` defines a compile-time template macro whose parameters are AST nodes.
+- `{{expr}}` substitutes the compile-time evaluation result as code; `{% ... %}` is compile-time control flow (`if`, `for`, `let`, and so on).
+- Macros are **hygienic** (hygienic macros, drawing on Scheme `syntax-rules` and the Rust macro tradition): bindings introduced by the template are automatically alpha-renamed, and free identifiers are resolved at the macro definition site, avoiding capture of same-named variables at the call site; the language provides no syntax to disable hygiene.
+- Hygienic macros solve the "name conflict/variable capture" problem: for example, if a macro defines `tmp` internally and the caller also has a `tmp`, they remain distinct bindings after expansion.
+- Macros are not textual substitution; they operate on the AST. Therefore arguments have structure (variables, calls, literals, etc.), and you can inspect `.kind`, `.args`, `.name` and perform computations at compile time.
+
+## Control-flow templates
+
+```simp
+macro show(flag, *items)=
+    {% if flag %}
+        {% for item in items %}
+            print({{item}})
+        {% else %}
+            print("off")
+```
+
+Macro parameters support default values and named arguments:
+
+```simp
+macro greet(name, greeting = "hi")=
+    {% let line = greeting + ", " + name %}
+    print({{line}})
+
+greet("Ada", greeting: "hello")
+```
+
+<Mermaid chart={`flowchart TD
+  A["macro call AST"] --> B["Collect macro definitions"]
+  B --> C["Replace argument placeholders"]
+  C --> D["Compile-time evaluation"]
+  D --> E["Hygienic renaming"]
+  E --> F["Insert ordinary AST"]
+`} caption="Figure 9-1: Hygiene macro expansion flow." />
+
+## Compile-time evaluation helpers
+
+Macro expressions are evaluated at compile time, supporting literals, string/numeric operations, comparisons/logic, lists, closures, `if` expressions, and:
+
+- `len`, `str`, `quote`, `name`, `kind`;
+- AST predicates such as `is_var`, `is_call`, `is_number`, `is_string`, `is_list`;
+- AST properties such as `.name`, `.kind`, `.args`, `.line`, `.stringify`;
+- helpers such as `range`, `map`, `filter`, `fold`, `any`, `all`.
+
+```simp
+macro classify(n)=
+    {% if n > 10 %}
+        {{ quote("big") }}
+    {% else %}
+        {{ quote("small") }}
+```
+
+## Declaration symbol table and the finished hook
+
+Macros can query project declarations using `decls`, `decl_names`, `find_decl`, `module_members`, `effect_ops`, `actor_states`, and `actor_handlers`; symbol properties include `.name`, `.kind`, `.module`, `.members`, `.ops`, `.states`, `.arity`, `.result_type`, and so on.
+
+```simp
+macro finished()=
+    {% for d in decl_names() %}
+        // Generate extra code based on declarations
+```
+
+`macro finished()` runs automatically once after all ordinary macros have expanded, making it suitable for generating summary tables or validating declarations. Note that the `finished` hook generates code; if you only want compile-time assertions/checks, you can report errors inside a macro or combine it with tests.
+
+## Macro boundaries and troubleshooting
+
+- Macro expansion happens after lexical/syntactic parsing and before semantic checking and code generation; the expansion result must be a valid AST.
+- Compile-time evaluation supports common literal operations, lists/closures/`if` expressions, and AST predicate helpers, but it runs inside the compiler and is not a full general-purpose compile-time interpreter.
+- Macros cannot disable hygiene; do not rely on implicitly capturing caller variable names. Instead, pass external variables in explicitly as arguments.
+- Macro errors carry a `[macro]` error code and call location; if the error points to the call site, check the shape and count of argument ASTs; if it points to expanded code, check the template rendering result.
+- `{% ... %}` and `{{ ... }}` in macro templates are inspired by Crystal template syntax: `{{ }}` outputs an expression result, while `{% %}` control flow itself does not directly output code.
+
+<Tabs>
+  <TabItem label="Debugging Tips">
+    First use `macro` with `quote` to print output, or trigger an expansion error with a minimal call; inspect whether an argument is a `var`, `call`, or literal, then decide whether to branch using `is_*` helper functions.
+  </TabItem>
+  <TabItem label="Comparison with other languages">
+    - Scheme: `syntax-rules` hygienic pattern macros;
+    - Rust: `macro_rules!` declarative macros (matched by token trees);
+    - Crystal: `{{ }}` / `{% %}` template interpolation and control flow.
+    Simp combines AST template macros + hygienic renaming + compile-time evaluation helpers.
+  </TabItem>
+</Tabs>
+
+<Tabs>
+  <TabItem label="Hygienic bindings">
+    See `examples/macros/hygienic_bindings.simp`.
+  </TabItem>
+  <TabItem label="Compile-time helpers">
+    See `examples/macros/comptime_helpers.simp`.
+  </TabItem>
+  <TabItem label="Symbol table reflection">
+    See `examples/macros/reflection_hook.simp`.
+  </TabItem>
+</Tabs>
+
+<Aside type="caution" title="Troubleshooting">
+  Macro errors usually include a `[macro]` error code and the call location; first check whether the template renders a valid expression, then check hygienic bindings and argument count.
+</Aside>
+
+Next section: [9.2 Lua Interoperability and C FFI](../02-lua-interop-c/)

@@ -1,0 +1,39 @@
+---
+title: "第 1 章 · 导读"
+description: "面向有编程基础的读者，介绍 Simp 的定位、工具链和本章学习目标。"
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Mermaid from '../../../components/Mermaid.astro';
+
+第 1 章开始，默认你已经知道**变量、函数、作用域、命令行、构建、依赖**这些通用概念。如果你对它们还很陌生，请先完成[第 0 章](../ch00/)。
+
+## 本章目标
+
+<Steps>
+1. 理解 Simp 为什么是一门过程式、动态类型、自举的语言。
+2. 看懂从 `.simp` 源码到 Lua/原生产物的编译流水线。
+3. 熟悉 `simp`、`simpc`、`check`、`build`、`run` 等命令和项目布局。
+4. 知道如何利用语言服务器、诊断和示例快速定位问题。
+5. 用标准术语理解后续章节中的类型、内存、并发与验证概念。
+</Steps>
+
+## 全景图
+
+<Mermaid chart={`flowchart TB
+  A["开发者编写 .simp 源码"] --> B["自举编译器 selfhost/src"]
+  B --> C["词法与解析"]
+  C --> D["语义检查与宏展开"]
+  D --> E["代码生成"]
+  E --> F["目标运行时 runtime.lua"]
+  F --> G["LuaJIT / Lua 5.4 / Lua 5.5"]
+  B --> H["simpc 原生二进制（clx）"]
+  H --> I["独立编译 Simp 程序"]
+  G --> J["CLI 程序 服务 分布式节点"]
+`} caption="图 1-0：Simp 工具链总览。自举编译器既是 Simp 程序，也能被 clx 编译为原生 simpc。" />
+
+<Aside type="tip" title="先看示例">
+  阅读本章时建议同时打开 `examples/`，例如 `examples/basics/hello_world.simp`、`examples/concurrency/actor_counter.simp`、`examples/concurrency/veri_formal.simp`。把文档概念和真实文件对应起来会快很多。
+</Aside>
+
+下一节：[1.1 Simp 的设计与编译流水线](01-architecture/)

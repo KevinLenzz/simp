@@ -1,0 +1,111 @@
+---
+title: "3.3 Option, Result, and the Standard Library"
+description: "Learn None/Some, Ok/Err, ? propagation, handling errors with pattern matching, and common standard library functions."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Option: a value that may be absent
+
+`Option` uses `Some(value)` to represent a present value and `None` to represent an absent value:
+
+```simp
+found := Some(42)
+missing := None
+print(found.unwrap_or(0), missing.unwrap_or(0))
+print(is_some(found), is_none(missing))
+```
+
+## Result: success or failure
+
+`Result` uses `Ok(value)` or `Err(reason)` to represent the outcome of an operation:
+
+```simp
+res := parse_int("42")
+match res:
+    Ok(n) => print("解析成功：{n}")
+    Err(msg) => print("解析失败：{msg}")
+```
+
+Standard library functions such as `parse_int` and `read_file` return `Result` or `Option`, avoiding the use of exceptions for ordinary failures. `Option` / `Result` come from the ML/Haskell option / either type tradition and Rust's `Option` / `Result` tradition: they explicitly encode "may be absent" and "may fail" in the return value rather than relying on null pointers or exceptions.
+
+### Common methods
+
+| Category | Methods | Purpose |
+| ---- | ---- | ---- |
+| Inspection | `is_some`, `is_none`, `is_ok`, `is_err` | Check the tag |
+| Defaults | `unwrap_or(default)`, `unwrap_or_else(fn)` | Safely obtain a default value |
+| Transformation | `map(fn)`, `map_err(fn)`, `and_then(fn)` | Map the inner value or chain steps that may fail |
+| Unwrapping | `unwrap()`, `expect(message)` | Return the inner value on success, throw on failure; use only when failure is truly impossible |
+| Combination | `or`, `or_else`, `zip`, `flatten` | Combine multiple Option / Result values |
+
+```simp
+value := Ok(2).and_then(|x|{ Ok(x + 3) }).map(|x|{ x * 2 })
+print(value)                         // Ok(10)
+print(None.unwrap_or(7))             // 7
+print(parse_int("42").unwrap_or(0))  // 42
+```
+
+## `?` propagation
+
+Inside a function, `?` automatically unwraps a value and returns early when it encounters `Err` or `None`:
+
+```simp
+fun read_number(path)=
+    text := read_file(path)?
+    n := parse_int(text.trim())?
+    return n + 1
+```
+
+`?` relies on the built-in `Fail` effect; you can use `handle Fail:` to intercept failure values. See [Chapter 10](../../ch10/02-effects/) for details.
+
+<Mermaid chart={`flowchart TD
+  A["Call a function that may fail"] --> B{"Is the result Ok/Some?"}
+  B -->|"Yes"| C["Unwrap and continue execution"]
+  B -->|"No"| D["Fail effect returns Err or None early"]
+`} caption="Figure 3-3: The question-mark operator propagates Option/Result failures inside a function." />
+
+## Standard library quick tour
+
+<Tabs>
+  <TabItem label="Collections and strings">
+    ```simp
+    print(" a,b ".trim().split(","))
+    print([1, 2, 3].map(|x|{x * 2}).sum())
+    print("abc".starts_with("ab"), "abc".replace("b", "x"))
+    ```
+  </TabItem>
+  <TabItem label="Option/Result chains">
+    ```simp
+    value := Ok(2).and_then(|x|{Ok(x + 3)}).map(|x|{x * 2})
+    fallback := None.unwrap_or(7)
+    print(value, fallback)
+    ```
+  </TabItem>
+  <TabItem label="Files and paths">
+    ```simp
+    print(path_join("a", "b.txt"), path_ext("notes.txt"))
+    print(is_ok(path_exists("/tmp")))
+    ```
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="Complete reference">
+  See `README.md` and `selfhost/runtime.lua` for common standard library functions and error codes; see `examples/collections/library_stdlib.simp` for examples.
+</Aside>
+
+## Chapter summary
+
+- `List` is an ordered mutable sequence supporting 0-based indexing, slicing, and rich higher-order functions; `Map` accepts arbitrary keys and preserves insertion order; `Tuple` has fixed positions, and `Atom` is an interned symbol.
+- Distinguish in-place mutation from operations that return a new collection; slicing nested containers produces a shallow copy. See [Chapter 5: Memory Model](../../ch05/) for aliasing and copy rules.
+- `Option` expresses optionality with `Some` / `None`, and `Result` expresses failure with `Ok` / `Err`; prefer pattern matching and `?` propagation, combined with chained standard library methods, to write clear error-handling flows.
+
+## Exercises
+
+1. Write a function `safe_div(a, b)` that returns `Err(@division_by_zero)` when `b == 0` and `Ok(a / b)` otherwise; use `match` to print the result.
+2. Use `map`, `filter`, and `fold` (or `sum`) to compute the sum of squares of the even numbers in `[1, 2, 3, 4, 5, 6]`.
+3. Use `parse_int` and `?` to write a function that parses two string arguments into integers and returns their product; test both valid and invalid inputs.
+4. Implement word counting with a `Map`: given `["simp", "lua", "simp"]`, count occurrences and print `entries()`.
+
+Next section: [Chapter 4 · Type Model](../../ch04/)

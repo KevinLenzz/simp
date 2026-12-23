@@ -1,0 +1,76 @@
+---
+title: "1.1 Simp's Design and Compilation Pipeline"
+description: "Understand Simp's language positioning, design constraints, self-hosting compilation process, and runtime model."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import PipelineExplorer from '../../../../components/PipelineExplorer.astro';
+
+## Design Choices
+
+Simp's syntax and features revolve around several explicit trade-offs:
+
+- **Procedural + functional tools**: There are no classes or objects; functions are first-class values, and closures, pattern matching, algebraic effects, and macros are supported.
+- **Dynamically typed but annotatable**: Types are checked by value at runtime; when you need to express constraints, you can use `: Type`, generic parameters, `Contract:`, and `Veri:`, but simple code is not forced to write types.
+- **Indentation defines scope**: Colons and indentation replace `end`, and statements are not separated by semicolons (except for single-line closure syntax).
+- **Lua runtime**: Generated programs are single files containing a pure Lua runtime, making distribution and embedding easy; the compiler itself can also be compiled into the native binary `simpc` through `clx`.
+- **Designed for AI and multi-agent evolution**: Provides content-addressed semantic libraries, lock-free CRDT workspaces, formal verification, a distributed Actor VM, and safe hot-reload primitives.
+
+## Compilation Pipeline
+
+<Mermaid chart={`flowchart TD
+  S[".simp source"] --> L["Lexer<br/>tokenization"]
+  L --> P["Parser<br/>recursive descent / Pratt"]
+  P --> M["Macros<br/>hygienic expansion"]
+  M --> C["Check<br/>semantic checks"]
+  C --> R["Types / Reach<br/>auxiliary analysis"]
+  R --> G["Codegen<br/>emit Lua"]
+  G --> O["Single Lua file with<br/>embedded runtime.lua"]
+  O --> X["LuaJIT / Lua execution"]
+`} caption="Figure 1-1: Simp compilation pipeline. Parsing, macro expansion, checking, and code generation all happen inside the self-hosting compiler." />
+
+You can click each stage below to see what it receives and what it produces:
+
+<PipelineExplorer />
+
+<Tabs>
+  <TabItem label="Frontend">
+    - `Lexer.simp`: Splits source code into tokens with line and column positions, handling indentation, comments, multiline strings, and errors.
+    - `Parser.simp`: Recursive descent + Pratt expression parsing, supporting error recovery, type annotations, functions, patterns, modules, macros, `Contract:`, `Veri:`, and other syntax.
+    - `Macros.simp`: Collects macro definitions, performs AST argument substitution, hygienic renaming, and compile-time evaluation.
+  </TabItem>
+  <TabItem label="Checking and Analysis">
+    - `Check.simp`: Scopes, module members, control flow, generics, Actor/effect rules, pattern exhaustiveness warnings, and more.
+    - `Reach.simp`: Reachability analysis used by `--stub-unused`.
+    - `Types.simp`: Type annotation parsing, alias expansion, and runtime type descriptions.
+  </TabItem>
+  <TabItem label="Backend and Runtime">
+    - `Codegen.simp`: Generates Lua code from the AST; pattern matching, closures, Actors, algebraic effects, decorators, semantic registration, and distributed VM registration are all generated here.
+    - `runtime.lua`: Pure Lua runtime and Prelude, including collections, strings, Option/Result, big numbers, CRDTs, formal verification, hot reload, and the distributed Actor VM.
+  </TabItem>
+</Tabs>
+
+## Startup and Self-Hosting
+
+- `./simp` in the repository root is a LuaJIT wrapper script that directly runs the frozen self-hosting seed `bootstrap/simpc_seed.lua`.
+- `selfhost/src/` is the complete compiler source code, which is itself a Simp project; it can compile itself.
+- After modifying the compiler source or runtime, you need to regenerate the self-hosting fixed point and seed:
+  - `./selfhost/verify.sh` verifies the stage1/stage2/stage3 fixed point, LSP, examples, and toolchain;
+  - `./selfhost/verify_seed.sh` verifies the frozen seed;
+  - `./selfhost/build_native.sh` builds the native `./simpc` with clx.
+
+<Aside type="caution" title="Order for Modifying the Compiler">
+  First modify `selfhost/src/` or `selfhost/runtime.lua`, compile the new compiler with the old seed, then verify that the new compiler can compile itself and produce consistent results, and finally update the seed, hashes, and `bootstrap-version.txt`.
+</Aside>
+
+## Runtime Model
+
+The runtime model of Simp programs can be divided into several layers:
+
+1. **Generated code**: A single Lua file with the runtime embedded at the top.
+2. **Dynamic values**: Numbers, strings, lists, Maps, Tuples, functions, tagged values, and so on.
+3. **Concurrency primitives**: Local Actors use a cooperative scheduler; across nodes, serialized messages are exchanged through file-mailbox VMs.
+4. **Sharing and hot reload**: `CodeDoc`/`SharedMap` shared handles can be passed across Actors by reference; `Semantic`/`Live` support atomic switching using content hashes and aliases.
+
+Next section: [1.2 CLI, Build Artifacts, and Project Structure](../02-cli-and-project/)

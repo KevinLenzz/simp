@@ -1,0 +1,25 @@
+---
+interface Props {
+  chart: string;
+  caption?: string;
+}
+
+const { chart, caption } = Astro.props;
+const isEn = (Astro.currentLocale ?? '').startsWith('en');
+const hint = isEn
+  ? 'Drag to pan, use the mouse wheel or pinch to zoom, double-click to reset, or focus and use +, -, 0.'
+  : '拖动平移，滚轮或双指缩放，双击复位；聚焦后也可用 +、-、0 键。';
+---
+<figure class="mermaid-figure not-content" data-mermaid-figure>
+  <div
+    class="mermaid-viewport"
+    data-mermaid-viewport
+    tabindex="0"
+    role="group"
+    aria-label={hint}
+    title={hint}
+  >
+    <div class="mermaid" data-src={chart}>{chart}</div>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

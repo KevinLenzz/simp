@@ -1,0 +1,126 @@
+---
+title: "1.4 Terminology, Lineage, and Concept Mapping"
+description: "Explain Simp's concepts with standard terminology from computer science and programming languages, identify their lineage, and avoid coined words that hinder understanding."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+When learning a language, the biggest obstacle is not having a lot of syntax, but calling familiar concepts by unfamiliar names. This section maps Simp's terminology one by one to established terms from linguistics, type theory, concurrency, and distributed systems, and explains which language traditions it draws from. In future documentation, issues, or discussions with others, **prefer standard terminology first, then add Simp's keywords in parentheses**.
+
+## Why Lineage Matters
+
+<Aside type="tip" title="Standard Terminology Reduces Communication Costs">
+  For example, "closures capture lexical bindings", "call-by-sharing", "parametric polymorphism", "shared-nothing Actors", and "Conflict-free Replicated Data Types (CRDTs)" are all terms with precise definitions dating back decades. Reusing these definitions lets readers immediately transfer existing knowledge and makes literature easier to look up.
+</Aside>
+
+<Mermaid chart={`flowchart LR
+  A["Python Ruby Elixir<br/>dynamic typing, indentation, collections"] --> S["Simp"]
+  B["ML OCaml Rust<br/>pattern matching, generics, Option/Result"] --> S
+  C["Scheme Rust<br/>hygienic macros"] --> S
+  D["Koka Eff<br/>algebraic effects"] --> S
+  E["Erlang Akka<br/>Actor model"] --> S
+  F["Eiffel Racket<br/>design by contract"] --> S
+  G["CRDT research<br/>Git Nix content addressing"] --> S
+`} caption="Figure 1-4: The lineage of Simp's main concepts. Simp's uniqueness lies in combining these mechanisms into a self-hosting language that compiles to Lua." />
+
+## Core Concept Mapping Tables
+
+### Language and Types
+
+| Simp Term | Standard Term (English) | Common Lineage | Precise Meaning |
+| ---- | ---- | ---- | ---- |
+| Dynamic typing | dynamic typing | Lisp, Smalltalk, Python, Ruby, Elixir | Type checking mainly happens at runtime; a variable can be bound to values of different kinds |
+| Optional type annotations | optional type annotations / runtime type checks | Python type hints, Racket contracts | Annotations are not compile-time proofs, but runtime matches at boundaries such as bindings, function entry, and return |
+| Union types | union type | TypeScript, Python typing, ML variant types (conceptually) | `A \| B` means a value matches A or matches B |
+| Generic parameters | parametric polymorphism / generics | OCaml, Haskell, Rust | `'T` denotes a type parameter independent of a concrete type; Simp checks bindings at runtime |
+| Tagged values | tagged union / algebraic data type constructor | ML, Haskell, Rust, Elixir | Uses `Some(v)`, `Ok(v)`, `@tag(payload)`, etc. for "tag + payload" |
+| Pattern matching | pattern matching / destructuring | ML, Erlang, Elixir, Rust | Decomposes values by structure, tag, literal, or guard and dispatches branches |
+| Multi-clause functions | function clauses / multi-clause functions | Erlang, Elixir, Haskell | Write multiple parameter-pattern clauses for the same function name, matched and executed in order |
+| Named Map records | tagged map / structurally typed record | Elixir struct (tagged Map) and open records | `User%{...}` is a Map tagged with `kind=User`; fields are open, with no inheritance |
+| Shadowing | shadowing (lexical scoping) | C++, Rust, Python (similar) | An inner `:=` declares a new binding with the same name, shadowing the outer binding |
+| Closure | closure | Scheme, ML, JavaScript | The combination of a function and the lexical environment at its definition site |
+| First-class functions | first-class functions | Scheme, ML, Python | Functions can be stored in variables, passed as arguments, and returned as values |
+| Dot-chained calls | uniform function call syntax (UFCS) style | D, Nim, Koka, etc. | If a function's first parameter is the receiver, you can write `receiver.fn(rest...)`; this is not object-oriented method dispatch |
+| Type alias | type alias | C `typedef`, Rust `type`, OCaml `type` | `typedef` expands a type description at compile time and does not create a new runtime type |
+| Atom | atom (interned symbol) | Lisp, Erlang, Elixir, Ruby Symbol | `@name` is an interned symbol constant, commonly used as keys and state tags |
+
+### Functions and Control Flow
+
+| Simp Term | Standard Term (English) | Common Lineage | Precise Meaning |
+| ---- | ---- | ---- | ---- |
+| Decorator | decorator / higher-order function | Python, TypeScript | `@decorator` wraps a function or value into a new value; essentially higher-order function application |
+| Operator overloading | operator overloading | C++, Python, Haskell | Define operator behavior with `op +(a, b)=` |
+| Hygienic macros | hygienic macros | Scheme `syntax-rules`, Rust `macro_rules!` | Compile-time AST templates; bindings introduced by the template are automatically renamed to avoid capturing caller variables |
+| Algebraic effects | algebraic effects and handlers | Plotkin & Pretnar, Eff, Koka | Declare operations and provide handlers with `handle`; clause return values are resumption values, and `abort` exits early |
+| Generators | generator / coroutine | Python, Lua coroutine | Use `yield` to produce values and resume execution step by step; currently supported in Simp by cooperative scheduling |
+| `Option` / `Result` | option type / result type | ML `option`, Haskell `Maybe`/`Either`, Rust `Option`/`Result` | Explicitly express "may be absent" and "may fail" with type tags, avoiding null pointers |
+| `?` propagation | `?` operator / monadic do-notation simplification | Rust `?`, Haskell `do` | On `None`/`Err`, triggers the built-in `Fail` effect to return early; can be handled with `handle Fail` |
+
+### Memory and Concurrency
+
+| Simp Term | Standard Term (English) | Common Lineage | Precise Meaning |
+| ---- | ---- | ---- | ---- |
+| Variable binding / reference | binding / reference | Common in dynamic languages | A variable name points to a value or object; `b := a` creates an alias for a container |
+| Call-by-sharing | call-by-sharing / call-by-object-reference | Python, Ruby, Java, Scheme, etc. | Parameters are new bindings pointing to the caller's same object; object mutation is visible, parameter rebinding is not |
+| Shallow copy | shallow copy | Python slicing, Java collection copying | Copies only the outer container; inner elements are still shared |
+| Structural equality | structural equality | Lisp `equal`, Clojure, Python `==` | `==` recursively compares content rather than only object identity |
+| Garbage collection | tracing garbage collection | Lua, Java, Go, etc. | Automatically reclaims unreachable objects; closure captures keep bindings alive |
+| Actor model | Actor model | Hewitt (1973), Erlang/OTP, Akka | Isolated state, mailbox message passing, sequential message processing |
+| Shared-nothing | shared-nothing / isolated state | Erlang/OTP, Akka | Actors do not share ordinary mutable objects; isolation is achieved by deep-copying values across boundaries |
+| Capability handles | capability / capability-based security | Dennis & Van Horn (1966), object-capability model | Holding a token allows invoking its capability; `Pid`, `Cap` tokens, and shared handles are capability objects |
+| Design by contract | design by contract | Eiffel, Racket contracts | Constrain function calls with preconditions `require` and postconditions `ensure` |
+| Conflict-free replicated data types | CRDT (Conflict-free Replicated Data Type) | Distributed systems research by Shapiro et al. | Replicas modified concurrently without locks can merge deterministically; `CodeDoc` and `SharedMap` use CRDT ideas |
+| Last-write-wins | LWW (Last-Write-Wins) | Distributed systems, CRDT registers | In `SharedMap`, concurrent writes to a key choose the winner by timestamp/logical version |
+| Content addressing | content-addressable storage | Git, Nix, IPFS | Uses a content hash as ID; `Semantic` nodes are identified by function content hashes, and aliases can be switched |
+| Explicit shared handles | explicit shared handle | Common pattern in concurrent runtimes | Ordinary data is isolated; only annotated handles are passed across Actors by reference and can be observed/synchronized |
+
+### Toolchain and Engineering
+
+| Simp Term | Standard Term (English) | Common Lineage | Precise Meaning |
+| ---- | ---- | ---- | ---- |
+| Self-hosting compiler | self-hosting compiler / bootstrap | GCC, Rust, Go, etc. | Write the compiler in Simp and have it compile itself, verified via a frozen seed and fixed point |
+| Fixed point | compiler fixed point | Common verification for self-hosting compilers | The stage2 compiler compiles itself to produce stage3; byte-for-byte equality shows it has stabilized |
+| Lockfile | lockfile | npm/pnpm, Cargo, Go modules | `simp.lock` pins versions and source-tree SHA-256 hashes to prevent dependency drift |
+| Frozen dependency snapshot | vendoring / vendor snapshot | Go vendor, Cargo vendor | `simpc vendor` exports the dependency tree and per-file hashes; currently used mainly for auditing and offline retention |
+| Workspace | workspace / monorepo | Cargo workspace, pnpm workspace | Manage multiple local packages/modules in the same repository |
+| Shadow traffic | shadow traffic / shadow testing | Blue-green and canary releases, Harness, etc. | `Live.deploy` compares old and new policy outputs on samples before deciding whether to publish |
+| Atomic switching and rollback | atomic cutover / rollback | Common deployment engineering terms | Switch versions via alias pointers; roll back to the old version automatically or manually on failure |
+| Static check diagnostics | static diagnostics / LSP diagnostics | Compilers and Language Server Protocol | `simpc check` and the LSP output stable error codes, line/column positions, and suggested fixes |
+| Foreign function interface | FFI (Foreign Function Interface) | Python ctypes, LuaJIT FFI, Rust FFI | Simp calls host and C functions via `Lua.*`, `C.*`, and `cdef` |
+
+## Easily Confused Concept Pairs
+
+<Tabs>
+  <TabItem label="Type Annotations vs Static Typing">
+    Statically typed languages prove expression types at compile time; Simp's type annotations mainly perform runtime boundary checks, and `simpc check` only checks annotation syntax, scopes, and type parameter declarations. For stronger constraints, use `Contract:` or `Veri:`.
+  </TabItem>
+  <TabItem label="Aliasing vs Shallow Copy">
+    `b := a` creates an alias for a mutable container, with both pointing to the same object; `c := a[:]` creates a new outer object (a shallow copy), but inner elements may still be shared. `==` is structural equality, not whether two names are aliases.
+  </TabItem>
+  <TabItem label="Actor Isolation vs CRDT Sharing">
+    Ordinary Lists/Maps are deep-copied by value across Actor boundaries to achieve shared-nothing isolation; only explicit shared handles such as `CodeDoc`, `SharedMap`, and `StateCell` are passed across Actors by reference, coordinating modifications with CRDT/state-container semantics.
+  </TabItem>
+  <TabItem label="Macros vs Decorators">
+    Macros receive ASTs and generate code at **compile time**, and hygienic renaming belongs to compile-time scope; decorators are **runtime** higher-order functions that wrap a function or value into a new value. Both may change syntactic appearance, but they operate at different stages.
+  </TabItem>
+  <TabItem label="C Macros vs Simp Hygienic Macros">
+    C's `#define` is textual substitution and easily causes variable capture and multiple evaluation; Simp macros manipulate ASTs, evaluate at compile time, and perform hygienic renaming, closer to the hygienic macro model of Scheme/Rust.
+  </TabItem>
+  <TabItem label="Contracts vs Tests vs Proofs">
+    `Contract:` checks pre/postconditions on every call at runtime; `Veri:` exhaustively explores bounded domains (`proved`) or samples unbounded domains (`tested`); neither is a static type proof. A finite-domain `proved` conclusion is also limited to that input domain.
+  </TabItem>
+</Tabs>
+
+## Using Terminology in This Tutorial
+
+- When a concept appears for the first time, give its standard name and English term, and mention the Simp keyword when necessary (for example, "shadowing (using `:=`)").
+- When introducing Simp-specific syntax, state it explicitly: `Contract:`, `Veri:`, `AgentArea:`, `@` Atoms, `%{}` named Maps, and single-quoted generics `'T` are syntax designs, while the concepts behind them use the standard terms above.
+- When describing system behavior, prefer verifiable terms such as "deep copy by value", "pass capability handles by reference", and "bounded exhaustive verification", and avoid vague expressions such as "smart sharing" or "automatic synchronization magic".
+- When citing implementation details, distinguish between "current implementation" and "language guarantee": for example, current single-process Actor scheduling is single-threaded and cooperative, and `Veri`'s `proved` applies only to finite complete domains.
+
+<Aside type="caution" title="Avoid Inventing New Words">
+  If a concept already has a standard name (such as closure, shadowing, CRDT, capability, algebraic effects, design by contract), reuse the standard name directly and give a brief definition on first mention; only use Simp's own names when describing Simp-specific syntax or runtime objects (such as `AgentArea`, `CodeDoc`, and `CodeDocUpdate`).
+</Aside>
+
+Next section: [Chapter 2 · Basic Syntax](../../ch02/)

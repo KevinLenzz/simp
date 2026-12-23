@@ -1,0 +1,101 @@
+---
+title: "11.1 AgentArea and Code CRDTs"
+description: "Learn AgentArea's shared/observe syntax, CodeDoc entity-level code CRDT conflicts, and SharedMap's LWW merging."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## `AgentArea:` block
+
+The main syntax for multi-Agent collaboration lives in an indented code block introduced by capitalized `AgentArea:`:
+
+```simp
+area := AgentArea "workspace":
+    shared code := CodeDoc.new("project")
+    shared tasks := SharedMap.new("tasks")
+
+    observe code |change|{
+        if change.cause == "put":
+            print("changed", change.id)
+    }
+
+    tasks["t1"] = "parse"
+    code["fn:entry"] = "fun entry()= None"
+```
+
+- `shared name := expr` stores a shared handle in the returned `AgentArea` and binds a local variable for use in subsequent statements.
+- `observe target |change|{ ... }` subscribes to modification, merge, and import events of a `CodeDoc` or `SharedMap`.
+- `AgentArea` can also be written as `AgentArea:` (default label `agent-area`) or `AgentArea Workspace:` (label `Workspace`).
+
+## `CodeDoc`: entity-level code CRDT
+
+```simp
+left := area.code.replica("left")
+right := area.code.replica("right")
+left.put("fn:foo", "fun foo()= 1")
+right.put("fn:bar", "fun bar()= 2")
+left.sync(right)
+```
+
+Common methods:
+
+- `put(id, source)` / `code[id] = source`: write entity source code.
+- `get(id)` / `source(id)`: read the current winning source code.
+- `delete(id)` / `remove(id)`: delete an entity.
+- `replica(name)` / `fork(name)`: create an independent replica.
+- `merge(other)` / `sync(other)` / `export()` / `import(update)`: synchronize updates.
+- `conflicts()`: list entities with concurrent conflicts.
+- `snapshot()`: export a snapshot mapping entity IDs to source code.
+- `observe(callback)`: register an observer (also available via the `AgentArea` `observe` syntax).
+
+Concurrency rules:
+
+- Modifications to different entities merge automatically.
+- Concurrent writes of different content to the same entity are not silently overwritten; instead, they are kept as explicit conflict entities, and `conflicts()` lists all candidate versions.
+- Calling `put` again based on the merged state resolves the conflict.
+
+## `SharedMap`: LWW shared Map
+
+```simp
+m := SharedMap.new("settings")
+m["theme"] = "dark"
+print(m.get("theme"), m.keys(), m.entries())
+```
+
+`SharedMap` merges using LWW (last-writer-wins) and supports `replica`, `fork`, `merge`, `sync`, `export`, `import`, and `observe`.
+
+<Tabs>
+  <TabItem label="Observed events">
+    Event records include the fields `kind`, `cause`, `id`/`key`, `source`/`value`, `conflict`, and `deleted`. `observe` returns a subscription object on which you can call `.cancel()`.
+  </TabItem>
+  <TabItem label="Shared handles across Actors">
+    `CodeDoc`, `SharedMap`, and `StateCell` are passed by reference across Actors and are not deep-copied; ordinary Lists/Maps are still copied by value.
+  </TabItem>
+</Tabs>
+
+<Mermaid chart={`flowchart TD
+  A["Agent A replica"] -->|"put fn:foo"| C["sync / merge"]
+  B["Agent B replica"] -->|"put fn:bar"| C
+  C --> D["Different entities merge automatically"]
+  C --> E["Same entity concurrent -> Conflict"]
+  E --> F["conflicts() lists candidates"]
+  F --> G["Resolve by putting again on merged state"]
+`} caption="Figure 11-1: Entity-level merging and conflict handling in CodeDoc." />
+
+<Steps>
+1. Use `replica` to create an independent replica for each Agent.
+2. Each replica writes entities independently, without blocking or locking.
+3. Periodically `sync` to merge; check `conflicts()`.
+4. Resubmit a resolved version for conflicting entities, or hand them off to a review Agent.
+</Steps>
+
+## Relationship with the memory model
+
+- `CodeDoc`, `SharedMap`, subscription/update objects, and `StateCell` are explicit shared handles passed by reference across local Actor boundaries and not deep-copied; ordinary Lists/Maps are still copied by value.
+- Multiple independent processes do not share handles: each process should maintain a local replica and exchange update data via `export`/`import` to synchronize; for specific boundary rules, see [5.4 Shared Handles, Distributed Boundaries, and Memory Rules](../../ch05/04-shared-handles-boundaries/).
+- Current single-process scheduling is cooperative and single-threaded, but multiple replicas may still advance concurrently in different processes, so conflict and merge semantics must be understood; do not assume "conflicts never happen."
+
+Example: `examples/concurrency/agent_area.simp`.
+
+Next section: [11.2 Semantic and Distributed VM](../02-semantic-vm/)

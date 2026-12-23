@@ -1,0 +1,111 @@
+---
+title: "3.2 Slicing and Ragged Nested Lists"
+description: "Learn Python-style one-dimensional slicing, NumPy-style multidimensional slicing, and runtime bounds checks for ragged lists."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+import SliceLab from '../../../../components/SliceLab.astro';
+
+## One-dimensional slicing
+
+Simp slices are 0-based and half-open, with syntax similar to Python:
+
+```simp
+a := [0, 1, 2, 3, 4, 5]
+print(a[1:3])        // [1, 2]
+print(a[:2])         // [0, 1]
+print(a[3:])         // [3, 4, 5]
+print(a[:])          // copies the list
+print(a[::2])        // [0, 2, 4]
+print(a[::-1])       // [5, 4, 3, 2, 1, 0]
+print(a[-2:])        // [4, 5]
+print(a[:-2])        // [0, 1, 2, 3]
+```
+
+Strings support the same slicing syntax:
+
+```simp
+print("abcdef"[1:4])   // bcd
+print("abcdef"[::-1])  // fedcba
+```
+
+Click a preset, or adjust the start, stop, and step yourself to see which indices are selected:
+
+<SliceLab />
+
+## Multidimensional slicing
+
+Nested lists can use commas to separate multiple dimensions:
+
+```simp
+rows := [[1, 2, 3], [4, 5], [6, 7, 8, 9]]
+print(rows[:2, 1:3])    // [[2, 3], [5]]
+print(rows[:, 0])       // [1, 4, 6]
+print(rows[1, :])       // [4, 5]
+print(rows[0:3:2, ::-1])
+print(rows[1, 1])       // 5
+```
+
+- Each dimension is checked separately against the actual length at that level, so every row can have a different length.
+- If a column index in a row exceeds that row's length, an out-of-bounds error is reported at runtime instead of returning `None`.
+- Slicing produces a **shallow copy**: new list levels are created, but leaf elements still share references.
+
+<Mermaid chart={`flowchart LR
+  A["rows"] --> B["Row 0, length 3"]
+  A --> C["Row 1, length 2"]
+  A --> D["Row 2, length 4"]
+  B --> E["rows[:, 0] takes column 0 from each row"]
+  C --> E
+  D --> E
+`} caption="Figure 3-2: For ragged two-dimensional lists, indexing is checked dynamically against each row's actual length." />
+
+<Aside type="tip" title="Slicing and bounds">
+  Slice bounds are automatically clamped to the valid range, but scalar index out-of-bounds raises an error; a step of 0, non-integer indices, and slicing non-sequence values are also checked at runtime.
+</Aside>
+
+### Common edge cases
+
+| Expression | Result / behavior | Reason |
+| ---- | ---- | ---- |
+| `a[10:20]` | `[]` | Slice bounds are clamped when out of range, with no error |
+| `a[99]` | Runtime error | A scalar index must lie within `[0, len(a))` |
+| `a[1:5:0]` | Runtime error | The step cannot be 0 |
+| `rows[2, 1]` | Depends on that row's length | Each dimension is checked against the current level's actual length; with ragged rows a short row may be out of bounds |
+| `rows[3, 0]` | Runtime error | The first dimension has only 3 rows, so index 3 is out of bounds |
+| Slicing a number / Map | Runtime error | Only sequences such as List, Tuple, or strings support this access |
+
+For the ragged two-dimensional list `rows := [[1, 2, 3], [4, 5], [6, 7, 8, 9]]`, each row computes its own length independently; `rows[:, 0]` yields `[1, 4, 6]`, but `rows[:, 2]` triggers an out-of-bounds error on the second row (length 2, which has only indices 0 and 1). When writing multidimensional processing logic, account for the fact that rows may have different lengths.
+
+<Tabs>
+  <TabItem label="Shallow copy demo">
+    ```simp
+    a := [[1], [2]]
+    b := a[:]
+    b[0][0] = 9     // a[0][0] also becomes 9
+    b[0] = [7]      // only replaces the outer element of b
+    ```
+  </TabItem>
+  <TabItem label="String slicing">
+    ```simp
+    s := "hello"
+    print(s[:2], s[2:], s[::-1])
+    ```
+  </TabItem>
+  <TabItem label="Mixing multidimensional slices and scalars">
+    ```simp
+    rows := [[1, 2, 3], [4, 5], [6, 7, 8, 9]]
+    print(rows[1, 0])       // 4: first take row 1, then column 0
+    print(rows[1:, 0])      // [4, 6]
+    ```
+  </TabItem>
+</Tabs>
+
+## Exercises
+
+1. Given `nums := [5, 2, 8, 1]`, use `filter` to select the even numbers, then use `map` to get their squares.
+2. Build a Map that records the occurrence count of each word (hint: `has_key`, `get_or`, `put`).
+3. For `rows := [[1, 2, 3], [4, 5], [6, 7, 8, 9]]`, use a loop to print each row's length and last element, and think about why a uniform column index cannot be hardcoded.
+4. Explain the difference between `b := a` and `b := a[:]` for the nested list `a := [[1], [2]]`, and verify how `a` changes after modifying `b[0][0]`.
+
+Next section: [3.3 Option, Result, and the Standard Library](../03-option-result-stdlib/)

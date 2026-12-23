@@ -1,0 +1,222 @@
+/* ============================================================
+   Simp 教程主题桥接：tweakcn tokens -> Starlight variables
+   ------------------------------------------------------------
+   所有 tweakcn 配色主题（浅色 / 暗色 token 对）集中定义在
+   src/styles/tweakcn-themes.css，并通过 html[data-theme-palette]
+   与 html[data-theme]（light / dark）切换。
+   下面的桥接区把 tweakcn tokens 统一映射给 Starlight 与自定义
+   组件；新增 tweakcn 导出配色时只需替换/添加 tweakcn-themes.css
+   中的令牌块，不要修改组件里的颜色。
+   ============================================================ */
+
+/* tweakcn -> Starlight 变量映射桥接 */
+:root,
+:root[data-theme='light'],
+.dark,
+:root[data-theme='dark'] {
+  --sl-color-black: var(--background);
+  --sl-color-white: var(--foreground);
+  --sl-color-gray-1: var(--foreground);
+  --sl-color-gray-2: var(--muted-foreground);
+  --sl-color-gray-3: var(--muted-foreground);
+  --sl-color-gray-4: var(--border);
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--muted);
+  --sl-color-gray-7: var(--card);
+
+  --sl-color-accent: var(--primary);
+  --sl-color-accent-high: var(--primary);
+  --sl-color-accent-low: var(--muted);
+
+  --sl-color-text: var(--foreground);
+  --sl-color-text-accent: var(--primary);
+  --sl-color-text-invert: var(--primary-foreground);
+  --sl-color-bg: var(--background);
+  --sl-color-bg-nav: var(--sidebar);
+  --sl-color-bg-sidebar: var(--sidebar);
+  --sl-color-bg-inline-code: var(--muted);
+  --sl-color-bg-accent: var(--primary);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-light: var(--border);
+  --sl-color-hairline-shade: var(--border);
+
+  /* 自定义组件也统一从 tweakcn tokens 派生 */
+  --simp-surface: var(--card);
+  --simp-surface-strong: var(--secondary);
+  --simp-border: var(--border);
+  --simp-quiz-ok-bg: color-mix(in oklab, var(--success) 14%, var(--background));
+  --simp-quiz-ok-border: var(--success);
+  --simp-quiz-bad-bg: color-mix(in oklab, var(--destructive) 14%, var(--background));
+  --simp-quiz-bad-border: var(--destructive);
+  --simp-code-output-bg: var(--muted);
+}
+
+/* 版心与右侧快速导航布局：
+   - 默认较窄版心 45rem，居中于左侧导航与右侧目录之间；
+   - 可通过 nav 右上角的“版心”按钮切换为自动充满中部；
+   - 右侧目录列收窄并贴近右侧，减少空白区域。 */
+:root {
+  --simp-toc-width: clamp(16rem, 20vw, 20rem);
+  --simp-content-narrow: 45rem;
+}
+
+.main-pane .content-panel .sl-container {
+  max-width: var(--simp-content-narrow);
+  margin-inline: auto;
+}
+
+:root[data-content-layout='wide'] .main-pane .content-panel .sl-container {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+:root[data-content-layout='wide'] .main-pane .content-panel {
+  padding-inline: clamp(1rem, 2.2vw, 2.5rem);
+}
+
+@media (min-width: 72rem) {
+  html[data-has-toc] .right-sidebar-container {
+    width: var(--simp-toc-width);
+    flex: 0 0 var(--simp-toc-width);
+  }
+
+  html[data-has-sidebar][data-has-toc] .main-pane {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  html[data-has-toc] .right-sidebar {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    width: var(--simp-toc-width);
+  }
+
+  html[data-has-toc] .right-sidebar-panel {
+    padding: 1rem var(--sl-sidebar-pad-x);
+  }
+
+  html[data-has-toc] .right-sidebar-panel .sl-container {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* 让教程正文更适合长文阅读 */
+.sl-markdown-content {
+  line-height: 1.85;
+}
+
+.sl-markdown-content h2 {
+  margin-top: 2.6rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px dashed var(--simp-border);
+}
+
+.sl-markdown-content h3 {
+  margin-top: 1.9rem;
+}
+
+.sl-markdown-content table {
+  font-size: 0.95rem;
+}
+
+.sl-markdown-content code:not(pre code) {
+  border-radius: 0.35rem;
+  padding: 0.12em 0.35em;
+}
+
+/* Mermaid 图容器：Panzoom 拖动/缩放，无自建按钮 */
+.mermaid-figure {
+  margin: 1.8rem 0;
+  padding: 0.9rem;
+  border: 1px solid var(--simp-border);
+  border-radius: 0.9rem;
+  background: var(--simp-surface);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 8%);
+}
+
+.mermaid-figure figcaption {
+  margin-top: 0.75rem;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+  text-align: center;
+}
+
+.mermaid-viewport {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 0.55rem;
+  background: var(--simp-surface);
+  outline: none;
+}
+
+.mermaid-viewport:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+
+.mermaid {
+  display: block;
+  flex: 0 0 auto;
+  width: max-content;
+  color: var(--sl-color-white);
+}
+
+.mermaid:not([data-processed='true']) {
+  display: block;
+  width: auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  font-family: var(--sl-font-mono);
+  font-size: 0.8rem;
+  color: var(--sl-color-gray-3);
+}
+
+.mermaid.is-panning,
+.mermaid.is-panning svg,
+.mermaid-viewport.is-panning {
+  cursor: grabbing !important;
+}
+
+.mermaid svg {
+  flex: none;
+  display: block;
+  max-width: none;
+}
+
+.mermaid svg,
+.mermaid svg text,
+.mermaid svg foreignObject span {
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif !important;
+  font-size: 16px !important;
+}
+
+.mermaid-error {
+  color: var(--simp-quiz-bad-border);
+  white-space: pre-wrap;
+}
+
+/* 通用教学卡片 */
+.simp-callout {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border-inline-start: 4px solid var(--sl-color-accent);
+  border-radius: 0.6rem;
+  background: var(--simp-surface-strong);
+}
+
+.simp-callout strong {
+  color: var(--sl-color-text-accent);
+}
+
+/* 自定义交互组件的全局主题变量 */
+.tutorial-quiz,
+.trace-runner {
+  color: var(--sl-color-white);
+}

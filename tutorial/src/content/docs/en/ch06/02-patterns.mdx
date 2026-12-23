@@ -1,0 +1,143 @@
+---
+title: "6.2 Multiple Clauses and Pattern Matching"
+description: "Learn Simp multi-clause functions, list head/tail patterns, record destructuring, Atoms, guards, Pins, string prefixes, and match."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Multi-clause functions
+
+The same function can have multiple clauses that match argument patterns in declaration order:
+
+```simp
+fun describe([])=
+    return "空列表"
+fun describe([x])=
+    return "一个元素：{x}"
+fun describe([x | rest])=
+    return "头是 {x}，剩下 {len(rest)} 个"
+fun describe(other)=
+    return "其他：" + str(other)
+```
+
+`[]` matches the empty list, `[x]` matches a single-element list, and `[x | rest]` matches a list with at least one element and binds the remainder to `rest`.
+
+## Records, Atoms, and tagged patterns
+
+```simp
+fun welcome(User%{role: @admin, name: name})=
+    return "管理员：{name}"
+fun welcome(User%{name: name})=
+    return "用户：{name}"
+
+fun step(0)=
+    return "zero"
+fun step(n) when n > 0=
+    return "positive"
+fun step(_)=
+    return "negative"
+```
+
+- `User%{name: name}` matches a Map with type name `User` and binds field `name` to variable `name`.
+- `@admin` matches an Atom.
+- `when` is a guard condition; a match succeeds only if the guard is true.
+- `@add(n)` can match a tag with a payload.
+
+## List tails and nested patterns
+
+```simp
+fun total([])=
+    return 0
+fun total([head | tail])=
+    return head + total(tail)
+
+fun is_admin([User%{role: @admin} | _])=
+    return true
+fun is_admin(_)=
+    return false
+```
+
+## String prefix patterns
+
+```simp
+fun route("/api/v2/" <> rest)=
+    return (@v2, rest)
+fun route("/api/" + rest)=
+    return (@v1, rest)
+fun route(path)=
+    return (@other, path)
+```
+
+Prefix patterns require the left side to be a string literal without interpolation, and support both `<>` and `+`; `..` is reserved for ranges and is no longer used for string concatenation or prefix patterns.
+
+## Pin patterns
+
+Ordinary variables are always rebound in patterns; if you want to compare against an existing outer value, use `^name`:
+
+```simp
+target := "Ada"
+fun is_target(^target)=
+    return true
+fun is_target(_)=
+    return false
+```
+
+<Mermaid chart={`flowchart TD
+  A["Value to match"] --> B["Try clauses in order"]
+  B --> C{"Pattern matches and guard is true?"}
+  C -->|"No"| B
+  C -->|"Yes"| D["Bind pattern variables and execute clause body"]
+`} caption="Figure 6-1: Multi-clause functions try patterns in order and execute the first matching clause." />
+
+<Tabs>
+  <TabItem label="match destructures records">
+    ```simp
+    match user:
+        User%{name: name, role: @admin} => print("管理员 {name}")
+        User%{name: name} => print("用户 {name}")
+        _ => print("未知")
+    ```
+  </TabItem>
+  <TabItem label="Destructuring declarations">
+    ```simp
+    (a, b) := (1, 2)
+    [head | tail] := [1, 2, 3]
+    print(a, b, head, tail)
+    ```
+  </TabItem>
+</Tabs>
+
+<Aside type="caution" title="Order matters">
+  Multi-clause functions and `match` branches are matched from top to bottom. More specific patterns must come before more general ones; otherwise later branches may never be reached.
+</Aside>
+
+## Exhaustiveness and unreachability diagnostics
+
+`./simpc check` analyzes pattern branches and produces two very useful diagnostics:
+
+- `non-exhaustive-match` (warning): a `match` or multi-clause function does not cover all possible inputs, for example lacking a wildcard branch `_` or not covering a certain tag.
+- `unreachable-pattern` (warning/error): earlier patterns already cover later patterns, so later branches can never execute; a common cause is writing a general pattern before a specific one.
+
+These two diagnostics are static heuristic checks, not type proofs; especially in dynamically typed languages, it is usually still recommended to keep a wildcard pattern as a fallback.
+
+## Standard terminology and origins of pattern matching
+
+Simp's pattern matching syntax combines several traditions:
+
+- List head/tail patterns `[head | tail]` resemble cons patterns in Prolog, Erlang, and Elixir;
+- Nested destructuring of tuples/lists/records resembles destructuring in ML, OCaml, Haskell, and Rust;
+- Guards `when` resemble guards in Haskell/Erlang/Elixir;
+- Pin patterns `^name` come from Elixir and express "match an existing outer value" rather than rebinding;
+- String prefix patterns `"prefix" <> rest` borrow the shape of list concatenation `<>`, which Simp uses for string prefix extraction.
+
+Understanding these origins helps you transfer your existing language experience: it is a multi-paradigm "structured dispatch tool", not magic specific to one language.
+
+## Exercises
+
+1. Write a multi-clause function `sum_list`: `[]` returns 0, and `[head | tail]` returns `head + sum_list(tail)`.
+2. Write a `match` that dispatches `User%{role: @admin, name: n}`, `User%{role: @guest, name: n}`, and ordinary `User%{name: n}` to different messages; think about why pattern order matters.
+3. Use a Pin pattern to implement `is_same_target(value)`, comparing whether the passed value equals the outer variable `target`.
+4. Write a function `parse_route(path)` that uses string prefix patterns to return different tags and remainders for `/api/v2/`, `/api/`, and other paths.
+
+Next section: [6.3 Decorators and Operator Overloading](../03-decorators/)

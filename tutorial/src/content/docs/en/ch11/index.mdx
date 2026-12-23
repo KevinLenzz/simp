@@ -1,0 +1,32 @@
+---
+title: "Chapter 11 · Introduction"
+description: "Introduction to the multi-agent and distributed chapter: AgentArea, code CRDTs, Semantic, VM, State, and Live."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+This is Simp's most advanced chapter, organized around three questions:
+
+1. How can multiple Agents **modify code concurrently without locks**?
+2. How do code and functions become **content-addressable semantic nodes** and get distributed across nodes?
+3. How can policies and state be **safely hot-updated** without downtime?
+
+<Mermaid chart={`flowchart TD
+  A["AgentArea: CodeDoc / SharedMap"] --> B["Semantic content-addressable functions"]
+  B --> C["Veri / Contract verification"]
+  C --> D["State and policy publishing"]
+  D --> E["State migration + Live hot update"]
+  E --> F["Distributed VM multi-node execution"]
+`} caption="Figure 11-0: Overall architecture of multi-agent collaboration, formal gates, and hot updates." />
+
+<Aside type="tip" title="Reading order">
+  Read in the order 11.1 → 11.2 → 11.3; each section can be run with the examples under `examples/concurrency/`. When dealing with cross-Actor/cross-process data sharing, first read [Chapter 5 Memory Model](../../ch05/04-shared-handles-boundaries/).
+</Aside>
+
+## Standard terminology and design sources
+
+- **CRDT** (Conflict-free Replicated Data Type): lets multiple replicas modify data concurrently without locks and merge deterministically; `CodeDoc` shards by entity ID and preserves explicit conflicts when the same entity receives concurrent writes, while `SharedMap` uses LWW registers.
+- **Content-addressable**: draws on systems such as Git and Nix that identify objects by content hashes; a `Semantic` node ID is the content hash of a function/specification, and names are merely switchable alias pointers.
+- **Location-transparent Actor VM**: draws on Erlang/OTP's distributed Actor ideas; `RemotePid` and local `Pid` use the same `<-` / `ask` syntax, and the current transport layer is a shared-file mailbox.
+- **State schema evolution and canary rollout**: `State.kernel` / `State.migration` resemble database schema migrations; `Live.deploy`'s shadow traffic, atomic cutover, and auto rollback draw on blue-green/canary deployment and transactional state migration.

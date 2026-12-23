@@ -1,0 +1,15 @@
+---
+title: "第 10 章 · 导读"
+description: "Actor 与代数效应章节导读：隔离状态、消息传递、效应处理与 Fail。"
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+Simp 的并发模型由两个核心原语组成：
+
+<Mermaid chart={`flowchart TD
+  A["Actor 隔离状态 与 消息"] --> C["可靠并发系统"]
+  B["代数效应 与 handler"] --> C
+  C --> D["失败可以统一为 Fail 效应"]
+  C --> E["分布式 VM 转发 Actor 消息"]
+`} caption="图 10-0：Actor 负责执行隔离，代数效应负责可组合的控制流。" />

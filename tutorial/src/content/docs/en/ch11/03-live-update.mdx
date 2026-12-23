@@ -1,0 +1,111 @@
+---
+title: "11.3 State Migration and Live Hot Updates"
+description: "Learn how to safely hot-update without restarting services: immutable schemas, explicit state migration, shadow traffic, atomic cutover, and automatic rollback."
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Mermaid from '../../../../components/Mermaid.astro';
+
+## Why uncontrolled hot changes are unsafe
+
+As projects grow, hot-update risks mainly come from three things:
+
+1. **Structural state changes**: the data structure is changed, but memory and persistence still use the old structure.
+2. **Verification cost**: changing one module may break invariants elsewhere.
+3. **Blast radius**: faulty logic takes effect immediately and may corrupt persisted data.
+
+Simp's three-layer mechanism addresses each:
+
+- `State`: stable kernels and data contracts, explicit migration.
+- `Contract:` / `Veri:`: contracts and formal gates for new logic.
+- `Live`: shadow traffic, atomic cutover, and rollback.
+
+## State layer: `State`
+
+```simp
+State.kernel("User", 1, |u|{ u.has_key(@name) })
+State.evolve_kernel("User", 2, |u|{ u.has_key(@name) && u.has_key(@age) })
+State.migration("User", 1, 2, |u|{ return u.put(@age, 0) })
+
+user := State.cell("current", "User", 1, User%{name: "Ada"})
+print(State.migrate(user, 2))    // Ok(2)
+print(user.get().age)            // 0
+```
+
+- `State.kernel(name, version, validator)`: declares an immutable kernel schema version; the same version cannot be tampered with, and changes must go through explicit `evolve_kernel`.
+- `State.migration(schema, from, to, fn)`: registers an explicit migration function.
+- `State.cell(name, schema, version, initial)`: creates a state container.
+- When migration fails, the old value and old version are atomically restored, leaving no half-migrated state.
+
+## Policy layer: `Live`
+
+```simp
+fun policy(x)=
+    return x * 10
+
+fun policy_v2(x)=
+    return x * 9
+
+Veri:
+    check policy(x):
+        where is_int(x) && x >= 0 && x <= 10
+        ensure result <= 100
+
+d := Live.deploy("policy", Semantic.hash("policy_v2"), {
+    shadow: [[1], [2]],
+    strict_shadow: false,
+    auto_rollback: true
+})
+print(is_ok(d), Live.call("policy", 2))
+```
+
+The `Live.deploy(alias, target, options)` pipeline:
+
+1. Resolve target: an existing `Semantic` hash/alias, or a Lua source string (loaded immediately).
+2. Wrap the current `Contract:` contract.
+3. Run `Veri` checks and semantic verification; reject on failure.
+4. Run shadow traffic samples against old and new versions, reporting differences; with `strict_shadow: true`, any difference causes rejection.
+5. Run `options.migrate` state migration; restore the state checkpoint on failure.
+6. After everything passes, atomically switch the `Semantic` alias.
+
+`Live.call` automatically rolls back to the previous version and retries when `auto_rollback: true` is enabled and the policy throws an error. You can also manually use `Live.rollback`, `Live.active`, and `Live.history`.
+
+<Mermaid chart={`flowchart TD
+  A["Candidate policy"] --> B["Contract wrapping"]
+  B --> C["Veri / Semantic verification"]
+  C -->|"Failure"| X["Reject and keep old version"]
+  C -->|"Pass"| D["Shadow traffic comparison"]
+  D -->|"Difference in strict mode"| X
+  D --> E["Run state migration"]
+  E -->|"Failure"| Y["Restore state checkpoint"]
+  E -->|"Success"| F["Atomically switch alias"]
+  F --> G["Live.call serves requests"]
+  G -->|"Throws error with auto_rollback enabled"| H["Roll back to previous version and retry"]
+`} caption="Figure 11-3: Verification, migration, cutover, and rollback flow of Live hot updates." />
+
+<Steps>
+1. First define stable schemas and migrations with `State`.
+2. Write `Contract:` and key `Veri:` invariants for policy functions.
+3. Publish the candidate policy through `Live.deploy`, and first observe the shadow traffic report.
+4. Rely on automatic rollback for production errors; call `Live.rollback` manually when necessary.
+</Steps>
+
+<Aside type="tip" title="What is suitable for hot updates">
+  Policy layers such as business rules, workflows, and UI/interaction logic are suitable for immediate AI hot changes; stable kernels such as persistence schemas, basic communication, and permission ledgers should stay minimal and change through explicit migration and audit.
+</Aside>
+
+## Chapter Summary
+
+- `AgentArea:` organizes shared CRDT handles and observers together; `CodeDoc` merges source by entity ID and explicitly preserves conflicts, while `SharedMap` merges using LWW.
+- `Semantic` identifies function nodes by content hash; aliases can point to different versions; `Contract:`/`Veri:` together with `Semantic.verify`/`bind` form publishing gates.
+- The distributed Actor VM provides location-transparent calls via file mailboxes plus Lua-serialized messages; cross-node values pass by value and do not support functions/CRDT handles/cyclic references.
+- `State` manages stable kernel schemas, tamper-proof versions, and explicit migration; `Live.deploy` chains contracts, Veri, shadow traffic, state migration, atomic cutover, and rollback into a complete hot-update flow.
+
+## Exercises
+
+1. Create an `AgentArea`, have two `CodeDoc` replicas modify different entities and then `sync`, and check `snapshot()`; then have the two replicas modify the same entity to create a conflict and call `conflicts()`.
+2. Use `Semantic.hash` to compare two versions of a function, `Semantic.bind` to switch aliases, and `Semantic.call` to call by hash and by alias.
+3. Run the distributed VM example across two terminal processes, inspect message file contents, then try sending a cyclic List and observe the serialization error.
+4. Based on `live_update.simp`, add a `policy_v3` and intentionally break a Veri invariant to confirm `Live.deploy` rejects it; after fixing, enable `auto_rollback` to test runtime rollback.
+
+Next section: [Chapter 12 · Integrated Practice and Going Further](../../ch12/)
