@@ -1,0 +1,9 @@
+state Ada 1
+migrate true 0 2
+invalid-migrate true 10 1
+deploy true 18
+shadow true 2
+rejected true true
+hot true 21
+fragile true 693 true
+rollback true true true

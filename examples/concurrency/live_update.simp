@@ -1,0 +1,61 @@
+// 热更新三层：版本化状态与显式迁移 + 校验后的策略热替换 + 原子切换/回滚。
+
+// 1. 数据契约与状态容器层：同一 schema 版本不可篡改，结构变化必须显式迁移。
+State.kernel("User", 1, |u|{ u.has_key(@name) })
+State.evolve_kernel("User", 2, |u|{ u.has_key(@name) && u.has_key(@age) })
+State.migration("User", 1, 2, |u|{ return u.put(@age, 0) })
+user := State.cell("current", "User", 1, User%{name: "Ada"})
+print("state", user.get().name, user.version())
+print("migrate", is_ok(State.migrate(user, 2)), user.get().age, user.version())
+
+// 失败的迁移必须原子恢复旧状态。
+State.kernel("Account", 1, |a|{ a.has_key(@balance) })
+State.evolve_kernel("Account", 2, |a|{ a.has_key(@balance) && a[@balance] >= 0 })
+State.migration("Account", 1, 2, |a|{ return a.put(@balance, -1) })
+acct := State.cell("acct", "Account", 1, Account%{balance: 10})
+print("invalid-migrate", is_err(State.migrate(acct, 2)), acct.get().balance, acct.version())
+
+// 2. 策略层：契约 + Veri 形式化验证 + 影子流量 + 原子切换与回滚。
+fun policy(x)=
+    return x * 10
+fun policy_v2(x)=
+    return x * 9
+fun policy_bad(x)=
+    return x * 100
+fun policy_fragile(x)=
+    if x > 10:
+        return [1][x]
+    return x
+
+Contract:
+    policy(x):
+        require x >= 0
+        ensure result >= 0
+
+Veri:
+    check policy(x):
+        where is_int(x) && x >= 0 && x <= 10
+        ensure result <= 100
+
+opts := {shadow: [[1], [2]], auto_rollback: true}
+d1 := Live.deploy("policy", Semantic.hash("policy_v2"), opts)
+active_v2 := Live.active("policy")
+print("deploy", is_ok(d1), Live.call("policy", 2))
+r1 := d1.unwrap()
+print("shadow", r1.shadow_checked, r1.shadow_diffs)
+
+// Veri 证明失败的新版本不会被挂载。
+bad := Live.deploy("policy", Semantic.hash("policy_bad"))
+print("rejected", is_err(bad), Live.active("policy") == active_v2)
+
+// 运行期 Lua 即时插入新策略，经契约+验证后自动热替换。
+hot := Live.deploy("policy", "return function(x) return x * 7 end", opts)
+active_hot := Live.active("policy")
+print("hot", is_ok(hot), Live.call("policy", 3))
+
+// 新策略在验证域外抛错时自动回滚到上一版本重试。
+fragile := Live.deploy("policy", Semantic.hash("policy_fragile"), {auto_rollback: true})
+print("fragile", is_ok(fragile), Live.call("policy", 99), Live.active("policy") == active_hot)
+
+// 显式回滚与历史记录。
+print("rollback", is_ok(Live.rollback("policy")), Live.active("policy") == active_v2, len(Live.history("policy")) > 3)

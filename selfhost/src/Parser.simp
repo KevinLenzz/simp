@@ -9,6 +9,7 @@ $node_errors := {}
 $last_error_msg := ""
 $last_error_code := "syntax"
 $typedefs := []
+$veri_label_seq := 0
 
 fun set_source_file(name)=
     $diag_file = name
@@ -25,6 +26,7 @@ fun parser_clear()=
     $last_error_msg = ""
     $last_error_code = "syntax"
     $typedefs = []
+    $veri_label_seq = 0
     return None
 
 fun record_node(node, tok)=
@@ -816,80 +818,6 @@ fun parse_clause_generics(ps)=
         push_back(gens, "'" + name)
     return gens
 
-fun parse_contract_block(ps)=
-    adv(ps)
-    need(ps, ":")
-    need_kind(ps, "nl")
-    need_kind(ps, "indent")
-    caps := []
-    pres := []
-    posts := []
-    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
-        if tk_kind(ps) == "nl":
-            adv(ps)
-        elif tk_kind(ps) == "doc":
-            adv(ps)
-        elif tk_kind(ps) == "name" and tt(ps) == "requires":
-            adv(ps)
-            while tk_kind(ps) != "nl" and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof" and not $failed:
-                if eat(ps, ","):
-                    None
-                elif tk_kind(ps) == "atom":
-                    raw := tt(ps)
-                    adv(ps)
-                    push_back(caps, Lua.string.sub(raw, 2, len(raw)))
-                elif tk_kind(ps) == "name":
-                    push_back(caps, tt(ps))
-                    adv(ps)
-                elif tk_kind(ps) == "str":
-                    raw := tt(ps)
-                    adv(ps)
-                    if len(raw) >= 2:
-                        push_back(caps, Lua.string.sub(raw, 2, len(raw) - 1))
-                else:
-                    pfail("expected capability name in requires")
-                    break
-            if not $failed:
-                end_statement(ps)
-        elif tk_kind(ps) == "name" and (tt(ps) == "require" or tt(ps) == "ensure"):
-            kind := tt(ps)
-            adv(ps)
-            cond := parse_expr(ps)
-            end_statement(ps)
-            if kind == "require":
-                push_back(pres, cond)
-            else:
-                push_back(posts, cond)
-        else:
-            pfail("expected require, ensure or requires in contract block")
-            break
-    if not $failed:
-        need_kind(ps, "dedent")
-    return ["contract", caps, pres, posts]
-
-fun parse_verify_block(ps)=
-    adv(ps)
-    if eat(ps, ":"):
-        return parse_block(ps)
-    if eat(ps, `{`):
-        stmts := []
-        if eat(ps, `}`):
-            return stmts
-        while not $failed:
-            e := parse_expr(ps)
-            push_back(stmts, ["expr", e])
-            if eat(ps, ";"):
-                if eat(ps, `}`):
-                    break
-            elif eat(ps, `}`):
-                break
-            else:
-                need(ps, `}`)
-                break
-        return stmts
-    pfail("expected colon or brace after verify")
-    return []
-
 fun parse_function(ps, decorators, doc)=
     kind := tt(ps)
     adv(ps)
@@ -931,13 +859,7 @@ fun parse_function(ps, decorators, doc)=
             adv(ps)
         else:
             break
-    contract_node := []
-    verify_node := []
-    if tt(ps) == "contract" and next_tt(ps) == ":":
-        contract_node = parse_contract_block(ps)
-    if tt(ps) == "verify" and (next_tt(ps) == ":" or next_tt(ps) == `{`):
-        verify_node = parse_verify_block(ps)
-    return [kind, name, clauses, decorators, doc, contract_node, verify_node]
+    return [kind, name, clauses, decorators, doc, [], []]
 
 fun parse_typedef(ps)=
     if $failed:
@@ -1407,6 +1329,258 @@ fun parse_actor(ps)=
     need_kind(ps, "dedent")
     return ["actor", name, params, states, handlers]
 
+fun veri_name_string(name)=
+    return ["str", "\"" + name + "\""]
+
+fun veri_closure_code(param_names, expr)=
+    pats := []
+    for name in param_names:
+        push_back(pats, ["pvar", name])
+    return ["closure", pats, [["expr", expr]], [], []]
+
+fun veri_spec_node(param_names, expr)=
+    closure := veri_closure_code(param_names, expr)
+    return ["veri_spec", closure, expr]
+
+fun veri_spec_list(param_names_base, exprs, add_result)=
+    items := []
+    for expr in exprs:
+        params := []
+        for name in param_names_base:
+            push_back(params, name)
+        if add_result:
+            push_back(params, "result")
+        push_back(items, veri_spec_node(params, expr))
+    return ["list", items]
+
+fun parse_veri_check(ps)=
+    adv(ps)
+    if tk_kind(ps) != "name":
+        pfail("expected function name after check")
+        return ["error"]
+    name := tt(ps)
+    adv(ps)
+    target := ["var", name]
+    target_name := name
+    while eat(ps, "."):
+        fld := tt(ps)
+        adv(ps)
+        target = ["field", target, fld]
+        target_name = target_name + "." + fld
+    need(ps, "(")
+    arg_names := []
+    if not eat(ps, ")"):
+        while true:
+            if $failed:
+                break
+            if tk_kind(ps) != "name":
+                pfail("expected argument name in check declaration")
+                break
+            push_back(arg_names, tt(ps))
+            adv(ps)
+            if not eat(ps, ","):
+                need(ps, ")")
+                break
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    wheres := []
+    ensures := []
+    covers := []
+    examples := []
+    same_as := ["none"]
+    fuzz_expr := ["num", "200"]
+    expect_raise := false
+    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        elif tk_kind(ps) == "doc":
+            adv(ps)
+        elif tk_kind(ps) == "name" and (tt(ps) == "where" or tt(ps) == "ensure" or tt(ps) == "cover"):
+            kind := tt(ps)
+            adv(ps)
+            e := parse_expr(ps)
+            end_statement(ps)
+            if kind == "where":
+                push_back(wheres, e)
+            elif kind == "ensure":
+                push_back(ensures, e)
+            else:
+                push_back(covers, e)
+        elif tk_kind(ps) == "name" and tt(ps) == "same_as":
+            adv(ps)
+            same_as = parse_expr(ps)
+            end_statement(ps)
+        elif tk_kind(ps) == "name" and tt(ps) == "example":
+            adv(ps)
+            ex_args := []
+            if tk_kind(ps) != "nl" and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+                while not $failed:
+                    push_back(ex_args, parse_expr(ps))
+                    if not eat(ps, ","):
+                        break
+            end_statement(ps)
+            push_back(examples, ["list", ex_args])
+        elif tk_kind(ps) == "name" and tt(ps) == "fuzz":
+            adv(ps)
+            fuzz_expr = parse_expr(ps)
+            end_statement(ps)
+        elif tk_kind(ps) == "name" and tt(ps) == "raises":
+            adv(ps)
+            end_statement(ps)
+            expect_raise = true
+        else:
+            pfail("expected where, ensure, cover, same_as, example, fuzz or raises in check")
+            break
+    if not $failed:
+        need_kind(ps, "dedent")
+    name_list := []
+    for name in arg_names:
+        push_back(name_list, veri_name_string(name))
+    ex_list := []
+    for ex in examples:
+        push_back(ex_list, ex)
+    raise_text := "false"
+    if expect_raise:
+        raise_text = "true"
+    args := [
+        veri_name_string(target_name),
+        target,
+        ["list", name_list],
+        veri_spec_list(arg_names, wheres, false),
+        veri_spec_list(arg_names, ensures, true),
+        veri_spec_list(arg_names, covers, true),
+        same_as,
+        ["list", ex_list],
+        fuzz_expr,
+        ["bool", raise_text]
+    ]
+    call_node := ["call", ["var", "__veri_register"], args]
+    record_node(call_node, tk(ps))
+    return ["expr", call_node]
+
+fun parse_veri_block(ps)=
+    adv(ps)
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    $veri_label_seq = $veri_label_seq + 1
+    stmts := []
+    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        elif tk_kind(ps) == "doc":
+            adv(ps)
+        elif tk_kind(ps) == "name" and tt(ps) == "check":
+            push_back(stmts, parse_veri_check(ps))
+        else:
+            pfail("expected check in Veri block")
+            recover_statement(ps, ps[1])
+            break
+    if not $failed:
+        need_kind(ps, "dedent")
+    return ["labeled", "__veri_" + str($veri_label_seq), stmts]
+
+fun parse_contract_entry(ps)=
+    start_tok := tk(ps)
+    if tk_kind(ps) != "name":
+        pfail("expected function name in Contract block")
+        return ["error"]
+    name := tt(ps)
+    adv(ps)
+    target := ["var", name]
+    target_name := name
+    while eat(ps, "."):
+        fld := tt(ps)
+        adv(ps)
+        target = ["field", target, fld]
+        target_name = target_name + "." + fld
+    need(ps, "(")
+    arg_names := []
+    if not eat(ps, ")"):
+        while not $failed:
+            if tk_kind(ps) != "name":
+                pfail("expected argument name in Contract block")
+                break
+            push_back(arg_names, tt(ps))
+            adv(ps)
+            if not eat(ps, ","):
+                need(ps, ")")
+                break
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    caps := []
+    pres := []
+    posts := []
+    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        elif tk_kind(ps) == "doc":
+            adv(ps)
+        elif tk_kind(ps) == "name" and tt(ps) == "requires":
+            adv(ps)
+            while tk_kind(ps) != "nl" and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof" and not $failed:
+                if eat(ps, ","):
+                    None
+                elif tk_kind(ps) == "atom":
+                    raw := tt(ps)
+                    adv(ps)
+                    push_back(caps, Lua.string.sub(raw, 2, len(raw)))
+                elif tk_kind(ps) == "name":
+                    push_back(caps, tt(ps))
+                    adv(ps)
+                elif tk_kind(ps) == "str":
+                    raw := tt(ps)
+                    adv(ps)
+                    if len(raw) >= 2:
+                        push_back(caps, Lua.string.sub(raw, 2, len(raw) - 1))
+                else:
+                    pfail("expected capability name after requires")
+                    break
+            if not $failed:
+                end_statement(ps)
+        elif tk_kind(ps) == "name" and (tt(ps) == "require" or tt(ps) == "ensure"):
+            kind := tt(ps)
+            adv(ps)
+            cond := parse_expr(ps)
+            end_statement(ps)
+            if kind == "require":
+                push_back(pres, veri_closure_code(arg_names, cond))
+            else:
+                post_params := ["result"]
+                for arg in arg_names:
+                    push_back(post_params, arg)
+                push_back(posts, veri_closure_code(post_params, cond))
+        else:
+            pfail("expected require, ensure or requires in Contract block")
+            break
+    if not $failed:
+        need_kind(ps, "dedent")
+    entry := [target, target_name, caps, pres, posts]
+    record_node(entry, start_tok)
+    return entry
+
+fun parse_contract_decl_block(ps)=
+    adv(ps)
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    entries := []
+    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        elif tk_kind(ps) == "doc":
+            adv(ps)
+        elif tk_kind(ps) == "name":
+            push_back(entries, parse_contract_entry(ps))
+        else:
+            pfail("expected function contract declaration in Contract block")
+            break
+    if not $failed:
+        need_kind(ps, "dedent")
+    return ["contract_block", entries]
+
 fun parse_statement(ps)=
     t := tk(ps)
     node := parse_statement_inner(ps)
@@ -1474,6 +1648,10 @@ fun parse_statement_inner(ps)=
         return ["error"]
     if text == "mod":
         return parse_mod(ps)
+    if text == "Contract" and next_tt(ps) == ":":
+        return parse_contract_decl_block(ps)
+    if text == "Veri" and next_tt(ps) == ":":
+        return parse_veri_block(ps)
     if text == "fun" or text == "op":
         return parse_function(ps, decorators, doc)
     if text == "yield":

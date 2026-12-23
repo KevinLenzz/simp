@@ -146,6 +146,7 @@ local function render(v,active)
     if numeric(v) then return R.numberKey(v) end
     if type(v)=='table' and rawget(v,'__crdt') then
         if v.kind=='CodeDoc' then return '<CodeDoc:'..tostring(v.name)..'>' end
+        if v.kind=='StateCell' then return '<StateCell:'..tostring(v.name)..':v'..tostring(v.version)..'>' end
         if v.kind=='SharedMap' then return '<SharedMap:'..tostring(v.name)..'>' end
         if v.kind=='Subscription' then return '<Subscription>' end
         if v.kind=='CodeDocUpdate' or v.kind=='SharedMapUpdate' then return '<'..v.kind..'>' end
@@ -640,7 +641,7 @@ local function actor_copy(v, seen)
     if R.numeric and R.numeric(v) then return v end
     local kind=rawget(v,'kind')
     if kind=='Atom' or kind=='None' or kind=='Pid' or kind=='RemotePid' then return v end
-    if kind=='CodeDoc' or kind=='SharedMap' or kind=='Subscription' or kind=='CodeDocUpdate' or kind=='SharedMapUpdate' then return v end
+    if kind=='CodeDoc' or kind=='SharedMap' or kind=='Subscription' or kind=='CodeDocUpdate' or kind=='SharedMapUpdate' or kind=='StateCell' then return v end
     seen=seen or {}
     if seen[v] then return seen[v] end
     if kind=='List' then
@@ -3799,13 +3800,17 @@ do
     end
     local function ensure_verify(hash)
         local thunk = verify_fns[hash]
-        if not thunk then return true end
-        if verify_state[hash] then return true end
-        local ok, err = pcall(R.call, thunk)
-        if not ok then
-            return false, 'verify failed: ' .. R.str(err)
+        if thunk and not verify_state[hash] then
+            local ok, err = pcall(R.call, thunk)
+            if not ok then
+                return false, 'verify failed: ' .. R.str(err)
+            end
+            verify_state[hash] = true
         end
-        verify_state[hash] = true
+        if R.veri_ensure_hash then
+            local vok, verr = R.veri_ensure_hash(hash)
+            if not vok then return false, verr end
+        end
         return true
     end
     local function semantic_define(alias, fn)
@@ -3829,11 +3834,31 @@ do
         verify_state[hash] = nil
         return hash
     end
+    local function semantic_rebind(alias, fn)
+        local hash = semantic_define(alias, fn)
+        aliases[alias] = hash
+        return hash
+    end
+    local function semantic_hash_for_fn(fn)
+        for hash, node in pairs(nodes) do
+            if node.fn == fn then return hash end
+        end
+        return nil
+    end
+    local function semantic_function(target)
+        local _, node = resolve(target)
+        if node then return node.fn end
+        return nil
+    end
     local function semantic_verify(target)
         local hash, node = resolve(target)
         if not hash then return false, 'unknown semantic node: ' .. tostring(target) end
         local ok, err = ensure_verify(hash)
         if not ok then return false, err end
+        if R.veri_ensure_alias and aliases[target] ~= nil then
+            local vok, verr = R.veri_ensure_alias(target, node.fn)
+            if not vok then return false, verr end
+        end
         return true, hash
     end
     local function semantic_bind(alias, target)
@@ -3841,6 +3866,10 @@ do
         if not hash then return false, 'unknown semantic node: ' .. tostring(target) end
         local ok, err = ensure_verify(hash)
         if not ok then return false, err end
+        if R.veri_ensure_alias then
+            local vok, verr = R.veri_ensure_alias(alias, node.fn)
+            if not vok then return false, verr end
+        end
         aliases[alias] = hash
         return true, hash
     end
@@ -3912,7 +3941,14 @@ do
         return out
     end
     R.semantic_define = semantic_define
+    R.semantic_rebind = semantic_rebind
     R.semantic_register_verify = semantic_register_verify
+    R.semantic_hash_for_fn = semantic_hash_for_fn
+    R.semantic_function = semantic_function
+    R.semantic_publish = semantic_publish
+    R.semantic_bind = semantic_bind
+    R.semantic_hash = semantic_hash
+    R.semantic_verify = semantic_verify
     P["Semantic"] = {
         __module = true,
         hash = R.fn('Semantic.hash', function(target) return semantic_hash(target) end),
@@ -4010,6 +4046,7 @@ do
         end)
     }
 
+    local contract_registry = {}
     function R.contract_wrap(fn, caps, pres, posts)
         local name = R.get(fn, R.atom('name'))
         local wrapper = R.fn('contract', function(...)
@@ -4045,6 +4082,44 @@ do
         return wrapper
     end
 
+    function R.contract_apply(alias, fn, caps, pres, posts)
+        local wrapped = R.contract_wrap(fn, caps, pres, posts)
+        local list = contract_registry[alias]
+        if not list then
+            list = {}
+            contract_registry[alias] = list
+        end
+        list[#list + 1] = {caps = caps, pres = pres, posts = posts}
+        R.semantic_rebind(alias, wrapped)
+        return wrapped
+    end
+    function R.contract_wrap_for(alias, fn)
+        local list = contract_registry[alias]
+        if not list then return fn end
+        local out = fn
+        for _, entry in ipairs(list) do
+            out = R.contract_wrap(out, entry.caps, entry.pres, entry.posts)
+        end
+        return out
+    end
+    function R.contract_specs()
+        local out = R.list()
+        local names = {}
+        for name in pairs(contract_registry) do names[#names + 1] = name end
+        table.sort(names)
+        for _, name in ipairs(names) do
+            local entries = R.list()
+            for _, entry in ipairs(contract_registry[name]) do
+                entries[#entries + 1] = R.map('ContractSpec', {
+                    R.atom('caps'), R.list(unpack(entry.caps)),
+                    R.atom('requires'), R.list(unpack(entry.pres)),
+                    R.atom('ensures'), R.list(unpack(entry.posts))
+                })
+            end
+            out[#out + 1] = R.map('ContractEntry', {R.atom('name'), name, R.atom('contracts'), entries})
+        end
+        return out
+    end
     function R.assert_value(cond, msg)
         if not cond then
             if msg == nil or msg == R.None then error('assertion failed', 0) end
@@ -4109,6 +4184,1122 @@ do
     }
     P["Node"] = P["VM"]
     P["remote_spawn"] = R.fn('remote_spawn', function(node, actor_name, ...) return R.vm_spawn(node, actor_name, ...) end)
+end
+-- ---- Veri: dynamic-type crosshair-style contract formal verifier ----
+do
+    local specs_by_name = {}
+    local spec_order = {}
+    local specs_by_hash = {}
+    local veri_cache = {}
+
+    local function veri_desc_str(ast)
+        if type(ast) ~= 'table' then return tostring(ast) end
+        local op = ast.op or ''
+        if op == 'const' then
+            return 'c:' .. tostring(ast.kind) .. ':' .. R.str(ast.value)
+        elseif op == 'var' then
+            return 'v:' .. tostring(ast.name)
+        elseif op == 'bin' then
+            return '(' .. veri_desc_str(ast.left) .. tostring(ast.oper) .. veri_desc_str(ast.right) .. ')'
+        elseif op == 'unary' then
+            return tostring(ast.oper) .. veri_desc_str(ast.value)
+        elseif op == 'list' then
+            local parts = {}
+            for _, item in ipairs(ast.items or {}) do parts[#parts + 1] = veri_desc_str(item) end
+            return '[' .. table.concat(parts, ',') .. ']'
+        elseif op == 'call' then
+            local parts = {}
+            for _, item in ipairs(ast.args or {}) do parts[#parts + 1] = veri_desc_str(item) end
+            return tostring(ast.name) .. '(' .. table.concat(parts, ',') .. ')'
+        end
+        return '?'
+    end
+    local function veri_ast_const(ast)
+        if type(ast) ~= 'table' then return false, nil end
+        local op = ast.op
+        if op == 'const' then return true, ast.value end
+        if op == 'list' then
+            local out = R.list()
+            for _, item in ipairs(ast.items or {}) do
+                local ok, v = veri_ast_const(item)
+                if not ok then return false, nil end
+                out[#out + 1] = v
+            end
+            return true, out
+        end
+        if op == 'unary' and ast.oper == '-' then
+            local ok, v = veri_ast_const(ast.value)
+            if ok and R.numeric(v) then return true, R.neg(v) end
+            return false, nil
+        end
+        if op == 'bin' then
+            local lok, l = veri_ast_const(ast.left)
+            local rok, r = veri_ast_const(ast.right)
+            if lok and rok and R.numeric(l) and R.numeric(r) then
+                local oper = ast.oper
+                if oper == '+' or oper == '-' or oper == '*' or oper == '/' or oper == '%' then
+                    local ok, v = pcall(R.arith, oper, l, r)
+                    if ok then return true, v end
+                end
+            end
+        end
+        return false, nil
+    end
+    local function veri_list_has(list, value)
+        for i = 1, #list do
+            if R.eq(list[i], value) then return true end
+        end
+        return false
+    end
+    local function veri_add_unique(out, value)
+        if not veri_list_has(out, value) then out[#out + 1] = value end
+    end
+    local function veri_union(a, b)
+        local out = {}
+        for _, v in ipairs(a or {}) do veri_add_unique(out, v) end
+        for _, v in ipairs(b or {}) do veri_add_unique(out, v) end
+        return out
+    end
+    local function veri_extract_finite(ast, var)
+        if type(ast) ~= 'table' then return nil end
+        local op = ast.op
+        if op == 'bin' then
+            local oper = ast.oper
+            if oper == '||' or oper == 'or' then
+                local a = veri_extract_finite(ast.left, var)
+                local b = veri_extract_finite(ast.right, var)
+                if a and b then return veri_union(a, b) end
+                return nil
+            end
+            if oper == '&&' or oper == 'and' then
+                local a = veri_extract_finite(ast.left, var)
+                local b = veri_extract_finite(ast.right, var)
+                if a and b then return veri_union(a, b) end
+                if a then return a end
+                return b
+            end
+            if oper == '==' then
+                local left, right = ast.left, ast.right
+                if left and left.op == 'var' and left.name == var then
+                    local ok, v = veri_ast_const(right)
+                    if ok then return {v} end
+                elseif right and right.op == 'var' and right.name == var then
+                    local ok, v = veri_ast_const(left)
+                    if ok then return {v} end
+                end
+            end
+        end
+        if op == 'call' and ast.name == 'one_of' then
+            local args = ast.args or {}
+            if #args >= 2 and args[1].op == 'var' and args[1].name == var then
+                local ok, list = veri_ast_const(args[2])
+                if ok and R.is(list, 'List') then
+                    local out = {}
+                    for i = 1, #list do out[#out + 1] = list[i] end
+                    return out
+                end
+            end
+        end
+        return nil
+    end
+    local function veri_flip_operator(oper)
+        if oper == '<' then return '>' end
+        if oper == '<=' then return '>=' end
+        if oper == '>' then return '<' end
+        if oper == '>=' then return '<=' end
+        return oper
+    end
+    local function veri_extract_domain(ast, var, dom)
+        if type(ast) ~= 'table' then return end
+        local op = ast.op
+        if op == 'bin' then
+            local oper = ast.oper
+            if oper == '&&' or oper == 'and' then
+                veri_extract_domain(ast.left, var, dom)
+                veri_extract_domain(ast.right, var, dom)
+                return
+            end
+            if oper == '||' or oper == 'or' then
+                return
+            end
+            if oper == '<' or oper == '<=' or oper == '>' or oper == '>=' or oper == '==' or oper == '!=' then
+                local left, right = ast.left, ast.right
+                local value_ast = nil
+                local cmp = oper
+                if left and left.op == 'var' and left.name == var then
+                    value_ast = right
+                elseif right and right.op == 'var' and right.name == var then
+                    value_ast = left
+                    cmp = veri_flip_operator(oper)
+                end
+                if value_ast then
+                    local ok, value = veri_ast_const(value_ast)
+                    if ok then
+                        if oper == '==' or oper == '!=' or value_ast ~= nil then
+                            dom.constraints[#dom.constraints + 1] = {oper = cmp, value = value}
+                        end
+                    end
+                end
+                return
+            end
+        end
+        if op == 'call' then
+            local name = ast.name or ''
+            local args = ast.args or {}
+            if #args >= 1 and args[1].op == 'var' and args[1].name == var then
+                if name == 'is_int' then dom.is_int = true end
+                if name == 'is_bool' then dom.is_bool = true end
+                if name == 'is_str' then dom.is_str = true end
+            end
+        end
+    end
+    local function veri_make_rng(seed_text)
+        local state = 5381
+        for i = 1, #seed_text do
+            state = (state * 33 + seed_text:byte(i)) % 2147483647
+        end
+        if state == 0 then state = 1 end
+        local function next_val()
+            state = (state * 1103515245 + 12345) % 2147483648
+            return state
+        end
+        return {
+            int = function(lo, hi)
+                if hi <= lo then return lo end
+                return lo + (next_val() % (hi - lo + 1))
+            end,
+            float = function() return next_val() / 2147483648 end,
+            pick = function(list)
+                if #list == 0 then return nil end
+                return list[(next_val() % #list) + 1]
+            end
+        }
+    end
+    local function veri_int_text(v)
+        if not R.numeric(v) then return nil end
+        local key = R.numberKey(v)
+        if key:find('.', 1, true) then return nil end
+        return key
+    end
+    local function veri_domain_prepare(spec)
+        local domains = {}
+        for _, name in ipairs(spec.arg_names) do
+            domains[name] = {is_int = false, is_bool = false, is_str = false, constraints = {}, finite = nil}
+        end
+        for _, pair in ipairs(spec.wheres) do
+            local ast = pair.ast
+            for _, name in ipairs(spec.arg_names) do
+                local dom = domains[name]
+                local finite = veri_extract_finite(ast, name)
+                if finite then
+                    if dom.finite == nil then dom.finite = {} end
+                    dom.finite = veri_union(dom.finite, finite)
+                end
+                veri_extract_domain(ast, name, dom)
+            end
+        end
+        for _, name in ipairs(spec.arg_names) do
+            local dom = domains[name]
+            if dom.finite == nil and dom.is_bool then
+                dom.finite = {false, true}
+            end
+            if dom.finite == nil and dom.is_int then
+                local lower, upper = nil, nil
+                local valid = true
+                for _, c in ipairs(dom.constraints) do
+                    local key = veri_int_text(c.value)
+                    if key then
+                        local v = c.value
+                        if c.oper == '>=' then
+                            if lower == nil or R.compare(v, lower) > 0 then lower = v end
+                        elseif c.oper == '>' then
+                            local vv = R.arith('+', v, 1)
+                            if lower == nil or R.compare(vv, lower) > 0 then lower = vv end
+                        elseif c.oper == '<=' then
+                            if upper == nil or R.compare(v, upper) < 0 then upper = v end
+                        elseif c.oper == '<' then
+                            local vv = R.arith('-', v, 1)
+                            if upper == nil or R.compare(vv, upper) < 0 then upper = vv end
+                        elseif c.oper == '==' then
+                            lower = v; upper = v
+                        end
+                    elseif c.oper == '==' or c.oper == '!=' or c.oper == '>' or c.oper == '>=' or c.oper == '<' or c.oper == '<=' then
+                        if type(c.value) ~= 'number' and not R.numeric(c.value) then valid = false end
+                    end
+                end
+                if valid and lower ~= nil and upper ~= nil then
+                    local lo = tonumber(R.numberKey(lower))
+                    local hi = tonumber(R.numberKey(upper))
+                    if lo and hi and lo <= hi and hi - lo + 1 <= 200000 then
+                        local vals = {}
+                        local cur = lower
+                        local count = math.floor(hi - lo + 1)
+                        for i = 0, count - 1 do
+                            vals[#vals + 1] = cur
+                            cur = R.arith('+', cur, 1)
+                        end
+                        dom.finite = vals
+                    end
+                end
+                dom.lower = lower
+                dom.upper = upper
+            end
+        end
+        return domains
+    end
+    local function veri_sample_values(dom, rng)
+        if dom.finite then return dom.finite end
+        local vals = {}
+        local function add(v) veri_add_unique(vals, v) end
+        if dom.is_bool then
+            add(false); add(true)
+        elseif dom.is_int then
+            if dom.lower ~= nil then add(dom.lower) end
+            if dom.upper ~= nil then add(dom.upper) end
+            if dom.lower ~= nil then add(R.arith('+', dom.lower, 1)) end
+            if dom.upper ~= nil then add(R.arith('-', dom.upper, 1)) end
+            add(0); add(1); add(-1); add(2); add(3); add(-2); add(10); add(-10)
+            if dom.lower ~= nil and dom.upper ~= nil then
+                local lo = tonumber(R.numberKey(dom.lower))
+                local hi = tonumber(R.numberKey(dom.upper))
+                if lo and hi and lo <= hi then
+                    add(R.arith('+', dom.lower, math.floor((hi - lo) / 2)))
+                end
+            end
+        elseif dom.is_str then
+            add(""); add("a"); add("ab"); add("abc"); add("0"); add("A")
+            for _ = 1, 6 do
+                local n = rng.int(0, 4)
+                local out = {}
+                for j = 1, n do out[j] = string.char(rng.int(97, 122)) end
+                add(table.concat(out))
+            end
+        else
+            add(false); add(true); add(0); add(1); add(-1); add(2); add(-2); add(3)
+            add(""); add("a"); add("ab"); add(R.None)
+            add(R.list()); local l1 = R.list(1); add(l1); local l2 = R.list(1, 2); add(l2)
+            add(R.map('', {}))
+            for _ = 1, 4 do add(rng.int(-5, 5)) end
+        end
+        if #vals == 0 then add(R.None) end
+        return vals
+    end
+    local function veri_random_value(dom, rng, pool)
+        if dom.finite then return rng.pick(dom.finite) end
+        if dom.is_bool then return rng.int(0, 1) == 1 end
+        if dom.is_int then
+            if dom.lower ~= nil and dom.upper ~= nil then
+                local lo = tonumber(R.numberKey(dom.lower))
+                local hi = tonumber(R.numberKey(dom.upper))
+                if lo and hi and lo <= hi and hi - lo <= 1000000 then
+                    return R.arith('+', dom.lower, rng.int(0, math.floor(hi - lo)))
+                end
+                return rng.pick({dom.lower, dom.upper})
+            end
+            if dom.lower ~= nil then
+                local lo = tonumber(R.numberKey(dom.lower))
+                if lo and lo < 1e9 then return R.arith('+', dom.lower, rng.int(0, 20)) end
+                return dom.lower
+            end
+            if dom.upper ~= nil then
+                local hi = tonumber(R.numberKey(dom.upper))
+                if hi and hi > -1e9 then return R.arith('-', dom.upper, rng.int(0, 20)) end
+                return dom.upper
+            end
+            return rng.int(-20, 20)
+        end
+        if dom.is_str then
+            local n = rng.int(0, 5)
+            local out = {}
+            for j = 1, n do out[j] = string.char(rng.int(97, 122)) end
+            return table.concat(out)
+        end
+        local choice = rng.int(1, 5)
+        if choice == 1 then return rng.int(-10, 10) end
+        if choice == 2 then return rng.int(0, 1) == 1 end
+        if choice == 3 then return rng.pick({"", "a", "ab", "xyz"}) end
+        if choice == 4 then return R.None end
+        return rng.pick(pool)
+    end
+    local function veri_clone_table(args)
+        local out = {}
+        for i = 1, #args do out[i] = args[i] end
+        return out
+    end
+    local function veri_where_ok(spec, args)
+        for _, pair in ipairs(spec.wheres) do
+            local ok, result = pcall(R.call, pair.fn, unpack(args, 1, #args))
+            if not ok then return false end
+            if not result then return false end
+        end
+        return true
+    end
+    local function veri_eval_post(pair, args, result)
+        local all = veri_clone_table(args)
+        all[#all + 1] = result
+        local ok, value = pcall(R.call, pair.fn, unpack(all, 1, #all))
+        if not ok then return false, 'postcondition raised: ' .. R.str(value) end
+        if not value then return false, 'postcondition failed' end
+        return true
+    end
+    local function veri_counterexample(spec, args, reason, result, expected)
+        return R.map('VeriCounterexample', {
+            R.atom('name'), spec.name,
+            R.atom('reason'), reason,
+            R.atom('args'), R.list(unpack(args, 1, #args)),
+            R.atom('result'), result == nil and R.None or result,
+            R.atom('expected'), expected == nil and R.None or expected,
+            R.atom('spec_hash'), spec.hash
+        })
+    end
+    local function veri_run_case(spec, fn, args, cover_hits)
+        if spec.expect_raise then
+            local ok, err = pcall(R.call, fn, unpack(args, 1, #args))
+            if ok then
+                return false, veri_counterexample(spec, args, 'expected an error but returned normally', err, nil)
+            end
+            return true
+        end
+        local ok, result = pcall(R.call, fn, unpack(args, 1, #args))
+        if not ok then
+            return false, veri_counterexample(spec, args, 'raised error: ' .. R.str(result), nil, nil)
+        end
+        if spec.same_as then
+            local other_ok, other = pcall(R.call, spec.same_as, unpack(args, 1, #args))
+            if ok ~= other_ok then
+                return false, veri_counterexample(spec, args, 'same_as mismatch: success status differs', result, other)
+            end
+            if ok and not R.eq(result, other) then
+                return false, veri_counterexample(spec, args, 'same_as mismatch', result, other)
+            end
+            if not ok and R.str(result) ~= R.str(other) then
+                return false, veri_counterexample(spec, args, 'same_as error mismatch', result, other)
+            end
+        end
+        for _, pair in ipairs(spec.ensures) do
+            local good, why = veri_eval_post(pair, args, result)
+            if not good then
+                return false, veri_counterexample(spec, args, why, result, nil)
+            end
+        end
+        for i, pair in ipairs(spec.covers) do
+            if not cover_hits[i] then
+                local all = veri_clone_table(args)
+                all[#all + 1] = result
+                local cok, cval = pcall(R.call, pair.fn, unpack(all, 1, #all))
+                if cok and cval then cover_hits[i] = true end
+            end
+        end
+        return true
+    end
+    local function veri_run_spec(spec, fn)
+        local key = spec.hash .. ':' .. tostring(R.semantic_hash_for_fn and R.semantic_hash_for_fn(fn) or fn)
+        local cached = veri_cache[key]
+        if cached then return cached.ok, cached.report end
+        local rng = veri_make_rng(spec.hash)
+        local domains = veri_domain_prepare(spec)
+        local arg_count = #spec.arg_names
+        local cover_hits = {}
+        for i = 1, #spec.covers do cover_hits[i] = false end
+        local cases = 0
+        local exhaustive = true
+        local product = 1
+        local finite_lists = {}
+        for i, name in ipairs(spec.arg_names) do
+            local dom = domains[name]
+            if dom.finite then
+                finite_lists[i] = dom.finite
+                product = product * #dom.finite
+            else
+                exhaustive = false
+                finite_lists[i] = nil
+            end
+        end
+        if product > 200000 then exhaustive = false end
+        local function try_args(args)
+            if #args ~= arg_count then return true end
+            if not veri_where_ok(spec, args) then return true end
+            cases = cases + 1
+            local ok, counter = veri_run_case(spec, fn, args, cover_hits)
+            if not ok then return false, counter end
+            return true
+        end
+        -- explicit examples are always tested first
+        for _, ex in ipairs(spec.examples) do
+            local args = {}
+            for i = 1, #ex do args[i] = ex[i] end
+            if #args == arg_count then
+                local ok, counter = try_args(args)
+                if not ok then
+                    veri_cache[key] = {ok = false, report = counter}
+                    return false, counter
+                end
+            end
+        end
+        if exhaustive then
+            local current = {}
+            local function enumerate(depth)
+                if depth > arg_count then
+                    local ok, counter = try_args(current)
+                    if not ok then return false, counter end
+                    return true
+                end
+                for _, value in ipairs(finite_lists[depth]) do
+                    current[depth] = value
+                    local ok, counter = enumerate(depth + 1)
+                    if not ok then return false, counter end
+                end
+                return true
+            end
+            local ok, counter = enumerate(1)
+            if not ok then
+                veri_cache[key] = {ok = false, report = counter}
+                return false, counter
+            end
+        else
+            local pools = {}
+            for i, name in ipairs(spec.arg_names) do
+                pools[i] = veri_sample_values(domains[name], rng)
+            end
+            if arg_count > 0 then
+                local current = {}
+                local combos = 0
+                local function sample(depth)
+                    if depth > arg_count then
+                        combos = combos + 1
+                        if combos > 800 then return true end
+                        local ok, counter = try_args(current)
+                        if not ok then return false, counter end
+                        return true
+                    end
+                    for _, value in ipairs(pools[depth]) do
+                        current[depth] = value
+                        local ok, counter = sample(depth + 1)
+                        if not ok then return false, counter end
+                    end
+                    return true
+                end
+                local ok, counter = sample(1)
+                if not ok then
+                    veri_cache[key] = {ok = false, report = counter}
+                    return false, counter
+                end
+            end
+            local trials = spec.fuzz or 200
+            if trials < 20 then trials = 20 end
+            for _ = 1, trials do
+                local args = {}
+                for i, name in ipairs(spec.arg_names) do
+                    args[i] = veri_random_value(domains[name], rng, pools[i] or {})
+                end
+                local ok, counter = try_args(args)
+                if not ok then
+                    veri_cache[key] = {ok = false, report = counter}
+                    return false, counter
+                end
+            end
+        end
+        for i = 1, #spec.covers do
+            if not cover_hits[i] then
+                local ce = veri_counterexample(spec, {}, 'cover condition was not reached', nil, nil)
+                veri_cache[key] = {ok = false, report = ce}
+                return false, ce
+            end
+        end
+        local report = R.map('VeriReport', {
+            R.atom('name'), spec.name,
+            R.atom('status'), exhaustive and 'proved' or 'tested',
+            R.atom('exhaustive'), exhaustive,
+            R.atom('cases'), cases,
+            R.atom('spec_hash'), spec.hash,
+            R.atom('semantic_hash'), spec.semantic_hash == nil and R.None or spec.semantic_hash
+        })
+        veri_cache[key] = {ok = true, report = report}
+        return true, report
+    end
+
+    local function veri_register(name, target_fn, arg_names, where_pairs, ensure_pairs, cover_pairs, same_as, examples, fuzz, expect_raise)
+        local function pairs_to_list(pairs)
+            local out = {}
+            for i = 1, #pairs do
+                local pair = pairs[i]
+                out[i] = {fn = pair[1], ast = pair[2]}
+            end
+            return out
+        end
+        local args = {}
+        for i = 1, #arg_names do args[i] = arg_names[i] end
+        local exs = {}
+        for i = 1, #examples do
+            local ex = examples[i]
+            local vals = {}
+            for j = 1, #ex do vals[j] = ex[j] end
+            exs[i] = vals
+        end
+        local wh = pairs_to_list(where_pairs)
+        local en = pairs_to_list(ensure_pairs)
+        local cov = pairs_to_list(cover_pairs)
+        local desc = name .. ':' .. #wh .. ':' .. #en .. ':' .. #cov
+        for _, p in ipairs(wh) do desc = desc .. '|w' .. veri_desc_str(p.ast) end
+        for _, p in ipairs(en) do desc = desc .. '|e' .. veri_desc_str(p.ast) end
+        for _, p in ipairs(cov) do desc = desc .. '|c' .. veri_desc_str(p.ast) end
+        local seed = R.sha256(desc)
+        local same_fn = same_as
+        if same_as == R.None then same_fn = nil end
+        local spec = {
+            name = name, fn = target_fn,
+            arg_names = args, wheres = wh, ensures = en, covers = cov,
+            same_as = same_fn,
+            examples = exs,
+            fuzz = tonumber(R.numberKey(fuzz)) or 200,
+            expect_raise = expect_raise == true,
+            hash = '#' .. seed:sub(1, 16),
+            semantic_hash = R.semantic_hash_for_fn and R.semantic_hash_for_fn(target_fn) or nil
+        }
+        if not specs_by_name[name] then specs_by_name[name] = {} end
+        table.insert(specs_by_name[name], spec)
+        spec_order[#spec_order + 1] = spec
+        if spec.semantic_hash then
+            if not specs_by_hash[spec.semantic_hash] then specs_by_hash[spec.semantic_hash] = {} end
+            table.insert(specs_by_hash[spec.semantic_hash], spec)
+        end
+        return R.None
+    end
+
+    local function veri_current_fn(name, fallback)
+        local fn = R.semantic_function and R.semantic_function(name)
+        if fn ~= nil then return fn end
+        return fallback
+    end
+    local function veri_verify_name(name)
+        local specs = specs_by_name[name]
+        if not specs or #specs == 0 then
+            return false, R.map('VeriCounterexample', {
+                R.atom('name'), name,
+                R.atom('reason'), 'no Veri check registered for ' .. tostring(name)
+            })
+        end
+        local reports = R.list()
+        local total_cases = 0
+        local all_exhaustive = true
+        for _, spec in ipairs(specs) do
+            local fn = veri_current_fn(name, spec.fn)
+            local ok, report = veri_run_spec(spec, fn)
+            if not ok then return false, report end
+            reports[#reports + 1] = report
+            total_cases = total_cases + (R.get(report, R.atom('cases')) or 0)
+            if not R.get(report, R.atom('exhaustive')) then all_exhaustive = false end
+        end
+        local combined = R.map('VeriReport', {
+            R.atom('name'), name,
+            R.atom('status'), all_exhaustive and 'proved' or 'tested',
+            R.atom('exhaustive'), all_exhaustive,
+            R.atom('cases'), total_cases,
+            R.atom('checks'), reports
+        })
+        return true, combined
+    end
+    local function veri_specs_report()
+        local out = R.list()
+        for _, spec in ipairs(spec_order) do
+            local args = R.list()
+            for i = 1, #spec.arg_names do args[i] = spec.arg_names[i] end
+            out[#out + 1] = R.map('VeriSpec', {
+                R.atom('name'), spec.name,
+                R.atom('args'), args,
+                R.atom('hash'), spec.hash,
+                R.atom('semantic_hash'), spec.semantic_hash == nil and R.None or spec.semantic_hash
+            })
+        end
+        return out
+    end
+    R.veri_ensure_alias = function(alias, fn)
+        local specs = specs_by_name[alias]
+        if not specs then return true end
+        for _, spec in ipairs(specs) do
+            local ok, report = veri_run_spec(spec, fn)
+            if not ok then
+                return false, 'Veri failed for ' .. tostring(alias) .. ': ' .. R.str(report)
+            end
+        end
+        return true
+    end
+    R.veri_ensure_hash = function(hash)
+        local specs = specs_by_hash[hash]
+        if not specs then return true end
+        for _, spec in ipairs(specs) do
+            local ok, report = veri_run_spec(spec, spec.fn)
+            if not ok then
+                return false, 'Veri failed: ' .. R.str(report)
+            end
+        end
+        return true
+    end
+    P["__veri_register"] = R.fn('__veri_register', function(...) return veri_register(...) end)
+    P["Veri"] = {
+        __module = true,
+        verify = R.fn('Veri.verify', function(name)
+            local ok, report = veri_verify_name(name)
+            if ok then return R.Ok(report) end
+            return R.Err(report)
+        end),
+        check = R.fn('Veri.check', function(name)
+            local ok, report = veri_verify_name(name)
+            if ok then return R.Ok(report) end
+            return R.Err(report)
+        end),
+        run = R.fn('Veri.run', function()
+            local out = R.list()
+            for name, _ in pairs(specs_by_name) do
+                local ok, report = veri_verify_name(name)
+                out[#out + 1] = ok and R.Ok(report) or R.Err(report)
+            end
+            return out
+        end),
+        specs = R.fn('Veri.specs', function() return veri_specs_report() end)
+    }
+    P["is_int"] = R.fn('is_int', function(v)
+        return R.numeric(v) and not R.numberKey(v):find('.', 1, true)
+    end)
+    P["is_bool"] = R.fn('is_bool', function(v) return type(v) == 'boolean' end)
+    P["is_str"] = R.fn('is_str', function(v) return type(v) == 'string' end)
+    P["is_list"] = R.fn('is_list', function(v) return type(v) == 'table' and rawget(v, 'kind') == 'List' end)
+    P["is_map"] = R.fn('is_map', function(v) return type(v) == 'table' and rawget(v, 'entries') ~= nil end)
+    P["one_of"] = R.fn('one_of', function(value, options)
+        if not R.is(options, 'List') then return false end
+        for i = 1, #options do
+            if R.eq(value, options[i]) then return true end
+        end
+        return false
+    end)
+end
+-- ---- Live programming: versioned State cells, explicit migrations, safe policy hot-swap ----
+do
+    local schemas = {}
+    local kernel_locked = {}
+    local migrations = {}
+    local all_cells = {}
+    local function fn_hash(fn)
+        local inner = type(fn) == 'table' and (rawget(fn, '__impl') or rawget(fn, 'fn')) or fn
+        if type(inner) == 'function' then
+            local ok, dumped = pcall(string.dump, inner)
+            if ok and type(dumped) == 'string' then return R.sha256(dumped) end
+        end
+        return R.sha256(tostring(fn))
+    end
+    local function deep_copy(v, seen)
+        if type(v) ~= 'table' then return v end
+        if R.numeric and R.numeric(v) then return v end
+        if rawget(v, '__crdt') then return v end
+        local kind = rawget(v, 'kind')
+        if kind == 'Atom' or kind == 'None' or kind == 'Pid' or kind == 'RemotePid' then return v end
+        seen = seen or {}
+        if seen[v] then return seen[v] end
+        if kind == 'List' then
+            local out = R.list(); seen[v] = out
+            for i = 1, #v do out[i] = deep_copy(v[i], seen) end
+            return out
+        end
+        if kind == 'Tuple' then
+            local out = R.tuple(); seen[v] = out
+            for i = 1, #v do out[i] = deep_copy(v[i], seen) end
+            return out
+        end
+        if v.entries then
+            local out = {kind = kind or 'Map', entries = {}, order = {}}
+            seen[v] = out
+            for _, e in ipairs(v.order) do R.set(out, deep_copy(e.key, seen), deep_copy(e.value, seen)) end
+            return out
+        end
+        if kind and v.tag == true then
+            local out = {kind = kind, tag = true}; seen[v] = out
+            for i = 1, #v do out[i] = deep_copy(v[i], seen) end
+            return out
+        end
+        return v
+    end
+    local function validate_value(schema, version, value)
+        local versions = schemas[schema]
+        assert(versions and versions[version], 'unknown schema ' .. tostring(schema) .. ' version ' .. tostring(version))
+        local validator = versions[version].validator
+        local ok, result = pcall(R.call, validator, value)
+        if not ok then error('schema validation error: ' .. R.str(result), 0) end
+        if not result then error('schema validation failed for ' .. tostring(schema) .. ' v' .. tostring(version), 0) end
+        return true
+    end
+    local function define_schema(name, version, validator, is_kernel)
+        assert(type(name) == 'string' and name ~= '', 'schema name must be a string')
+        assert(R.numeric(version), 'schema version must be an integer')
+        local key = R.numberKey(version)
+        if key:find('.', 1, true) then error('schema version must be an integer', 0) end
+        local vnum = tonumber(key)
+        assert(vnum and vnum > 0 and vnum % 1 == 0, 'schema version must be a positive integer')
+        assert(type(validator) == 'function' or (type(validator) == 'table' and validator.kind == 'Fn'), 'schema validator must be a function')
+        local hash = '#' .. fn_hash(validator):sub(1, 16)
+        if is_kernel then kernel_locked[name] = true end
+        if kernel_locked[name] and not is_kernel then
+            error('kernel schema "' .. name .. '" requires State.evolve_kernel for explicit audited changes', 0)
+        end
+        if not schemas[name] then schemas[name] = {} end
+        local existing = schemas[name][vnum]
+        if existing then
+            if existing.hash ~= hash then
+                error('schema ' .. name .. ' v' .. tostring(vnum) .. ' is immutable', 0)
+            end
+            return hash
+        end
+        schemas[name][vnum] = {validator = validator, hash = hash, kernel = is_kernel == true}
+        return hash
+    end
+    local function make_cell(name, schema, version, initial)
+        assert(type(name) == 'string' and name ~= '', 'State.cell name must be a string')
+        local version_num = tonumber(R.numberKey(version))
+        assert(version_num and version_num % 1 == 0, 'State.cell version must be an integer')
+        local versions = schemas[schema]
+        if not (versions and versions[version_num]) then
+            error('State.cell: unknown schema ' .. tostring(schema) .. ' version ' .. tostring(version), 0)
+        end
+        local value = deep_copy(initial)
+        validate_value(schema, version_num, value)
+        local cell = {
+            kind = 'StateCell', __crdt = true,
+            name = name, schema = schema, version = version_num,
+            value = value, history = {}
+        }
+        all_cells[#all_cells + 1] = cell
+        return cell
+    end
+    local function cell_get(cell) return deep_copy(cell.value) end
+    local function cell_set(cell, value)
+        local copied = deep_copy(value)
+        validate_value(cell.schema, cell.version, copied)
+        cell.history[#cell.history + 1] = {version = cell.version, value = deep_copy(cell.value)}
+        cell.value = copied
+        return deep_copy(cell.value)
+    end
+    local function cell_update(cell, fn)
+        local current = deep_copy(cell.value)
+        local next_value = R.call(fn, current)
+        return cell_set(cell, next_value)
+    end
+    local function cell_snapshot(cell)
+        return R.map('StateSnapshot', {
+            R.atom('name'), cell.name,
+            R.atom('schema'), cell.schema,
+            R.atom('version'), cell.version,
+            R.atom('value'), deep_copy(cell.value)
+        })
+    end
+    local function state_migrate(cell, target_version, migrator)
+        assert(type(cell) == 'table' and cell.kind == 'StateCell', 'State.migrate expects a StateCell')
+        local target = tonumber(R.numberKey(target_version))
+        if not target or target % 1 ~= 0 or target <= 0 then
+            return R.Err('migration target must be a positive integer')
+        end
+        local versions = schemas[cell.schema]
+        if not (versions and versions[target]) then
+            return R.Err('unknown schema migration target: ' .. tostring(cell.schema) .. ' v' .. tostring(target))
+        end
+        if target == cell.version then
+            local ok, err = pcall(validate_value, cell.schema, target, cell.value)
+            if ok then return R.Ok(target) end
+            return R.Err(R.str(err))
+        end
+        local backup_value = deep_copy(cell.value)
+        local backup_version = cell.version
+        local ok, err = pcall(function()
+            local current = deep_copy(cell.value)
+            if migrator ~= nil and migrator ~= R.None then
+                current = R.call(migrator, current)
+                validate_value(cell.schema, target, current)
+            else
+                if target < cell.version then
+                    error('no registered downward migration from v' .. tostring(cell.version) .. ' to v' .. tostring(target), 0)
+                end
+                local v = cell.version
+                while v < target do
+                    local step = migrations[cell.schema .. ':' .. tostring(v) .. '->' .. tostring(v + 1)]
+                    if not step then
+                        error('missing state migration ' .. cell.schema .. ' v' .. tostring(v) .. ' -> v' .. tostring(v + 1), 0)
+                    end
+                    current = R.call(step.fn, current)
+                    validate_value(cell.schema, v + 1, current)
+                    v = v + 1
+                end
+            end
+            cell.history[#cell.history + 1] = {version = backup_version, value = deep_copy(backup_value)}
+            cell.value = deep_copy(current)
+            cell.version = target
+        end)
+        if not ok then
+            cell.value = backup_value
+            cell.version = backup_version
+            return R.Err(R.str(err))
+        end
+        return R.Ok(target)
+    end
+    R.crdt_methods.StateCell = {
+        get = function(self) return cell_get(self) end,
+        set = function(self, value) return cell_set(self, value) end,
+        update = function(self, fn) return cell_update(self, fn) end,
+        migrate = function(self, target, migrator) return state_migrate(self, target, migrator) end,
+        version = function(self) return self.version end,
+        schema = function(self) return self.schema end,
+        snapshot = function(self) return cell_snapshot(self) end
+    }
+    R.state_checkpoint = function()
+        local out = {}
+        for i, cell in ipairs(all_cells) do
+            out[i] = {cell = cell, value = deep_copy(cell.value), version = cell.version}
+        end
+        return out
+    end
+    R.state_restore_checkpoint = function(cp)
+        for _, item in ipairs(cp) do
+            item.cell.value = deep_copy(item.value)
+            item.cell.version = item.version
+        end
+    end
+    P["State"] = {
+        __module = true,
+        define = R.fn('State.define', function(name, version, validator)
+            return define_schema(name, version, validator, false)
+        end),
+        kernel = R.fn('State.kernel', function(name, version, validator)
+            return define_schema(name, version, validator, true)
+        end),
+        evolve_kernel = R.fn('State.evolve_kernel', function(name, version, validator)
+            return define_schema(name, version, validator, true)
+        end),
+        migration = R.fn('State.migration', function(schema, from, to, fn)
+            local a = tonumber(R.numberKey(from))
+            local b = tonumber(R.numberKey(to))
+            assert(a and b and a % 1 == 0 and b % 1 == 0, 'migration versions must be integers')
+            local key = schema .. ':' .. tostring(a) .. '->' .. tostring(b)
+            local h = fn_hash(fn)
+            if migrations[key] then
+                if migrations[key].hash ~= h then error('migration is immutable: ' .. key, 0) end
+                return R.None
+            end
+            migrations[key] = {fn = fn, hash = h}
+            return R.None
+        end),
+        cell = R.fn('State.cell', function(name, schema, version, initial)
+            return make_cell(name, schema, version, initial)
+        end),
+        migrate = R.fn('State.migrate', function(cell, target, migrator)
+            return state_migrate(cell, target, migrator)
+        end),
+        validate = R.fn('State.validate', function(schema, version, value)
+            local ok, err = pcall(validate_value, schema, tonumber(R.numberKey(version)), value)
+            if ok then return R.Ok(true) end
+            return R.Err(R.str(err))
+        end),
+        snapshot = R.fn('State.snapshot', function(cell) return cell_snapshot(cell) end),
+        checkpoint = R.fn('State.checkpoint', function() return R.state_checkpoint() end)
+    }
+
+    -- ---- Live policy deployment pipeline: verify -> shadow -> migrate -> atomic bind -> rollback ----
+    local live_history = {}
+    local live_stack = {}
+    local live_config = {}
+    local live_seq = 0
+    local function opt(options, key, default)
+        if options == nil or options == R.None then return default end
+        local v = R.get(options, R.atom(key))
+        if v == nil then v = R.get(options, key) end
+        if v == nil then return default end
+        return v
+    end
+    local function live_fail(reason, extra)
+        local fields = {R.atom('status'), 'rejected', R.atom('reason'), reason}
+        if extra then
+            for k, v in pairs(extra) do
+                fields[#fields + 1] = R.atom(k)
+                fields[#fields + 1] = v
+            end
+        end
+        return R.Err(R.map('LiveReport', fields))
+    end
+    local function live_deploy(alias, target, options)
+        live_seq = live_seq + 1
+        local prev_hash = R.semantic_hash(alias)
+        if prev_hash == R.None then prev_hash = nil end
+        local candidate_hash = nil
+        local candidate_fn = nil
+        if type(target) == 'string' then
+            local existing = R.semantic_function(target)
+            if existing ~= nil then
+                candidate_hash = R.semantic_hash(target)
+                if candidate_hash == R.None then candidate_hash = nil end
+                candidate_fn = existing
+            else
+                local temp_alias = '__live_stage_' .. tostring(live_seq)
+                local verify_source = opt(options, 'verify_source', nil)
+                local ok, result = R.semantic_publish(temp_alias, target, verify_source)
+                if not ok then return live_fail('publish failed: ' .. tostring(result)) end
+                candidate_hash = result
+                candidate_fn = R.semantic_function(candidate_hash)
+            end
+        else
+            return live_fail('Live.deploy expects a semantic hash/alias or Lua source string')
+        end
+        if candidate_fn == nil then return live_fail('candidate function not found') end
+        local wrapped = R.contract_wrap_for(alias, candidate_fn)
+        if wrapped ~= candidate_fn then
+            local wrap_alias = '__live_wrapped_' .. tostring(live_seq)
+            candidate_hash = R.semantic_rebind(wrap_alias, wrapped)
+            candidate_fn = wrapped
+        end
+        local vok, verr = R.veri_ensure_alias(alias, candidate_fn)
+        if not vok then return live_fail('formal verification failed: ' .. tostring(verr), {hash = candidate_hash}) end
+        local sok, serr = R.semantic_verify(candidate_hash)
+        if not sok then return live_fail('semantic verification failed: ' .. tostring(serr), {hash = candidate_hash}) end
+        local shadow_report = R.list()
+        local shadow_diffs = 0
+        local shadow_samples = opt(options, 'shadow', nil)
+        local strict_shadow = opt(options, 'strict_shadow', false) == true
+        local old_fn = prev_hash ~= nil and R.semantic_function(prev_hash) or nil
+        if shadow_samples ~= nil and shadow_samples ~= R.None and R.is(shadow_samples, 'List') then
+            for _, sample in ipairs(shadow_samples) do
+                local args = {}
+                if R.is(sample, 'List') then
+                    for i = 1, #sample do args[i] = sample[i] end
+                else
+                    args[1] = sample
+                end
+                local nok, nres = pcall(R.call, candidate_fn, unpack(args, 1, #args))
+                if not nok then
+                    return live_fail('shadow traffic candidate error: ' .. R.str(nres), {hash = candidate_hash})
+                end
+                local same = true
+                local old_res = R.None
+                if old_fn then
+                    local ook, ores = pcall(R.call, old_fn, unpack(args, 1, #args))
+                    if not ook then
+                        same = false
+                        old_res = R.Err(R.str(ores))
+                    else
+                        old_res = ores
+                        if not R.eq(nres, ores) then same = false end
+                    end
+                end
+                if not same then
+                    shadow_diffs = shadow_diffs + 1
+                    shadow_report[#shadow_report + 1] = R.map('ShadowDiff', {
+                        R.atom('args'), R.list(unpack(args, 1, #args)),
+                        R.atom('old'), old_res,
+                        R.atom('new'), nres
+                    })
+                end
+            end
+            if strict_shadow and shadow_diffs > 0 then
+                return live_fail('shadow traffic detected behavior differences', {
+                    hash = candidate_hash, shadow_diffs = shadow_diffs, shadow = shadow_report
+                })
+            end
+        end
+        local checkpoint = R.state_checkpoint()
+        local migrated = false
+        local migrate_fn = opt(options, 'migrate', nil)
+        if migrate_fn ~= nil and migrate_fn ~= R.None then
+            local mok, mres = pcall(R.call, migrate_fn)
+            if not mok or mres == false or (type(mres) == 'table' and rawget(mres, 'kind') == 'Err') then
+                R.state_restore_checkpoint(checkpoint)
+                return live_fail('state migration failed: ' .. R.str(mres), {hash = candidate_hash})
+            end
+            migrated = true
+        end
+        local bok, bound = R.semantic_bind(alias, candidate_hash)
+        if not bok then
+            R.state_restore_checkpoint(checkpoint)
+            return live_fail('activation failed: ' .. tostring(bound), {hash = candidate_hash})
+        end
+        local record = {
+            hash = bound, previous = prev_hash,
+            shadow_checked = shadow_samples ~= nil and shadow_samples ~= R.None,
+            shadow_diffs = shadow_diffs, migrated = migrated,
+            auto_rollback = opt(options, 'auto_rollback', false) == true
+        }
+        if not live_history[alias] then live_history[alias] = {} end
+        if not live_stack[alias] then live_stack[alias] = {} end
+        table.insert(live_history[alias], record)
+        table.insert(live_stack[alias], bound)
+        live_config[alias] = {auto_rollback = record.auto_rollback}
+        return R.Ok(R.map('LiveReport', {
+            R.atom('status'), 'active',
+            R.atom('alias'), alias,
+            R.atom('hash'), bound,
+            R.atom('previous'), prev_hash == nil and R.None or prev_hash,
+            R.atom('shadow_checked'), record.shadow_checked,
+            R.atom('shadow_diffs'), shadow_diffs,
+            R.atom('shadow'), shadow_report,
+            R.atom('migrated'), migrated
+        }))
+    end
+    local function live_rollback(alias)
+        local stack = live_stack[alias]
+        if not stack or #stack < 2 then return R.Err('no previous version to roll back to') end
+        local current = stack[#stack]
+        local target = stack[#stack - 1]
+        local ok, result = R.semantic_bind(alias, target)
+        if not ok then return R.Err('rollback failed: ' .. tostring(result)) end
+        table.remove(stack)
+        local hist = live_history[alias]
+        if not hist then hist = {}; live_history[alias] = hist end
+        table.insert(hist, {
+            hash = target, previous = current,
+            shadow_checked = false, shadow_diffs = 0, migrated = false,
+            auto_rollback = live_config[alias] and live_config[alias].auto_rollback or false,
+            rollback = true
+        })
+        return R.Ok(target)
+    end
+    local function live_call(alias, ...)
+        local fn = R.semantic_function(alias)
+        if fn == nil then error('no active Live policy for ' .. tostring(alias), 0) end
+        local ok, result = pcall(R.call, fn, ...)
+        if ok then return result end
+        local cfg = live_config[alias]
+        local hist = live_history[alias]
+        if cfg and cfg.auto_rollback and hist and #hist > 0 then
+            local last = hist[#hist]
+            if last.previous then
+                local rok = live_rollback(alias)
+                if R.is(rok, 'Ok') then
+                    local old_fn = R.semantic_function(alias)
+                    if old_fn then return R.call(old_fn, ...) end
+                end
+            end
+        end
+        error(result, 0)
+    end
+    local function live_history_report(alias)
+        local out = R.list()
+        for _, rec in ipairs(live_history[alias] or {}) do
+            out[#out + 1] = R.map('LiveVersion', {
+                R.atom('hash'), rec.hash,
+                R.atom('previous'), rec.previous == nil and R.None or rec.previous,
+                R.atom('shadow_checked'), rec.shadow_checked == true,
+                R.atom('shadow_diffs'), rec.shadow_diffs or 0,
+                R.atom('migrated'), rec.migrated == true,
+                R.atom('rollback'), rec.rollback == true
+            })
+        end
+        return out
+    end
+    P["Live"] = {
+        __module = true,
+        deploy = R.fn('Live.deploy', function(alias, target, options) return live_deploy(alias, target, options) end),
+        call = R.fn('Live.call', function(alias, ...) return live_call(alias, ...) end),
+        rollback = R.fn('Live.rollback', function(alias) return live_rollback(alias) end),
+        active = R.fn('Live.active', function(alias)
+            local h = R.semantic_hash(alias)
+            if h == R.None then return R.None end
+            return h
+        end),
+        history = R.fn('Live.history', function(alias) return live_history_report(alias) end)
+    }
 end
 P["filter"] = R.fn("filter",assert(R["filter"]),"Keep the elements for which predicate returns true. Returns a new list in encounter order and leaves the input unchanged.\n\nExample: `[1, 2, 3].filter(|n|{n > 1})` returns `[2, 3]`.")
 P["map"] = R.fn("map",assert(R["transform"]),"Apply transform to each element and return the results in a new list.\n\nExample: `[1, 2].map(|n|{n * 2})` returns `[2, 4]`.")

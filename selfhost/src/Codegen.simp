@@ -16,7 +16,7 @@ fun cg_error_lua(code, msg)=
     return "error(" + lua_quote("simp: " + code + ": " + msg) + ")"
 
 fun builtin_list()=
-    return ["Lua", "print", "str", "Some", "Ok", "Err", "join", "ask", "is_pid", "whereis", "monitor", "demonitor", "upgrade", "stop", "crash", "abort", "fail", "Fail", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "sha256", "shell_quote", "run_command", "script_path", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "__slice", "__range", "__agent_area", "__agent_share", "__agent_observe", "CodeDoc", "SharedMap", "Semantic", "Cap", "Gen", "VM", "Node", "remote_spawn", "assert", "property", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext", "write_stdout"]
+    return ["Lua", "print", "str", "Some", "Ok", "Err", "join", "ask", "is_pid", "whereis", "monitor", "demonitor", "upgrade", "stop", "crash", "abort", "fail", "Fail", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "sha256", "shell_quote", "run_command", "script_path", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "__slice", "__range", "__agent_area", "__agent_share", "__agent_observe", "CodeDoc", "SharedMap", "Semantic", "Cap", "Gen", "VM", "Node", "remote_spawn", "assert", "property", "__veri_register", "Veri", "State", "Live", "is_int", "is_bool", "is_str", "is_list", "is_map", "one_of", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext", "write_stdout"]
 
 fun in_list(items, want)=
     for item in items:
@@ -598,6 +598,48 @@ fun cg_args(args, ctx)=
             push_back(parts, cg_expr(a, ctx))
     return ", " + join(parts, ", ")
 
+fun veri_ast_code(node, ctx)=
+    if len(node) == 0:
+        return `{op='unknown'}`
+    tag := node[0]
+    if tag == "num":
+        return `{op='const', kind='num', value=R.num(` + lua_quote(node[1]) + `)}`
+    if tag == "str":
+        return `{op='const', kind='str', value=` + cg_string(node[1], ctx) + `}`
+    if tag == "bool":
+        return `{op='const', kind='bool', value=` + node[1] + `}`
+    if tag == "none":
+        return `{op='const', kind='none', value=R.None}`
+    if tag == "atom":
+        return `{op='const', kind='atom', value=R.atom(` + lua_quote(node[1]) + `)}`
+    if tag == "var":
+        return `{op='var', name=` + lua_quote(node[1]) + `}`
+    if tag == "unary":
+        return `{op='unary', oper=` + lua_quote(node[1]) + `, value=` + veri_ast_code(node[2], ctx) + `}`
+    if tag == "binary":
+        return `{op='bin', oper=` + lua_quote(node[1]) + `, left=` + veri_ast_code(node[2], ctx) + `, right=` + veri_ast_code(node[3], ctx) + `}`
+    if tag == "list" or tag == "tuple":
+        parts := []
+        for item in node[1]:
+            push_back(parts, veri_ast_code(item, ctx))
+        return `{op='list', items={` + join(parts, ",") + `}}`
+    if tag == "call":
+        name := ""
+        fn := node[1]
+        if len(fn) > 0:
+            if fn[0] == "var":
+                name = fn[1]
+            elif fn[0] == "field" and len(fn) > 2 and fn[1][0] == "var":
+                name = fn[1][1] + "." + fn[2]
+        parts := []
+        for a in node[2]:
+            if len(a) > 0 and (a[0] == "spread" or a[0] == "named"):
+                push_back(parts, `{op='unknown'}`)
+            else:
+                push_back(parts, veri_ast_code(a, ctx))
+        return `{op='call', name=` + lua_quote(name) + `, args={` + join(parts, ",") + `}}`
+    return `{op='unknown'}`
+
 fun cg_expr(node, ctx)=
     info := node_error(node)
     if len(info) > 0:
@@ -707,6 +749,8 @@ fun cg_expr(node, ctx)=
         return "R.field(" + cg_expr(node[1], ctx) + ", " + lua_quote(node[2]) + ")"
     if tag == "index":
         return "R.get(" + cg_expr(node[1], ctx) + ", " + cg_expr(node[2], ctx) + ")"
+    if tag == "veri_spec":
+        return "R.list(" + cg_expr(node[1], ctx) + ", " + veri_ast_code(node[2], ctx) + ")"
     if tag == "call":
         fn := node[1]
         if fn[0] == "field":
@@ -1086,6 +1130,19 @@ fun cg_stmt(lines, node, level, ctx)=
             push_back(lines, pad + b)
         if level != 0:
             collect_pat_locals(node[1], ctx[5])
+    elif tag == "contract_block":
+        for entry in node[1]:
+            target := entry[0]
+            alias := entry[1]
+            caps := entry[2]
+            pres := entry[3]
+            posts := entry[4]
+            target_code := cg_expr(target, ctx)
+            wrapped := "R.contract_apply(" + lua_quote(alias) + ", " + target_code + ", " + lua_string_list(caps) + ", " + lua_expr_list_code(pres, ctx) + ", " + lua_expr_list_code(posts, ctx) + ")"
+            if target[0] == "var":
+                push_back(lines, pad + target_code + " = " + wrapped)
+            else:
+                push_back(lines, pad + "do local _ = " + wrapped + " end")
     elif tag == "labeled":
         push_back(lines, pad + "do")
         push_back(lines, pad + "    local unused = (function()")

@@ -65,6 +65,10 @@ diff -u examples/numbers/math_precision.stdout <(luajit "$tmp/math_precision.lua
 
 luajit bootstrap/simpc_stage2.lua examples/concurrency/semantic_contract.simp "$tmp/semantic_contract.lua"
 diff -u examples/concurrency/semantic_contract.stdout <(luajit "$tmp/semantic_contract.lua")
+luajit bootstrap/simpc_stage2.lua examples/concurrency/veri_formal.simp "$tmp/veri_formal.lua"
+diff -u examples/concurrency/veri_formal.stdout <(luajit "$tmp/veri_formal.lua")
+luajit bootstrap/simpc_stage2.lua examples/concurrency/live_update.simp "$tmp/live_update.lua"
+diff -u examples/concurrency/live_update.stdout <(luajit "$tmp/live_update.lua")
 luajit bootstrap/simpc_stage2.lua examples/concurrency/agent_area.simp "$tmp/agent_area2.lua"
 diff -u examples/concurrency/agent_area.stdout <(luajit "$tmp/agent_area2.lua")
 
@@ -82,7 +86,7 @@ timeout 20 luajit "$tmp/vm_alpha.lua" > "$tmp/vm_alpha.out" 2>&1
 wait "$vmbpid"
 test "$(cat "$tmp/vm_alpha.out")" = "$(printf 'node alpha true\nask Ok(remote:42)\nask2 Ok(remote:7)')"
 
-printf 'fun write_with(cap, text)=\n    return cap(text)\ncontract:\n    requires @fs_write\nwrite_with("not-a-cap", "x")\n' > "$tmp/bad_cap.simp"
+printf 'fun write_with(cap, text)=\n    return cap(text)\nContract:\n    write_with(cap, text):\n        requires @fs_write\nwrite_with("not-a-cap", "x")\n' > "$tmp/bad_cap.simp"
 luajit bootstrap/simpc_stage2.lua "$tmp/bad_cap.simp" "$tmp/bad_cap.lua"
 if luajit "$tmp/bad_cap.lua" > "$tmp/bad_cap.out" 2>&1; then
   echo "expected capability contract error" >&2

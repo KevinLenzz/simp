@@ -99,9 +99,31 @@ macro finished()= ... 在所有普通宏展开后自动执行一次，用于基�
     Semantic.hash("fun_a") / Semantic.bind("alias", hash) / Semantic.call("alias", args...)
     Semantic.publish("dyn", "return function(x) return x * 2 end", verify_lua?)
     Cap.issue("audit", handler) / Cap.file_read(path) / Cap.file_write(path)
-    fun f(x)= ... contract: requires @cap_name / require |x|{...}; ensure |result,x|{...}; verify: assert(...); property(pred, Gen.int(0,10))
     VM.configure("node", "/shared/vm"); pid := VM.spawn("node", "Actor", args); VM.serve(stop_path)
     跨节点 pid 与本地 Pid 使用相同的 pid <- msg / ask(pid, msg) 语法；消息由文件邮箱和 Lua 序列化传输。
+契约和形式化检验都使用缩进的、首字母大写的代码块：
+    Contract:
+        add(x, y):
+            require x >= 0 && y >= 0
+            ensure result == x + y
+        log_with(cap, message):
+            requires @audit
+    Veri:
+        check add(x, y):
+            where is_int(x) && x >= 0 && x <= 20 && is_int(y) && y >= 0 && y <= 20
+            ensure result == x + y
+            example 2, 3
+            cover result == 40
+    动态类型无需类型标注；Veri 支持 where/ensure/cover/same_as/example/fuzz/raises 与 is_int/is_bool/is_str/is_list/is_map/one_of 等动态谓词。有限完整域穷举得到 proved，无界/非有限域使用确定性边界与随机搜索得到 tested，失败返回 VeriCounterexample；Veri 规格带内容哈希并接入 Semantic.verify/bind 门禁。
+不停机热更新：
+    State.kernel("User", 1, |u|{ u.has_key(@name) })
+    State.evolve_kernel("User", 2, |u|{ u.has_key(@name) && u.has_key(@age) })
+    State.migration("User", 1, 2, |u|{ return u.put(@age, 0) })
+    user := State.cell("current", "User", 1, User%{name:"Ada"})
+    State.migrate(user, 2)
+    Live.deploy("policy", new_source_or_hash, {shadow:[[1],[2]], strict_shadow:false, migrate:||{...}, auto_rollback:true})
+    Live.call("policy", 2); Live.rollback("policy"); Live.active("policy"); Live.history("policy")
+    内核 schema 版本不可篡改；结构变化必须显式迁移且失败原子恢复；策略热改经契约+Veri+影子流量+迁移后原子切换，失败可自动/显式回滚。
 
 多 agent 无锁协作语法放在特殊的 AgentArea 代码块中：
     area := AgentArea "workspace":

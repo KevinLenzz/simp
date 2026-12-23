@@ -426,23 +426,85 @@ print(Semantic.call("twice", 21))                              // 42
 
 `Semantic.publish(alias, lua_source, verify_source)` 会动态加载 Lua 函数、按源码计算哈希、运行可选验证函数，只有验证通过才保存节点并移动别名；`Semantic.bind` 也会拒绝验证失败的节点，旧版本节点始终保留。
 
-函数可以在定义后附带 `contract:` 和 `verify:` 块：
+契约和形式化检验语法分别集中在首字母大写的 `Contract:` 与 `Veri:` 缩进代码块中，块内语句必须对齐缩进，不再使用函数后的 `contract:`/`verify:` 顶格块。
+
+`Contract:` 用动态谓词表达能力契约、前置/后置条件和能力要求，无类型标注：
 
 ```simp
 fun add(a, b)=
     return a + b
-contract:
-    require |a, b|{ a >= 0 && b >= 0 }
-    ensure |result, a, b|{ result == a + b }
-verify:
-    assert(add(1, 2) == 3)
-    property(|a, b|{ add(a, b) == add(b, a) }, Gen.int(0, 100), Gen.int(0, 100))
+
+Contract:
+    add(x, y):
+        require x >= 0 && y >= 0
+        ensure result == x + y
+    write_with(cap, text):
+        requires @fs_write
 ```
 
-- `contract:` 支持 `requires @cap_name`、`require |参数...|{ ... }` 前置条件和 `ensure |result, 参数...|{ ... }` 后置条件；`requires` 会在调用时检查参数中是否传入了对应能力令牌。
-- `Cap.issue(name, handler)` 创建可调用能力令牌；`Cap.file_read(path)` / `Cap.file_write(path)` 创建 `fs_read`/`fs_write` 能力；没有令牌的模块无法调用对应能力，也不会凭空获得权限。
-- `verify:`（缩进块）或 `verify { assert(...); property(...) }` 内嵌属性测试；`assert` 断言，`Gen.int/str/bool/list` 生成随机输入，`property(predicate, gens...)` 默认跑 100 轮并在首个反例处失败。`Semantic.verify(name)` 执行验证，`Semantic.bind` 在挂载别名时会自动运行验证。
-- 示例：[semantic_contract.simp](examples/concurrency/semantic_contract.simp)。
+- `require ...` 是调用前必须成立的前置条件，`ensure ...` 可引用 `result` 和参数名检查返回值。
+- `requires @cap_name` 要求调用参数中显式传入对应能力令牌；`Cap.issue(name, handler)` 创建可调用能力，`Cap.file_read(path)` / `Cap.file_write(path)` 创建 `fs_read`/`fs_write` 能力。
+- `Contract:` 语句执行后会把函数包装成契约版本并更新 `Semantic` 的内容哈希节点。
+
+`Veri:` 是参考 CrossHair 思路实现的动态类型、内容寻址形式化检验块。所有检验语法规格都集中在 `Veri:` 缩进代码块中：
+
+```simp
+Veri:
+    check add(x, y):
+        where is_int(x) && x >= 0 && x <= 20 && is_int(y) && y >= 0 && y <= 20
+        ensure result == x + y
+        example 2, 3
+        cover result == 40
+
+    check bad(x):
+        where is_int(x) && x >= 0 && x <= 3
+        ensure result > x
+```
+
+检验语义：
+
+- `check name(args):` 绑定目标函数和符号参数名，不使用任何类型标注。
+- `where <expr>` 动态约束输入；支持 `is_int`/`is_bool`/`is_str`/`is_list`/`is_map`、`one_of(x, [...])`、比较和布尔组合。
+- `ensure <expr>` 可引用 `result` 和参数名；`cover <expr>` 寻找覆盖见证；`same_as other` 验证两个实现行为等价；`example v1, v2` 加入具体回归用例；`fuzz n` 设置随机探索次数（默认 200）；`raises` 断言目标必须抛出错误。
+- 对有限完整输入域（例如 `is_int(x) && x >= 0 && x <= 20`、布尔值、等式析取、`one_of` 列表）做**穷举证明**，报告 `proved`；无界或非有限域做确定性种子驱动的边界/随机搜索，报告 `tested`；失败时返回带反例参数、结果和原因的 `VeriCounterexample`。
+- `Veri.verify(name)` 返回 `Result`；`Veri.specs()` 列出已注册规格；`Veri:` 规格本身拥有内容哈希并注册到 `Semantic` 节点。`Semantic.verify` / `Semantic.bind` 会执行绑定到该函数别名的 `Veri:` 检验，失败则拒绝挂载新版本。
+- 检验是纯函数式、无共享状态且按内容哈希缓存的，因此可把不同规格或分片分发到不同 worker/VM 节点并行执行；结果以规范哈希为键合并。
+- 示例：[semantic_contract.simp](examples/concurrency/semantic_contract.simp)、[veri_formal.simp](examples/concurrency/veri_formal.simp)。
+
+### 不停机热更新：State 状态迁移与 Live 策略切换
+
+为了支持 AI 即时改代码即时运行，同时避免大型项目中的状态错乱和不可控爆炸半径，运行时提供三层机制：
+
+1. **稳定数据契约层 `State`**：
+   - `State.kernel(name, version, validator)` / `State.evolve_kernel(...)` 声明版本化数据契约，校验器是无类型标注的动态谓词；同一版本不可篡改，内核 schema 变更必须显式 evolve。
+   - `State.migration(schema, from, to, fn)` 注册显式状态迁移函数；`State.cell(name, schema, version, initial)` 创建状态容器。
+   - `cell.get()` / `set` / `update` 都经过 schema 校验；`State.migrate(cell, target)` 按迁移链转换版本，任何一步失败都会原子恢复旧值和旧版本。
+2. **策略层 `Live`**：`Live.deploy(alias, target, options)` 发布策略或函数的新版本：
+   - `target` 可以是已有 `Semantic` 内容哈希，也可以是 Lua 源码字符串（由 Lua `loadstring/load` 即时生成解释）；
+   - 先执行 `Contract` 契约包装与 `Veri` 形式化检验，失败直接拒绝；
+   - `options.shadow` 传入影子流量样本 `[[args...], ...]`，比较旧/新策略结果并报告差异；`strict_shadow: true` 时存在差异即拒绝；
+   - `options.migrate` 执行显式状态迁移；失败会恢复状态检查点；
+   - 全部通过后原子切换 `Semantic` 别名指针，旧版本节点和函数始终保留；`Live.history(alias)` 记录每次发布与回滚。
+3. **自动回滚与故障隔离**：`options.auto_rollback: true` 开启后，`Live.call(alias, args...)` 在活动策略抛错时自动原子回滚到上一版本并重试；也可显式 `Live.rollback(alias)`。`Live.active(alias)` 查看当前哈希版本。
+
+```simp
+State.kernel("User", 1, |u|{ u.has_key(@name) })
+State.evolve_kernel("User", 2, |u|{ u.has_key(@name) && u.has_key(@age) })
+State.migration("User", 1, 2, |u|{ return u.put(@age, 0) })
+user := State.cell("current", "User", 1, User%{name: "Ada"})
+State.migrate(user, 2)          // Ok(2)，值为 {name:"Ada", age:0}
+
+Live.deploy("policy", new_source, {
+    shadow: [[1], [2]],
+    strict_shadow: false,
+    migrate: ||{ State.migrate(user, 2) },
+    auto_rollback: true
+})
+print(Live.call("policy", 2))
+print(Live.rollback("policy"))
+```
+
+这样，持久化和内存状态有不可篡改的 schema 版本与显式迁移；策略/行为层可以交由 AI 热改；每次热改都要经过契约、Veri、影子流量和状态迁移门禁；切换是单别名原子指针；失败自动回滚，避免一次错误更新污染现场。示例：[live_update.simp](examples/concurrency/live_update.simp)。
 
 ### 分布式 Actor 虚拟机
 
@@ -462,7 +524,7 @@ remote <- @stop
 
 每个操作系统进程是一个独立 VM 节点；消息通过 Lua 代码生成/即时解释的序列化格式传输，支持嵌套 List/Tuple/Map/Atom/Pid 等值。`VM.poll()` 处理当前收件箱，`VM.serve(stop_path)` 持续轮询并驱动本地 Actor。节点程序需注册同名 `actor` 定义（编译器会自动生成 `R.vm_register_actor` 注册）。当前传输是共享文件系统邮箱，适合本地多进程与共享卷部署；跨主机可用同一共享目录、挂载卷或后续替换传输层。
 
-完整示例：[agent_area.simp](examples/concurrency/agent_area.simp)、[semantic_contract.simp](examples/concurrency/semantic_contract.simp)。
+完整示例：[agent_area.simp](examples/concurrency/agent_area.simp)、[semantic_contract.simp](examples/concurrency/semantic_contract.simp)、[veri_formal.simp](examples/concurrency/veri_formal.simp)。
 
 ## 代数效应
 

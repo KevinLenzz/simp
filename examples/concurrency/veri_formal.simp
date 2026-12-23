@@ -1,0 +1,44 @@
+// Veri: 动态类型形式化检验：全域有限输入穷举证明 + 反例 + 覆盖 + 行为等价。
+fun bad(x)=
+    return x
+fun twice(x)=
+    return x * 2
+fun twice_alt(x)=
+    return x + x
+fun greet(name)=
+    return "hi " + name
+fun pick(i)=
+    return [1][i]
+
+Veri:
+    check bad(x):
+        where is_int(x) && x >= 0 && x <= 3
+        ensure result > x
+
+    check twice(x):
+        where is_int(x) && x >= -5 && x <= 5
+        same_as twice_alt
+
+    check twice(x):
+        where is_int(x) && x >= 0 && x <= 6
+        ensure result == 2 * x
+        cover result == 12
+
+    check greet(name):
+        where name == "a" || name == "b"
+        ensure result == "hi " + name
+
+    check pick(i):
+        where is_int(i) && i >= 1 && i <= 2
+        raises
+
+match Veri.verify("bad"):
+    Ok(report) => print("bad", report)
+    Err(ce) => print("bad", ce.reason, ce.args[0])
+
+good := Veri.verify("twice").unwrap()
+print("twice", good.status, good.exhaustive, good.cases)
+print("specs", good.checks[0].spec_hash != good.checks[1].spec_hash)
+print("greet", is_ok(Veri.verify("greet")))
+print("pick", is_ok(Veri.verify("pick")))
+print("total-specs", len(Veri.specs()))

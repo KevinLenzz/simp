@@ -1,15 +1,30 @@
-// 内容寻址语义节点、能力契约、内嵌属性测试与 Lua 动态热替换。
+// 内容寻址语义节点、Contract 契约、Veri 形式化检验与 Lua 动态热替换。
 fun add(a, b)=
     return a + b
-contract:
-    require |a, b|{ a >= 0 && b >= 0 }
-    ensure |result, a, b|{ result == a + b }
-verify:
-    assert(add(1, 2) == 3)
-    property(|a, b|{ add(a, b) == add(b, a) }, Gen.int(0, 100), Gen.int(0, 100))
+
+fun log_with(cap, message)=
+    return cap(message)
+
+// 契约集中放在缩进的 Contract 代码块中，参数名与函数参数对应。
+Contract:
+    add(x, y):
+        require x >= 0 && y >= 0
+        ensure result == x + y
+
+    log_with(cap, message):
+        requires @audit
+
+// 形式化检验集中放在缩进的 Veri 代码块中，无类型标注，用动态谓词约束输入。
+Veri:
+    check add(x, y):
+        where is_int(x) && x >= 0 && x <= 20 && is_int(y) && y >= 0 && y <= 20
+        ensure result == x + y
+        example 2, 3
+        cover result == 40
 
 print("add", add(2, 3))
 print("verified", is_ok(Semantic.verify("add")))
+print("veri", is_ok(Veri.verify("add")))
 
 fun parse_v1(text)=
     return "v1:" + text
@@ -31,11 +46,4 @@ bad := Semantic.publish("bad", "return function(x) return x end", "return functi
 print("rejected", is_err(bad))
 
 audit := Cap.issue("audit", |message|{ print("audit", message); return "ok" })
-fun log_with(cap, message)=
-    return cap(message)
-contract:
-    requires @audit
-verify:
-    assert(true)
-
 print("log", log_with(audit, "built"))

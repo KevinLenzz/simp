@@ -33,7 +33,7 @@ selfhost/
   runtime.lua             Lua 引导运行时与 Prelude 源（独立 .lua 文件，可高亮）
   verify.sh               固定点与示例/项目/包管理回归
   verify_seed.sh          冻结 bootstrap seed 校验
-  bootstrap-version.txt   最低 bootstrap 版本（当前 26）
+  bootstrap-version.txt   最低 bootstrap 版本（当前 28）
   bootstrap_seed.sha256   冻结 seed 的 SHA-256
   README.md               构建与固定点验证说明
 ```
@@ -143,7 +143,7 @@ selfhost/
 ### 阶段 4 进展
 
 - [x] 冻结 bootstrap seed：`bootstrap/simpc_seed.lua`，SHA-256 记录于 `selfhost/bootstrap_seed.sha256`，`selfhost/verify_seed.sh` 校验 seed 自编译固定点与示例
-- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 26）；升级语法时需同步更新 seed、哈希与版本
+- [x] 最低 bootstrap 版本记录在 `selfhost/bootstrap-version.txt`（当前 level 28）；升级语法时需同步更新 seed、哈希与版本
 - [x] CI 固定点与回归工作流：`.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `selfhost/verify.sh` 与 `selfhost/verify_seed.sh`
 - [x] 默认发行入口切换为纯 Lua 自举 seed 与根目录 `simp` 启动脚本
 - [x] 自举编译器成为唯一编译器入口；Go 宿主编译器已删除，目标程序原生构建通过 `Native.simp` 调用外部 clx，编译器自身由 `selfhost/build_native.sh` 用 clx 编译为内嵌目标运行时的单个 `simpc` 原生二进制
@@ -166,6 +166,10 @@ selfhost/
 - [x] AgentArea 原生多 agent 协作块：块内 `shared` 共享 CRDT 声明与 `observe` 观察语句；新增纯 Lua `CodeDoc` 实体级代码 CRDT（副本、delta 同步、显式冲突与解决）、`SharedMap` LWW 合并及 Actor 共享句柄传递
 
 - [x] 分布式语言原型：内容寻址语义节点 `Semantic`（哈希/别名/热替换/Lua load 动态发布）、`contract:`/`verify:`/`Cap`/`Gen`/`property` 契约与验证、文件邮箱分布式 Actor VM（多进程 RemotePid、位置透明 `<-`/`ask`、共享句柄跨 Actor 传递）
+
+- [x] `Veri:` 缩进形式化检验块：参考 CrossHair 的动态类型合约检验，支持 `where/ensure/cover/same_as/example/fuzz/raises` 与动态谓词 `is_int/is_bool/is_str/is_list/is_map/one_of`，有限域穷举证明与无界域确定性搜索、反例报告、规格哈希缓存及 `Semantic.verify/bind` 集成；`Contract:` 契约与 `Veri:` 检验迁移为首字母大写缩进块
+
+- [x] 热更新三层：`State` 不可变版本化 schema / 显式迁移链与失败原子恢复；`Live.deploy` 将候选策略经 Contract、Veri、影子流量比较、状态迁移后原子切换 `Semantic` 别名，支持 `auto_rollback`、显式 `rollback` 和审计历史
 
 ## 工程约束
 
