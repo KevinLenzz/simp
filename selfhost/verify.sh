@@ -167,6 +167,7 @@ test "$(luajit "$tmp/pipeline.lua")" = "$(printf 'calling plus\n5\nOk(10) Err(@m
 
 luajit bootstrap/simpc_stage2.lua check selfhost
 luajit bootstrap/simpc_stage2.lua check examples/projects/trail_report
+luajit bootstrap/simpc_stage2.lua check examples/tetris/test/TetrisTest.simp
 
 root=$(pwd)
 cp -r examples/projects/trail_report "$tmp/trailproj"

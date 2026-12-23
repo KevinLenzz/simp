@@ -211,4 +211,29 @@ with TemporaryDirectory(prefix="simp lsp ") as tmp:
         assert send("shutdown", None, True) is None
         send("exit", None)
         assert server.wait(timeout=5) == 0
+
+    proj = root / "tetris"
+    (proj / "src").mkdir(parents=True)
+    (proj / "test").mkdir()
+    (proj / "simp.toml").write_text('module = "github.com/example/tetris"\ntarget = "luajit"\n')
+    tetris = proj / "src" / "Tetris.simp"
+    tetris.write_text("fun board_width()=\n    return 10\n")
+    test_file = proj / "test" / "TetrisTest.simp"
+    test_source = "use Tetris\n\nprint(Tetris.board_width())\n"
+    test_file.write_text(test_source)
+    doc = {"uri": test_file.as_uri()}
+    with subprocess.Popen(["luajit", sys.argv[1], "serve", "--stdio"],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as server:
+        send("initialize", {"rootUri": proj.as_uri()}, True)
+        send("initialized", {})
+        send("textDocument/didOpen", dict(textDocument=dict(doc, text=test_source, version=1)))
+        assert diagnostics(doc["uri"]) == []
+        assert query("definition", 2, 16)["uri"] == tetris.as_uri()
+        assert send("simp/checkFile", {"uri": test_file.as_uri()}, True) in (None, [])
+        cli = subprocess.run(["luajit", sys.argv[1], "check", str(test_file)],
+                             capture_output=True, text=True, timeout=10)
+        assert cli.returncode == 0, cli
+        assert send("shutdown", None, True) is None
+        send("exit", None)
+        assert server.wait(timeout=5) == 0
 print("Simp LSP stdio checks OK")

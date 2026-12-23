@@ -57,11 +57,32 @@ fun span(row, col, width)=
 fun units(line, bytes)=
     return Lua.rpc.units(Lua.string.sub(line, 1, bytes))
 
+fun file_project_root(file)=
+    dir := path_dirname(file)
+    i := 0
+    while i < 64:
+        if path_exists(dir + "/simp.toml"):
+            return dir
+        parent := path_dirname(dir)
+        if parent == dir:
+            break
+        dir = parent
+        i = i + 1
+    return ""
+
 fun module_path(file, name)=
-    base := path_dirname(file) + "/" + name
-    if not path_exists(base + ".simp") and path_exists(base + "/mod.simp"):
-        return base + "/mod.simp"
-    return base + ".simp"
+    candidates := [path_dirname(file) + "/" + name]
+    root := file_project_root(file)
+    if root != "":
+        srcdir := root + "/src/" + name
+        if srcdir != candidates[0]:
+            push_back(candidates, srcdir)
+    for base in candidates:
+        if path_exists(base + ".simp"):
+            return base + ".simp"
+        if path_exists(base + "/mod.simp"):
+            return base + "/mod.simp"
+    return candidates[0] + ".simp"
 
 fun index_folder(dir, depth)=
     if depth > 12:
@@ -235,7 +256,7 @@ fun build_index(file, text)=
                         param_depth = 0
                 elif prev == "." and len(items) >= 2:
                     receiver := items[len(items) - 2]
-                    binding = get_or(imports, receiver[0], path_dirname(file) + "/" + receiver[0] + ".simp") + ":" + name
+                    binding = get_or(imports, receiver[0], module_path(file, receiver[0])) + ":" + name
                     if receiver[5] == 1 or receiver[5] == 34:
                         binding = receiver[4] + ":" + name
                     role = 1

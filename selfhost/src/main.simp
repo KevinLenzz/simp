@@ -4,7 +4,7 @@ use Diagnostic.diagnostic_span
 use Project.parse_manifest
 use Server.serve_stdio
 use Parser.{fail, parser_clear, parser_error_count, parser_errors, parser_diagnostics_snapshot, print_parser_diagnostics, print_parser_diagnostic_list, diagnostics_have_errors}
-use Modules.resolve_uses
+use Modules.{resolve_uses, resolve_uses_dirs}
 use Codegen.{gen_program, set_codegen_options}
 use Check.{check_loaded_program, check_document}
 use Reach.{unreachable_functions}
@@ -122,7 +122,8 @@ fun compile_file(input, output, opts)=
     if not ok_despite_errors(opts):
         abort_parse_errors()
     ctx := new_ctx()
-    resolve_uses(stmts, path_dirname(input), ctx)
+    root := cli_find_project_root(path_dirname(input))
+    resolve_uses_dirs(stmts, project_module_dirs(input, root), ctx)
     if not ok_despite_errors(opts):
         abort_parse_errors()
     check_program(stmts, ctx, input)
@@ -507,6 +508,14 @@ fun proj_name_in_list_main(items, want)=
             return true
     return false
 
+fun project_module_dirs(file, root)=
+    dirs := [path_dirname(file)]
+    if root != "":
+        srcdir := root + "/src"
+        if not proj_name_in_list_main(dirs, srcdir):
+            push_back(dirs, srcdir)
+    return dirs
+
 fun project_check_files(root, manifest)=
     files := []
     if path_exists(root + "/src"):
@@ -514,6 +523,9 @@ fun project_check_files(root, manifest)=
     if path_exists(root + "/lib.simp"):
         if not proj_name_in_list_main(files, root + "/lib.simp"):
             push_back(files, root + "/lib.simp")
+    for testdir in ["test", "tests"]:
+        if path_exists(root + "/" + testdir):
+            collect_simp_files(root + "/" + testdir, files)
     if len(manifest) > 3:
         for member in manifest[3]:
             mdir := root + "/" + member
@@ -556,7 +568,7 @@ fun check_one_source(file, root, manifest, all_diags)=
     ctx := new_ctx()
     if root != "" and len(manifest) > 0:
         project_load_packages(root, manifest, ctx)
-    resolve_uses(stmts, path_dirname(file), ctx)
+    resolve_uses_dirs(stmts, project_module_dirs(file, root), ctx)
     check_program(stmts, ctx, file)
     snap := parser_diagnostics_snapshot()
     diag_append_unique(all_diags, snap)
@@ -626,16 +638,12 @@ fun run_check_cli(args)=
         root = input
         manifest = project_manifest(root)
         files = project_check_files(root, manifest)
-    elif path_basename(path_dirname(input)) == "src":
-        cand := path_dirname(path_dirname(input))
-        if project_is_dir(cand):
-            root = cand
-            manifest = project_manifest(root)
-            files = [input]
-        else:
-            files = [input]
     else:
         files = [input]
+        cand := cli_find_project_root(path_dirname(input))
+        if cand != "" and project_is_dir(cand):
+            root = cand
+            manifest = project_manifest(root)
     if len(files) == 0:
         fail("no .simp sources found in " + input)
     all_diags := []
@@ -857,7 +865,7 @@ fun editor_check(file)=
                 push_back(ctx[14], dep[0])
             for ext in manifest[6]:
                 push_back(ctx[14], ext[0])
-    resolve_uses(stmts, path_dirname(file), ctx)
+    resolve_uses_dirs(stmts, project_module_dirs(file, root), ctx)
     check_document(stmts, ctx[3], opaque_aliases(ctx), file)
     return parser_diagnostics_snapshot()
 

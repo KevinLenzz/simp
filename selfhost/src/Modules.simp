@@ -43,13 +43,20 @@ fun use_diag(node, msg)=
     add_error(file, node_line(node), node_col(node), msg, "unknown-module")
     return None
 
-fun load_module(root, dir, ctx, use_node)=
+fun read_module_source_dirs(root, dirs)=
+    for dir in dirs:
+        loaded := read_module_source(root, dir)
+        if len(loaded) > 0:
+            return loaded
+    return []
+
+fun load_module(root, dirs, ctx, use_node)=
     if module_loaded(root, ctx):
         return None
     if module_loading(root, ctx):
         use_diag(use_node, "import cycle at module " + root)
         return None
-    loaded := read_module_source(root, dir)
+    loaded := read_module_source_dirs(root, dirs)
     if len(loaded) == 0:
         use_diag(use_node, "unknown module \"" + root + "\"")
         return None
@@ -66,7 +73,7 @@ fun load_module(root, dir, ctx, use_node)=
         remove(ctx[13], len(ctx[13]) - 1)
         return None
     mstmts := parse_source(src, loaded[1])
-    resolve_uses(mstmts, dir, ctx)
+    resolve_uses_dirs(mstmts, dirs, ctx)
     remove(ctx[13], len(ctx[13]) - 1)
     push_back(ctx[3], [root, mstmts, src])
     return None
@@ -76,20 +83,23 @@ fun package_root(root, ctx)=
         return false
     return name_in_list(ctx[14], root)
 
-fun resolve_uses_with(stmts, dir, ctx, inline_names)=
+fun resolve_uses_with(stmts, dirs, ctx, inline_names)=
     for st in stmts:
         if st[0] == "use":
             segs := st[1]
             if len(segs) > 0:
                 root := segs[0][1]
                 if root != "FunTools" and not name_in_list(inline_names, root) and not package_root(root, ctx):
-                    load_module(root, dir, ctx, st)
+                    load_module(root, dirs, ctx, st)
         elif st[0] == "mod":
-            resolve_uses_with(st[2], dir, ctx, inline_names)
+            resolve_uses_with(st[2], dirs, ctx, inline_names)
+    return None
+
+fun resolve_uses_dirs(stmts, dirs, ctx)=
+    inline_names := []
+    collect_inline_mods(stmts, inline_names)
+    resolve_uses_with(stmts, dirs, ctx, inline_names)
     return None
 
 fun resolve_uses(stmts, dir, ctx)=
-    inline_names := []
-    collect_inline_mods(stmts, inline_names)
-    resolve_uses_with(stmts, dir, ctx, inline_names)
-    return None
+    return resolve_uses_dirs(stmts, [dir], ctx)
