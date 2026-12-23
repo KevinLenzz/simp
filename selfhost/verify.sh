@@ -112,6 +112,17 @@ for actor_example in actor_counter actor_isolation actor_supervisor actor_upgrad
   diff -u "examples/concurrency/$actor_example.stdout" <(luajit "$tmp/$actor_example.lua")
 done
 
+luajit bootstrap/simpc_stage2.lua examples/concurrency/agent_area.simp "$tmp/agent_area.lua"
+diff -u examples/concurrency/agent_area.stdout <(luajit "$tmp/agent_area.lua")
+printf 'area := AgentArea:\n    shared m := SharedMap.new("m")\n    m["k"] = "v"\nprint(area.m["k"])\n' > "$tmp/agent_area_bare.simp"
+luajit bootstrap/simpc_stage2.lua "$tmp/agent_area_bare.simp" "$tmp/agent_area_bare.lua"
+test "$(luajit "$tmp/agent_area_bare.lua")" = "v"
+printf 'shared x := 1\nprint(x)\n' > "$tmp/bad_shared.simp"
+if luajit bootstrap/simpc_stage2.lua check "$tmp/bad_shared.simp" > "$tmp/bad_shared.err" 2>&1; then
+  echo "expected shared outside AgentArea error" >&2
+  exit 1
+fi
+
 for effect_example in algebraic_effects fail_as_effect actor_extensions multi_effect_handler named_handler; do
   luajit bootstrap/simpc_stage2.lua "examples/effects/$effect_example.simp" "$tmp/$effect_example.lua"
   diff -u "examples/effects/$effect_example.stdout" <(luajit "$tmp/$effect_example.lua")

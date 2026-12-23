@@ -375,6 +375,33 @@ counter.ask(@stop)
 
 完整示例：[actor_counter.simp](examples/concurrency/actor_counter.simp)、[actor_isolation.simp](examples/concurrency/actor_isolation.simp)、[actor_supervisor.simp](examples/concurrency/actor_supervisor.simp)、[actor_upgrade.simp](examples/concurrency/actor_upgrade.simp)。
 
+### AgentArea 与多 agent 协作代码
+
+`AgentArea` 是专门承载多 agent 无锁协作语法的代码块。块内支持两种特殊语句：`shared` 声明共享 CRDT 句柄并将其导出为 AgentArea 字段；`observe` 注册共享句柄的观察回调。块内仍可书写普通 Simp 语句，整个代码块求值为一个 `AgentArea` 记录（字段通过 `area.name` 访问）。
+
+```simp
+area := AgentArea "workspace":
+    shared code := CodeDoc.new("project")
+    shared tasks := SharedMap.new("tasks")
+
+    observe code |change|{
+        if change.cause == "put":
+            print("changed", change.id)
+    }
+
+    tasks["t1"] = "parse"
+    code["fn:entry"] = "fun entry()= None"
+```
+
+也可写作 `AgentArea:`（标签为 `"agent-area"`）或 `AgentArea Workspace:`（标签为 `"Workspace"`）。
+
+- `shared name := expr` 只在 `AgentArea` 块内有效：它把 `expr` 存入返回的 AgentArea，并绑定局部变量 `name` 供后续语句使用；不覆盖外部变量。
+- `observe target |change|{ ... }` 也只在 `AgentArea` 内有效；`target` 必须是 `CodeDoc` 或 `SharedMap` 句柄。共享句柄发生本地修改、合并或导入时，观察者同步收到 `CrdtChange` 记录，包含 `kind`、`cause`、`id`/`key`、`source`/`value`、`conflict`、`deleted` 字段，返回的订阅可用 `.cancel()` 取消。
+- `CodeDoc` 是实体级代码 CRDT，按稳定实体 ID 保存源码：`put(id, source)` / `code[id] = source`、`get`/`source`、`delete`、`snapshot`、`entity(id)`、`conflicts()`。不同实体的并发修改自动合并；同一实体的并发不同写入会成为显式冲突实体，`conflicts()` 返回各候选版本，之后基于已合并状态再次 `put` 即可解决冲突。
+- `CodeDoc.replica(name)` / `.fork(name)` 创建独立副本，副本通过 `.sync(other)` 双向合并，或 `.merge(other)`、`.export()`、`.import(update)` 单向同步；相同规则适用于 `SharedMap`（LWW Map，支持 `set`/`get`/`delete`/`keys`/`values`/`entries`/`to_map`/`size`）。
+- `CodeDoc`、`SharedMap`、订阅和更新对象在 Actor 消息边界保持共享句柄身份，不会被深拷贝；因此多个 Actor 可以安全持有同一个 `CodeDoc` 句柄并发提交实体补丁，而普通 `List`/`Map` 仍按值复制。
+- 当前调度仍是单线程协作式；无锁并发语义来自 CRDT 合并模型，多个副本可在独立进程/运行时中通过 update 同步。完整示例见 [agent_area.simp](examples/concurrency/agent_area.simp)。
+
 ## 代数效应
 
 代数效应用于按“任意代码片段”替换和扩展行为，语法保持轻量：`effect` 声明操作，函数用 Koka 风格的 `<...>` 标注使用的效应（标注是松散契约，不做严格检查），`handle` 就地接管效应。

@@ -47,7 +47,7 @@ luajit /tmp/simp_meter/main.lua
 
 | 目录          | 示例                                                                                                                                                                                                                                          |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `concurrency` | [Actor 计数器](concurrency/actor_counter.simp) · [Actor 隔离复制](concurrency/actor_isolation.simp) · [Actor 监督重启](concurrency/actor_supervisor.simp) · [Actor 热升级](concurrency/actor_upgrade.simp) |
+| `concurrency` | [Actor 计数器](concurrency/actor_counter.simp) · [Actor 隔离复制](concurrency/actor_isolation.simp) · [Actor 监督重启](concurrency/actor_supervisor.simp) · [Actor 热升级](concurrency/actor_upgrade.simp) · [AgentArea 多 agent 协作](concurrency/agent_area.simp) |
 | `modules`     | [模块私有计数器与具名导入](modules/private_counter.simp)                                                                                                                                                                                      |
 | `interop`     | [调用 abs](interop/libc_abs.simp) · [数学库](interop/libc_math.simp) · [字符串与字符函数](interop/libc_strings.simp)，签名自动读取                                                                                                            |
 | `showcase`    | [阶乘、成绩与嵌套匹配](showcase/factorial_and_scores.simp) · [装饰器、宏、生成器与并发](showcase/decorated_pipeline.simp)                                                                                                                     |

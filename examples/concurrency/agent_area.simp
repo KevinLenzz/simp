@@ -1,0 +1,60 @@
+// AgentArea：把共享声明与观察者集中到多 agent 协作代码块中。
+actor Scribe(shared_code, owner):
+    state code = shared_code
+    state name = owner
+
+    on @write(entity, source):
+        code.put(entity, source)
+        return name + ":" + entity
+
+    on @stop:
+        stop()
+
+area := AgentArea "workspace":
+    shared code := CodeDoc.new("project")
+    shared tasks := SharedMap.new("tasks")
+
+    observe code |change|{
+        if change.cause == "put":
+            print("code-event", change.id)
+    }
+
+    tasks["t1"] = "parse"
+    tasks["t2"] = "check"
+    code["fn:entry"] = "fun entry()= None"
+
+print("area", area.label, area.tasks["t1"], area.tasks.size())
+print("code", area.code.get("fn:entry"))
+
+// 独立副本并发写不同实体，合并后自动无锁收敛。
+left := area.code.replica("left")
+right := area.code.replica("right")
+left.put("fn:foo", "fun foo()= 1")
+right.put("fn:bar", "fun bar()= 2")
+left.sync(right)
+print("merged", left.get("fn:foo"), left.get("fn:bar"), len(left.conflicts()))
+
+// 同一实体的并发替换保留显式冲突，后续写入可解决冲突。
+a := left.replica("agent-a")
+b := left.replica("agent-b")
+a.put("fn:pick", "fun pick()= @a")
+b.put("fn:pick", "fun pick()= @b")
+a.sync(b)
+conflicts := a.conflicts()
+print("conflict", len(conflicts), conflicts[0].id, conflicts[0].conflict)
+a.put("fn:pick", "fun pick()= @resolved")
+print("resolved", a.get("fn:pick"), len(a.conflicts()))
+
+// SharedMap 副本同样支持 LWW 无锁合并。
+ma := area.tasks.replica("task-a")
+mb := area.tasks.replica("task-b")
+ma["t3"] = "format"
+mb["t4"] = "test"
+ma.sync(mb)
+print("tasks", ma.keys(), mb.size())
+
+// Actor 可以持有同一个共享 CodeDoc 句柄并发写入。
+worker := spawn Scribe(area.code, "writer-1") as @worker
+print("actor", worker.ask(@write("fn:actor", "fun actor()= None")).unwrap())
+worker.ask(@stop)
+print("final", area.code.get("fn:actor"))

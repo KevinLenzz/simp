@@ -1883,6 +1883,101 @@ fun parse_closure_body(ps)=
             break
     return body
 
+fun is_agent_area_start(ps)=
+    if tt(ps) != "AgentArea":
+        return false
+    t1 := tok_at(ps, 1)
+    if t1[1] == ":":
+        return true
+    if t1[0] == "str" and tok_at(ps, 2)[1] == ":":
+        return true
+    if t1[0] == "name" and tok_at(ps, 2)[1] == ":":
+        return true
+    return false
+
+fun parse_agent_shared_stmt(ps)=
+    start_tok := tk(ps)
+    adv(ps)
+    name_tok := tk(ps)
+    name := tt(ps)
+    adv(ps)
+    need(ps, ":=")
+    val := parse_expr(ps)
+    end_statement(ps)
+    name_ast := ["str", "\"" + name + "\""]
+    call_node := ["call", ["var", "__agent_share"], [["var", "__agent_area_ctx"], name_ast, val]]
+    record_node(call_node, start_tok)
+    decl_node := ["decl", name, call_node]
+    record_node(decl_node, start_tok)
+    return decl_node
+
+fun parse_agent_observe_stmt(ps)=
+    start_tok := tk(ps)
+    adv(ps)
+    target := parse_expr(ps)
+    if $failed:
+        return ["error_stmt", $last_error_msg, $last_error_code]
+    callback := parse_expr(ps)
+    end_statement(ps)
+    call_node := ["call", ["var", "__agent_observe"], [["var", "__agent_area_ctx"], target, callback]]
+    record_node(call_node, start_tok)
+    expr_node := ["expr", call_node]
+    record_node(expr_node, start_tok)
+    return expr_node
+
+fun parse_agent_area_block(ps)=
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    stmts := []
+    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        elif tk_kind(ps) == "doc":
+            set_pending_doc(ps, trim_doc(tk(ps)[1]))
+            adv(ps)
+        else:
+            start := ps[1]
+            start_tok := tk(ps)
+            stmt := ["error"]
+            if tk_kind(ps) == "name" and tt(ps) == "shared" and tok_at(ps, 1)[0] == "name" and tok_at(ps, 2)[1] == ":=":
+                stmt = parse_agent_shared_stmt(ps)
+            elif tk_kind(ps) == "name" and tt(ps) == "observe":
+                stmt = parse_agent_observe_stmt(ps)
+            else:
+                stmt = parse_statement(ps)
+            if $failed:
+                err_node := ["error_stmt", $last_error_msg, $last_error_code]
+                record_node(err_node, start_tok)
+                record_node_error(err_node, $last_error_code, $last_error_msg)
+                push_back(stmts, err_node)
+                clear_pending_doc(ps)
+                recover_statement(ps, start)
+            else:
+                push_back(stmts, stmt)
+                clear_pending_doc(ps)
+    need_kind(ps, "dedent")
+    return stmts
+
+fun parse_agent_area_expr(ps)=
+    start_tok := tk(ps)
+    adv(ps)
+    label_ast := ["str", "\"agent-area\""]
+    if tk_kind(ps) == "str":
+        label_ast = ["str", tk(ps)[1]]
+        adv(ps)
+    elif tk_kind(ps) == "name":
+        label := tt(ps)
+        adv(ps)
+        label_ast = ["str", "\"" + label + "\""]
+    need(ps, ":")
+    body := parse_agent_area_block(ps)
+    ps[2] = true
+    closure := ["closure", [["pvar", "__agent_area_ctx"]], body, [], []]
+    record_node(closure, start_tok)
+    node := ["call", ["var", "__agent_area"], [label_ast, closure]]
+    record_node(node, start_tok)
+    return node
+
 fun parse_primary_inner(ps)=
     if $failed:
         return ["none"]
@@ -1892,6 +1987,8 @@ fun parse_primary_inner(ps)=
     if kind == "nl" or kind == "eof" or kind == "indent" or kind == "dedent":
         pfail("unexpected token " + token_label(ps))
         return ["none"]
+    if kind == "name" and text == "AgentArea" and is_agent_area_start(ps):
+        return parse_agent_area_expr(ps)
     if kind == "name" and text == "spawn" and next_tt(ps) == "(":
         pfail("`spawn(fn)` task syntax was removed; use spawn Actor(...) for actors")
         return ["none"]

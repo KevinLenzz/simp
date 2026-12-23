@@ -66,6 +66,10 @@ function R.map(name, flat)
     return m
 end
 function R.get(o, k)
+    if type(o)=='table' and rawget(o,'__crdt') then
+        if o.kind=='CodeDoc' and R.crdt_code_get then return R.crdt_code_get(o,k) end
+        if o.kind=='SharedMap' and R.crdt_map_get then return R.crdt_map_get(o,k) end
+    end
     if type(o)=='string' then
         local i = R.offset(k)
         if i < 1 or i > #o then error('string index out of bounds: '..tostring(k)..' (length '..#o..')') end
@@ -92,6 +96,10 @@ function R.get(o, k)
 end
 function R.set(o, k, v)
     assert(v ~= nil, 'use None instead of nil')
+    if type(o)=='table' and rawget(o,'__crdt') then
+        if o.kind=='CodeDoc' and R.crdt_code_put then return R.crdt_code_put(o,k,v) end
+        if o.kind=='SharedMap' and R.crdt_map_set then return R.crdt_map_set(o,k,v) end
+    end
     if type(o)=='table' and rawget(o,'entries') then
         local id = key(k)
         local e = o.entries[id]
@@ -136,6 +144,12 @@ end
 function R.eq(a,b) return equal(a,b,{}) end
 local function render(v,active)
     if numeric(v) then return R.numberKey(v) end
+    if type(v)=='table' and rawget(v,'__crdt') then
+        if v.kind=='CodeDoc' then return '<CodeDoc:'..tostring(v.name)..'>' end
+        if v.kind=='SharedMap' then return '<SharedMap:'..tostring(v.name)..'>' end
+        if v.kind=='Subscription' then return '<Subscription>' end
+        if v.kind=='CodeDocUpdate' or v.kind=='SharedMapUpdate' then return '<'..v.kind..'>' end
+    end
     if type(v)~='table' or not v.kind then return tostring(v) end
     if active[v] then return '...' end
     active[v] = true
@@ -619,6 +633,7 @@ local function actor_copy(v, seen)
     if R.numeric and R.numeric(v) then return v end
     local kind=rawget(v,'kind')
     if kind=='Atom' or kind=='None' or kind=='Pid' then return v end
+    if kind=='CodeDoc' or kind=='SharedMap' or kind=='Subscription' or kind=='CodeDocUpdate' or kind=='SharedMapUpdate' then return v end
     seen=seen or {}
     if seen[v] then return seen[v] end
     if kind=='List' then
@@ -1588,6 +1603,12 @@ function R.field(v,name)
 end
 function R.dot(receiver,name,fallback,...)
     if receiver==R.C then return R.call(R.C[name],...) end
+    if type(receiver)=='table' and rawget(receiver,'__crdt') then
+        local methods = R.crdt_methods and R.crdt_methods[receiver.kind]
+        local fn = methods and methods[name]
+        if fn then return R.call(fn,receiver,...) end
+        error('unknown '..tostring(receiver.kind)..' method: '..tostring(name),0)
+    end
     if type(receiver)=='table' and rawget(receiver,'__module') then
         assert(name:sub(1,1)~='_', 'private module field: '..name)
         local field = R.get(receiver,name)
@@ -2792,6 +2813,608 @@ end
 end
 
 local P = {}
+-- ---- AgentArea / CodeDoc / SharedMap: lock-free collaborative primitives ----
+do
+    R.crdt_methods = {}
+    local methods = R.crdt_methods
+    local next_rid = 0
+    local function fresh_rid(prefix)
+        next_rid = next_rid + 1
+        return (prefix or 'r') .. tostring(next_rid)
+    end
+
+    local function crdt_copy(v, seen)
+        if type(v) ~= 'table' then
+            local t = type(v)
+            if t == 'function' or t == 'thread' or t == 'userdata' then
+                error('shared value cannot contain ' .. t, 0)
+            end
+            return v
+        end
+        if R.numeric and R.numeric(v) then return v end
+        if rawget(v, '__crdt') then return v end
+        local kind = rawget(v, 'kind')
+        if kind == 'Atom' or kind == 'None' or kind == 'Pid' then return v end
+        seen = seen or {}
+        if seen[v] then return seen[v] end
+        if kind == 'List' then
+            local out = R.list()
+            seen[v] = out
+            for i = 1, #v do out[i] = crdt_copy(v[i], seen) end
+            return out
+        end
+        if kind == 'Tuple' then
+            local out = R.tuple()
+            seen[v] = out
+            for i = 1, #v do out[i] = crdt_copy(v[i], seen) end
+            return out
+        end
+        if v.entries then
+            local out = {kind = kind or 'Map', entries = {}, order = {}}
+            seen[v] = out
+            for _, e in ipairs(v.order) do
+                R.set(out, crdt_copy(e.key, seen), crdt_copy(e.value, seen))
+            end
+            return out
+        end
+        if kind and v.tag == true then
+            local out = {kind = kind, tag = true}
+            seen[v] = out
+            for i = 1, #v do out[i] = crdt_copy(v[i], seen) end
+            return out
+        end
+        return v
+    end
+
+    local function crdt_event(target_kind, cause, key, value, conflict, deleted)
+        return R.map('CrdtChange', {
+            R.atom('kind'), target_kind,
+            R.atom('cause'), cause,
+            R.atom('id'), key ~= nil and key or R.None,
+            R.atom('key'), key ~= nil and key or R.None,
+            R.atom('source'), value ~= nil and value or R.None,
+            R.atom('value'), value ~= nil and value or R.None,
+            R.atom('conflict'), conflict == true,
+            R.atom('deleted'), deleted == true
+        })
+    end
+
+    local function crdt_subscribe(target, callback)
+        assert(type(target) == 'table' and rawget(target, '__crdt') and target.observers,
+            'observe expects a CodeDoc or SharedMap handle')
+        assert(type(callback) == 'function' or (type(callback) == 'table' and callback.kind == 'Fn'),
+            'observe expects a function')
+        local sub = {kind = 'Subscription', __crdt = true, target = target, callback = callback, active = true}
+        target.observers[#target.observers + 1] = sub
+        return sub
+    end
+
+    local function crdt_notify(target, event)
+        if #target.observers == 0 then return end
+        local snapshot = {}
+        for i = 1, #target.observers do snapshot[i] = target.observers[i] end
+        for i = 1, #snapshot do
+            local sub = snapshot[i]
+            if sub.active then R.call(sub.callback, event) end
+        end
+    end
+
+    methods.Subscription = {
+        cancel = function(self)
+            self.active = false
+            return R.None
+        end
+    }
+
+    local function op_key(r, s) return tostring(r) .. ':' .. tostring(s) end
+    local function op_compare(a, b)
+        if a.l ~= b.l then return a.l < b.l end
+        if a.r ~= b.r then return a.r < b.r end
+        return a.s < b.s
+    end
+    local function op_depends(later, earlier)
+        if later.r == earlier.r then return later.s > earlier.s end
+        local d = later.deps[earlier.r]
+        return d ~= nil and d >= earlier.s
+    end
+
+    -- ---- CodeDoc: entity-level code CRDT with explicit concurrent conflicts ----
+    local function code_new(name, replica)
+        if name == nil or name == R.None then name = 'code' end
+        if replica == nil or replica == R.None then replica = fresh_rid('code-') end
+        return {
+            kind = 'CodeDoc', __crdt = true,
+            name = tostring(name), replica = tostring(replica),
+            seq = 0, lamport = 0,
+            version = {}, ops = {}, entities = {}, observers = {}
+        }
+    end
+
+    local function code_local_op(doc, kind, id, source)
+        doc.seq = doc.seq + 1
+        doc.lamport = doc.lamport + 1
+        local deps = {}
+        for r, s in pairs(doc.version) do deps[r] = s end
+        local op = {
+            r = doc.replica, s = doc.seq, l = doc.lamport,
+            deps = deps, kind = kind, id = id, source = source
+        }
+        doc.version[doc.replica] = doc.seq
+        doc.ops[op_key(op.r, op.s)] = op
+        return op
+    end
+
+    local function code_rebuild_entity(doc, id)
+        local ops = {}
+        for _, op in pairs(doc.ops) do
+            if op.id == id then ops[#ops + 1] = op end
+        end
+        if #ops == 0 then
+            doc.entities[id] = nil
+            return
+        end
+        local maxima = {}
+        for i = 1, #ops do
+            local dominated = false
+            for j = 1, #ops do
+                if i ~= j and op_depends(ops[j], ops[i]) then
+                    dominated = true
+                    break
+                end
+            end
+            if not dominated then maxima[#maxima + 1] = ops[i] end
+        end
+        table.sort(maxima, op_compare)
+        local first = maxima[1]
+        local same = true
+        for i = 2, #maxima do
+            if maxima[i].kind ~= first.kind then
+                same = false
+            elseif first.kind == 'set' and maxima[i].source ~= first.source then
+                same = false
+            end
+        end
+        local winner = maxima[#maxima]
+        if same then
+            if winner.kind == 'delete' then
+                doc.entities[id] = nil
+            else
+                doc.entities[id] = {
+                    id = id, source = winner.source, conflict = false,
+                    variants = {}, replica = winner.r, seq = winner.s, lamport = winner.l
+                }
+            end
+            return
+        end
+        local best_set = nil
+        for i = 1, #maxima do
+            local op = maxima[i]
+            if op.kind == 'set' and (best_set == nil or op_compare(best_set, op)) then
+                best_set = op
+            end
+        end
+        doc.entities[id] = {
+            id = id,
+            source = best_set and best_set.source or R.None,
+            conflict = true,
+            variants = maxima,
+            replica = winner.r,
+            seq = winner.s,
+            lamport = winner.l
+        }
+    end
+
+    local function code_rebuild_all(doc)
+        doc.entities = {}
+        local seen = {}
+        for _, op in pairs(doc.ops) do
+            if not seen[op.id] then
+                seen[op.id] = true
+                code_rebuild_entity(doc, op.id)
+            end
+        end
+    end
+
+    local function code_ops_list(doc)
+        local list = {}
+        for _, op in pairs(doc.ops) do list[#list + 1] = op end
+        table.sort(list, op_compare)
+        return list
+    end
+
+    local function code_add_ops(doc, ops, cause)
+        local changed = {}
+        local seen = {}
+        for _, op in ipairs(ops) do
+            if type(op) == 'table' and op.r ~= nil and op.s ~= nil then
+                local k = op_key(op.r, op.s)
+                if not doc.ops[k] then
+                    doc.ops[k] = op
+                    local cur = doc.version[op.r] or 0
+                    if op.s > cur then doc.version[op.r] = op.s end
+                    if op.l and op.l > doc.lamport then doc.lamport = op.l end
+                    if op.id ~= nil and not seen[op.id] then
+                        seen[op.id] = true
+                        changed[#changed + 1] = op.id
+                    end
+                end
+            end
+        end
+        if doc.version[doc.replica] and doc.version[doc.replica] > doc.seq then
+            doc.seq = doc.version[doc.replica]
+        end
+        for _, id in ipairs(changed) do
+            code_rebuild_entity(doc, id)
+            local ent = doc.entities[id]
+            if ent then
+                crdt_notify(doc, crdt_event('CodeDoc', cause, id, ent.source, ent.conflict, false))
+            else
+                crdt_notify(doc, crdt_event('CodeDoc', cause, id, nil, false, true))
+            end
+        end
+        return changed
+    end
+
+    local function code_put(doc, id, source)
+        assert(type(id) == 'string' and id ~= '', 'CodeDoc put expects a non-empty entity id')
+        assert(type(source) == 'string', 'CodeDoc put expects source text')
+        code_local_op(doc, 'set', id, source)
+        code_rebuild_entity(doc, id)
+        local ent = doc.entities[id]
+        crdt_notify(doc, crdt_event('CodeDoc', 'put', id, source, ent and ent.conflict or false, false))
+        return source
+    end
+
+    local function code_delete(doc, id)
+        assert(type(id) == 'string' and id ~= '', 'CodeDoc delete expects an entity id')
+        code_local_op(doc, 'delete', id, nil)
+        code_rebuild_entity(doc, id)
+        crdt_notify(doc, crdt_event('CodeDoc', 'delete', id, nil, false, true))
+        return R.None
+    end
+
+    local function code_get(doc, id)
+        local ent = doc.entities[id]
+        if not ent then return R.None end
+        return ent.source
+    end
+
+    local function code_entity_record(ent)
+        local variants = R.list()
+        for _, op in ipairs(ent.variants or {}) do
+            variants[#variants + 1] = R.map('CodeVariant', {
+                R.atom('kind'), op.kind,
+                R.atom('source'), op.source == nil and R.None or op.source,
+                R.atom('replica'), op.r,
+                R.atom('seq'), op.s
+            })
+        end
+        return R.map('CodeEntity', {
+            R.atom('id'), ent.id,
+            R.atom('source'), ent.source == nil and R.None or ent.source,
+            R.atom('conflict'), ent.conflict == true,
+            R.atom('variants'), variants,
+            R.atom('replica'), ent.replica,
+            R.atom('seq'), ent.seq
+        })
+    end
+
+    local function code_snapshot(doc)
+        local out = R.map('CodeSnapshot', {})
+        local ids = {}
+        for id in pairs(doc.entities) do ids[#ids + 1] = id end
+        table.sort(ids)
+        for _, id in ipairs(ids) do
+            local ent = doc.entities[id]
+            R.set(out, id, ent.source)
+        end
+        return out
+    end
+
+    local function code_conflicts(doc)
+        local out = R.list()
+        local ids = {}
+        for id, ent in pairs(doc.entities) do
+            if ent.conflict then ids[#ids + 1] = id end
+        end
+        table.sort(ids)
+        for _, id in ipairs(ids) do out[#out + 1] = code_entity_record(doc.entities[id]) end
+        return out
+    end
+
+    local function code_replica(doc, replica)
+        if replica == nil or replica == R.None then replica = fresh_rid('code-') end
+        local copy = {
+            kind = 'CodeDoc', __crdt = true,
+            name = doc.name, replica = tostring(replica),
+            seq = 0, lamport = doc.lamport,
+            version = {}, ops = {}, entities = {}, observers = {}
+        }
+        for r, s in pairs(doc.version) do copy.version[r] = s end
+        for k, op in pairs(doc.ops) do copy.ops[k] = op end
+        copy.seq = copy.version[copy.replica] or 0
+        code_rebuild_all(copy)
+        return copy
+    end
+
+    local function code_merge(doc, other, cause)
+        assert(type(other) == 'table' and other.kind == 'CodeDoc', 'CodeDoc merge expects another CodeDoc')
+        return code_add_ops(doc, code_ops_list(other), cause or 'merge')
+    end
+
+    local function code_sync(a, b)
+        code_merge(a, b, 'merge')
+        code_merge(b, a, 'merge')
+        return a
+    end
+
+    local function code_export(doc)
+        return {kind = 'CodeDocUpdate', ops = code_ops_list(doc), source = doc.replica}
+    end
+
+    local function code_import(doc, update)
+        assert(type(update) == 'table' and update.kind == 'CodeDocUpdate', 'CodeDoc import expects a CodeDocUpdate')
+        code_add_ops(doc, update.ops or {}, 'import')
+        return doc
+    end
+
+    local function code_version(doc)
+        local out = R.map('CodeDocVersion', {})
+        for r, s in pairs(doc.version) do R.set(out, r, s) end
+        return out
+    end
+
+    methods.CodeDoc = {
+        put = function(self, id, source) return code_put(self, id, source) end,
+        patch = function(self, id, source) return code_put(self, id, source) end,
+        set = function(self, id, source) return code_put(self, id, source) end,
+        delete = function(self, id) return code_delete(self, id) end,
+        remove = function(self, id) return code_delete(self, id) end,
+        get = function(self, id) return code_get(self, id) end,
+        source = function(self, id) return code_get(self, id) end,
+        entity = function(self, id)
+            local ent = self.entities[id]
+            if not ent then return R.None end
+            return code_entity_record(ent)
+        end,
+        snapshot = function(self) return code_snapshot(self) end,
+        entities = function(self) return code_snapshot(self) end,
+        conflicts = function(self) return code_conflicts(self) end,
+        replica = function(self, rid) return code_replica(self, rid) end,
+        fork = function(self, rid) return code_replica(self, rid) end,
+        merge = function(self, other) code_merge(self, other, 'merge'); return self end,
+        sync = function(self, other) return code_sync(self, other) end,
+        export = function(self) return code_export(self) end,
+        import = function(self, update) return code_import(self, update) end,
+        observe = function(self, callback) return crdt_subscribe(self, callback) end,
+        version = function(self) return code_version(self) end
+    }
+    R.crdt_code_get = code_get
+    R.crdt_code_put = code_put
+
+    -- ---- SharedMap: lock-free LWW map with observable deltas ----
+    local function smap_new(name, replica)
+        if name == nil or name == R.None then name = 'map' end
+        if replica == nil or replica == R.None then replica = fresh_rid('map-') end
+        return {
+            kind = 'SharedMap', __crdt = true,
+            name = tostring(name), replica = tostring(replica),
+            seq = 0, lamport = 0,
+            version = {}, ops = {}, data = R.map('SharedMapData', {}), observers = {}
+        }
+    end
+
+    local function smap_local_op(map, kind, k, v)
+        map.seq = map.seq + 1
+        map.lamport = map.lamport + 1
+        local deps = {}
+        for r, s in pairs(map.version) do deps[r] = s end
+        local op = {
+            r = map.replica, s = map.seq, l = map.lamport,
+            deps = deps, kind = kind, key = crdt_copy(k), value = v and crdt_copy(v) or nil
+        }
+        map.version[map.replica] = map.seq
+        map.ops[op_key(op.r, op.s)] = op
+        return op
+    end
+
+    local function smap_rebuild(map)
+        local data = R.map('SharedMapData', {})
+        local list = {}
+        for _, op in pairs(map.ops) do list[#list + 1] = op end
+        table.sort(list, op_compare)
+        for _, op in ipairs(list) do
+            if op.kind == 'set' then
+                R.set(data, op.key, crdt_copy(op.value))
+            else
+                R.erase(data, op.key)
+            end
+        end
+        map.data = data
+    end
+
+    local function smap_ops_list(map)
+        local list = {}
+        for _, op in pairs(map.ops) do list[#list + 1] = op end
+        table.sort(list, op_compare)
+        return list
+    end
+
+    local function smap_set(map, k, v)
+        assert(k ~= nil and k ~= R.None, 'SharedMap key cannot be nil')
+        local copied = crdt_copy(v)
+        smap_local_op(map, 'set', k, copied)
+        R.set(map.data, k, copied)
+        crdt_notify(map, crdt_event('SharedMap', 'set', crdt_copy(k), crdt_copy(copied), false, false))
+        return v
+    end
+
+    local function smap_delete(map, k)
+        smap_local_op(map, 'delete', k, nil)
+        R.erase(map.data, k)
+        crdt_notify(map, crdt_event('SharedMap', 'delete', crdt_copy(k), nil, false, true))
+        return R.None
+    end
+
+    local function smap_get(map, k)
+        local v = R.get(map.data, k)
+        if v == nil then return R.None end
+        return crdt_copy(v)
+    end
+
+    local function smap_add_ops(map, ops, cause)
+        local touched = {}
+        local seen_keys = R.map('SharedMapTouched', {})
+        local any = false
+        for _, op in ipairs(ops) do
+            if type(op) == 'table' and op.r ~= nil and op.s ~= nil then
+                local k = op_key(op.r, op.s)
+                if not map.ops[k] then
+                    map.ops[k] = op
+                    any = true
+                    local cur = map.version[op.r] or 0
+                    if op.s > cur then map.version[op.r] = op.s end
+                    if op.l and op.l > map.lamport then map.lamport = op.l end
+                    if op.key ~= nil and R.get(seen_keys, op.key) == nil then
+                        R.set(seen_keys, op.key, true)
+                        touched[#touched + 1] = op.key
+                    end
+                end
+            end
+        end
+        if map.version[map.replica] and map.version[map.replica] > map.seq then
+            map.seq = map.version[map.replica]
+        end
+        if any then
+            smap_rebuild(map)
+            for _, key in ipairs(touched) do
+                local current = R.get(map.data, key)
+                if current == nil then
+                    crdt_notify(map, crdt_event('SharedMap', cause, crdt_copy(key), nil, false, true))
+                else
+                    crdt_notify(map, crdt_event('SharedMap', cause, crdt_copy(key), crdt_copy(current), false, false))
+                end
+            end
+        end
+        return any
+    end
+
+    local function smap_replica(map, replica)
+        if replica == nil or replica == R.None then replica = fresh_rid('map-') end
+        local copy = {
+            kind = 'SharedMap', __crdt = true,
+            name = map.name, replica = tostring(replica),
+            seq = 0, lamport = map.lamport,
+            version = {}, ops = {}, data = R.map('SharedMapData', {}), observers = {}
+        }
+        for r, s in pairs(map.version) do copy.version[r] = s end
+        for k, op in pairs(map.ops) do copy.ops[k] = op end
+        copy.seq = copy.version[copy.replica] or 0
+        smap_rebuild(copy)
+        return copy
+    end
+
+    local function smap_merge(map, other, cause)
+        assert(type(other) == 'table' and other.kind == 'SharedMap', 'SharedMap merge expects another SharedMap')
+        smap_add_ops(map, smap_ops_list(other), cause or 'merge')
+        return map
+    end
+
+    local function smap_sync(a, b)
+        smap_merge(a, b, 'merge')
+        smap_merge(b, a, 'merge')
+        return a
+    end
+
+    local function smap_export(map)
+        return {kind = 'SharedMapUpdate', ops = smap_ops_list(map), source = map.replica}
+    end
+
+    local function smap_import(map, update)
+        assert(type(update) == 'table' and update.kind == 'SharedMapUpdate', 'SharedMap import expects a SharedMapUpdate')
+        smap_add_ops(map, update.ops or {}, 'import')
+        return map
+    end
+
+    local function smap_keys(map)
+        local out = R.list()
+        for _, e in ipairs(map.data.order) do out[#out + 1] = crdt_copy(e.key) end
+        return out
+    end
+
+    local function smap_values(map)
+        local out = R.list()
+        for _, e in ipairs(map.data.order) do out[#out + 1] = crdt_copy(e.value) end
+        return out
+    end
+
+    local function smap_entries(map)
+        local out = R.list()
+        for _, e in ipairs(map.data.order) do
+            out[#out + 1] = R.tuple(crdt_copy(e.key), crdt_copy(e.value))
+        end
+        return out
+    end
+
+    local function smap_to_map(map)
+        local out = R.map('', {})
+        for _, e in ipairs(map.data.order) do R.set(out, crdt_copy(e.key), crdt_copy(e.value)) end
+        return out
+    end
+
+    local function smap_size(map) return #map.data.order end
+
+    methods.SharedMap = {
+        set = function(self, k, v) return smap_set(self, k, v) end,
+        put = function(self, k, v) return smap_set(self, k, v) end,
+        get = function(self, k) return smap_get(self, k) end,
+        delete = function(self, k) return smap_delete(self, k) end,
+        remove = function(self, k) return smap_delete(self, k) end,
+        has = function(self, k) return R.get(self.data, k) ~= nil end,
+        has_key = function(self, k) return R.get(self.data, k) ~= nil end,
+        keys = function(self) return smap_keys(self) end,
+        values = function(self) return smap_values(self) end,
+        entries = function(self) return smap_entries(self) end,
+        to_map = function(self) return smap_to_map(self) end,
+        size = function(self) return smap_size(self) end,
+        len = function(self) return smap_size(self) end,
+        replica = function(self, rid) return smap_replica(self, rid) end,
+        fork = function(self, rid) return smap_replica(self, rid) end,
+        merge = function(self, other) return smap_merge(self, other, 'merge') end,
+        sync = function(self, other) return smap_sync(self, other) end,
+        export = function(self) return smap_export(self) end,
+        import = function(self, update) return smap_import(self, update) end,
+        observe = function(self, callback) return crdt_subscribe(self, callback) end
+    }
+    R.crdt_map_get = smap_get
+    R.crdt_map_set = smap_set
+
+    -- ---- AgentArea block runtime ----
+    local function agent_area(label, thunk)
+        if type(label) ~= 'string' then label = R.str(label) end
+        local area = R.map('AgentArea', {R.atom('label'), label})
+        R.call(thunk, area)
+        return area
+    end
+    local function agent_share(area, name, value)
+        assert(type(area) == 'table' and area.kind == 'AgentArea', 'shared declaration must be inside AgentArea')
+        assert(type(name) == 'string', 'shared name must be a string')
+        R.set(area, R.atom(name), value)
+        return value
+    end
+    local function agent_observe(area, target, callback)
+        assert(type(area) == 'table' and area.kind == 'AgentArea', 'observe must be inside AgentArea')
+        assert(type(target) == 'table' and rawget(target, '__crdt') and target.observers,
+            'AgentArea observe expects a CodeDoc or SharedMap handle')
+        return crdt_subscribe(target, callback)
+    end
+
+    P["CodeDoc"] = {__module = true, new = function(name, replica) return code_new(name, replica) end}
+    P["SharedMap"] = {__module = true, new = function(name, replica) return smap_new(name, replica) end}
+    P["__agent_area"] = agent_area
+    P["__agent_share"] = agent_share
+    P["__agent_observe"] = agent_observe
+end
 P["filter"] = R.fn("filter",assert(R["filter"]),"Keep the elements for which predicate returns true. Returns a new list in encounter order and leaves the input unchanged.\n\nExample: `[1, 2, 3].filter(|n|{n > 1})` returns `[2, 3]`.")
 P["map"] = R.fn("map",assert(R["transform"]),"Apply transform to each element and return the results in a new list.\n\nExample: `[1, 2].map(|n|{n * 2})` returns `[2, 4]`.")
 P["transform"] = R.fn("transform",assert(R["transform"]),"Apply a function to each element and collect the results in order.")

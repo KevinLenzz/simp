@@ -1,0 +1,10 @@
+code-event fn:entry
+area workspace parse 2
+code fun entry()= None
+merged fun foo()= 1 fun bar()= 2 0
+conflict 1 fn:pick true
+resolved fun pick()= @resolved 0
+tasks [t1, t2, t3, t4] 4
+code-event fn:actor
+actor writer-1:fn:actor
+final fun actor()= None

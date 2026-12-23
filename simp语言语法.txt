@@ -95,6 +95,13 @@ range 表达式与 range(...) 均返回 List：-1..2、7..<100、8<..100、2<..<
 macro finished()= ... 在所有普通宏展开后自动执行一次，用于基于声明查询卫生地生成语句/声明。
 支持通过借助lua的无缝c调用来无缝调用c函数，类型转换、参数传递你看着办。
 支持像python那样的生成器函数。
+多 agent 无锁协作语法放在特殊的 AgentArea 代码块中：
+    area := AgentArea "workspace":
+        shared code := CodeDoc.new("project")
+        shared tasks := SharedMap.new("tasks")
+        observe code |change|{ print(change.id) }
+        code["fn:main"] = "fun main()= None"
+    AgentArea 也支持 `AgentArea:` 和 `AgentArea Name:`；块内 `shared name := expr` 导出共享 CRDT 句柄（CodeDoc/SharedMap），`observe target |change|{...}` 观察共享句柄变化。CodeDoc 按实体 ID 保存源码，副本通过 replica/fork 创建并通过 sync/merge/export/import 无锁合并；同一实体并发写入保留为显式冲突，可用 conflicts() 查看并重新 put 解决。共享句柄可跨 Actor 按引用传递。
 并发使用无共享 Actor 模型：
     actor Counter(initial):
         state count: Int = initial
