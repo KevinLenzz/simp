@@ -371,7 +371,7 @@ counter.ask(@stop)
 - `pid <- msg` 异步发送；`ask(pid, msg)` 或 `pid.ask(msg)` 同步请求并返回 `Result`：成功为 `Ok(handler 返回值)`，失败为 `Err(原因)`。
 - `monitor(pid)` / `demonitor(pid)` 在 handler 内使用；被监视 Actor 停止或崩溃时收到 `@down(pid, reason)`。
 - `upgrade(pid, NewActor)` 替换行为并保留 state 表。
-- 构造参数、入站消息和 `ask` 返回值都会深拷贝可变数据；闭包、函数、通道、任务不能作为消息发送。调度仍是单线程协作式：Actor 每处理一条消息后主动让出，主线程通过 `ask` 等阻塞操作推动调度，不提供抢占或多核并行。
+- 构造参数、入站消息和 `ask` 返回值都会拷贝可变数据；闭包、函数、通道、任务和普通共享状态不能作为消息发送，但 `CodeDoc`/`SharedMap` 句柄和远程 `Pid` 可按引用传递。单进程调度是单线程协作式；跨节点通过分布式 VM 文件邮箱运行多个独立进程。
 
 完整示例：[actor_counter.simp](examples/concurrency/actor_counter.simp)、[actor_isolation.simp](examples/concurrency/actor_isolation.simp)、[actor_supervisor.simp](examples/concurrency/actor_supervisor.simp)、[actor_upgrade.simp](examples/concurrency/actor_upgrade.simp)。
 
@@ -401,6 +401,68 @@ area := AgentArea "workspace":
 - `CodeDoc.replica(name)` / `.fork(name)` 创建独立副本，副本通过 `.sync(other)` 双向合并，或 `.merge(other)`、`.export()`、`.import(update)` 单向同步；相同规则适用于 `SharedMap`（LWW Map，支持 `set`/`get`/`delete`/`keys`/`values`/`entries`/`to_map`/`size`）。
 - `CodeDoc`、`SharedMap`、订阅和更新对象在 Actor 消息边界保持共享句柄身份，不会被深拷贝；因此多个 Actor 可以安全持有同一个 `CodeDoc` 句柄并发提交实体补丁，而普通 `List`/`Map` 仍按值复制。
 - 当前调度仍是单线程协作式；无锁并发语义来自 CRDT 合并模型，多个副本可在独立进程/运行时中通过 update 同步。完整示例见 [agent_area.simp](examples/concurrency/agent_area.simp)。
+
+### 内容寻址语义节点、契约、能力与 verify
+
+Simp 顶层 `fun` 在保留人类可读源码的同时，会自动把编译后的函数节点注册到内容寻址语义库 `Semantic`：节点以函数内容哈希（如 `#1f8d...`）标识，名字只是可切换的别名指针。
+
+```simp
+fun parse_v1(text)=
+    return "v1:" + text
+fun parse_v2(text)=
+    return "v2:" + text
+
+print(Semantic.hash("parse_v1") != Semantic.hash("parse_v2"))
+Semantic.bind("parse", Semantic.hash("parse_v1"))  // Ok(hash)
+print(Semantic.call("parse", "x"))                // v1:x
+Semantic.bind("parse", Semantic.hash("parse_v2"))  // 切换别名，不覆盖旧节点
+print(Semantic.call("parse", "x"))                 // v2:x
+print(Semantic.call(Semantic.hash("parse_v1"), "x"))
+
+// 利用 Lua loadstring/load 在运行期插入并即时解释新节点
+Semantic.publish("twice", "return function(x) return x * 2 end") // Ok(hash)
+print(Semantic.call("twice", 21))                              // 42
+```
+
+`Semantic.publish(alias, lua_source, verify_source)` 会动态加载 Lua 函数、按源码计算哈希、运行可选验证函数，只有验证通过才保存节点并移动别名；`Semantic.bind` 也会拒绝验证失败的节点，旧版本节点始终保留。
+
+函数可以在定义后附带 `contract:` 和 `verify:` 块：
+
+```simp
+fun add(a, b)=
+    return a + b
+contract:
+    require |a, b|{ a >= 0 && b >= 0 }
+    ensure |result, a, b|{ result == a + b }
+verify:
+    assert(add(1, 2) == 3)
+    property(|a, b|{ add(a, b) == add(b, a) }, Gen.int(0, 100), Gen.int(0, 100))
+```
+
+- `contract:` 支持 `requires @cap_name`、`require |参数...|{ ... }` 前置条件和 `ensure |result, 参数...|{ ... }` 后置条件；`requires` 会在调用时检查参数中是否传入了对应能力令牌。
+- `Cap.issue(name, handler)` 创建可调用能力令牌；`Cap.file_read(path)` / `Cap.file_write(path)` 创建 `fs_read`/`fs_write` 能力；没有令牌的模块无法调用对应能力，也不会凭空获得权限。
+- `verify:`（缩进块）或 `verify { assert(...); property(...) }` 内嵌属性测试；`assert` 断言，`Gen.int/str/bool/list` 生成随机输入，`property(predicate, gens...)` 默认跑 100 轮并在首个反例处失败。`Semantic.verify(name)` 执行验证，`Semantic.bind` 在挂载别名时会自动运行验证。
+- 示例：[semantic_contract.simp](examples/concurrency/semantic_contract.simp)。
+
+### 分布式 Actor 虚拟机
+
+运行时内置文件邮箱型分布式 VM，无需 BEAM：`VM.configure(node, root)` 指定节点 ID 和共享邮箱目录，节点之间通过原子写入的序列化消息文件通信；`VM.spawn(node, "ActorName", args...)` 返回本地 `Pid` 或跨节点 `RemotePid`，之后 `pid <- msg`、`ask(pid, msg)`、`is_pid(pid)` 的写法与普通本地 Actor 完全一致。
+
+```simp
+// 节点 beta：
+VM.configure("beta", "/shared/vm")
+VM.serve("/shared/vm/STOP_beta")
+
+// 节点 alpha：
+VM.configure("alpha", "/shared/vm")
+remote := VM.spawn("beta", "Echo", "remote")
+print(remote.ask(@ping(42)))   // Ok(remote:42)
+remote <- @stop
+```
+
+每个操作系统进程是一个独立 VM 节点；消息通过 Lua 代码生成/即时解释的序列化格式传输，支持嵌套 List/Tuple/Map/Atom/Pid 等值。`VM.poll()` 处理当前收件箱，`VM.serve(stop_path)` 持续轮询并驱动本地 Actor。节点程序需注册同名 `actor` 定义（编译器会自动生成 `R.vm_register_actor` 注册）。当前传输是共享文件系统邮箱，适合本地多进程与共享卷部署；跨主机可用同一共享目录、挂载卷或后续替换传输层。
+
+完整示例：[agent_area.simp](examples/concurrency/agent_area.simp)、[semantic_contract.simp](examples/concurrency/semantic_contract.simp)。
 
 ## 代数效应
 

@@ -1,0 +1,41 @@
+// 内容寻址语义节点、能力契约、内嵌属性测试与 Lua 动态热替换。
+fun add(a, b)=
+    return a + b
+contract:
+    require |a, b|{ a >= 0 && b >= 0 }
+    ensure |result, a, b|{ result == a + b }
+verify:
+    assert(add(1, 2) == 3)
+    property(|a, b|{ add(a, b) == add(b, a) }, Gen.int(0, 100), Gen.int(0, 100))
+
+print("add", add(2, 3))
+print("verified", is_ok(Semantic.verify("add")))
+
+fun parse_v1(text)=
+    return "v1:" + text
+fun parse_v2(text)=
+    return "v2:" + text
+
+h1 := Semantic.hash("parse_v1")
+h2 := Semantic.hash("parse_v2")
+print("distinct", h1 != h2)
+print("bind1", is_ok(Semantic.bind("parse", h1)))
+print("v1", Semantic.call("parse", "code"))
+print("bind2", is_ok(Semantic.bind("parse", h2)))
+print("v2", Semantic.call("parse", "code"))
+
+// 运行期用 Lua 代码插入生成新语义节点并立即解释执行。
+pub := Semantic.publish("twice", "return function(x) return x * 2 end")
+print("published", is_ok(pub), Semantic.call("twice", 21))
+bad := Semantic.publish("bad", "return function(x) return x end", "return function() error('rejected') end")
+print("rejected", is_err(bad))
+
+audit := Cap.issue("audit", |message|{ print("audit", message); return "ok" })
+fun log_with(cap, message)=
+    return cap(message)
+contract:
+    requires @audit
+verify:
+    assert(true)
+
+print("log", log_with(audit, "built"))

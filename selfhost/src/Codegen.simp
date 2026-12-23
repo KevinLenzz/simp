@@ -16,7 +16,7 @@ fun cg_error_lua(code, msg)=
     return "error(" + lua_quote("simp: " + code + ": " + msg) + ")"
 
 fun builtin_list()=
-    return ["Lua", "print", "str", "Some", "Ok", "Err", "join", "ask", "is_pid", "whereis", "monitor", "demonitor", "upgrade", "stop", "crash", "abort", "fail", "Fail", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "sha256", "shell_quote", "run_command", "script_path", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "__slice", "__range", "__agent_area", "__agent_share", "__agent_observe", "CodeDoc", "SharedMap", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext", "write_stdout"]
+    return ["Lua", "print", "str", "Some", "Ok", "Err", "join", "ask", "is_pid", "whereis", "monitor", "demonitor", "upgrade", "stop", "crash", "abort", "fail", "Fail", "C", "cdef", "loadlib", "cstr", "cwd", "path_exists", "make_dir", "remove_tree", "list_dir", "copy_file", "sha256", "shell_quote", "run_command", "script_path", "filter", "map", "transform", "size", "len", "empty", "all", "any", "for_each", "sum", "reduce", "fold", "collect", "enumerate", "range", "zip", "keys", "values", "at", "front", "back", "capacity", "reserve", "shrink_to_fit", "insert", "push_back", "push_front", "push", "append", "emplace_back", "remove", "pop_back", "pop_front", "pop", "erase", "clear", "resize", "extend", "assign", "slice", "__slice", "__range", "__agent_area", "__agent_share", "__agent_observe", "CodeDoc", "SharedMap", "Semantic", "Cap", "Gen", "VM", "Node", "remote_spawn", "assert", "property", "swap", "reverse", "sort", "sorted", "find_if", "find", "contains", "count", "split", "join", "lower", "upper", "trim", "trim_start", "trim_end", "starts_with", "ends_with", "replace", "utf8_len", "utf8_chars", "utf8_slice", "is_some", "is_none", "is_ok", "is_err", "ok", "err", "unwrap", "unwrap_err", "expect", "expect_err", "unwrap_or", "unwrap_or_else", "map_err", "and_then", "or_else", "or", "ok_or", "ok_or_else", "is_some_and", "is_ok_and", "inspect", "map_or", "map_or_else", "flatten", "flat_map", "filter_map", "partition", "group_by", "unique", "take", "skip", "take_while", "skip_while", "min_by", "max_by", "sort_by", "index_of", "sum_by", "entries", "has_key", "get_or", "merge", "map_values", "put", "update", "abs", "min", "max", "clamp", "floor", "ceil", "round", "gcd", "divmod", "parse_int", "parse_decimal", "sqrt", "pow", "random", "random_int", "random_seed", "cli_args", "env", "read_file", "write_file", "read_stdin", "exit", "path_join", "path_dirname", "path_basename", "path_ext", "write_stdout"]
 
 fun in_list(items, want)=
     for item in items:
@@ -1766,11 +1766,13 @@ fun cg_module_body(lines, table_var, body, level, ctx)=
         if tag == "fun":
             target := lookup_binding(ctx, st[1])
             cg_fun_target(lines, st, target, ctx)
+            emit_fun_extras(lines, st, target, st[1], ctx)
             if not is_private_name(st[1]):
                 push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = " + target)
         elif tag == "actor":
             target := lookup_binding(ctx, st[1])
             cg_actor(lines, st, level, ctx, target)
+            push_back(lines, pad + "R.vm_register_actor(" + lua_quote(st[1]) + ", " + target + ")")
             if not is_private_name(st[1]):
                 push_back(lines, pad + table_var + "[" + lua_quote(st[1]) + "] = " + target)
         elif tag == "handler":
@@ -1800,6 +1802,33 @@ fun cg_module_body(lines, table_var, body, level, ctx)=
                 push_back(lines, pad + table_var + "[" + lua_quote(st[1][1]) + "] = v_" + var_name(st[1][1]))
         else:
             cg_stmt(lines, st, level, ctx)
+    return None
+
+fun lua_string_list(items)=
+    parts := []
+    for x in items:
+        push_back(parts, lua_quote(x))
+    return `{` + join(parts, ",") + `}`
+
+fun lua_expr_list_code(items, ctx)=
+    parts := []
+    for x in items:
+        push_back(parts, cg_expr(x, ctx))
+    return `{` + join(parts, ",") + `}`
+
+fun emit_fun_extras(lines, node, target, alias, ctx)=
+    if len(node) > 5 and len(node[5]) > 0:
+        c := node[5]
+        caps_code := lua_string_list(c[1])
+        pres_code := lua_expr_list_code(c[2], ctx)
+        posts_code := lua_expr_list_code(c[3], ctx)
+        push_back(lines, target + " = R.contract_wrap(" + target + ", " + caps_code + ", " + pres_code + ", " + posts_code + ")")
+    if len(node) > 6 and len(node[6]) > 0:
+        closure := ["closure", [], node[6], [], []]
+        closure_code := cg_expr(closure, ctx)
+        push_back(lines, "R.semantic_register_verify(" + lua_quote(alias) + ", " + target + ", " + closure_code + ")")
+    else:
+        push_back(lines, "R.semantic_define(" + lua_quote(alias) + ", " + target + ")")
     return None
 
 fun cg_fun_target(lines, node, target, ctx)=
@@ -1892,10 +1921,12 @@ fun gen_program(stmts, ctx)=
     for st in stmts:
         if st[0] == "fun":
             cg_fun(lines, st, "simp_", ctx)
+            emit_fun_extras(lines, st, "simp_" + st[1], st[1], ctx)
         elif st[0] == "op":
             cg_fun_target(lines, st, "R.ops[" + lua_quote(st[1]) + "]", ctx)
         elif st[0] == "actor":
             cg_actor(lines, st, 0, ctx, "simp_" + st[1])
+            push_back(lines, "R.vm_register_actor(" + lua_quote(st[1]) + ", simp_" + st[1] + ")")
         else:
             cg_stmt(lines, st, 0, ctx)
     return join(lines, "\n")

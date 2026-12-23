@@ -95,6 +95,14 @@ range 表达式与 range(...) 均返回 List：-1..2、7..<100、8<..100、2<..<
 macro finished()= ... 在所有普通宏展开后自动执行一次，用于基于声明查询卫生地生成语句/声明。
 支持通过借助lua的无缝c调用来无缝调用c函数，类型转换、参数传递你看着办。
 支持像python那样的生成器函数。
+内容寻址语义节点与分布式执行：
+    Semantic.hash("fun_a") / Semantic.bind("alias", hash) / Semantic.call("alias", args...)
+    Semantic.publish("dyn", "return function(x) return x * 2 end", verify_lua?)
+    Cap.issue("audit", handler) / Cap.file_read(path) / Cap.file_write(path)
+    fun f(x)= ... contract: requires @cap_name / require |x|{...}; ensure |result,x|{...}; verify: assert(...); property(pred, Gen.int(0,10))
+    VM.configure("node", "/shared/vm"); pid := VM.spawn("node", "Actor", args); VM.serve(stop_path)
+    跨节点 pid 与本地 Pid 使用相同的 pid <- msg / ask(pid, msg) 语法；消息由文件邮箱和 Lua 序列化传输。
+
 多 agent 无锁协作语法放在特殊的 AgentArea 代码块中：
     area := AgentArea "workspace":
         shared code := CodeDoc.new("project")

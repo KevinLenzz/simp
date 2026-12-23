@@ -63,6 +63,33 @@ diff -u examples/numbers/long_decimals.stdout <(luajit "$tmp/long_decimals.lua")
 luajit bootstrap/simpc_stage2.lua examples/numbers/math_precision.simp "$tmp/math_precision.lua"
 diff -u examples/numbers/math_precision.stdout <(luajit "$tmp/math_precision.lua")
 
+luajit bootstrap/simpc_stage2.lua examples/concurrency/semantic_contract.simp "$tmp/semantic_contract.lua"
+diff -u examples/concurrency/semantic_contract.stdout <(luajit "$tmp/semantic_contract.lua")
+luajit bootstrap/simpc_stage2.lua examples/concurrency/agent_area.simp "$tmp/agent_area2.lua"
+diff -u examples/concurrency/agent_area.stdout <(luajit "$tmp/agent_area2.lua")
+
+# Distributed VM over file-backed mailboxes across two OS processes.
+vmroot="$tmp/distvm"
+mkdir -p "$vmroot"
+printf 'actor Echo(prefix):\n    state p = prefix\n    on @ping(x):\n        return p + ":" + str(x)\n    on @stop:\n        stop()\n\nVM.configure("beta", "%s")\nVM.serve("%s/STOP_beta")\n' "$vmroot" "$vmroot" > "$tmp/vm_beta.simp"
+printf 'actor Echo(prefix):\n    state p = prefix\n    on @ping(x):\n        return p + ":" + str(x)\n    on @stop:\n        stop()\n\nVM.configure("alpha", "%s")\nremote := VM.spawn("beta", "Echo", "remote")\nprint("node", VM.current(), is_pid(remote))\nprint("ask", remote.ask(@ping(42)))\nprint("ask2", remote.ask(@ping(7)))\nremote <- @stop\nwrite_file("%s/STOP_beta", "stop")\n' "$vmroot" "$vmroot" > "$tmp/vm_alpha.simp"
+luajit bootstrap/simpc_stage2.lua "$tmp/vm_beta.simp" "$tmp/vm_beta.lua"
+luajit bootstrap/simpc_stage2.lua "$tmp/vm_alpha.simp" "$tmp/vm_alpha.lua"
+timeout 20 luajit "$tmp/vm_beta.lua" > "$tmp/vm_beta.out" 2>&1 &
+vmbpid=$!
+sleep 0.2
+timeout 20 luajit "$tmp/vm_alpha.lua" > "$tmp/vm_alpha.out" 2>&1
+wait "$vmbpid"
+test "$(cat "$tmp/vm_alpha.out")" = "$(printf 'node alpha true\nask Ok(remote:42)\nask2 Ok(remote:7)')"
+
+printf 'fun write_with(cap, text)=\n    return cap(text)\ncontract:\n    requires @fs_write\nwrite_with("not-a-cap", "x")\n' > "$tmp/bad_cap.simp"
+luajit bootstrap/simpc_stage2.lua "$tmp/bad_cap.simp" "$tmp/bad_cap.lua"
+if luajit "$tmp/bad_cap.lua" > "$tmp/bad_cap.out" 2>&1; then
+  echo "expected capability contract error" >&2
+  exit 1
+fi
+grep -q 'contract requires capability' "$tmp/bad_cap.out"
+
 luajit bootstrap/simpc_stage2.lua examples/effects/expression_propagation.simp "$tmp/propagate.lua"
 test "$(luajit "$tmp/propagate.lua")" = "$(printf 'None\n(false, ok+yes, right)\n5\nNone')"
 

@@ -619,6 +619,13 @@ end
 -- its FIFO mailbox one message at a time. Messages and spawn arguments are
 -- deep-copied at the boundary; Pid capabilities are passed by reference.
 local next_actor_id, actors, actor_names = 0, {}, {}
+local vm_node_id = 'local'
+local vm_root = nil
+local vm_actor_defs = {}
+local vm_send_envelope = nil
+local vm_poll_once = nil
+local vm_pending = {}
+local vm_seq = 0
 local function actor_name(v)
     if type(v)=='table' and v.kind=='Atom' then return v.name end
     return v
@@ -632,7 +639,7 @@ local function actor_copy(v, seen)
     end
     if R.numeric and R.numeric(v) then return v end
     local kind=rawget(v,'kind')
-    if kind=='Atom' or kind=='None' or kind=='Pid' then return v end
+    if kind=='Atom' or kind=='None' or kind=='Pid' or kind=='RemotePid' then return v end
     if kind=='CodeDoc' or kind=='SharedMap' or kind=='Subscription' or kind=='CodeDocUpdate' or kind=='SharedMapUpdate' then return v end
     seen=seen or {}
     if seen[v] then return seen[v] end
@@ -664,6 +671,7 @@ local function actor_copy(v, seen)
 end
 local function resolve_actor(pid)
     if type(pid)=='table' and pid.kind=='Pid' then
+        if pid.node ~= nil and pid.node ~= vm_node_id then return nil end
         local a=actors[pid.id]
         if a and a.status~='stopped' then return a end
     end
@@ -705,6 +713,12 @@ local function actor_finish(a, reason)
         local env=a.mailbox[a.head]
         a.mailbox[a.head],a.head=nil,a.head+1
         if env.reply then actor_reply(env.reply,R.Err(reason)) end
+        if env.remote_reply and vm_send_envelope then
+            pcall(vm_send_envelope, env.remote_reply.node, R.map('', {
+                'kind','reply','request_id',env.remote_reply.request_id,
+                'ok',false,'error',reason
+            }))
+        end
     end
     actors[a.id]=nil
     local monitors=a.monitors
@@ -725,14 +739,36 @@ local function actor_loop(a)
         local reply=env.reply
         local ok, value=pcall(actor_invoke,a.def.handler,a.state,env.msg)
         if ok then
+            local copied_ok, copied=pcall(actor_copy,value)
             if reply then
-                local copied_ok, copied=pcall(actor_copy,value)
                 if copied_ok then actor_reply(reply,R.Ok(copied))
                 else actor_reply(reply,R.Err(actor_error_text(copied))) end
+            end
+            if env.remote_reply and vm_send_envelope then
+                local sent_ok = true
+                local sent_err = nil
+                if copied_ok then
+                    sent_ok = pcall(vm_send_envelope, env.remote_reply.node, R.map('', {
+                        'kind','reply','request_id',env.remote_reply.request_id,
+                        'ok',true,'value',copied
+                    }))
+                    if not sent_ok then sent_err = 'remote reply failed' end
+                else
+                    sent_ok = pcall(vm_send_envelope, env.remote_reply.node, R.map('', {
+                        'kind','reply','request_id',env.remote_reply.request_id,
+                        'ok',false,'error',actor_error_text(copied)
+                    }))
+                end
             end
         else
             local reason=actor_error_text(value)
             if reply then actor_reply(reply,R.Err(reason)) end
+            if env.remote_reply and vm_send_envelope then
+                pcall(vm_send_envelope, env.remote_reply.node, R.map('', {
+                    'kind','reply','request_id',env.remote_reply.request_id,
+                    'ok',false,'error',reason
+                }))
+            end
             a.stop_requested=true
             if not a.stop_reason or a.stop_reason==R.atom('normal') then a.stop_reason=reason end
         end
@@ -753,7 +789,7 @@ local function spawn_actor(def, name, args)
     if not ok then error(state,0) end
     assert(type(state)=='table','actor state must be a table')
     next_actor_id=next_actor_id+1
-    local pid={kind='Pid',id=next_actor_id}
+    local pid={kind='Pid',id=next_actor_id,node=vm_node_id}
     local nm=nil
     if name~=nil and name~=R.None then
         nm=actor_name(name)
@@ -777,13 +813,41 @@ function R.actor_spawn_named(def, name, ...)
     return spawn_actor(def, name, pack(...))
 end
 function R.actor_send(pid, v)
+    if type(pid)=='table' and pid.kind=='RemotePid' then
+        vm_send_envelope(pid.node, R.map('', {
+            'kind','send','actor',pid.id,'msg',actor_copy(v)
+        }))
+        return R.None
+    end
     local a=resolve_actor(pid)
     assert(a,'actor is not running')
     actor_deliver(a,{__request=false,msg=actor_copy(v)})
     return R.None
 end
 function R.ask(pid, msg)
-    assert(type(pid)=='table' and pid.kind=='Pid','ask expects an actor Pid')
+    assert(type(pid)=='table' and (pid.kind=='Pid' or pid.kind=='RemotePid'),'ask expects an actor Pid')
+    if pid.kind=='RemotePid' then
+        vm_seq = vm_seq + 1
+        local request_id = vm_node_id .. ':' .. tostring(vm_seq)
+        local pending = {ready=false}
+        vm_pending[request_id] = pending
+        vm_send_envelope(pid.node, R.map('', {
+            'kind','ask','from',vm_node_id,'request_id',request_id,'actor',pid.id,'msg',actor_copy(msg)
+        }))
+        while not pending.ready do
+            vm_poll_once()
+            if current then
+                coroutine.yield()
+            elseif tasks.first then
+                tick()
+            else
+                R.vm_sleep(0.01)
+            end
+        end
+        vm_pending[request_id] = nil
+        if pending.ok then return R.Ok(pending.value) end
+        return R.Err(pending.error or R.atom('stopped'))
+    end
     local a=resolve_actor(pid)
     if not a then return R.Err(R.atom('stopped')) end
     local reply={waits={first=nil,last=nil}, ready=false}
@@ -797,7 +861,7 @@ function R.ask(pid, msg)
     return reply.value
 end
 function R.is_pid(v)
-    return type(v)=='table' and v.kind=='Pid'
+    return type(v)=='table' and (v.kind=='Pid' or v.kind=='RemotePid')
 end
 function R.whereis(name)
     local nm=actor_name(name)
@@ -848,6 +912,299 @@ function R.upgrade(pid, def)
     a.def=def
     return R.None
 end
+-- ---- Distributed VM: file-backed location-transparent actors ----
+local vm_out_seq = 0
+local function vm_valid_node(name)
+    return type(name) == 'string' and name:match('^[%w_%-]+$') ~= nil
+end
+local function vm_sleep(seconds)
+    local ok, ffi = pcall(require, 'ffi')
+    if ok then
+        pcall(ffi.cdef, 'int usleep(unsigned int);')
+        if ffi.C and ffi.C.usleep then
+            pcall(ffi.C.usleep, math.floor(seconds * 1000000))
+            return
+        end
+    end
+    if type(os) == 'table' and os.execute then
+        if pcall(os.execute, 'sleep ' .. tostring(seconds)) then return end
+    end
+    local t = os.clock()
+    while os.clock() - t < seconds do end
+end
+R.vm_sleep = vm_sleep
+
+local function vm_q(s)
+    return string.format('%q', s)
+end
+local function vm_encode(v, seen)
+    local t = type(v)
+    if t == 'nil' then return 'R.None' end
+    if t == 'boolean' then return tostring(v) end
+    if t == 'number' then return tostring(v) end
+    if t == 'string' then return vm_q(v) end
+    if t ~= 'table' then error('cannot serialize ' .. t .. ' to distributed VM', 0) end
+    if v == R.None then return 'R.None' end
+    if R.numeric and R.numeric(v) then return 'R.num(' .. vm_q(R.numberKey(v)) .. ')' end
+    local kind = rawget(v, 'kind')
+    if kind == 'Atom' then return 'R.atom(' .. vm_q(v.name) .. ')' end
+    if kind == 'Pid' then
+        return 'R.vm_local_pid(' .. vm_q(tostring(v.node or vm_node_id)) .. ',' .. tostring(v.id) .. ')'
+    end
+    if kind == 'RemotePid' then
+        return 'R.vm_remote_pid(' .. vm_q(v.node) .. ',' .. tostring(v.id) .. ')'
+    end
+    if rawget(v, '__crdt') then error('cannot serialize shared CRDT handle to distributed VM', 0) end
+    if kind == 'Fn' or type(v) == 'function' then error('cannot serialize function to distributed VM', 0) end
+    seen = seen or {}
+    if seen[v] then error('cannot serialize cyclic value to distributed VM', 0) end
+    seen[v] = true
+    local out
+    if kind == 'List' then
+        local parts = {}
+        for i = 1, #v do parts[i] = vm_encode(v[i], seen) end
+        out = 'R.list(' .. table.concat(parts, ',') .. ')'
+    elseif kind == 'Tuple' then
+        local parts = {}
+        for i = 1, #v do parts[i] = vm_encode(v[i], seen) end
+        out = 'R.tuple(' .. table.concat(parts, ',') .. ')'
+    elseif v.entries then
+        local parts = {}
+        for _, e in ipairs(v.order) do
+            parts[#parts + 1] = vm_encode(e.key, seen)
+            parts[#parts + 1] = vm_encode(e.value, seen)
+        end
+        out = 'R.map(' .. vm_q(kind == 'Map' and '' or tostring(kind)) .. ',{' .. table.concat(parts, ',') .. '})'
+    elseif kind and v.tag == true then
+        local parts = {}
+        for i = 1, #v do parts[i] = vm_encode(v[i], seen) end
+        out = 'R.tag(' .. vm_q(tostring(kind)) .. (parts and #parts > 0 and (',' .. table.concat(parts, ',')) or '') .. ')'
+    else
+        error('cannot serialize value of kind ' .. tostring(kind) .. ' to distributed VM', 0)
+    end
+    seen[v] = nil
+    return out
+end
+local function vm_decode(text)
+    local loader = loadstring or load
+    local chunk
+    if setfenv then
+        chunk = assert(loader('return ' .. text))
+        setfenv(chunk, {R = R})
+        return chunk()
+    else
+        chunk = assert(loader('return ' .. text, '=simp-vm', 't', {R = R}))
+        return chunk()
+    end
+end
+R.vm_local_pid = function(node, id)
+    return {kind = 'Pid', id = id, node = node}
+end
+R.vm_remote_pid = function(node, id)
+    return {kind = 'RemotePid', id = id, node = node}
+end
+
+local function vm_inbox(node)
+    return vm_root .. '/' .. node .. '/inbox'
+end
+
+vm_send_envelope = function(target, env)
+    assert(vm_root, 'distributed VM is not configured; call VM.configure(node_id, root_dir)')
+    target = tostring(target)
+    assert(vm_valid_node(vm_node_id), 'invalid local VM node id: ' .. tostring(vm_node_id))
+    assert(vm_valid_node(target), 'invalid target VM node id: ' .. tostring(target))
+    local dir = vm_inbox(target)
+    R.make_dir(dir)
+    vm_out_seq = vm_out_seq + 1
+    local text = vm_encode(env)
+    local base = string.format('msg_%012d_%s_%d', vm_out_seq, vm_node_id, os.time())
+    local tmp = dir .. '/.' .. base .. '.tmp'
+    local final = dir .. '/' .. base .. '.msg'
+    local f, err = io.open(tmp, 'wb')
+    if not f then error('cannot write VM message: ' .. tostring(err), 0) end
+    f:write(text)
+    f:close()
+    local ok, rename_err = os.rename(tmp, final)
+    if not ok then
+        os.remove(tmp)
+        error('cannot deliver VM message: ' .. tostring(rename_err), 0)
+    end
+    return R.None
+end
+
+local function vm_wait_pending(pending)
+    while not pending.ready do
+        if vm_poll_once then vm_poll_once() end
+        if current then
+            coroutine.yield()
+        elseif tasks.first then
+            tick()
+        else
+            vm_sleep(0.01)
+        end
+    end
+end
+
+local function vm_dispatch(env)
+    local kind = R.get(env, 'kind')
+    if kind == 'send' then
+        local actor = actors[R.get(env, 'actor')]
+        if actor then
+            actor_deliver(actor, {__request = false, msg = R.get(env, 'msg')})
+        end
+        return
+    end
+    if kind == 'ask' then
+        local actor = actors[R.get(env, 'actor')]
+        local from_node = R.get(env, 'from')
+        local request_id = R.get(env, 'request_id')
+        if not actor then
+            pcall(vm_send_envelope, from_node, R.map('', {
+                'kind','reply','request_id',request_id,'ok',false,'error',R.atom('stopped')
+            }))
+            return
+        end
+        actor_deliver(actor, {
+            __request = true,
+            msg = R.get(env, 'msg'),
+            remote_reply = {node = from_node, request_id = request_id}
+        })
+        return
+    end
+    if kind == 'reply' then
+        local pending = vm_pending[R.get(env, 'request_id')]
+        if pending then
+            pending.ready = true
+            pending.ok = R.get(env, 'ok') == true
+            if pending.ok then
+                pending.value = R.get(env, 'value')
+            else
+                pending.error = R.get(env, 'error')
+            end
+        end
+        return
+    end
+    if kind == 'spawn' then
+        local from_node = R.get(env, 'from')
+        local request_id = R.get(env, 'request_id')
+        local actor_name = tostring(R.get(env, 'actor'))
+        local def = vm_actor_defs[actor_name]
+        if not def then
+            pcall(vm_send_envelope, from_node, R.map('', {
+                'kind','reply','request_id',request_id,'ok',false,
+                'error',R.atom('unknown_actor')
+            }))
+            return
+        end
+        local args_list = R.get(env, 'args')
+        local vals = {}
+        for i = 1, #args_list do vals[i] = args_list[i] end
+        local ok, result = pcall(spawn_actor, def, nil, pack(unpack(vals, 1, #vals)))
+        if ok then
+            pcall(vm_send_envelope, from_node, R.map('', {
+                'kind','reply','request_id',request_id,'ok',true,'value',result.id
+            }))
+        else
+            pcall(vm_send_envelope, from_node, R.map('', {
+                'kind','reply','request_id',request_id,'ok',false,
+                'error',tostring(result)
+            }))
+        end
+        return
+    end
+end
+
+vm_poll_once = function()
+    if not vm_root then return 0 end
+    local dir = vm_inbox(vm_node_id)
+    local names = R.list_dir(dir)
+    local count = 0
+    for i = 1, #names do
+        local name = names[i]
+        if name:sub(-4) == '.msg' then
+            local path = dir .. '/' .. name
+            local f = io.open(path, 'rb')
+            if f then
+                local text = f:read('*a')
+                f:close()
+                os.remove(path)
+                local ok, env = pcall(vm_decode, text)
+                if ok then
+                    local dispatched = pcall(vm_dispatch, env)
+                    if not dispatched then
+                        io.stderr:write('simp vm: failed to dispatch message ' .. name .. '\n')
+                    end
+                else
+                    io.stderr:write('simp vm: invalid message ' .. name .. ': ' .. tostring(env) .. '\n')
+                end
+                count = count + 1
+            end
+        end
+    end
+    return count
+end
+
+R.vm_configure = function(node, root)
+    if type(node) == 'table' and node.kind == 'Atom' then node = node.name end
+    assert(vm_valid_node(node), 'invalid VM node id: ' .. tostring(node))
+    assert(type(root) == 'string' and root ~= '', 'VM.configure expects a root directory')
+    vm_node_id = node
+    vm_root = root
+    R.make_dir(vm_inbox(node))
+    return node
+end
+R.vm_current = function() return vm_node_id end
+R.vm_register_actor = function(name, def)
+    if type(name) == 'table' and name.kind == 'Atom' then name = name.name end
+    assert(type(name) == 'string' and name ~= '', 'actor registration name must be a string or atom')
+    vm_actor_defs[name] = def
+    return R.None
+end
+R.vm_spawn = function(node, actor_name, ...)
+    if type(node) == 'table' and node.kind == 'Atom' then node = node.name end
+    if type(actor_name) == 'table' and actor_name.kind == 'Atom' then actor_name = actor_name.name end
+    node = tostring(node)
+    actor_name = tostring(actor_name)
+    if node == vm_node_id then
+        local def = vm_actor_defs[actor_name]
+        assert(def, 'unknown actor definition: ' .. actor_name)
+        return spawn_actor(def, nil, pack(...))
+    end
+    local n = select('#', ...)
+    local args_list = R.list()
+    for i = 1, n do args_list[i] = actor_copy((select(i, ...))) end
+    vm_seq = vm_seq + 1
+    local request_id = vm_node_id .. ':' .. tostring(vm_seq)
+    local pending = {ready = false}
+    vm_pending[request_id] = pending
+    vm_send_envelope(node, R.map('', {
+        'kind','spawn','from',vm_node_id,'request_id',request_id,
+        'actor',actor_name,'args',args_list
+    }))
+    vm_wait_pending(pending)
+    vm_pending[request_id] = nil
+    if not pending.ok then error('remote spawn failed: ' .. R.str(pending.error or R.atom('failed')), 0) end
+    return {kind = 'RemotePid', node = node, id = pending.value}
+end
+R.vm_poll = function() return vm_poll_once() end
+R.vm_serve = function(stop_path)
+    assert(vm_root, 'distributed VM is not configured; call VM.configure(node_id, root_dir)')
+    local stop = nil
+    if stop_path == nil or stop_path == R.None then
+        stop = vm_root .. '/STOP_' .. vm_node_id
+    elseif type(stop_path) == 'string' then
+        stop = stop_path
+    end
+    while not (stop and R.path_exists(stop)) do
+        vm_poll_once()
+        while tasks.first do tick() end
+        vm_sleep(0.02)
+    end
+    vm_poll_once()
+    while tasks.first do tick() end
+    return R.None
+end
+
 
 -- Algebraic effects with Koka-style annotations. A handler clause returns the
 -- value used to resume the handled operation; abort(value) escapes the nearest
@@ -1505,7 +1862,9 @@ end
 local callable = {__call=function(self,...) return R.call(self.fn,...) end}
 local nameKey,docKey,wrappedKey = R.atom('name'),R.atom('doc'),R.atom('wrapped')
 function R.fn(name,fn,doc)
-    return setmetatable({kind='Fn',fn=R.catch(fn),[nameKey]=name,[docKey]=doc or R.None,[wrappedKey]=R.None}, callable)
+    local wrapped=setmetatable({kind='Fn',fn=R.catch(fn),[nameKey]=name,[docKey]=doc or R.None,[wrappedKey]=R.None}, callable)
+    rawset(wrapped,'__impl',fn)
+    return wrapped
 end
 R.FunTools = {__module=true}
 function R.FunTools.wraps(original)
@@ -3414,6 +3773,342 @@ do
     P["__agent_area"] = agent_area
     P["__agent_share"] = agent_share
     P["__agent_observe"] = agent_observe
+end
+-- ---- Content-addressed semantic graph, capabilities, contracts, verify ----
+do
+    local nodes = {}
+    local aliases = {}
+    local verify_fns = {}
+    local verify_state = {}
+    local function hash_text(text)
+        return '#' .. R.sha256(text):sub(1, 16)
+    end
+    local function fn_digest(fn)
+        local inner = type(fn) == 'table' and (rawget(fn, '__impl') or rawget(fn, 'fn')) or fn
+        if type(inner) == 'function' then
+            local ok, dumped = pcall(string.dump, inner)
+            if ok and type(dumped) == 'string' then return dumped end
+        end
+        return tostring(fn)
+    end
+    local function resolve(target)
+        if type(target) ~= 'string' then return nil, nil end
+        if aliases[target] then return aliases[target], nodes[aliases[target]] end
+        if nodes[target] then return target, nodes[target] end
+        return nil, nil
+    end
+    local function ensure_verify(hash)
+        local thunk = verify_fns[hash]
+        if not thunk then return true end
+        if verify_state[hash] then return true end
+        local ok, err = pcall(R.call, thunk)
+        if not ok then
+            return false, 'verify failed: ' .. R.str(err)
+        end
+        verify_state[hash] = true
+        return true
+    end
+    local function semantic_define(alias, fn)
+        assert(type(alias) == 'string' and alias ~= '', 'semantic alias must be a string')
+        local digest = rawget(fn, '__semantic_digest') or fn_digest(fn)
+        local hash = hash_text(digest)
+        if not nodes[hash] then
+            nodes[hash] = {hash = hash, name = alias, fn = fn}
+        end
+        if aliases[alias] == nil then aliases[alias] = hash end
+        return hash
+    end
+    local function semantic_hash(target)
+        local hash = resolve(target)
+        if not hash then return R.None end
+        return hash
+    end
+    local function semantic_register_verify(alias, fn, thunk)
+        local hash = semantic_define(alias, fn)
+        verify_fns[hash] = thunk
+        verify_state[hash] = nil
+        return hash
+    end
+    local function semantic_verify(target)
+        local hash, node = resolve(target)
+        if not hash then return false, 'unknown semantic node: ' .. tostring(target) end
+        local ok, err = ensure_verify(hash)
+        if not ok then return false, err end
+        return true, hash
+    end
+    local function semantic_bind(alias, target)
+        local hash, node = resolve(target)
+        if not hash then return false, 'unknown semantic node: ' .. tostring(target) end
+        local ok, err = ensure_verify(hash)
+        if not ok then return false, err end
+        aliases[alias] = hash
+        return true, hash
+    end
+    local function load_lua_function(source, verify_source)
+        assert(type(source) == 'string', 'Semantic.publish expects Lua source text')
+        local loader = loadstring or load
+        local env = setmetatable({R = R, P = P}, {__index = _G})
+        local chunk
+        if setfenv then
+            chunk = assert(loader(source, '=semantic'))
+            setfenv(chunk, env)
+        else
+            chunk = assert(loader(source, '=semantic', 't', env))
+        end
+        local fn = chunk()
+        assert(type(fn) == 'function' or (type(fn) == 'table' and fn.kind == 'Fn'),
+            'Semantic.publish source must return a function')
+        if type(fn) == 'function' then fn = R.fn('semantic', fn) end
+        local verify_thunk = nil
+        if verify_source ~= nil and verify_source ~= R.None then
+            assert(type(verify_source) == 'string', 'verify source must be a string')
+            local vchunk
+            if setfenv then
+                vchunk = assert(loader(verify_source, '=semantic-verify'))
+                setfenv(vchunk, env)
+            else
+                vchunk = assert(loader(verify_source, '=semantic-verify', 't', env))
+            end
+            verify_thunk = vchunk()
+            assert(type(verify_thunk) == 'function' or (type(verify_thunk) == 'table' and verify_thunk.kind == 'Fn'),
+                'verify source must return a function')
+        end
+        return fn, verify_thunk
+    end
+    local function semantic_publish(alias, source, verify_source)
+        local ok, fn, verify_thunk = pcall(load_lua_function, source, verify_source)
+        if not ok then return false, tostring(fn) end
+        local hash = hash_text(source)
+        if verify_thunk then
+            local vok, verr = pcall(R.call, verify_thunk)
+            if not vok then return false, 'verify failed: ' .. R.str(verr) end
+        end
+        if not nodes[hash] then nodes[hash] = {hash = hash, name = alias, fn = fn, source = source} end
+        if verify_thunk then
+            verify_fns[hash] = verify_thunk
+            verify_state[hash] = true
+        end
+        aliases[alias] = hash
+        return true, hash
+    end
+    local function semantic_call(target, ...)
+        local hash, node = resolve(target)
+        assert(node, 'unknown semantic node: ' .. tostring(target))
+        return R.call(node.fn, ...)
+    end
+    local function semantic_nodes()
+        local out = R.list()
+        local hashes = {}
+        for hash in pairs(nodes) do hashes[#hashes + 1] = hash end
+        table.sort(hashes)
+        for _, hash in ipairs(hashes) do
+            local n = nodes[hash]
+            out[#out + 1] = R.map('SemanticNode', {
+                R.atom('hash'), hash,
+                R.atom('name'), n.name,
+                R.atom('verified'), verify_fns[hash] ~= nil and verify_state[hash] == true
+            })
+        end
+        return out
+    end
+    R.semantic_define = semantic_define
+    R.semantic_register_verify = semantic_register_verify
+    P["Semantic"] = {
+        __module = true,
+        hash = R.fn('Semantic.hash', function(target) return semantic_hash(target) end),
+        define = R.fn('Semantic.define', function(alias, fn) return semantic_define(alias, fn) end),
+        bind = R.fn('Semantic.bind', function(alias, target)
+            local ok, result = semantic_bind(alias, target)
+            if ok then return R.Ok(result) end
+            return R.Err(result)
+        end),
+        call = R.fn('Semantic.call', function(target, ...) return semantic_call(target, ...) end),
+        publish = R.fn('Semantic.publish', function(alias, source, verify_source)
+            local ok, result = semantic_publish(alias, source, verify_source)
+            if ok then return R.Ok(result) end
+            return R.Err(result)
+        end),
+        load = R.fn('Semantic.load', function(source, name, verify_source)
+            local ok, result = semantic_publish(name or 'semantic', source, verify_source)
+            if ok then return R.Ok(result) end
+            return R.Err(result)
+        end),
+        hot_swap = R.fn('Semantic.hot_swap', function(alias, source, verify_source)
+            local ok, result = semantic_publish(alias, source, verify_source)
+            if ok then return R.Ok(result) end
+            return R.Err(result)
+        end),
+        verify = R.fn('Semantic.verify', function(target)
+            local ok, result = semantic_verify(target)
+            if ok then return R.Ok(result) end
+            return R.Err(result)
+        end),
+        nodes = R.fn('Semantic.nodes', function() return semantic_nodes() end),
+        resolve = R.fn('Semantic.resolve', function(target)
+            local hash = resolve(target)
+            if not hash then return R.None end
+            return hash
+        end)
+    }
+
+    -- Capability tokens are callable, unforgeable runtime objects minted by Cap.
+    local capability_marker = {}
+    local function make_capability(name, handler)
+        if type(name) == 'table' and name.kind == 'Atom' then name = name.name end
+        assert(type(name) == 'string' and name ~= '', 'capability name must be a string')
+        assert(type(handler) == 'function' or (type(handler) == 'table' and handler.kind == 'Fn'),
+            'capability handler must be a function')
+        local cap = R.fn('cap:' .. name, function(...) return R.call(handler, ...) end)
+        rawset(cap, '__cap_name', name)
+        rawset(cap, '__cap_marker', capability_marker)
+        return cap
+    end
+    local function cap_name(cap)
+        if type(cap) == 'table' and rawget(cap, '__cap_marker') == capability_marker then
+            return rawget(cap, '__cap_name')
+        end
+        return nil
+    end
+    R.capability_name = cap_name
+    P["Cap"] = {
+        __module = true,
+        issue = R.fn('Cap.issue', function(name, handler) return make_capability(name, handler) end),
+        mint = R.fn('Cap.mint', function(name, handler) return make_capability(name, handler) end),
+        name = R.fn('Cap.name', function(cap)
+            local n = cap_name(cap)
+            if not n then return R.None end
+            return n
+        end),
+        check = R.fn('Cap.check', function(cap, name)
+            if type(name) == 'table' and name.kind == 'Atom' then name = name.name end
+            return cap_name(cap) == name
+        end),
+        call = R.fn('Cap.call', function(cap, ...)
+            assert(cap_name(cap) ~= nil, 'value is not a capability')
+            return R.call(cap, ...)
+        end),
+        file_read = R.fn('Cap.file_read', function(path)
+            assert(type(path) == 'string', 'Cap.file_read expects a path')
+            return make_capability('fs_read', function()
+                local f = io.open(path, 'rb')
+                if not f then error('capability read failed: ' .. path, 0) end
+                local text = f:read('*a')
+                f:close()
+                return text
+            end)
+        end),
+        file_write = R.fn('Cap.file_write', function(path)
+            assert(type(path) == 'string', 'Cap.file_write expects a path')
+            return make_capability('fs_write', function(text)
+                assert(type(text) == 'string', 'file_write capability expects a string')
+                local f, err = io.open(path, 'wb')
+                if not f then error('capability write failed: ' .. tostring(err), 0) end
+                f:write(text)
+                f:close()
+                return R.None
+            end)
+        end)
+    }
+
+    function R.contract_wrap(fn, caps, pres, posts)
+        local name = R.get(fn, R.atom('name'))
+        local wrapper = R.fn('contract', function(...)
+            local n = select('#', ...)
+            local args = {}
+            for i = 1, n do args[i] = select(i, ...) end
+            for _, need in ipairs(caps) do
+                local found = false
+                for i = 1, n do
+                    if cap_name(args[i]) == need then found = true; break end
+                end
+                if not found then error('contract requires capability: ' .. need, 0) end
+            end
+            for _, cond in ipairs(pres) do
+                if not R.call(cond, unpack(args, 1, n)) then
+                    error('contract precondition failed', 0)
+                end
+            end
+            local result = R.call(fn, unpack(args, 1, n))
+            for _, cond in ipairs(posts) do
+                if not R.call(cond, result, unpack(args, 1, n)) then
+                    error('contract postcondition failed', 0)
+                end
+            end
+            return result
+        end)
+        if name ~= nil then rawset(wrapper, R.atom('name'), name) end
+        local sig = fn_digest(fn)
+        for _, cap in ipairs(caps) do sig = sig .. '|' .. tostring(cap) end
+        for _, cond in ipairs(pres) do sig = sig .. '|pre:' .. fn_digest(cond) end
+        for _, cond in ipairs(posts) do sig = sig .. '|post:' .. fn_digest(cond) end
+        rawset(wrapper, '__semantic_digest', sig)
+        return wrapper
+    end
+
+    function R.assert_value(cond, msg)
+        if not cond then
+            if msg == nil or msg == R.None then error('assertion failed', 0) end
+            error(R.str(msg), 0)
+        end
+        return R.None
+    end
+    P["assert"] = R.fn('assert', function(cond, msg) return R.assert_value(cond, msg) end)
+
+    P["Gen"] = {
+        __module = true,
+        int = R.fn('Gen.int', function(lo, hi)
+            return R.fn('gen.int', function() return R.random_int(lo, hi) end)
+        end),
+        bool = R.fn('Gen.bool', function()
+            return R.fn('gen.bool', function() return math.random(0, 1) == 1 end)
+        end),
+        str = R.fn('Gen.str', function(lo, hi)
+            local minlen = tonumber(R.numberKey(lo)) or 0
+            local maxlen = tonumber(R.numberKey(hi)) or minlen
+            return R.fn('gen.str', function()
+                local n = math.random(minlen, maxlen)
+                local out = {}
+                for i = 1, n do out[i] = string.char(math.random(97, 122)) end
+                return table.concat(out)
+            end)
+        end),
+        list = R.fn('Gen.list', function(gen, lo, hi)
+            local minlen = tonumber(R.numberKey(lo)) or 0
+            local maxlen = tonumber(R.numberKey(hi)) or minlen
+            return R.fn('gen.list', function()
+                local n = math.random(minlen, maxlen)
+                local out = R.list()
+                for i = 1, n do out[i] = R.call(gen) end
+                return out
+            end)
+        end)
+    }
+    P["property"] = R.fn('property', function(predicate, ...)
+        local gens = {...}
+        local trials = 100
+        for trial = 1, trials do
+            local args = {}
+            for i = 1, #gens do args[i] = R.call(gens[i]) end
+            if not R.call(predicate, unpack(args, 1, #args)) then
+                local shown = R.list()
+                for i = 1, #args do shown[i] = args[i] end
+                error('property failed on ' .. R.str(shown) .. ' (trial ' .. trial .. ')', 0)
+            end
+        end
+        return R.None
+    end)
+
+    P["VM"] = {
+        __module = true,
+        configure = R.fn('VM.configure', function(node, root) return R.vm_configure(node, root) end),
+        current = R.fn('VM.current', function() return R.vm_current() end),
+        poll = R.fn('VM.poll', function() return R.vm_poll() end),
+        serve = R.fn('VM.serve', function(stop_path) return R.vm_serve(stop_path) end),
+        spawn = R.fn('VM.spawn', function(node, actor_name, ...) return R.vm_spawn(node, actor_name, ...) end),
+        register_actor = R.fn('VM.register_actor', function(name, def) return R.vm_register_actor(name, def) end)
+    }
+    P["Node"] = P["VM"]
+    P["remote_spawn"] = R.fn('remote_spawn', function(node, actor_name, ...) return R.vm_spawn(node, actor_name, ...) end)
 end
 P["filter"] = R.fn("filter",assert(R["filter"]),"Keep the elements for which predicate returns true. Returns a new list in encounter order and leaves the input unchanged.\n\nExample: `[1, 2, 3].filter(|n|{n > 1})` returns `[2, 3]`.")
 P["map"] = R.fn("map",assert(R["transform"]),"Apply transform to each element and return the results in a new list.\n\nExample: `[1, 2].map(|n|{n * 2})` returns `[2, 4]`.")

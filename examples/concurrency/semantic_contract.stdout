@@ -1,0 +1,11 @@
+add 5
+verified true
+distinct true
+bind1 true
+v1 v1:code
+bind2 true
+v2 v2:code
+published true 42
+rejected true
+audit built
+log ok

@@ -816,6 +816,80 @@ fun parse_clause_generics(ps)=
         push_back(gens, "'" + name)
     return gens
 
+fun parse_contract_block(ps)=
+    adv(ps)
+    need(ps, ":")
+    need_kind(ps, "nl")
+    need_kind(ps, "indent")
+    caps := []
+    pres := []
+    posts := []
+    while tk_kind(ps) != "dedent" and tk_kind(ps) != "eof":
+        if tk_kind(ps) == "nl":
+            adv(ps)
+        elif tk_kind(ps) == "doc":
+            adv(ps)
+        elif tk_kind(ps) == "name" and tt(ps) == "requires":
+            adv(ps)
+            while tk_kind(ps) != "nl" and tk_kind(ps) != "dedent" and tk_kind(ps) != "eof" and not $failed:
+                if eat(ps, ","):
+                    None
+                elif tk_kind(ps) == "atom":
+                    raw := tt(ps)
+                    adv(ps)
+                    push_back(caps, Lua.string.sub(raw, 2, len(raw)))
+                elif tk_kind(ps) == "name":
+                    push_back(caps, tt(ps))
+                    adv(ps)
+                elif tk_kind(ps) == "str":
+                    raw := tt(ps)
+                    adv(ps)
+                    if len(raw) >= 2:
+                        push_back(caps, Lua.string.sub(raw, 2, len(raw) - 1))
+                else:
+                    pfail("expected capability name in requires")
+                    break
+            if not $failed:
+                end_statement(ps)
+        elif tk_kind(ps) == "name" and (tt(ps) == "require" or tt(ps) == "ensure"):
+            kind := tt(ps)
+            adv(ps)
+            cond := parse_expr(ps)
+            end_statement(ps)
+            if kind == "require":
+                push_back(pres, cond)
+            else:
+                push_back(posts, cond)
+        else:
+            pfail("expected require, ensure or requires in contract block")
+            break
+    if not $failed:
+        need_kind(ps, "dedent")
+    return ["contract", caps, pres, posts]
+
+fun parse_verify_block(ps)=
+    adv(ps)
+    if eat(ps, ":"):
+        return parse_block(ps)
+    if eat(ps, `{`):
+        stmts := []
+        if eat(ps, `}`):
+            return stmts
+        while not $failed:
+            e := parse_expr(ps)
+            push_back(stmts, ["expr", e])
+            if eat(ps, ";"):
+                if eat(ps, `}`):
+                    break
+            elif eat(ps, `}`):
+                break
+            else:
+                need(ps, `}`)
+                break
+        return stmts
+    pfail("expected colon or brace after verify")
+    return []
+
 fun parse_function(ps, decorators, doc)=
     kind := tt(ps)
     adv(ps)
@@ -857,7 +931,13 @@ fun parse_function(ps, decorators, doc)=
             adv(ps)
         else:
             break
-    return [kind, name, clauses, decorators, doc]
+    contract_node := []
+    verify_node := []
+    if tt(ps) == "contract" and next_tt(ps) == ":":
+        contract_node = parse_contract_block(ps)
+    if tt(ps) == "verify" and (next_tt(ps) == ":" or next_tt(ps) == `{`):
+        verify_node = parse_verify_block(ps)
+    return [kind, name, clauses, decorators, doc, contract_node, verify_node]
 
 fun parse_typedef(ps)=
     if $failed:

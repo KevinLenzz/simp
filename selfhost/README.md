@@ -37,6 +37,7 @@ selfhost/
 - 多子句函数、完整模式匹配（字面量/Atom/变量/通配符/标签/列表与列表尾/元组/Map 与记录/Pin/字符串前缀/守卫）、默认参数、解构、`if`/`match`/循环表达式、标签与带值 `break`、`loop:`、闭包、模块与 `use`（含 `...` 通配和具名导入）；不齐长嵌套列表支持动态边界检查、Python 风格单维切片和多维 NumPy 风格切片；整数 range 表达式与 `range(...)` 返回 `List`；Decimal 使用任意长度十进制字符串运算，乘法和可终止小数除法保持精确（非终止循环小数除法仅保留 34 位有效数字）；标准库数学函数支持超长 Int/Decimal。
 - 泛型 `'T`、类型标注、`typedef`、运行期类型检查、卫生 AST 宏（调用方参数、模板自由标识符卫生解析、命名/默认宏参数、编译期闭包与高阶辅助、声明符号表与 `finished` 钩子、卫生模块导入、缩进式 `{% if %}`/`{% for %}`/`{% let %}`）、装饰器、运算符重载、生成器 `yield`、字符串插值与原始/多行字符串。
 - 无共享 Actor：`actor`/`state`/`on`/`spawn ... as`/`pid <- msg`/`ask`/`whereis`/`monitor`/`@down`/`stop`/`crash`/`upgrade`；消息与回复按值复制并禁止发送函数。
+- 内容寻址语义库 `Semantic`（函数内容哈希节点、别名绑定/切换、`publish` Lua 动态加载、`verify` 门禁）、能力令牌 `Cap`、函数 `contract:`/`verify:` 块和 `Gen`/`property` 属性测试；分布式 Actor VM（节点配置、文件邮箱、`VM.spawn` 远程 Pid、与本地一致的 `<-`/`ask`）。
 - AgentArea 多 agent 协作：`AgentArea ["name"]:` / `AgentArea Name:` 块内支持 `shared name := expr` 共享声明与 `observe target |change|{...}` 观察语句；`CodeDoc` 实体级代码 CRDT 支持副本、delta 同步、显式并发冲突与解决，`SharedMap` 支持 LWW 合并；共享句柄跨 Actor 按引用传递。
 - 代数效应：`effect`、`handle Effect:`、`handle A, B:`（子句用 `Effect.op(...)` 限定）、具名可复用 `handler Name:` 与 `handle Name do:`、`<...>` 效应标注、`abort(value)`；`?`/Result/Option 统一到内置 `Fail` 效应。
 - 语义检查：作用域、模块私有与成员、大小写、控制流、类型参数、排序回调阻塞检查、C 字面量函数名、Actor/effect/handler 规则、重复定义；`match` 与多子句函数的穷尽性/不可达模式警告。
@@ -68,7 +69,7 @@ CLX=/path/to/clx ./selfhost/build_native.sh
 ## 冻结 bootstrap seed 与维护规则
 
 - `bootstrap/simpc_seed.lua` 是冻结的自举编译器 seed；`selfhost/bootstrap_seed.sha256` 记录其 SHA-256。
-- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `25`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
+- `selfhost/bootstrap-version.txt` 记录最低 bootstrap 版本（当前 `26`）。每次修改自举编译器语法、语义或运行时接口后，需要重新生成 stage2，更新 seed、哈希和版本号。
 - `./selfhost/verify_seed.sh` 校验 seed 哈希，并验证 seed 能编译当前 `selfhost/src/main.simp` 得到与 seed 字节一致的下一阶段，以及运行基础示例。
 - CI 工作流 `.github/workflows/bootstrap.yml` 安装 LuaJIT 后执行 `./selfhost/verify.sh` 与 `./selfhost/verify_seed.sh`。
 
